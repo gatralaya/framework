@@ -6,18 +6,20 @@
   .dark body { @apply bg-slate-950 text-slate-100; }
 }
 
-@component .btn {
-  @apply inline-flex items-center justify-center rounded-md border border-transparent px-4 py-2 text-sm font-medium transition shadow-sm focus:outline-none focus:ring-2;
-}
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center rounded-md border border-transparent px-4 py-2 text-sm font-medium transition shadow-sm focus:outline-none focus:ring-2;
+  }
 
-@component .btn-primary {
-  @apply inline-flex items-center justify-center rounded-md border border-transparent px-4 py-2 text-sm font-medium transition shadow-sm focus:outline-none focus:ring-2 bg-slate-900 text-white focus:ring-slate-900 dark:bg-slate-800 dark:focus:ring-slate-400;
-}
+  .btn-primary {
+    @apply bg-slate-900 text-white focus:ring-slate-900 dark:bg-slate-800 dark:focus:ring-slate-400;
+  }
 
-@component .input {
-  @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-slate-400;
-}
+  .input {
+    @apply block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-slate-500 focus:ring-1 focus:ring-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-slate-400;
+  }
 
-@component .card {
-  @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+  .card {
+    @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900;
+  }
 }
