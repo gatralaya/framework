@@ -21,7 +21,7 @@ func Run(cfg config.Config) error {
 	a.MountModules()
 
 	// Template SSR.
-	tmpl, err := template.ParseFiles("internal/core/templates/layout.html")
+	tmpl, err := template.ParseFiles("templates/layout.html")
 	if err != nil {
 		return fmt.Errorf("parse template: %w", err)
 	}
