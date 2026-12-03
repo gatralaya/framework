@@ -34,7 +34,7 @@ func Register(a *app.App) {
 
 	a.RegisterMount(router.Group{
 		Prefix: "",
-		Routes: handler.Routes(),
+		Routes: routes(handler),
 	})
 }
 

@@ -10,9 +10,9 @@ import (
 
 	"github.com/gatralaya/fwg/core/app"
 	"github.com/gatralaya/fwg/core/config"
+	"github.com/gatralaya/fwg/core/web"
 	"github.com/gatralaya/fwg/modules/auth"
 	"github.com/gatralaya/fwg/modules/tasks"
-	"github.com/gatralaya/fwg/core/web"
 )
 
 func main() {

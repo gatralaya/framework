@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/gatralaya/fwg/core/middleware"
-	"github.com/gatralaya/fwg/core/router"
 )
 
 // Handler menangani permintaan tasks.
@@ -21,16 +20,6 @@ type Handler struct {
 // NewHandler membuat handler tasks.
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
-}
-
-// Routes mengembalikan rute tasks (semua privat).
-func (h *Handler) Routes() []router.Route {
-	return []router.Route{
-		{Method: "GET", Path: "/tasks", Handler: h.list, Access: router.AccessPrivate},
-		{Method: "POST", Path: "/tasks", Handler: h.create, Access: router.AccessPrivate},
-		{Method: "PATCH", Path: "/tasks/{id}", Handler: h.update, Access: router.AccessPrivate},
-		{Method: "DELETE", Path: "/tasks/{id}", Handler: h.delete, Access: router.AccessPrivate},
-	}
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {

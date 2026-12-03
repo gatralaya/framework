@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gatralaya/fwg/core/middleware"
-	"github.com/gatralaya/fwg/core/router"
 )
 
 // Handler menangani permintaan auth.
@@ -22,16 +21,6 @@ type Handler struct {
 // NewHandler membuat handler auth.
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service}
-}
-
-// Routes mengembalikan rute auth.
-func (h *Handler) Routes() []router.Route {
-	return []router.Route{
-		{Method: "POST", Path: "/auth/register", Handler: h.register, Access: router.AccessPublic},
-		{Method: "POST", Path: "/auth/login", Handler: h.login, Access: router.AccessPublic},
-		{Method: "POST", Path: "/auth/logout", Handler: h.logout, Access: router.AccessPrivate},
-		{Method: "GET", Path: "/auth/me", Handler: h.me, Access: router.AccessPrivate},
-	}
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
