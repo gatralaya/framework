@@ -9,16 +9,7 @@
 <body>
   <main class="page-auth">
     <h1>Masuk</h1>
-    <form id="login-form">
-      <label>Email
-        <input type="email" name="email" required autocomplete="email" />
-      </label>
-      <label>Kata sandi
-        <input type="password" name="password" required autocomplete="current-password" />
-      </label>
-      <button type="submit">Masuk</button>
-      <p id="login-error" class="form-error" hidden></p>
-    </form>
+    {{ template "login_form" . }}
   </main>
   <script>
     document.getElementById("login-form").addEventListener("submit", async (e) => {

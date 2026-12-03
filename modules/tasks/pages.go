@@ -5,10 +5,10 @@ import (
 	"html/template"
 )
 
-//go:embed page
+//go:embed page components
 var pageFS embed.FS
 
-// parsePage mem-parse semua template HTML di folder page/.
+// parsePage mem-parse wrapper page/ dan komponen components/.
 func parsePage() *template.Template {
-	return template.Must(template.ParseFS(pageFS, "page/*.html"))
+	return template.Must(template.ParseFS(pageFS, "page/*.html", "components/*.html"))
 }

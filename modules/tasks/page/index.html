@@ -8,29 +8,9 @@
 </head>
 <body>
   <main class="page-tasks">
-    <header class="page-tasks-header">
-      <h1>Tugas saya</h1>
-      <form id="logout-form">
-        <button type="submit">Keluar</button>
-      </form>
-    </header>
-    <form id="task-form">
-      <input type="text" name="title" placeholder="Judul tugas baru" required />
-      <button type="submit">Tambah</button>
-    </form>
-    <ul id="task-list">
-      {{ range .Tasks }}
-      <li data-id="{{ .ID }}">
-        <label>
-          <input type="checkbox" {{ if .Done }}checked{{ end }} />
-          <span>{{ .Title }}</span>
-        </label>
-        <button type="button" data-delete>✕</button>
-      </li>
-      {{ else }}
-      <li class="empty">Belum ada tugas.</li>
-      {{ end }}
-    </ul>
+    {{ template "tasks_header" . }}
+    {{ template "task_form" . }}
+    {{ template "task_list" . }}
   </main>
   <script>
     const list = document.getElementById("task-list");
