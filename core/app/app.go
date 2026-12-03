@@ -12,10 +12,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gatralaya/fwg/core/config"
-	"github.com/gatralaya/fwg/core/database"
-	"github.com/gatralaya/fwg/core/middleware"
-	"github.com/gatralaya/fwg/core/router"
+	"github.com/gatralaya/framework/core/config"
+	"github.com/gatralaya/framework/core/database"
+	"github.com/gatralaya/framework/core/middleware"
+	"github.com/gatralaya/framework/core/router"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.

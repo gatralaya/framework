@@ -25,7 +25,7 @@ Lalu buka http://localhost:3000/app
 
 1. Buat folder `modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
 2. Tambahkan `app/api.ts` + `app/App.tsx` (UI) + `components/entry.tsx` (mount).
-3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/fwg/modules/<name>"`).
+3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/modules/<name>"`).
 
 ## Quality gate
 

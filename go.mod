@@ -1,4 +1,4 @@
-module github.com/gatralaya/fwg
+module github.com/gatralaya/framework
 
 go 1.27.1
 

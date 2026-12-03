@@ -2,8 +2,8 @@
 package tasks
 
 import (
-	"github.com/gatralaya/fwg/core/app"
-	"github.com/gatralaya/fwg/core/router"
+	"github.com/gatralaya/framework/core/app"
+	"github.com/gatralaya/framework/core/router"
 )
 
 func init() {

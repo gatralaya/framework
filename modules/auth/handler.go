@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gatralaya/fwg/core/middleware"
+	"github.com/gatralaya/framework/core/middleware"
 )
 
 // Handler menangani permintaan auth.

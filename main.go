@@ -8,14 +8,14 @@ import (
 
 	"html/template"
 
-	"github.com/gatralaya/fwg/core/app"
-	"github.com/gatralaya/fwg/core/config"
-	"github.com/gatralaya/fwg/core/web"
+	"github.com/gatralaya/framework/core/app"
+	"github.com/gatralaya/framework/core/config"
+	"github.com/gatralaya/framework/core/web"
 
 	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
 	// Urutan import menentukan prioritas rute.
-	_ "github.com/gatralaya/fwg/modules/auth"
-	_ "github.com/gatralaya/fwg/modules/tasks"
+	_ "github.com/gatralaya/framework/modules/auth"
+	_ "github.com/gatralaya/framework/modules/tasks"
 )
 
 // noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.
