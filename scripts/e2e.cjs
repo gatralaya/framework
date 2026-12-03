@@ -1,5 +1,5 @@
 // E2E smoke test: jalankan server lalu cek halaman utama via Playwright.
-// Pakai: bun run build && go build -o /tmp/gatra-e2e . && node scripts/e2e.cjs
+// Pakai: bun run build && go build -o /tmp/gatra-e2e ./cmd/gatra && node scripts/e2e.cjs
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { chromium } = require(

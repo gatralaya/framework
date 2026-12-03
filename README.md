@@ -9,7 +9,7 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 internal/
   core/          # app, config, database (SQLite), router, middleware, SSR shell, static assets
   modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
-main.go         # entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
+main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```
 
 ## Menjalankan
@@ -17,7 +17,7 @@ main.go         # entrypoint; modul auto-daftar via init() + app.RegisterModule,
 ```bash
 cp .env.example .env
 bun install
-make dev        # build assets + go run .
+make dev        # build assets + go run ./cmd/gatra
 ```
 
 Lalu buka http://localhost:3000/app

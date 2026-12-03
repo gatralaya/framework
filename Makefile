@@ -1,11 +1,11 @@
 .PHONY: dev build test lint tidy run
 
 dev:
-	bun run build && go run .
+	bun run build && go run ./cmd/gatra
 
 build:
 	bun run build
-	go build -o gatra .
+	go build -o gatra ./cmd/gatra
 
 test:
 	go test ./... -count=1

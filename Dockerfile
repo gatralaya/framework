@@ -3,7 +3,7 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o /out/gatra .
+RUN CGO_ENABLED=0 go build -o /out/gatra ./cmd/gatra
 
 FROM oven/bun:1 AS webbuild
 WORKDIR /src
