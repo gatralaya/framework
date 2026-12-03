@@ -2,7 +2,7 @@
 package tasks
 
 import (
-	"github.com/gatralaya/framework/internal/core/app"
+	"github.com/gatralaya/framework/internal/app"
 	"github.com/gatralaya/framework/internal/core/router"
 )
 

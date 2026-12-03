@@ -4,7 +4,7 @@ package main
 import (
 	"log"
 
-	"github.com/gatralaya/framework/internal/core/app"
+	"github.com/gatralaya/framework/internal/app"
 	"github.com/gatralaya/framework/internal/core/config"
 
 	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
