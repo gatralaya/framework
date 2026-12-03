@@ -6,6 +6,9 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +24,16 @@ type DB struct {
 
 // Open membuka koneksi SQLite dengan pengaturan aman untuk satu instance.
 func Open(dsn string) (*DB, error) {
+	// Buat direktori parent agar file database bisa dibuat otomatis.
+	if dsn != ":memory:" && !strings.Contains(dsn, "://") {
+		path := strings.SplitN(dsn, "?", 2)[0]
+		if dir := filepath.Dir(path); dir != "" && dir != "." {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return nil, fmt.Errorf("buat direktori database: %w", err)
+			}
+		}
+	}
+
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("buka database: %w", err)

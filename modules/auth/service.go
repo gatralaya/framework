@@ -79,6 +79,15 @@ func (s *Service) RegisterUser(email, password string) (*User, error) {
 	return &User{ID: id, Email: email, CreatedAt: now}, nil
 }
 
+// RegisterAndLogin mendaftarkan pengguna baru lalu langsung membuat sesi.
+func (s *Service) RegisterAndLogin(email, password string) (*AuthResponse, error) {
+	user, err := s.RegisterUser(email, password)
+	if err != nil {
+		return nil, err
+	}
+	return s.createSession(user)
+}
+
 // Authenticate memverifikasi kredensial dan membuat sesi. Mengembalikan user + token.
 func (s *Service) Authenticate(email, password string) (*AuthResponse, error) {
 	user, err := s.repo.GetUserByEmail(email)
@@ -88,7 +97,10 @@ func (s *Service) Authenticate(email, password string) (*AuthResponse, error) {
 	if user == nil || !s.VerifyPassword(password, user.Password) {
 		return nil, ErrInvalidCredentials
 	}
+	return s.createSession(user)
+}
 
+func (s *Service) createSession(user *User) (*AuthResponse, error) {
 	token, err := s.GenerateToken()
 	if err != nil {
 		return nil, err

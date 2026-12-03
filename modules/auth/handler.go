@@ -34,7 +34,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := h.service.RegisterUser(req.Email, req.Password)
+	res, err := h.service.RegisterAndLogin(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrEmailExists) {
 			middleware.ErrorJSON(w, http.StatusConflict, err.Error())
@@ -44,7 +44,8 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal mendaftar")
 		return
 	}
-	middleware.JSON(w, http.StatusCreated, map[string]any{"user": user})
+	setSessionCookie(w, res.Token)
+	middleware.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {

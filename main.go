@@ -56,7 +56,7 @@ func main() {
 	})
 
 	// Berkas statis (CSS dan bundle JS).
-	a.Mux().Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("core/static"))))
+	a.Mux().Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("core/static"))))
 
 	// Start menangani graceful shutdown secara internal.
 	if err := a.Start(); err != nil {
