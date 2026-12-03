@@ -4,9 +4,9 @@ package auth
 import (
 	"net/http"
 
-	"github.com/gatralaya/gatra/core/app"
-	"github.com/gatralaya/gatra/core/middleware"
-	"github.com/gatralaya/gatra/core/router"
+	"github.com/gatralaya/fwg/core/app"
+	"github.com/gatralaya/fwg/core/middleware"
+	"github.com/gatralaya/fwg/core/router"
 )
 
 // Register memasang rute auth, menjalankan migrasi, dan menghubungkan middleware sesi.

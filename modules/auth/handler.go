@@ -10,8 +10,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/gatralaya/gatra/core/middleware"
-	"github.com/gatralaya/gatra/core/router"
+	"github.com/gatralaya/fwg/core/middleware"
+	"github.com/gatralaya/fwg/core/router"
 )
 
 // Handler menangani permintaan auth.

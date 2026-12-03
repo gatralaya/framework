@@ -2,8 +2,8 @@
 package tasks
 
 import (
-	"github.com/gatralaya/gatra/core/app"
-	"github.com/gatralaya/gatra/core/router"
+	"github.com/gatralaya/fwg/core/app"
+	"github.com/gatralaya/fwg/core/router"
 )
 
 // Register memasang rute tasks dan menjalankan migrasi.

@@ -8,11 +8,11 @@ import (
 
 	"html/template"
 
-	"github.com/gatralaya/gatra/core/app"
-	"github.com/gatralaya/gatra/core/config"
-	"github.com/gatralaya/gatra/modules/auth"
-	"github.com/gatralaya/gatra/modules/tasks"
-	"github.com/gatralaya/gatra/core/web"
+	"github.com/gatralaya/fwg/core/app"
+	"github.com/gatralaya/fwg/core/config"
+	"github.com/gatralaya/fwg/modules/auth"
+	"github.com/gatralaya/fwg/modules/tasks"
+	"github.com/gatralaya/fwg/core/web"
 )
 
 func main() {

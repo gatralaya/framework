@@ -1,4 +1,4 @@
-module github.com/gatralaya/gatra
+module github.com/gatralaya/fwg
 
 go 1.27.1
 
