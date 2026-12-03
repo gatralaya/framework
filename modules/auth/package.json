@@ -1,0 +1,7 @@
+{
+  "name": "@gatra/auth",
+  "private": true,
+  "scripts": {
+    "build": "esbuild index.tsx --bundle --outfile=../../core/static/js/auth.js --format=esm --jsx=automatic"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "private": true,
+  "type": "module",
+  "workspaces": ["modules/*"],
+  "scripts": {
+    "dev": "go run .",
+    "build": "bun run build:css && bun run build:web",
+    "build:css": "bunx --bun postcss core/static/css/app.css -o core/static/css/app.min.css",
+    "build:web": "esbuild core/web/entry.tsx --bundle --outfile=core/static/js/entry.js --format=esm --jsx=automatic",
+    "watch:css": "bunx --bun postcss core/static/css/app.css -o core/static/css/app.min.css --watch",
+    "test:all": "go test ./... && bun run vitest run",
+    "test:go": "go test ./...",
+    "test:fe": "bun run vitest run",
+    "fmt": "gofmt -w .",
+    "lint": "golangci-lint run ./... && bun run eslint 'modules/**/*.{ts,tsx}'",
+    "tsc": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "@tailwindcss/postcss": "^4.3.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0",
+    "jsdom": "^29.1.1",
+    "postcss": "^8.5.3",
+    "postcss-cli": "^11.0.1",
+    "tailwindcss": "^4.3.2",
+    "typescript": "^5.5.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^4.1.10"
+  }
+}

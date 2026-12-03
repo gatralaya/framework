@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>{{ .Title }}</title>
+  <link rel="stylesheet" href="/static/css/app.min.css" />
+  <script>
+    window.__INITIAL_DATA__ = {{ .InitialData }};
+  </script>
+</head>
+<body>
+  <div id="app">{{ .Body }}</div>
+  <script type="module" src="/static/js/entry.js"></script>
+</body>
+</html>
