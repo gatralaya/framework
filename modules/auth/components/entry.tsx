@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { AuthPage } from "./App";
+import { AuthPage } from "../app/App";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) {

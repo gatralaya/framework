@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { listTasks, createTask, updateTask, deleteTask } from "../api";
-import { logout } from "../../auth/api";
-import { TaskHeader } from "./TaskHeader";
-import { TaskForm } from "./TaskForm";
-import { TaskList, type TaskItem } from "./TaskList";
+import { listTasks, createTask, updateTask, deleteTask } from "./api";
+import { logout } from "../../auth/app/api";
+import { TaskHeader } from "../components/TaskHeader";
+import { TaskForm } from "../components/TaskForm";
+import { TaskList, type TaskItem } from "../components/TaskList";
 
 export function TasksPage() {
   const [items, setItems] = useState<TaskItem[]>([]);

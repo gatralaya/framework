@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { AuthPage } from "../../modules/auth/components/App";
-import { TasksPage } from "../../modules/tasks/components/App";
+import { AuthPage } from "../../modules/auth/app/App";
+import { TasksPage } from "../../modules/tasks/app/App";
 
 export function App({ initial }: { initial: any }) {
   const [tab, setTab] = useState<"auth" | "tasks">("auth");
