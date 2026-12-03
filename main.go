@@ -11,8 +11,11 @@ import (
 	"github.com/gatralaya/fwg/core/app"
 	"github.com/gatralaya/fwg/core/config"
 	"github.com/gatralaya/fwg/core/web"
-	"github.com/gatralaya/fwg/modules/auth"
-	"github.com/gatralaya/fwg/modules/tasks"
+
+	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
+	// Urutan import menentukan prioritas rute.
+	_ "github.com/gatralaya/fwg/modules/auth"
+	_ "github.com/gatralaya/fwg/modules/tasks"
 )
 
 // noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.
@@ -32,9 +35,8 @@ func main() {
 		log.Fatalf("⚠️ Gagal inisialisasi aplikasi: %v", err)
 	}
 
-	// Daftarkan modul di sini. Urutan menentukan prioritas route.
-	auth.Register(a)
-	tasks.Register(a)
+	// Pasang semua modul yang terdaftar via init() (urutan import = prioritas rute).
+	a.MountModules()
 
 	// Template SSR.
 	tmpl, err := template.ParseFiles("core/templates/layout.html")

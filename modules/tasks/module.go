@@ -6,6 +6,10 @@ import (
 	"github.com/gatralaya/fwg/core/router"
 )
 
+func init() {
+	app.RegisterModule(Register)
+}
+
 // Register memasang rute tasks dan menjalankan migrasi.
 func Register(a *app.App) {
 	repo := NewRepository(a.DB().DB)
