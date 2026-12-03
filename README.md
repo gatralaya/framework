@@ -7,7 +7,7 @@ hidup di dalam `modules/<name>/`, tidak ada folder `web/` terpisah.
 
 ```
 core/           # app, config, database (SQLite), router, middleware, SSR shell, static assets
-modules/        # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SSR), components/*.html, module.go + frontend (api.ts, index.tsx)
+modules/        # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), components/*.tsx (UI React), entry.tsx, module.go + api.ts
 main.go         # entrypoint, daftarkan modul via auth.Register(a), tasks.Register(a)
 ```
 

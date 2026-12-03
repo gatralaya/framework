@@ -25,10 +25,11 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// loginPage menampilkan halaman login (page/login.html).
+// loginPage menampilkan wrapper halaman login (page/login.html); UI diisi React lewat auth.js.
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
+	data, _ := json.Marshal(map[string]any{"path": "/login"})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := h.page.ExecuteTemplate(w, "login.html", nil); err != nil {
+	if err := h.page.ExecuteTemplate(w, "login.html", map[string]any{"InitialData": template.JS(data)}); err != nil {
 		log.Printf("render login page: %v", err)
 	}
 }

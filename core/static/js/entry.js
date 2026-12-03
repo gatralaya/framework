@@ -23833,10 +23833,10 @@ var require_jsx_runtime = __commonJS({
 var import_client = __toESM(require_client(), 1);
 
 // core/web/app.tsx
-var import_react3 = __toESM(require_react(), 1);
+var import_react5 = __toESM(require_react(), 1);
 
 // modules/auth/index.tsx
-var import_react = __toESM(require_react());
+var import_react2 = __toESM(require_react());
 
 // modules/auth/api.ts
 async function request(path, body) {
@@ -23865,25 +23865,15 @@ async function me() {
   return res.json();
 }
 
-// modules/auth/index.tsx
+// modules/auth/components/LoginForm.tsx
+var import_react = __toESM(require_react());
 var import_jsx_runtime = __toESM(require_jsx_runtime());
-function AuthPage() {
+function LoginForm({ onSuccess }) {
   const [mode, setMode] = (0, import_react.useState)("login");
   const [email, setEmail] = (0, import_react.useState)("");
   const [password, setPassword] = (0, import_react.useState)("");
   const [error, setError] = (0, import_react.useState)("");
-  const [user, setUser] = (0, import_react.useState)(null);
   const [loading, setLoading] = (0, import_react.useState)(false);
-  (0, import_react.useEffect)(() => {
-    let cancelled = false;
-    (async () => {
-      const u = await me();
-      if (!cancelled) setUser(u);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
   const handle = async (e) => {
     e.preventDefault();
     setError("");
@@ -23894,78 +23884,90 @@ function AuthPage() {
       } else {
         await register(email, password);
       }
-      const u = await me();
-      setUser(u);
+      onSuccess(email);
     } catch (err) {
       setError(err.message || "Terjadi kesalahan");
     } finally {
       setLoading(false);
     }
   };
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", { onSubmit: handle, className: "space-y-3", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", { className: "block text-sm font-medium", children: "Email" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "input",
+        {
+          className: "input",
+          value: email,
+          onChange: (e) => setEmail(e.target.value),
+          type: "email",
+          required: true
+        }
+      ),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", { className: "block text-sm font-medium", children: "Kata sandi" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "input",
+        {
+          className: "input",
+          value: password,
+          onChange: (e) => setPassword(e.target.value),
+          type: "password",
+          required: true
+        }
+      ),
+      error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-red-600 dark:text-red-400", children: error }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn btn-primary w-full", disabled: loading, children: loading ? "Memuat\u2026" : mode === "login" ? "Masuk" : "Daftar" })
+    ] }),
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "text-sm text-center mt-3", children: [
+      mode === "login" ? "Belum punya akun? " : "Sudah punya akun? ",
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        "button",
+        {
+          type: "button",
+          onClick: () => setMode(mode === "login" ? "register" : "login"),
+          className: "underline underline-offset-4",
+          children: mode === "login" ? "Daftar di sini" : "Masuk di sini"
+        }
+      )
+    ] })
+  ] });
+}
+
+// modules/auth/index.tsx
+var import_jsx_runtime2 = __toESM(require_jsx_runtime());
+function AuthPage() {
+  const [user, setUser] = (0, import_react2.useState)(null);
+  (0, import_react2.useEffect)(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const u = await me();
+        if (!cancelled) setUser(u);
+      } catch {
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const handleLogout = async () => {
     await logout();
     setUser(null);
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "max-w-md mx-auto", children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { className: "card", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", { className: "text-lg font-bold mb-4", children: mode === "login" ? "Masuk" : "Daftar" }),
-    user ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "text-slate-600 dark:text-slate-400", children: [
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "max-w-md mx-auto", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "card", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "text-lg font-bold mb-4", children: user ? "Akun" : "Masuk" }),
+    user ? /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(import_jsx_runtime2.Fragment, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("p", { className: "text-slate-600 dark:text-slate-400", children: [
         "Login sebagai ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", { children: user.email })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("strong", { children: user.email })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-        "button",
-        {
-          onClick: handleLogout,
-          className: "btn btn-primary mt-2",
-          children: "Keluar"
-        }
-      )
-    ] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", { onSubmit: handle, className: "space-y-3", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", { className: "block text-sm font-medium", children: "Email" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          "input",
-          {
-            className: "input",
-            value: email,
-            onChange: (e) => setEmail(e.target.value),
-            type: "email",
-            required: true
-          }
-        ),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", { className: "block text-sm font-medium", children: "Kata sandi" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          "input",
-          {
-            className: "input",
-            value: password,
-            onChange: (e) => setPassword(e.target.value),
-            type: "password",
-            required: true
-          }
-        ),
-        error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", { className: "text-sm text-red-600 dark:text-red-400", children: error }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", { className: "btn btn-primary w-full", disabled: loading, children: loading ? "Memuat\u2026" : mode === "login" ? "Masuk" : "Daftar" })
-      ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", { className: "text-sm text-center mt-3", children: [
-        mode === "login" ? "Belum punya akun? " : "Sudah punya akun? ",
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
-          "button",
-          {
-            type: "button",
-            onClick: () => setMode(mode === "login" ? "register" : "login"),
-            className: "underline underline-offset-4",
-            children: mode === "login" ? "Daftar di sini" : "Masuk di sini"
-          }
-        )
-      ] })
-    ] })
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { onClick: handleLogout, className: "btn btn-primary mt-2", children: "Keluar" })
+    ] }) : /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(LoginForm, { onSuccess: async () => setUser(await me()) })
   ] }) });
 }
 
 // modules/tasks/index.tsx
-var import_react2 = __toESM(require_react());
+var import_react4 = __toESM(require_react());
 
 // modules/tasks/api.ts
 async function request2(path, opts = {}) {
@@ -23994,14 +23996,81 @@ async function deleteTask(id) {
   return request2(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+// modules/tasks/components/TaskHeader.tsx
+var import_jsx_runtime3 = __toESM(require_jsx_runtime());
+function TaskHeader({ onLogout }) {
+  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "flex items-center justify-between mb-4", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h2", { className: "text-lg font-bold", children: "Tugas Saya" }),
+    /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("button", { onClick: onLogout, className: "btn", children: "Keluar" })
+  ] });
+}
+
+// modules/tasks/components/TaskForm.tsx
+var import_react3 = __toESM(require_react());
+var import_jsx_runtime4 = __toESM(require_jsx_runtime());
+function TaskForm({ loading, onAdd }) {
+  const [title, setTitle] = (0, import_react3.useState)("");
+  const submit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onAdd(title.trim());
+    setTitle("");
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)("form", { onSubmit: submit, className: "flex gap-2 mb-4", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
+      "input",
+      {
+        className: "input flex-1",
+        value: title,
+        onChange: (e) => setTitle(e.target.value),
+        placeholder: "Tambah tugas\u2026"
+      }
+    ),
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)("button", { className: "btn btn-primary", disabled: loading || !title.trim(), children: loading ? "\u2026" : "Tambah" })
+  ] });
+}
+
+// modules/tasks/components/TaskList.tsx
+var import_jsx_runtime5 = __toESM(require_jsx_runtime());
+function TaskList({ items, onToggle, onRemove }) {
+  if (items.length === 0) {
+    return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("p", { className: "text-sm text-slate-500 dark:text-slate-400", children: "Belum ada tugas." });
+  }
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("ul", { className: "space-y-2", children: items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(
+    "li",
+    {
+      className: "flex items-center gap-3 p-2 border rounded-lg bg-white dark:bg-slate-900",
+      children: [
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          "input",
+          {
+            type: "checkbox",
+            checked: item.done,
+            onChange: () => onToggle(item)
+          }
+        ),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)("span", { className: `flex-1 ${item.done ? "line-through text-slate-500" : ""}`, children: item.title }),
+        /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(
+          "button",
+          {
+            onClick: () => onRemove(item.id),
+            className: "text-slate-400 hover:text-red-600 dark:hover:text-red-400",
+            children: "\xD7"
+          }
+        )
+      ]
+    },
+    item.id
+  )) });
+}
+
 // modules/tasks/index.tsx
-var import_jsx_runtime2 = __toESM(require_jsx_runtime());
+var import_jsx_runtime6 = __toESM(require_jsx_runtime());
 function TasksPage() {
-  const [items, setItems] = (0, import_react2.useState)([]);
-  const [title, setTitle] = (0, import_react2.useState)("");
-  const [error, setError] = (0, import_react2.useState)("");
-  const [loading, setLoading] = (0, import_react2.useState)(false);
-  (0, import_react2.useEffect)(() => {
+  const [items, setItems] = (0, import_react4.useState)([]);
+  const [error, setError] = (0, import_react4.useState)("");
+  const [loading, setLoading] = (0, import_react4.useState)(false);
+  (0, import_react4.useEffect)(() => {
     let cancelled = false;
     (async () => {
       try {
@@ -24015,15 +24084,12 @@ function TasksPage() {
       cancelled = true;
     };
   }, []);
-  const add = async (e) => {
-    e.preventDefault();
+  const add = async (title) => {
     setError("");
-    if (!title.trim()) return;
     setLoading(true);
     try {
-      const data = await createTask(title.trim());
+      const data = await createTask(title);
       setItems([data.task, ...items]);
-      setTitle("");
     } catch (err) {
       setError(err.message || "Gagal membuat tugas");
     } finally {
@@ -24052,57 +24118,29 @@ function TasksPage() {
       setLoading(false);
     }
   };
-  return /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("div", { className: "max-w-md mx-auto", children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("div", { className: "card", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("h2", { className: "text-lg font-bold mb-4", children: "Tugas Saya" }),
-    error && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-red-600 dark:text-red-400 mb-3", children: error }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("form", { onSubmit: add, className: "flex gap-2 mb-4", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-        "input",
-        {
-          className: "input flex-1",
-          value: title,
-          onChange: (e) => setTitle(e.target.value),
-          placeholder: "Tambah tugas\u2026"
-        }
-      ),
-      /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("button", { className: "btn btn-primary", disabled: loading || !title.trim(), children: loading ? "\u2026" : "Tambah" })
-    ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("ul", { className: "space-y-2", children: [
-      items.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("p", { className: "text-sm text-slate-500 dark:text-slate-400", children: "Belum ada tugas." }),
-      items.map((item) => /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)("li", { className: "flex items-center gap-3 p-2 border rounded-lg bg-white dark:bg-slate-900", children: [
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-          "input",
-          {
-            type: "checkbox",
-            checked: item.done,
-            onChange: () => toggle(item)
-          }
-        ),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)("span", { className: `flex-1 ${item.done ? "line-through text-slate-500" : ""}`, children: item.title }),
-        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(
-          "button",
-          {
-            onClick: () => remove(item.id),
-            className: "text-slate-400 hover:text-red-600 dark:hover:text-red-400",
-            children: "\xD7"
-          }
-        )
-      ] }, item.id))
-    ] })
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/login";
+  };
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("div", { className: "max-w-md mx-auto", children: /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)("div", { className: "card", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(TaskHeader, { onLogout: handleLogout }),
+    error && /* @__PURE__ */ (0, import_jsx_runtime6.jsx)("p", { className: "text-sm text-red-600 dark:text-red-400 mb-3", children: error }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(TaskForm, { loading, onAdd: add }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(TaskList, { items, onToggle: toggle, onRemove: remove })
   ] }) });
 }
 
 // core/web/app.tsx
-var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 function App({ initial }) {
-  const [tab, setTab] = (0, import_react3.useState)("auth");
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "space-y-4 p-6", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "flex items-center gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("h1", { className: "text-2xl font-bold", children: "Gatra Framework" }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)("span", { className: "text-xs font-medium px-2 py-1 rounded-full border", children: initial.env ?? "development" })
+  const [tab, setTab] = (0, import_react5.useState)("auth");
+  return /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "space-y-4 p-6", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "flex items-center gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("h1", { className: "text-2xl font-bold", children: "Gatra Framework" }),
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)("span", { className: "text-xs font-medium px-2 py-1 rounded-full border", children: initial.env ?? "development" })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)("div", { className: "flex gap-2", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+    /* @__PURE__ */ (0, import_jsx_runtime7.jsxs)("div", { className: "flex gap-2", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
         "button",
         {
           onClick: () => setTab("auth"),
@@ -24110,7 +24148,7 @@ function App({ initial }) {
           children: "Autentikasi"
         }
       ),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+      /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(
         "button",
         {
           onClick: () => setTab("tasks"),
@@ -24120,18 +24158,18 @@ function App({ initial }) {
         }
       )
     ] }),
-    tab === "auth" ? /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(AuthPage, {}) : /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(TasksPage, {})
+    tab === "auth" ? /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(AuthPage, {}) : /* @__PURE__ */ (0, import_jsx_runtime7.jsx)(TasksPage, {})
   ] });
 }
 
 // core/web/entry.tsx
-var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime8 = __toESM(require_jsx_runtime(), 1);
 var rootEl = document.getElementById("app");
 if (!rootEl) {
   throw new Error("elemen #app tidak tersedia untuk hydrasi");
 }
 var initialData = window.__INITIAL_DATA__ || {};
-(0, import_client.createRoot)(rootEl).render(/* @__PURE__ */ (0, import_jsx_runtime4.jsx)(App, { initial: initialData }));
+(0, import_client.createRoot)(rootEl).render(/* @__PURE__ */ (0, import_jsx_runtime8.jsx)(App, { initial: initialData }));
 /*! Bundled license information:
 
 scheduler/cjs/scheduler.development.js:

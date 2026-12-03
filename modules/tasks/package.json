@@ -2,6 +2,6 @@
   "name": "@gatra/tasks",
   "private": true,
   "scripts": {
-    "build": "esbuild index.tsx --bundle --outfile=../../core/static/js/tasks.js --format=esm --jsx=automatic"
+    "build": "esbuild entry.tsx --bundle --outfile=../../core/static/js/tasks.js --format=esm --jsx=automatic"
   }
 }

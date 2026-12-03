@@ -24,21 +24,15 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// tasksPage menampilkan halaman daftar tugas (page/index.html) versi SSR.
+// tasksPage menampilkan wrapper halaman tugas (page/index.html); UI diisi React lewat tasks.js.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.CurrentUser(r)
-	if !ok {
+	if _, ok := middleware.CurrentUser(r); !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	items, err := h.service.ListTasks(userID)
-	if err != nil {
-		log.Printf("tasks page: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal memuat tugas")
-		return
-	}
+	data, _ := json.Marshal(map[string]any{"path": "/tasks/page"})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := h.page.ExecuteTemplate(w, "index.html", map[string]any{"Tasks": items}); err != nil {
+	if err := h.page.ExecuteTemplate(w, "index.html", map[string]any{"InitialData": template.JS(data)}); err != nil {
 		log.Printf("render tasks page: %v", err)
 	}
 }

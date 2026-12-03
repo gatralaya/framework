@@ -4,33 +4,14 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Masuk — FWG</title>
+  <meta name="description" content="Halaman masuk aplikasi FWG: daftar atau masuk dengan email dan kata sandi." />
   <link rel="stylesheet" href="/static/css/app.min.css" />
+  <script>
+    window.__INITIAL_DATA__ = {{ .InitialData }};
+  </script>
 </head>
 <body>
-  <main class="page-auth">
-    <h1>Masuk</h1>
-    {{ template "login_form" . }}
-  </main>
-  <script>
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const form = e.target;
-      const errEl = document.getElementById("login-error");
-      errEl.hidden = true;
-      const res = await fetch("/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ email: form.email.value, password: form.password.value }),
-      });
-      if (res.ok) {
-        window.location.href = "/tasks/page";
-      } else {
-        const data = await res.json().catch(() => ({}));
-        errEl.textContent = data.error || "Gagal masuk";
-        errEl.hidden = false;
-      }
-    });
-  </script>
+  <div id="app"></div>
+  <script type="module" src="/static/js/auth.js"></script>
 </body>
 </html>

@@ -1,9 +1,12 @@
 import { useState, useEffect } from "react";
 import { listTasks, createTask, updateTask, deleteTask } from "./api";
+import { logout } from "../auth/api";
+import { TaskHeader } from "./components/TaskHeader";
+import { TaskForm } from "./components/TaskForm";
+import { TaskList, type TaskItem } from "./components/TaskList";
 
 export function TasksPage() {
-  const [items, setItems] = useState<any[]>([]);
-  const [title, setTitle] = useState("");
+  const [items, setItems] = useState<TaskItem[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -17,18 +20,17 @@ export function TasksPage() {
         if (!cancelled) setError(err.message || "Gagal memuat tugas");
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const add = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const add = async (title: string) => {
     setError("");
-    if (!title.trim()) return;
     setLoading(true);
     try {
-      const data = await createTask(title.trim());
+      const data = await createTask(title);
       setItems([data.task, ...items]);
-      setTitle("");
     } catch (err: any) {
       setError(err.message || "Gagal membuat tugas");
     } finally {
@@ -36,7 +38,7 @@ export function TasksPage() {
     }
   };
 
-  const toggle = async (item: any) => {
+  const toggle = async (item: TaskItem) => {
     setLoading(true);
     try {
       const data = await updateTask(item.id, { done: !item.done });
@@ -60,47 +62,18 @@ export function TasksPage() {
     }
   };
 
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/login";
+  };
+
   return (
     <div className="max-w-md mx-auto">
       <div className="card">
-        <h2 className="text-lg font-bold mb-4">Tugas Saya</h2>
+        <TaskHeader onLogout={handleLogout} />
         {error && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{error}</p>}
-        <form onSubmit={add} className="flex gap-2 mb-4">
-          <input
-            className="input flex-1"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Tambah tugas…"
-          />
-          <button className="btn btn-primary" disabled={loading || !title.trim()}>
-            {loading ? "…" : "Tambah"}
-          </button>
-        </form>
-        <ul className="space-y-2">
-          {items.length === 0 && (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              Belum ada tugas.
-            </p>
-          )}
-          {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 p-2 border rounded-lg bg-white dark:bg-slate-900">
-              <input
-                type="checkbox"
-                checked={item.done}
-                onChange={() => toggle(item)}
-              />
-              <span className={`flex-1 ${item.done ? "line-through text-slate-500" : ""}`}>
-                {item.title}
-              </span>
-              <button
-                onClick={() => remove(item.id)}
-                className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
+        <TaskForm loading={loading} onAdd={add} />
+        <TaskList items={items} onToggle={toggle} onRemove={remove} />
       </div>
     </div>
   );

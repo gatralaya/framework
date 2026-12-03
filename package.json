@@ -4,7 +4,7 @@
   "workspaces": ["modules/*"],
   "scripts": {
     "dev": "go run .",
-    "build": "bun run build:css && bun run build:web",
+    "build": "bun run build:css && bun run build:web && bun run --cwd modules/auth build && bun run --cwd modules/tasks build",
     "build:css": "bunx --bun postcss core/static/css/app.css -o core/static/css/app.min.css",
     "build:web": "esbuild core/web/entry.tsx --bundle --outfile=core/static/js/entry.js --format=esm --jsx=automatic",
     "watch:css": "bunx --bun postcss core/static/css/app.css -o core/static/css/app.min.css --watch",
