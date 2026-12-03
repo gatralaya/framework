@@ -13,7 +13,9 @@ type Props = {
 export function TaskList({ items, onToggle, onRemove }: Props) {
   if (items.length === 0) {
     return (
-      <p className="text-sm text-slate-500 dark:text-slate-400">Belum ada tugas.</p>
+      <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+        Belum ada tugas. Tambahkan yang pertama.
+      </p>
     );
   }
   return (
@@ -21,19 +23,27 @@ export function TaskList({ items, onToggle, onRemove }: Props) {
       {items.map((item) => (
         <li
           key={item.id}
-          className="flex items-center gap-3 p-2 border rounded-lg bg-white dark:bg-slate-900"
+          className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white/70 px-3 py-2.5 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900/60 dark:hover:border-slate-700"
         >
           <input
             type="checkbox"
             checked={item.done}
             onChange={() => onToggle(item)}
+            className="h-4 w-4 cursor-pointer accent-sky-500"
           />
-          <span className={`flex-1 ${item.done ? "line-through text-slate-500" : ""}`}>
+          <span
+            className={`flex-1 text-sm ${
+              item.done
+                ? "text-slate-400 line-through"
+                : "text-slate-700 dark:text-slate-200"
+            }`}
+          >
             {item.title}
           </span>
           <button
             onClick={() => onRemove(item.id)}
-            className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+            aria-label={`Hapus tugas ${item.title}`}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
           >
             ×
           </button>

@@ -1,42 +1,54 @@
 import { useState } from "react";
+import { PageShell } from "./shell";
 import { AuthPage } from "../../modules/auth/app/App";
 import { TasksPage } from "../../modules/tasks/app/App";
+
+const TABS = [
+  { key: "auth", label: "Autentikasi" },
+  { key: "tasks", label: "Tugas" },
+] as const;
 
 export function App({ initial }: { initial: any }) {
   const [tab, setTab] = useState<"auth" | "tasks">("auth");
 
   return (
-    <div className="space-y-4 p-6">
-      <div className="flex items-center gap-2">
-        <h1 className="text-2xl font-bold">Gatra Framework</h1>
-        <span className="text-xs font-medium px-2 py-1 rounded-full border">
+    <PageShell
+      right={
+        <span className="flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
           {initial.env ?? "development"}
         </span>
+      }
+    >
+      <div className="text-center">
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+          Ruang kerja <span className="gradient-text">Gatra</span>
+        </h1>
+        <p className="mt-3 text-slate-600 dark:text-slate-400">
+          Autentikasi dan tugas Anda, dalam satu tempat yang lega.
+        </p>
       </div>
-      <div className="flex gap-2">
-        <button
-          onClick={() => setTab("auth")}
-          className={`px-4 py-1 rounded-md text-sm font-medium transition ${
-            tab === "auth"
-              ? "bg-slate-900 text-white dark:bg-slate-800"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-        >
-          Autentikasi
-        </button>
-        <button
-          onClick={() => setTab("tasks")}
-          className={`px-4 py-1 rounded-md text-sm font-medium transition ${
-            tab === "tasks"
-              ? "bg-slate-900 text-white dark:bg-slate-800"
-              : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-          }`}
-          disabled={!initial.user}
-        >
-          Tugas
-        </button>
+
+      <div className="mt-8 flex justify-center">
+        <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white/70 p-1 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              disabled={t.key === "tasks" && !initial.user}
+              className={`rounded-full px-5 py-2 text-sm font-medium transition ${
+                tab === t.key
+                  ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              } disabled:cursor-not-allowed disabled:opacity-50`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
-      {tab === "auth" ? <AuthPage /> : <TasksPage />}
-    </div>
+
+      <div className="mt-10">{tab === "auth" ? <AuthPage /> : <TasksPage />}</div>
+    </PageShell>
   );
 }

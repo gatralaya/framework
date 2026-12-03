@@ -68,10 +68,14 @@ export function TasksPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto">
+    <div className="mx-auto w-full max-w-md">
       <div className="card">
         <TaskHeader onLogout={handleLogout} />
-        {error && <p className="text-sm text-red-600 dark:text-red-400 mb-3">{error}</p>}
+        {error && (
+          <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
+            {error}
+          </p>
+        )}
         <TaskForm loading={loading} onAdd={add} />
         <TaskList items={items} onToggle={toggle} onRemove={remove} />
       </div>

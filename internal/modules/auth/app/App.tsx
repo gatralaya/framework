@@ -10,7 +10,7 @@ export function AuthPage() {
     (async () => {
       try {
         const u = await me();
-        if (!cancelled) setUser(u);
+        if (!cancelled) setUser(u?.user ?? null);
       } catch {
         // tamu: biarkan form tampil
       }
@@ -26,20 +26,37 @@ export function AuthPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto">
+    <div className="mx-auto w-full max-w-md">
       <div className="card">
-        <h2 className="text-lg font-bold mb-4">{user ? "Akun" : "Masuk"}</h2>
         {user ? (
-          <>
-            <p className="text-slate-600 dark:text-slate-400">
-              Login sebagai <strong>{user.email}</strong>
+          <div className="text-center">
+            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
+              {String(user.email).charAt(0).toUpperCase()}
+            </span>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight">Akun</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+              Masuk sebagai{" "}
+              <strong className="font-medium text-slate-900 dark:text-slate-100">
+                {user.email}
+              </strong>
             </p>
-            <button onClick={handleLogout} className="btn btn-primary mt-2">
+            <button
+              onClick={handleLogout}
+              className="btn btn-primary mt-6 w-full py-2.5"
+            >
               Keluar
             </button>
-          </>
+          </div>
         ) : (
-          <LoginForm onSuccess={async () => setUser(await me())} />
+          <>
+            <div className="mb-6 text-center">
+              <h2 className="text-xl font-semibold tracking-tight">Masuk</h2>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                Gunakan email dan kata sandi Anda.
+              </p>
+            </div>
+            <LoginForm onSuccess={async () => setUser((await me())?.user ?? null)} />
+          </>
         )}
       </div>
     </div>

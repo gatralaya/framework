@@ -16,14 +16,18 @@ export function TaskForm({ loading, onAdd }: Props) {
   };
 
   return (
-    <form onSubmit={submit} className="flex gap-2 mb-4">
+    <form onSubmit={submit} className="mb-5 flex gap-2">
       <input
         className="input flex-1"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         placeholder="Tambah tugas…"
+        aria-label="Judul tugas baru"
       />
-      <button className="btn btn-primary" disabled={loading || !title.trim()}>
+      <button
+        className="btn btn-primary"
+        disabled={loading || !title.trim()}
+      >
         {loading ? "…" : "Tambah"}
       </button>
     </form>

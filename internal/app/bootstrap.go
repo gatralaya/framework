@@ -50,7 +50,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 	a.Mux().HandleFunc("GET /app", func(w http.ResponseWriter, r *http.Request) {
 		page := web.Page{
 			Title:       "Gatra Framework",
-			Body:        template.HTML(`<div class="animate-pulse">Memuat…</div>`),
+			Body:        template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"></div></div>`),
 			InitialData: web.InitialData{"env": cfg.Env},
 		}
 		if err := web.RenderLayout(w, tmpl, page); err != nil {
