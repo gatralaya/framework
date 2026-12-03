@@ -15,6 +15,14 @@ import (
 	"github.com/gatralaya/fwg/modules/tasks"
 )
 
+// noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	cfg := config.Default()
 	log.Printf("🔧 Mode: %s | Database: %s | Port: %s", cfg.Env, cfg.DatabaseURL, cfg.Port)
@@ -55,8 +63,9 @@ func main() {
 		}
 	})
 
-	// Berkas statis (CSS dan bundle JS).
-	a.Mux().Handle("GET /static/", http.StripPrefix("/static/", http.FileServer(http.Dir("core/static"))))
+	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
+	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.
+	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("core/static")))))
 
 	// Start menangani graceful shutdown secara internal.
 	if err := a.Start(); err != nil {
