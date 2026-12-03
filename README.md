@@ -8,8 +8,8 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 ```
 internal/
   core/          # app, config, database (SQLite), router, middleware, SSR render, static assets
-  modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
-templates/       # layout.html (SSR shell) + landing.html (halaman /) — aset developer, di luar core
+  modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.gohtml (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
+templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar core
 main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```
 

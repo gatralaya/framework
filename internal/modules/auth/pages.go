@@ -10,5 +10,5 @@ var pageFS embed.FS
 
 // parsePage mem-parse wrapper HTML (SEO shell) di folder page/.
 func parsePage() *template.Template {
-	return template.Must(template.ParseFS(pageFS, "page/*.html"))
+	return template.Must(template.ParseFS(pageFS, "page/*.gohtml"))
 }

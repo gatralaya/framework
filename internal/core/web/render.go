@@ -15,13 +15,13 @@ type Page struct {
 	InitialData InitialData
 }
 
-// RenderLayout menampilkan layout.html sebagai SSR shell.
+// RenderLayout menampilkan layout.gohtml sebagai SSR shell.
 // InitialData dirender html/template sebagai JSON murni di dalam
 // <script type="application/json">, lalu dibaca JS biasa di halaman.
 func RenderLayout(w http.ResponseWriter, tmpl *template.Template, page Page) error {
 	if page.InitialData == nil {
 		page.InitialData = InitialData{}
 	}
-	_ = tmpl.ExecuteTemplate(w, "layout.html", page)
+	_ = tmpl.ExecuteTemplate(w, "layout.gohtml", page)
 	return nil
 }

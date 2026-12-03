@@ -24,7 +24,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// tasksPage menampilkan wrapper halaman tugas (page/index.html); UI diisi React lewat tasks.js.
+// tasksPage menampilkan wrapper halaman tugas (page/index.gohtml); UI diisi React lewat tasks.js.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := middleware.CurrentUser(r); !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -32,7 +32,7 @@ func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 	}
 	data, _ := json.Marshal(map[string]any{"path": "/tasks/page"})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := h.page.ExecuteTemplate(w, "index.html", map[string]any{"InitialData": template.JS(data)}); err != nil {
+	if err := h.page.ExecuteTemplate(w, "index.gohtml", map[string]any{"InitialData": template.JS(data)}); err != nil {
 		log.Printf("render tasks page: %v", err)
 	}
 }

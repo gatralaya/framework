@@ -20,8 +20,8 @@ func Run(cfg config.Config) error {
 	// Pasang semua modul yang terdaftar via init() (urutan import = prioritas rute).
 	a.MountModules()
 
-	// Template SSR: layout.html (shell aplikasi) + landing.html (halaman depan).
-	tmpl, err := template.ParseFiles("templates/layout.html", "templates/landing.html")
+	// Template SSR: layout.gohtml (shell aplikasi) + landing.gohtml (halaman depan).
+	tmpl, err := template.ParseFiles("templates/layout.gohtml", "templates/landing.gohtml")
 	if err != nil {
 		return fmt.Errorf("parse template: %w", err)
 	}
@@ -37,7 +37,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 	// Halaman depan: landing statis (tanpa JS, SEO langsung dari server).
 	a.Mux().HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		data := struct{ Title string }{Title: "Gatra — Fullstack Framework Go + React"}
-		if err := tmpl.ExecuteTemplate(w, "landing.html", data); err != nil {
+		if err := tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	})

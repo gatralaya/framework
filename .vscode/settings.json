@@ -1,8 +1,8 @@
-{
-    "files.associations": {
-        "*.html": "gohtml"
-    },
-    "emmet.includeLanguages": {
-        "gohtml": "html"
-    }
-}
+// {
+//     "files.associations": {
+//         "*.gohtml": "gohtml"
+//     },
+//     "emmet.includeLanguages": {
+//         "gohtml": "html"
+//     }
+// }
