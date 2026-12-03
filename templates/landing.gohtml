@@ -138,7 +138,7 @@
           <ul class="mt-6 space-y-3 text-sm text-slate-600 dark:text-slate-400">
             <li class="flex items-start gap-3"><span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-sky-500 to-indigo-500"></span>Frontend tidak dipisah ke folder <code class="font-mono text-[13px]">web/</code> — ikut modulnya.</li>
             <li class="flex items-start gap-3"><span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500"></span>Bundle per modul, dimuat hanya saat halamannya terbuka.</li>
-            <li class="flex items-start gap-3"><span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"></span>Framework tetap di <code class="font-mono text-[13px]">internal/core/</code> — tidak ikut tersentuh.</li>
+            <li class="flex items-start gap-3"><span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500"></span>Kerangka kerja berada di <code class="font-mono text-[13px]">internal/app/</code> dan <code class="font-mono text-[13px]">internal/core/</code> — tidak ikut tersentuh.</li>
           </ul>
         </div>
 
@@ -150,7 +150,8 @@
             <span class="ml-3 text-xs text-slate-500">gatraframework</span>
           </div>
           <pre class="overflow-x-auto p-5 font-mono text-[13px] leading-relaxed text-slate-400"><span class="text-slate-500">internal/</span>
-├── <span class="text-sky-400">core/</span>                <span class="text-slate-600"># router, db, middleware, SSR</span>
+├── <span class="text-sky-400">app/</span>                 <span class="text-slate-600"># bootstrap, registry modul, rute inti</span>
+├── <span class="text-sky-400">core/</span>                <span class="text-slate-600"># config, db, router, middleware, SSR</span>
 └── <span class="text-sky-400">modules/</span>
     └── <span class="text-emerald-400">tasks/</span>
         ├── model.go       <span class="text-slate-600"># data &amp; aturan bisnis</span>
