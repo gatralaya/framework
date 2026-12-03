@@ -3,7 +3,10 @@
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-white text-slate-900 antialiased; }
-  .dark body { @apply bg-slate-950 text-slate-100; }
+  /* Selaras dengan variant `dark:` Tailwind v4 (prefers-color-scheme). */
+  @media (prefers-color-scheme: dark) {
+    body { @apply bg-slate-950 text-slate-100; }
+  }
 }
 
 @layer components {
