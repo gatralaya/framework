@@ -4,6 +4,7 @@ package auth
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -16,11 +17,20 @@ import (
 // Handler menangani permintaan auth.
 type Handler struct {
 	service *Service
+	page    *template.Template
 }
 
 // NewHandler membuat handler auth.
 func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+	return &Handler{service: service, page: parsePage()}
+}
+
+// loginPage menampilkan halaman login (page/login.html).
+func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := h.page.ExecuteTemplate(w, "login.html", nil); err != nil {
+		log.Printf("render login page: %v", err)
+	}
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {

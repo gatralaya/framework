@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Masuk — FWG</title>
+  <link rel="stylesheet" href="/static/css/app.min.css" />
+</head>
+<body>
+  <main class="page-auth">
+    <h1>Masuk</h1>
+    <form id="login-form">
+      <label>Email
+        <input type="email" name="email" required autocomplete="email" />
+      </label>
+      <label>Kata sandi
+        <input type="password" name="password" required autocomplete="current-password" />
+      </label>
+      <button type="submit">Masuk</button>
+      <p id="login-error" class="form-error" hidden></p>
+    </form>
+  </main>
+  <script>
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const form = e.target;
+      const errEl = document.getElementById("login-error");
+      errEl.hidden = true;
+      const res = await fetch("/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ email: form.email.value, password: form.password.value }),
+      });
+      if (res.ok) {
+        window.location.href = "/tasks/page";
+      } else {
+        const data = await res.json().catch(() => ({}));
+        errEl.textContent = data.error || "Gagal masuk";
+        errEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>

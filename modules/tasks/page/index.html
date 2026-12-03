@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tugas — FWG</title>
+  <link rel="stylesheet" href="/static/css/app.min.css" />
+</head>
+<body>
+  <main class="page-tasks">
+    <header class="page-tasks-header">
+      <h1>Tugas saya</h1>
+      <form id="logout-form">
+        <button type="submit">Keluar</button>
+      </form>
+    </header>
+    <form id="task-form">
+      <input type="text" name="title" placeholder="Judul tugas baru" required />
+      <button type="submit">Tambah</button>
+    </form>
+    <ul id="task-list">
+      {{ range .Tasks }}
+      <li data-id="{{ .ID }}">
+        <label>
+          <input type="checkbox" {{ if .Done }}checked{{ end }} />
+          <span>{{ .Title }}</span>
+        </label>
+        <button type="button" data-delete>✕</button>
+      </li>
+      {{ else }}
+      <li class="empty">Belum ada tugas.</li>
+      {{ end }}
+    </ul>
+  </main>
+  <script>
+    const list = document.getElementById("task-list");
+    document.getElementById("task-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const title = e.target.title.value.trim();
+      if (!title) return;
+      await fetch("/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ title }),
+      });
+      window.location.reload();
+    });
+    list.addEventListener("click", async (e) => {
+      const li = e.target.closest("li[data-id]");
+      if (!li) return;
+      const id = li.dataset.id;
+      if (e.target.hasAttribute("data-delete")) {
+        await fetch("/tasks/" + encodeURIComponent(id), { method: "DELETE", credentials: "include" });
+      } else if (e.target.type === "checkbox") {
+        await fetch("/tasks/" + encodeURIComponent(id), {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ done: e.target.checked }),
+        });
+        return;
+      } else {
+        return;
+      }
+      window.location.reload();
+    });
+    document.getElementById("logout-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await fetch("/auth/logout", { method: "POST", credentials: "include" });
+      window.location.href = "/login";
+    });
+  </script>
+</body>
+</html>

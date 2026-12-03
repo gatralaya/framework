@@ -4,6 +4,7 @@ package tasks
 import (
 	"encoding/json"
 	"errors"
+	"html/template"
 	"io"
 	"log"
 	"net/http"
@@ -15,11 +16,31 @@ import (
 // Handler menangani permintaan tasks.
 type Handler struct {
 	service *Service
+	page    *template.Template
 }
 
 // NewHandler membuat handler tasks.
 func NewHandler(service *Service) *Handler {
-	return &Handler{service: service}
+	return &Handler{service: service, page: parsePage()}
+}
+
+// tasksPage menampilkan halaman daftar tugas (page/index.html) versi SSR.
+func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.CurrentUser(r)
+	if !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	items, err := h.service.ListTasks(userID)
+	if err != nil {
+		log.Printf("tasks page: %v", err)
+		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal memuat tugas")
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if err := h.page.ExecuteTemplate(w, "index.html", map[string]any{"Tasks": items}); err != nil {
+		log.Printf("render tasks page: %v", err)
+	}
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
