@@ -9,7 +9,7 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 internal/
   core/          # app, config, database (SQLite), router, middleware, SSR render, static assets
   modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
-templates/       # layout.html — SSR shell milik developer (bebas diubah, di luar core)
+templates/       # layout.html (SSR shell) + landing.html (halaman /) — aset developer, di luar core
 main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```
 
@@ -21,7 +21,7 @@ bun install
 make dev        # build assets + go run ./cmd/gatra
 ```
 
-Lalu buka http://localhost:3000/app
+Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 
 ## Modul baru
 
