@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { PageShell } from "./shell";
-import { AuthPage } from "../../modules/auth/app/App";
-import { TasksPage } from "../../modules/tasks/app/App";
+import { AuthPage } from "../modules/auth/app/App";
+import { TasksPage } from "../modules/tasks/app/App";
 
 const TABS = [
   { key: "auth", label: "Autentikasi" },

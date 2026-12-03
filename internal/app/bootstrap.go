@@ -6,7 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gatralaya/framework/internal/core/config"
-	"github.com/gatralaya/framework/internal/core/web"
+	"github.com/gatralaya/framework/internal/web"
 )
 
 // Run menjalankan orkestrasi penuh server: membuat aplikasi, memasang modul
@@ -60,7 +60,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 
 	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
 	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.
-	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("internal/core/static")))))
+	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("internal/static")))))
 }
 
 // noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.

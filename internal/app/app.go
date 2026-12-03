@@ -14,8 +14,8 @@ import (
 
 	"github.com/gatralaya/framework/internal/core/config"
 	"github.com/gatralaya/framework/internal/core/database"
-	"github.com/gatralaya/framework/internal/core/middleware"
 	"github.com/gatralaya/framework/internal/core/router"
+	"github.com/gatralaya/framework/internal/middleware"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.
