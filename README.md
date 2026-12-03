@@ -1,13 +1,14 @@
 # Gatra
 
 Fullstack framework Go + React/TS dengan pola **colocation**: semua kode frontend
-hidup di dalam `modules/<name>/`, tidak ada folder `web/` terpisah.
+hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 
 ## Struktur
 
 ```
-core/           # app, config, database (SQLite), router, middleware, SSR shell, static assets
-modules/        # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
+internal/
+  core/          # app, config, database (SQLite), router, middleware, SSR shell, static assets
+  modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
 main.go         # entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```
 
@@ -23,9 +24,9 @@ Lalu buka http://localhost:3000/app
 
 ## Modul baru
 
-1. Buat folder `modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
+1. Buat folder `internal/modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
 2. Tambahkan `app/api.ts` + `app/App.tsx` (UI) + `components/entry.tsx` (mount).
-3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/modules/<name>"`).
+3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/internal/modules/<name>"`).
 
 ## Quality gate
 

@@ -16,8 +16,8 @@ FROM debian:bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=gobuild /out/gatra /app/gatra
-COPY --from=webbuild /src/core/static /app/core/static
-COPY --from=webbuild /src/core/templates /app/core/templates
+COPY --from=webbuild /src/internal/core/static /app/internal/core/static
+COPY --from=webbuild /src/internal/core/templates /app/internal/core/templates
 EXPOSE 3000
 ENV APP_PORT=3000 DB_PATH=/data/gatra.db
 VOLUME /data

@@ -28,5 +28,5 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run build
       - run: bun run tsc --noEmit
-      - run: bun run eslint 'modules/**/*.{ts,tsx}'
+      - run: bun run eslint 'internal/modules/**/*.{ts,tsx}'
       - run: bun run vitest run

@@ -4,9 +4,9 @@ package auth
 import (
 	"net/http"
 
-	"github.com/gatralaya/framework/core/app"
-	"github.com/gatralaya/framework/core/middleware"
-	"github.com/gatralaya/framework/core/router"
+	"github.com/gatralaya/framework/internal/core/app"
+	"github.com/gatralaya/framework/internal/core/middleware"
+	"github.com/gatralaya/framework/internal/core/router"
 )
 
 func init() {

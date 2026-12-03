@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gatralaya/framework/core/middleware"
+	"github.com/gatralaya/framework/internal/core/middleware"
 )
 
 // Handler menangani permintaan tasks.

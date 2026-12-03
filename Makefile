@@ -16,7 +16,7 @@ lint:
 	go vet ./...
 	golangci-lint run ./...
 	bun run tsc --noEmit
-	bun run eslint 'modules/**/*.{ts,tsx}'
+	bun run eslint 'internal/modules/**/*.{ts,tsx}'
 
 tidy:
 	go mod tidy

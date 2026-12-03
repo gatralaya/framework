@@ -8,14 +8,14 @@ import (
 
 	"html/template"
 
-	"github.com/gatralaya/framework/core/app"
-	"github.com/gatralaya/framework/core/config"
-	"github.com/gatralaya/framework/core/web"
+	"github.com/gatralaya/framework/internal/core/app"
+	"github.com/gatralaya/framework/internal/core/config"
+	"github.com/gatralaya/framework/internal/core/web"
 
 	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
 	// Urutan import menentukan prioritas rute.
-	_ "github.com/gatralaya/framework/modules/auth"
-	_ "github.com/gatralaya/framework/modules/tasks"
+	_ "github.com/gatralaya/framework/internal/modules/auth"
+	_ "github.com/gatralaya/framework/internal/modules/tasks"
 )
 
 // noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.
@@ -39,7 +39,7 @@ func main() {
 	a.MountModules()
 
 	// Template SSR.
-	tmpl, err := template.ParseFiles("core/templates/layout.html")
+	tmpl, err := template.ParseFiles("internal/core/templates/layout.html")
 	if err != nil {
 		log.Fatalf("⚠️ Gagal parse template: %v", err)
 	}
@@ -67,7 +67,7 @@ func main() {
 
 	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
 	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.
-	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("core/static")))))
+	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("internal/core/static")))))
 
 	// Start menangani graceful shutdown secara internal.
 	if err := a.Start(); err != nil {
