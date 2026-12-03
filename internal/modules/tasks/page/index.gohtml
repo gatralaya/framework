@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ .Lang }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Tugas — Gatra</title>
-  <meta name="description" content="Halaman daftar tugas milik Anda di aplikasi Gatra." />
+  <title>{{ .T "tasks.page.title" }}</title>
+  <meta name="description" content="{{ .T "tasks.page.meta" }}" />
   <link rel="stylesheet" href="/static/css/app.min.css" />
   <!-- Simpan data sebagai JSON murni -->
   <script id="initial-data" type="application/json">

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { logout, me } from "./api";
+import { t } from "../../../web/i18n";
 import { LoginForm } from "../components/LoginForm";
 
 export function AuthPage() {
@@ -33,9 +34,11 @@ export function AuthPage() {
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
               {String(user.email).charAt(0).toUpperCase()}
             </span>
-            <h2 className="mt-4 text-xl font-semibold tracking-tight">Akun</h2>
+            <h2 className="mt-4 text-xl font-semibold tracking-tight">
+              {t("auth.card.account_title")}
+            </h2>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Masuk sebagai{" "}
+              {t("auth.card.account_as")}{" "}
               <strong className="font-medium text-slate-900 dark:text-slate-100">
                 {user.email}
               </strong>
@@ -44,15 +47,17 @@ export function AuthPage() {
               onClick={handleLogout}
               className="btn btn-primary mt-6 w-full py-2.5"
             >
-              Keluar
+              {t("auth.card.logout")}
             </button>
           </div>
         ) : (
           <>
             <div className="mb-6 text-center">
-              <h2 className="text-xl font-semibold tracking-tight">Masuk</h2>
+              <h2 className="text-xl font-semibold tracking-tight">
+                {t("auth.card.login_title")}
+              </h2>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                Gunakan email dan kata sandi Anda.
+                {t("auth.card.login_sub")}
               </p>
             </div>
             <LoginForm onSuccess={async () => setUser((await me())?.user ?? null)} />

@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { t } from "../../../web/i18n";
 import { AuthPage } from "../app/App";
 import { PageShell } from "../../../web/shell";
 
@@ -14,7 +15,7 @@ createRoot(rootEl).render(
         href="/"
         className="text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
       >
-        Beranda
+        {t("common.home")}
       </a>
     }
   >

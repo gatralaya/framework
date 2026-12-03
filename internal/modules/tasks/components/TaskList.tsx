@@ -1,3 +1,5 @@
+import { t } from "../../../web/i18n";
+
 export type TaskItem = {
   id: string;
   title: string;
@@ -14,7 +16,7 @@ export function TaskList({ items, onToggle, onRemove }: Props) {
   if (items.length === 0) {
     return (
       <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-        Belum ada tugas. Tambahkan yang pertama.
+        {t("tasks.empty")}
       </p>
     );
   }
@@ -42,7 +44,7 @@ export function TaskList({ items, onToggle, onRemove }: Props) {
           </span>
           <button
             onClick={() => onRemove(item.id)}
-            aria-label={`Hapus tugas ${item.title}`}
+            aria-label={t("tasks.delete_aria", { title: item.title })}
             className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
           >
             ×

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { login, register } from "../app/api";
+import { t } from "../../../web/i18n";
 
 type Props = {
   onSuccess: (email: string) => void;
@@ -24,7 +25,7 @@ export function LoginForm({ onSuccess }: Props) {
       }
       onSuccess(email);
     } catch (err: any) {
-      setError(err.message || "Terjadi kesalahan");
+      setError(err.message || t("auth.form.error"));
     } finally {
       setLoading(false);
     }
@@ -38,7 +39,7 @@ export function LoginForm({ onSuccess }: Props) {
             htmlFor="email"
             className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
           >
-            Email
+            {t("auth.form.email")}
           </label>
           <input
             id="email"
@@ -47,7 +48,7 @@ export function LoginForm({ onSuccess }: Props) {
             onChange={(e) => setEmail(e.target.value)}
             type="email"
             required
-            placeholder="nama@contoh.com"
+            placeholder={t("auth.form.email_ph")}
           />
         </div>
         <div>
@@ -55,7 +56,7 @@ export function LoginForm({ onSuccess }: Props) {
             htmlFor="password"
             className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
           >
-            Kata sandi
+            {t("auth.form.password")}
           </label>
           <input
             id="password"
@@ -76,17 +77,25 @@ export function LoginForm({ onSuccess }: Props) {
           className="btn btn-primary w-full py-2.5"
           disabled={loading}
         >
-          {loading ? "Memuat…" : mode === "login" ? "Masuk" : "Daftar"}
+          {loading
+            ? t("auth.form.loading")
+            : mode === "login"
+              ? t("auth.form.submit_login")
+              : t("auth.form.submit_register")}
         </button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
-        {mode === "login" ? "Belum punya akun? " : "Sudah punya akun? "}
+        {mode === "login"
+          ? t("auth.form.no_account")
+          : t("auth.form.has_account")}
         <button
           type="button"
           onClick={() => setMode(mode === "login" ? "register" : "login")}
           className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-500 dark:text-indigo-400"
         >
-          {mode === "login" ? "Daftar di sini" : "Masuk di sini"}
+          {mode === "login"
+            ? t("auth.form.to_register")
+            : t("auth.form.to_login")}
         </button>
       </p>
     </>

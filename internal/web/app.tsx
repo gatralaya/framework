@@ -1,11 +1,12 @@
 import { useState } from "react";
+import { t } from "./i18n";
 import { PageShell } from "./shell";
 import { AuthPage } from "../modules/auth/app/App";
 import { TasksPage } from "../modules/tasks/app/App";
 
 const TABS = [
-  { key: "auth", label: "Autentikasi" },
-  { key: "tasks", label: "Tugas" },
+  { key: "auth", labelKey: "app.tab_auth" },
+  { key: "tasks", labelKey: "app.tab_tasks" },
 ] as const;
 
 export function App({ initial }: { initial: any }) {
@@ -22,27 +23,27 @@ export function App({ initial }: { initial: any }) {
     >
       <div className="text-center">
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          Ruang kerja <span className="gradient-text">Gatra</span>
+          {t("app.heading_prefix")} <span className="gradient-text">Gatra</span>
         </h1>
         <p className="mt-3 text-slate-600 dark:text-slate-400">
-          Autentikasi dan tugas Anda, dalam satu tempat yang lega.
+          {t("app.subtitle")}
         </p>
       </div>
 
       <div className="mt-8 flex justify-center">
         <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white/70 p-1 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
-          {TABS.map((t) => (
+          {TABS.map((tabItem) => (
             <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              disabled={t.key === "tasks" && !initial.user}
+              key={tabItem.key}
+              onClick={() => setTab(tabItem.key)}
+              disabled={tabItem.key === "tasks" && !initial.user}
               className={`rounded-full px-5 py-2 text-sm font-medium transition ${
-                tab === t.key
+                tab === tabItem.key
                   ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
-              {t.label}
+              {t(tabItem.labelKey)}
             </button>
           ))}
         </div>

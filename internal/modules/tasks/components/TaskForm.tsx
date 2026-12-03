@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { t } from "../../../web/i18n";
 
 type Props = {
   loading: boolean;
@@ -21,14 +22,14 @@ export function TaskForm({ loading, onAdd }: Props) {
         className="input flex-1"
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="Tambah tugas…"
-        aria-label="Judul tugas baru"
+        placeholder={t("tasks.add_ph")}
+        aria-label={t("tasks.add_aria")}
       />
       <button
         className="btn btn-primary"
         disabled={loading || !title.trim()}
       >
-        {loading ? "…" : "Tambah"}
+        {loading ? "…" : t("tasks.add")}
       </button>
     </form>
   );

@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gatralaya/framework/internal/core/config"
+	"github.com/gatralaya/framework/internal/i18n"
 	"github.com/gatralaya/framework/internal/web"
 )
 
@@ -20,8 +21,16 @@ func Run(cfg config.Config) error {
 	// Pasang semua modul yang terdaftar via init() (urutan import = prioritas rute).
 	a.MountModules()
 
+	// Kata-kata UI dua bahasa (locales/id.json + locales/en.json).
+	if err := i18n.Load("locales"); err != nil {
+		return fmt.Errorf("load locale: %w", err)
+	}
+
 	// Template SSR: layout.gohtml (shell aplikasi) + landing.gohtml (halaman depan).
-	tmpl, err := template.ParseFiles("templates/layout.gohtml", "templates/landing.gohtml")
+	// `safe` menandai HTML tepercaya dari locale (mis. <code> di dalam deskripsi).
+	tmpl, err := template.New("root").Funcs(template.FuncMap{
+		"safe": func(s string) template.HTML { return template.HTML(s) },
+	}).ParseFiles("templates/layout.gohtml", "templates/landing.gohtml")
 	if err != nil {
 		return fmt.Errorf("parse template: %w", err)
 	}
@@ -35,8 +44,20 @@ func Run(cfg config.Config) error {
 // mountCoreRoutes memasang rute inti: root, health, halaman app, dan aset statis.
 func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 	// Halaman depan: landing statis (tanpa JS, SEO langsung dari server).
+	// Ganti bahasa lewat link /?lang=<id|en> yang menulis cookie lalu render ulang.
 	a.Mux().HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
-		data := struct{ Title string }{Title: "Gatra — Fullstack Framework Go + React"}
+		lang := i18n.Resolve(r)
+		if q := r.URL.Query().Get("lang"); i18n.IsSupported(q) {
+			lang = q
+			i18n.SetCookie(w, lang)
+		}
+		data := struct {
+			Title string
+			i18n.PageData
+		}{
+			Title:    i18n.T(lang, "landing.title"),
+			PageData: i18n.PageData{Lang: lang},
+		}
 		if err := tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
@@ -48,10 +69,15 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 
 	// Halaman aplikasi (SSR shell yang di-hidrate React).
 	a.Mux().HandleFunc("GET /app", func(w http.ResponseWriter, r *http.Request) {
+		lang := i18n.Resolve(r)
 		page := web.Page{
-			Title:       "Gatra Framework",
-			Body:        template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"></div></div>`),
-			InitialData: web.InitialData{"env": cfg.Env},
+			Title:    i18n.T(lang, "app.title"),
+			PageData: i18n.PageData{Lang: lang},
+			Body:     template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"></div></div>`),
+			InitialData: web.InitialData{
+				"env":  cfg.Env,
+				"lang": lang,
+			},
 		}
 		if err := web.RenderLayout(w, tmpl, page); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)

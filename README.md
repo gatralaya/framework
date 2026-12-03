@@ -14,6 +14,7 @@ internal/
   static/        # aset ter-build (css + bundle js per modul)
   web/           # render SSR (Page, InitialData), PageShell, entry React
 templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar core
+locales/         # id.json + en.json: sumber tunggal semua wording (template Go & React), ganti bahasa via cookie gatra_lang
 main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```
 

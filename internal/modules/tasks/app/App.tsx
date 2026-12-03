@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { listTasks, createTask, updateTask, deleteTask } from "./api";
+import { t } from "../../../web/i18n";
 import { logout } from "../../auth/app/api";
 import { TaskHeader } from "../components/TaskHeader";
 import { TaskForm } from "../components/TaskForm";
@@ -17,7 +18,7 @@ export function TasksPage() {
         const data = await listTasks();
         if (!cancelled) setItems(data.tasks || []);
       } catch (err: any) {
-        if (!cancelled) setError(err.message || "Gagal memuat tugas");
+        if (!cancelled) setError(err.message || t("tasks.error_load"));
       }
     })();
     return () => {
@@ -32,7 +33,7 @@ export function TasksPage() {
       const data = await createTask(title);
       setItems([data.task, ...items]);
     } catch (err: any) {
-      setError(err.message || "Gagal membuat tugas");
+      setError(err.message || t("tasks.error_create"));
     } finally {
       setLoading(false);
     }
@@ -44,7 +45,7 @@ export function TasksPage() {
       const data = await updateTask(item.id, { done: !item.done });
       setItems(items.map((i) => (i.id === item.id ? data.task : i)));
     } catch (err: any) {
-      setError(err.message || "Gagal memperbarui tugas");
+      setError(err.message || t("tasks.error_update"));
     } finally {
       setLoading(false);
     }
@@ -56,7 +57,7 @@ export function TasksPage() {
       await deleteTask(id);
       setItems(items.filter((i) => i.id !== id));
     } catch (err: any) {
-      setError(err.message || "Gagal menghapus tugas");
+      setError(err.message || t("tasks.error_delete"));
     } finally {
       setLoading(false);
     }

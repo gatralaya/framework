@@ -1,10 +1,43 @@
 import type { ReactNode } from "react";
+import { getLang, setLang, type Lang } from "./i18n";
 
 type Props = {
   children: ReactNode;
   /** Konten di sisi kanan header (mis. badge env atau link). */
   right?: ReactNode;
 };
+
+const LANGS: Lang[] = ["id", "en"];
+
+// LangSwitch adalah pemilih bahasa ID/EN; menyimpan cookie lalu render ulang
+// sehingga SSR (judul, meta) ikut berganti.
+function LangSwitch() {
+  const current = getLang();
+  return (
+    <div
+      role="group"
+      aria-label="Bahasa / Language"
+      className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
+    >
+      {LANGS.map((l) => (
+        <button
+          key={l}
+          type="button"
+          lang={l}
+          aria-pressed={current === l}
+          onClick={() => setLang(l)}
+          className={
+            current === l
+              ? "rounded-full px-2.5 py-1 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "rounded-full px-2.5 py-1 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          }
+        >
+          {l.toUpperCase()}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // PageShell adalah kerangka bersama halaman aplikasi: latar artistik
 // (grid pudar + orb melayang), header merek, dan konten terpusat yang lega.
@@ -30,7 +63,10 @@ export function PageShell({ children, right }: Props) {
           </span>
           Gatra
         </a>
-        {right}
+        <div className="flex items-center gap-3">
+          {right}
+          <LangSwitch />
+        </div>
       </header>
 
       <main className="relative mx-auto w-full max-w-xl px-6 py-14 sm:py-20">

@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Template .gohtml dan locale JSON ikut dipindai (di luar auto-scan bawaan). */
+@source "../../../templates";
+@source "../../../locales";
+
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-white text-slate-900 antialiased; }

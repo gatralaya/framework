@@ -18,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=gobuild /out/gatra /app/gatra
 COPY --from=webbuild /src/internal/static /app/internal/static
 COPY --from=webbuild /src/templates /app/templates
+COPY --from=webbuild /src/locales /app/locales
 EXPOSE 3000
 ENV APP_PORT=3000 DB_PATH=/data/gatra.db
 VOLUME /data

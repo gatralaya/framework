@@ -11,6 +11,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/gatralaya/framework/internal/i18n"
 	"github.com/gatralaya/framework/internal/middleware"
 )
 
@@ -27,32 +28,41 @@ func NewHandler(service *Service) *Handler {
 
 // loginPage menampilkan wrapper halaman login (page/login.gohtml); UI diisi React lewat auth.js.
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
-	data, _ := json.Marshal(map[string]any{"path": "/login"})
+	lang := i18n.Resolve(r)
+	data, _ := json.Marshal(map[string]any{"path": "/login", "lang": lang})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	if err := h.page.ExecuteTemplate(w, "login.gohtml", map[string]any{"InitialData": template.JS(data)}); err != nil {
+	page := struct {
+		InitialData template.JS
+		i18n.PageData
+	}{
+		InitialData: template.JS(data),
+		PageData:    i18n.PageData{Lang: lang},
+	}
+	if err := h.page.ExecuteTemplate(w, "login.gohtml", page); err != nil {
 		log.Printf("render login page: %v", err)
 	}
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.Resolve(r)
 	var req RegisterRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, "body tidak valid")
+		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.invalid_body"))
 		return
 	}
 	if req.Email == "" || req.Password == "" {
-		middleware.ErrorJSON(w, http.StatusBadRequest, "email dan kata sandi wajib diisi")
+		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.required_fields"))
 		return
 	}
 
 	res, err := h.service.RegisterAndLogin(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrEmailExists) {
-			middleware.ErrorJSON(w, http.StatusConflict, err.Error())
+			middleware.ErrorJSON(w, http.StatusConflict, i18n.T(lang, "err.email_exists"))
 			return
 		}
 		log.Printf("register: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal mendaftar")
+		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.register_failed"))
 		return
 	}
 	setSessionCookie(w, res.Token)
@@ -60,20 +70,21 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.Resolve(r)
 	var req LoginRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, "body tidak valid")
+		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.invalid_body"))
 		return
 	}
 
 	res, err := h.service.Authenticate(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			middleware.ErrorJSON(w, http.StatusUnauthorized, err.Error())
+			middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.invalid_credentials"))
 			return
 		}
 		log.Printf("login: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal masuk")
+		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.login_failed"))
 		return
 	}
 
@@ -89,23 +100,24 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	clearSessionCookie(w)
-	middleware.JSON(w, http.StatusOK, map[string]string{"status": "logged out"})
+	middleware.JSON(w, http.StatusOK, map[string]string{"status": i18n.T(i18n.Resolve(r), "err.logged_out")})
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
+	lang := i18n.Resolve(r)
 	_, ok := middleware.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.unauthorized"))
 		return
 	}
 	user, err := h.service.CurrentUserByToken(sessionToken(r))
 	if err != nil {
 		log.Printf("me: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, "gagal memuat pengguna")
+		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.user_failed"))
 		return
 	}
 	if user == nil {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, "sesi tidak valid")
+		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.invalid_session"))
 		return
 	}
 	middleware.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
