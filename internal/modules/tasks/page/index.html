@@ -6,8 +6,15 @@
   <title>Tugas — FWG</title>
   <meta name="description" content="Halaman daftar tugas milik Anda di aplikasi FWG." />
   <link rel="stylesheet" href="/static/css/app.min.css" />
+  <!-- Simpan data sebagai JSON murni -->
+  <script id="initial-data" type="application/json">
+    {{ .InitialData }}
+  </script>
+
+  <!-- Baca datanya menggunakan JS biasa -->
   <script>
-    window.__INITIAL_DATA__ = {{ .InitialData }};
+    const rawData = document.getElementById('initial-data').textContent;
+    window.__INITIAL_DATA__ = JSON.parse(rawData);
   </script>
 </head>
 <body>

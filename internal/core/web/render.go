@@ -1,8 +1,6 @@
 package web
 
 import (
-	"encoding/json"
-	"fmt"
 	"html/template"
 	"net/http"
 )
@@ -18,24 +16,12 @@ type Page struct {
 }
 
 // RenderLayout menampilkan layout.html sebagai SSR shell.
+// InitialData dirender html/template sebagai JSON murni di dalam
+// <script type="application/json">, lalu dibaca JS biasa di halaman.
 func RenderLayout(w http.ResponseWriter, tmpl *template.Template, page Page) error {
 	if page.InitialData == nil {
 		page.InitialData = InitialData{}
 	}
-	data, err := json.Marshal(page.InitialData)
-	if err != nil {
-		return fmt.Errorf("marshal initial data: %w", err)
-	}
-	// JSON aman untuk disisipkan ke dalam <script>.
-	page.InitialData = nil
-	_ = tmpl.ExecuteTemplate(w, "layout.html", struct {
-		Title       string
-		Body        template.HTML
-		InitialData string
-	}{
-		Title:       page.Title,
-		Body:        page.Body,
-		InitialData: string(data),
-	})
+	_ = tmpl.ExecuteTemplate(w, "layout.html", page)
 	return nil
 }
