@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
-import { logout, me } from "./api";
-import { LoginForm } from "./components/LoginForm";
+import { logout, me } from "../api";
+import { LoginForm } from "./LoginForm";
 
 export function AuthPage() {
   const [user, setUser] = useState<any>(null);

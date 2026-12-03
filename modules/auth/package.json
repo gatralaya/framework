@@ -2,6 +2,6 @@
   "name": "@gatra/auth",
   "private": true,
   "scripts": {
-    "build": "esbuild entry.tsx --bundle --outfile=../../core/static/js/auth.js --format=esm --jsx=automatic"
+    "build": "esbuild components/entry.tsx --bundle --outfile=../../core/static/js/auth.js --format=esm --jsx=automatic"
   }
 }

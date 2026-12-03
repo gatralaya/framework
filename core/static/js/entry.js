@@ -23835,7 +23835,7 @@ var import_client = __toESM(require_client(), 1);
 // core/web/app.tsx
 var import_react5 = __toESM(require_react(), 1);
 
-// modules/auth/index.tsx
+// modules/auth/components/App.tsx
 var import_react2 = __toESM(require_react());
 
 // modules/auth/api.ts
@@ -23933,7 +23933,7 @@ function LoginForm({ onSuccess }) {
   ] });
 }
 
-// modules/auth/index.tsx
+// modules/auth/components/App.tsx
 var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 function AuthPage() {
   const [user, setUser] = (0, import_react2.useState)(null);
@@ -23966,7 +23966,7 @@ function AuthPage() {
   ] }) });
 }
 
-// modules/tasks/index.tsx
+// modules/tasks/components/App.tsx
 var import_react4 = __toESM(require_react());
 
 // modules/tasks/api.ts
@@ -24064,7 +24064,7 @@ function TaskList({ items, onToggle, onRemove }) {
   )) });
 }
 
-// modules/tasks/index.tsx
+// modules/tasks/components/App.tsx
 var import_jsx_runtime6 = __toESM(require_jsx_runtime());
 function TasksPage() {
   const [items, setItems] = (0, import_react4.useState)([]);

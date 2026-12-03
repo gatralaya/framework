@@ -23829,10 +23829,10 @@ var require_jsx_runtime = __commonJS({
   }
 });
 
-// entry.tsx
+// components/entry.tsx
 var import_client = __toESM(require_client());
 
-// index.tsx
+// components/App.tsx
 var import_react2 = __toESM(require_react());
 
 // api.ts
@@ -23930,7 +23930,7 @@ function LoginForm({ onSuccess }) {
   ] });
 }
 
-// index.tsx
+// components/App.tsx
 var import_jsx_runtime2 = __toESM(require_jsx_runtime());
 function AuthPage() {
   const [user, setUser] = (0, import_react2.useState)(null);
@@ -23963,7 +23963,7 @@ function AuthPage() {
   ] }) });
 }
 
-// entry.tsx
+// components/entry.tsx
 var import_jsx_runtime3 = __toESM(require_jsx_runtime());
 var rootEl = document.getElementById("app");
 if (!rootEl) {

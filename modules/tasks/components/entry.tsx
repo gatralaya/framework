@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { TasksPage } from "./index";
+import { TasksPage } from "./App";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) {

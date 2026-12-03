@@ -7,7 +7,7 @@ hidup di dalam `modules/<name>/`, tidak ada folder `web/` terpisah.
 
 ```
 core/           # app, config, database (SQLite), router, middleware, SSR shell, static assets
-modules/        # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), components/*.tsx (UI React), entry.tsx, module.go + api.ts
+modules/        # tiap modul: model, repository, service, handler, routes.go, page/*.html (wrapper SEO + mount point), components/*.tsx (UI React + entry), module.go + api.ts
 main.go         # entrypoint, daftarkan modul via auth.Register(a), tasks.Register(a)
 ```
 
@@ -24,7 +24,7 @@ Lalu buka http://localhost:3000/app
 ## Modul baru
 
 1. Buat folder `modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
-2. Tambahkan `api.ts` + `index.tsx` untuk UI.
+2. Tambahkan `api.ts` + `components/App.tsx` (UI) + `components/entry.tsx` (mount).
 3. Daftarkan di `main.go`: `<name>.Register(a)`.
 
 ## Quality gate
