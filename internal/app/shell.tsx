@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { getLang, setLang, type Lang } from "./i18n";
-import { Button } from "./components/button";
+import { Button } from "../components/button";
 
 type Props = {
   children: ReactNode;

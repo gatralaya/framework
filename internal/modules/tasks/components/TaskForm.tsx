@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t } from "../../../app/i18n";
-import { Button } from "../../../app/components/button";
+import { Button } from "../../../components/button";
 
 type Props = {
   loading: boolean;

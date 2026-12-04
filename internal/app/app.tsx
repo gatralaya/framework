@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { t } from "./i18n";
 import { PageShell } from "./shell";
-import { Button } from "./components/button";
+import { Button } from "../components/button";
 import { AuthPage } from "../modules/auth/app/App";
 import { TasksPage } from "../modules/tasks/app/App";
 
