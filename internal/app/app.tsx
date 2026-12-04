@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { t } from "./i18n";
 import { PageShell } from "./shell";
 import { Button } from "../components/button";
-import { AuthPage } from "../modules/auth/app/App";
-import { me } from "../modules/auth/app/api";
-import { TasksPage } from "../modules/tasks/app/App";
+import { AuthPage } from "../modules/auth/view/App";
+import { me } from "../modules/auth/view/api";
+import { TasksPage } from "../modules/tasks/view/App";
 
 const TABS = [
   { key: "auth", labelKey: "app.tab_auth" },

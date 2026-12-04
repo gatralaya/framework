@@ -8,7 +8,7 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 ```
 internal/
   app/           # seluruh framework: bootstrap + registry modul, config, database (SQLite), router, middleware, sesi auth, SSR + i18n, live reload dev, dan runtime React bersama (shell, entry, i18n.ts)
-  modules/       # tiap modul: model, repository, service, handler, routes.go, app/ (App.tsx, api.ts, page/*.gohtml wrapper SEO, components/*.tsx UI React + entry), module.go
+  modules/       # tiap modul: model, repository, service, handler, routes.go, view/ (App.tsx, api.ts, page/*.gohtml wrapper SEO, components/*.tsx UI React + entry), module.go
   static/        # aset ter-build (css + bundle js per modul)
 templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar paket inti
 locales/         # id.json + en.json: sumber tunggal semua wording (template Go & React), ganti bahasa via cookie gatra_lang
@@ -34,7 +34,7 @@ Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 ## Modul baru
 
 1. Buat folder `internal/modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
-2. Tambahkan `app/api.ts` + `app/App.tsx` (UI) + `app/page/*.gohtml` (wrapper SEO) + `app/components/*.tsx` (UI React + entry), lalu `package.json` dengan script `build` (lihat modul lain) — bundle-nya otomatis ikut `bun run build` (discovery `scripts/modules.mjs`).
+2. Tambahkan `view/api.ts` + `view/App.tsx` (UI) + `view/page/*.gohtml` (wrapper SEO) + `view/components/*.tsx` (UI React + entry), lalu `package.json` dengan script `build` (lihat modul lain) — bundle-nya otomatis ikut `bun run build` (discovery `scripts/modules.mjs`).
 3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/internal/modules/<name>"`).
 
 ## Quality gate

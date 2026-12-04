@@ -24,7 +24,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// tasksPage menampilkan wrapper halaman tugas (app/page/index.gohtml); UI diisi React lewat tasks.js.
+// tasksPage menampilkan wrapper halaman tugas (view/page/index.gohtml); UI diisi React lewat tasks.js.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := app.CurrentUser(r); !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
