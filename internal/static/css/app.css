@@ -47,6 +47,36 @@
   .gradient-text {
     @apply bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 bg-clip-text text-transparent;
   }
+
+  /* Garis penghubung tree landing digambar CSS: glif │/├ pada font monospace
+     tidak pernah menyentuh tepi line-height, jadi selalu tampak putus. */
+  .tree-trunk,
+  .tree-files {
+    position: relative;
+  }
+
+  .tree-trunk::before,
+  .tree-files::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background-color: currentColor;
+  }
+
+  .tree-trunk::before {
+    left: calc(0.5ch - 0.5px);
+  }
+
+  .tree-files::after {
+    left: calc(8.5ch - 0.5px);
+  }
+
+  .tree-trunk-end::before,
+  .tree-files-end::after {
+    bottom: 50%;
+  }
 }
 
 /* Animasi melayang untuk orb; dihormati prefers-reduced-motion. */
