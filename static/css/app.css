@@ -52,7 +52,9 @@
   }
 
   /* Garis penghubung tree landing digambar CSS: glif │/├ pada font monospace
-     tidak pernah menyentuh tepi line-height, jadi selalu tampak putus. */
+     tidak pernah menyentuh tepi line-height, jadi selalu tampak putus.
+     Ujung garis memakai 12px (setengah leading-6), bukan 50%, supaya tetap
+     berhenti di tengah baris pertama walau komentar di kanan membungkus. */
   .tree-trunk,
   .tree-files {
     position: relative;
@@ -78,7 +80,7 @@
 
   .tree-trunk-end::before,
   .tree-files-end::after {
-    bottom: 50%;
+    bottom: calc(100% - 0.75rem);
   }
 }
 
