@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
-import { Button } from "./button";
+import { Button } from "./index";
 
 describe("Button", () => {
   it("memakai varian primary, sudut tajam, dan type button secara default", () => {

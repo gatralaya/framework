@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
-import { Card } from "./card";
+import { Card } from "./index";
 
 describe("Card", () => {
   it("merender konten dengan gaya card tanpa sudut membulat", () => {
