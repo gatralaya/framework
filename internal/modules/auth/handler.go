@@ -26,7 +26,14 @@ func NewHandler(service *Service) *Handler {
 }
 
 // loginPage menampilkan wrapper halaman login (view/pages/login.gohtml); UI diisi React lewat auth.js.
+// Jika user sudah login, redirect ke /app.
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
+	// Cek apakah user sudah login
+	if _, ok := app.CurrentUser(r); ok {
+		http.Redirect(w, r, "/app", http.StatusSeeOther)
+		return
+	}
+
 	lang := app.Resolve(r)
 	data, _ := json.Marshal(map[string]any{"path": "/login", "lang": lang})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
