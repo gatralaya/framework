@@ -41,7 +41,12 @@ func (g Group) Mount(mux *http.ServeMux) {
 	}
 }
 
-// wrap mengemas handler dengan metadata otorisasi (digunakan middleware).
+// wrap mengemas handler dengan middleware otorisasi.
 func wrap(h http.HandlerFunc, access AccessLevel) http.HandlerFunc {
+	if access == AccessPrivate {
+		return func(w http.ResponseWriter, r *http.Request) {
+			Private(h).ServeHTTP(w, r)
+		}
+	}
 	return h
 }
