@@ -546,6 +546,9 @@
   .justify-center {
     justify-content: center;
   }
+  .justify-end {
+    justify-content: flex-end;
+  }
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
@@ -1162,9 +1165,6 @@
     }
   }
   @media (width >= 48rem) {
-    .md\:block {
-      display: block;
-    }
     .md\:flex {
       display: flex;
     }

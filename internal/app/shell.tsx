@@ -96,10 +96,11 @@ export function PageShell({ children, right }: Props) {
 }
 
 // AppShell adalah kerangka /app setelah login: tiga kolom tanpa gap
-// (nav-left, main-panel, nav-right). Nav-right hanya spacer kosong; kontrol
-// utilitas ada di header main-panel (desktop) dan bar atas (mobile). Hanya
-// panel tengah yang menggulir. Di mobile kolom kanan disembunyikan dan
-// navigasi kiri menjadi tab horizontal.
+// (nav-left, main-panel, nav-right). Header main-panel memuat judul + env;
+// header nav-right memuat switch bahasa + logout, sedangkan badan nav-right
+// kosong sebagai spacer. Hanya panel tengah yang menggulir. Di mobile kolom
+// kanan disembunyikan, kontrol pindah ke bar atas, dan navigasi kiri menjadi
+// tab horizontal.
 export function AppShell({
   title,
   nav,
@@ -145,8 +146,6 @@ export function AppShell({
             {title}
             <div className="hidden shrink-0 items-center gap-2 md:flex">
               {rightHeader}
-              {mobileActions}
-              <LangSwitch />
             </div>
           </div>
           <main className="min-h-0 flex-1 overflow-y-auto px-6 py-10">
@@ -154,11 +153,16 @@ export function AppShell({
           </main>
         </section>
 
-        {/* Kolom kanan: spacer kosong; hanya mengisi ruang di desktop. */}
+        {/* Kolom kanan: header kontrol + badan kosong (spacer) di desktop. */}
         <aside
-          aria-hidden="true"
-          className={`hidden border-l md:block ${COLUMN}`}
-        />
+          aria-label="Kontrol aplikasi"
+          className={`hidden min-h-0 flex-col border-l md:flex ${COLUMN}`}
+        >
+          <div className={`${HEADER} justify-end gap-2 px-4`}>
+            {mobileActions}
+            <LangSwitch />
+          </div>
+        </aside>
       </div>
     </div>
   );

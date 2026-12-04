@@ -43,26 +43,30 @@ afterEach(() => {
 });
 
 describe("App tab", () => {
-  it("menampilkan shell tiga kolom dengan nav-left dan spacer kanan", async () => {
+  it("menampilkan switch bahasa dan logout di header nav-right", async () => {
     mockFetch({
       "/auth/me": () => ({ status: 200, body: { user: { id: "u1", email: "a@b.c" } } }),
     });
 
-    const { container } = render(<App initial={{ env: "test" }} />);
+    render(<App initial={{ env: "test" }} />);
 
     const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
     expect(
       within(nav).getByRole("button", { name: /^(Tasks|Tugas)$/ })
     ).toBeTruthy();
 
-    const spacer = container.querySelector('aside[aria-hidden="true"]');
-    expect(spacer).toBeTruthy();
-    expect(spacer?.textContent).toBe("");
-
     await waitFor(() => expect((tasksTab() as HTMLButtonElement).disabled).toBe(false));
+
+    const controls = screen.getByRole("complementary", {
+      name: "Kontrol aplikasi",
+    });
     expect(
-      screen.getAllByRole("button", { name: t("auth.card.logout") }).length
-    ).toBeGreaterThan(0);
+      within(controls).getByRole("group", { name: "Bahasa / Language" })
+    ).toBeTruthy();
+    expect(
+      within(controls).getByRole("button", { name: t("auth.card.logout") })
+    ).toBeTruthy();
+    expect(within(controls).queryByText("a@b.c")).toBeNull();
   });
 
   it("menonaktifkan tab Tugas untuk tamu", async () => {
