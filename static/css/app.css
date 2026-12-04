@@ -7,6 +7,13 @@
    memicu utility yang tidak pernah dipakai UI. */
 @source not "../../internal/**/*.test.*";
 
+/* Inter dimuat via Google Fonts di <head>. Semua teks, termasuk kode/tree
+   yang sebelumnya monospace, memakai Inter agar tipografi seragam. */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-white text-slate-900 antialiased; }
@@ -51,10 +58,9 @@
     @apply bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 bg-clip-text text-transparent;
   }
 
-  /* Tree landing digambar dengan pseudo-element: glif │/├ pada font monospace
-     tidak menyentuh tepi line-height, jadi garisnya tampak putus. Setiap li
-     menggambar garis vertikal dari induknya dan garis horizontal ke label;
-     anak terakhir berhenti di tengah baris (0.625rem = setengah leading-5). */
+  /* Tree landing digambar dengan pseudo-element: setiap li menggambar garis
+     vertikal dari induknya dan garis horizontal ke label; anak terakhir
+     berhenti di tengah baris (0.625rem = setengah leading-5). */
   .tree,
   .tree ul {
     margin: 0;
