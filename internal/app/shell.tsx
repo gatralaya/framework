@@ -29,8 +29,8 @@ function LangSwitch() {
           onClick={() => setLang(l)}
           className={
             current === l
-              ? "rounded-none px-2.5 py-1 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
-              : "rounded-none px-2.5 py-1 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              ? "px-2.5 py-1 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "px-2.5 py-1 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           }
         >
           {l.toUpperCase()}

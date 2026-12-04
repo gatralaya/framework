@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { t } from "./i18n";
 import { PageShell } from "./shell";
 import { Button } from "../components/button";
 import { AuthPage } from "../modules/auth/app/App";
+import { me } from "../modules/auth/app/api";
 import { TasksPage } from "../modules/tasks/app/App";
 
 const TABS = [
@@ -12,6 +13,24 @@ const TABS = [
 
 export function App({ initial }: { initial: any }) {
   const [tab, setTab] = useState<"auth" | "tasks">("auth");
+  const [user, setUser] = useState<any>(initial?.user ?? null);
+
+  // SSR tidak menyertakan sesi, jadi status login dicek saat hidrasi. Tab
+  // Tugas baru aktif setelah /auth/me memastikan pengguna benar-benar login.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const u = (await me())?.user ?? null;
+        if (!cancelled) setUser(u);
+      } catch {
+        // jaringan gagal: tetap anggap tamu, tab Tugas nonaktif
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <PageShell
@@ -38,8 +57,8 @@ export function App({ initial }: { initial: any }) {
               key={tabItem.key}
               variant="bare"
               onClick={() => setTab(tabItem.key)}
-              disabled={tabItem.key === "tasks" && !initial.user}
-              className={`rounded-none px-5 py-2 text-sm font-medium transition ${
+              disabled={tabItem.key === "tasks" && !user}
+              className={`px-5 py-2 text-sm font-medium transition ${
                 tab === tabItem.key
                   ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
@@ -51,7 +70,9 @@ export function App({ initial }: { initial: any }) {
         </div>
       </div>
 
-      <div className="mt-10">{tab === "auth" ? <AuthPage /> : <TasksPage />}</div>
+      <div className="mt-10">
+        {tab === "auth" ? <AuthPage onUserChange={setUser} /> : <TasksPage />}
+      </div>
     </PageShell>
   );
 }

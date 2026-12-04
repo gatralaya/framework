@@ -5,7 +5,12 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { LoginForm } from "../components/LoginForm";
 
-export function AuthPage() {
+type Props = {
+  /** Memberi tahu induk (tab /app) saat status login berubah. */
+  onUserChange?: (user: any) => void;
+};
+
+export function AuthPage({ onUserChange }: Props = {}) {
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
@@ -26,6 +31,7 @@ export function AuthPage() {
   const handleLogout = async () => {
     await logout();
     setUser(null);
+    onUserChange?.(null);
   };
 
   return (
@@ -62,7 +68,13 @@ export function AuthPage() {
                 {t("auth.card.login_sub")}
               </p>
             </div>
-            <LoginForm onSuccess={async () => setUser((await me())?.user ?? null)} />
+            <LoginForm
+              onSuccess={async () => {
+                const u = (await me())?.user ?? null;
+                setUser(u);
+                onUserChange?.(u);
+              }}
+            />
           </>
         )}
       </Card>
