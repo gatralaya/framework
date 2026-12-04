@@ -1,7 +1,7 @@
 package tasks
 
 import (
-	"github.com/gatralaya/framework/internal/core/router"
+	"github.com/gatralaya/framework/internal/router"
 )
 
 // routes mendefinisikan semua rute HTTP modul tasks (semua privat).

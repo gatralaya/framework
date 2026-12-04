@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gatralaya/framework/internal/core/config"
-	"github.com/gatralaya/framework/internal/core/database"
-	"github.com/gatralaya/framework/internal/core/router"
+	"github.com/gatralaya/framework/internal/config"
+	"github.com/gatralaya/framework/internal/database"
 	"github.com/gatralaya/framework/internal/devreload"
 	"github.com/gatralaya/framework/internal/middleware"
+	"github.com/gatralaya/framework/internal/router"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.

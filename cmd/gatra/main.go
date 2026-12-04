@@ -5,7 +5,7 @@ import (
 	"log"
 
 	"github.com/gatralaya/framework/internal/app"
-	"github.com/gatralaya/framework/internal/core/config"
+	"github.com/gatralaya/framework/internal/config"
 
 	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
 	// Urutan import menentukan prioritas rute.

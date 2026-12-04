@@ -8,12 +8,14 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 ```
 internal/
   app/           # composition root: Run (bootstrap), registry modul (RegisterModule), rute inti
-  core/          # config, database (SQLite), router
+  config/        # muat konfigurasi dari environment
+  database/      # koneksi SQLite
+  router/        # pendaftaran rute HTTP
   middleware/    # sesi auth + respons JSON error
   modules/       # tiap modul: model, repository, service, handler, routes.go, page/*.gohtml (wrapper SEO + mount point), app/ (App.tsx + api.ts), components/*.tsx (UI React + entry), module.go
   static/        # aset ter-build (css + bundle js per modul)
   web/           # render SSR (Page, InitialData), PageShell, entry React
-templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar core
+templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar paket inti
 locales/         # id.json + en.json: sumber tunggal semua wording (template Go & React), ganti bahasa via cookie gatra_lang
 main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
 ```

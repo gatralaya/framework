@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/gatralaya/framework/internal/app"
-	"github.com/gatralaya/framework/internal/core/router"
 	"github.com/gatralaya/framework/internal/middleware"
+	"github.com/gatralaya/framework/internal/router"
 )
 
 func init() {

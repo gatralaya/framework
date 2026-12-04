@@ -5,7 +5,7 @@ import (
 	"html/template"
 	"net/http"
 
-	"github.com/gatralaya/framework/internal/core/config"
+	"github.com/gatralaya/framework/internal/config"
 	"github.com/gatralaya/framework/internal/devreload"
 	"github.com/gatralaya/framework/internal/i18n"
 	"github.com/gatralaya/framework/internal/web"
