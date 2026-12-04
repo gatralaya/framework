@@ -159,8 +159,8 @@ export function AppShell({
           className={`hidden min-h-0 flex-col border-l md:flex ${COLUMN}`}
         >
           <div className={`${HEADER} justify-end gap-2 px-4`}>
-            {mobileActions}
             <LangSwitch />
+            {mobileActions}
           </div>
         </aside>
       </div>
