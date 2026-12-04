@@ -47,12 +47,25 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
 			lang = q
 			SetCookie(w, lang)
 		}
+		// Cek apakah user sudah login
+		_, loggedIn := CurrentUser(r)
+		var userEmail string
+		if loggedIn {
+			// Untuk simplicity, tampilkan huruf pertama email dari session token
+			// Kita tidak punya access ke auth service di sini, jadi gunakan placeholder
+			userEmail = "u"
+		}
+
 		data := struct {
 			Title string
 			PageData
+			User struct {
+				Email string
+			}
 		}{
 			Title:    T(lang, "landing.title"),
 			PageData: PageData{Lang: lang},
+			User:     struct{ Email string }{Email: userEmail},
 		}
 		if err := tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
