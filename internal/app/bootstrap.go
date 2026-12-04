@@ -69,7 +69,47 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
 		page := Page{
 			Title:    T(lang, "app.title"),
 			PageData: PageData{Lang: lang},
-			Body:     template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div></div>`),
+			Body: template.HTML(`<div class="h-dvh overflow-hidden">
+  <div class="flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
+    <header class="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/70 bg-white/60 px-5 backdrop-blur-md md:hidden dark:border-slate-800/70 dark:bg-slate-950/60">
+      <div class="h-8 w-8 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      <div class="flex items-center gap-2">
+        <div class="h-7 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-7 w-14 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+    </header>
+    <aside class="flex min-h-0 flex-col border-b border-slate-200/70 md:border-b-0 md:border-r dark:border-slate-800/70">
+      <div class="hidden h-16 shrink-0 items-center border-b border-slate-200/70 bg-white/60 px-5 backdrop-blur-md md:flex dark:border-slate-800/70 dark:bg-slate-950/60">
+        <div class="h-8 w-8 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+      <div class="flex shrink-0 gap-1 overflow-x-auto p-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:p-4">
+        <div class="h-9 w-32 shrink-0 animate-pulse rounded-none bg-slate-200 md:w-full dark:bg-slate-800"></div>
+        <div class="h-9 w-32 shrink-0 animate-pulse rounded-none bg-slate-200 md:w-full dark:bg-slate-800"></div>
+      </div>
+    </aside>
+    <section class="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/60 px-6 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
+        <div class="h-4 w-24 shrink-0 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-5 w-28 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto px-6 py-10">
+        <div class="mx-auto w-full max-w-md">
+          <div class="h-72 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        </div>
+      </div>
+    </section>
+    <aside class="hidden min-h-0 flex-col border-l border-slate-200/70 md:flex dark:border-slate-800/70">
+      <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
+        <div class="h-7 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+      <div class="min-h-0 flex-1 overflow-y-auto p-4">
+        <div class="h-24 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      </div>
+    </aside>
+  </div>
+</div>`),
 			InitialData: InitialData{
 				"env":  cfg.Env,
 				"lang": lang,

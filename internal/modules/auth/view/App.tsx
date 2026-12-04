@@ -8,9 +8,11 @@ import { LoginForm } from "./components/LoginForm";
 type Props = {
   /** Memberi tahu induk (tab /app) saat status login berubah. */
   onUserChange?: (user: any) => void;
+  /** Sembunyikan tombol logout bila induk menyediakannya (mis. /app). */
+  showLogout?: boolean;
 };
 
-export function AuthPage({ onUserChange }: Props = {}) {
+export function AuthPage({ onUserChange, showLogout = true }: Props = {}) {
   const [user, setUser] = useState<any>(null);
 
   useEffect(() => {
@@ -51,12 +53,11 @@ export function AuthPage({ onUserChange }: Props = {}) {
                 {user.email}
               </strong>
             </p>
-            <Button
-              onClick={handleLogout}
-              className="mt-6 w-full py-2.5"
-            >
-              {t("auth.card.logout")}
-            </Button>
+            {showLogout && (
+              <Button onClick={handleLogout} className="mt-6 w-full py-2.5">
+                {t("auth.card.logout")}
+              </Button>
+            )}
           </div>
         ) : (
           <>

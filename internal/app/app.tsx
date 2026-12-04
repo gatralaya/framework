@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { t } from "./i18n";
-import { PageShell } from "./shell";
+import { AppShell } from "./shell";
 import { Button } from "../components/button";
 import { AuthPage } from "../modules/auth/view/App";
-import { me } from "../modules/auth/view/api";
+import { logout, me } from "../modules/auth/view/api";
 import { TasksPage } from "../modules/tasks/view/App";
 
 const TABS = [
@@ -32,47 +32,94 @@ export function App({ initial }: { initial: any }) {
     };
   }, []);
 
+  const active = TABS.find((item) => item.key === tab) ?? TABS[0];
+  const env = initial?.env ?? "development";
+
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/login";
+  };
+
   return (
-    <PageShell
-      right={
-        <span className="flex items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-          {initial.env ?? "development"}
+    <AppShell
+      title={
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+            {t("app.heading_prefix")}
+          </span>
+          <h1 className="truncate text-base font-semibold tracking-tight">
+            {t(active.labelKey)}
+          </h1>
+        </div>
+      }
+      nav={TABS.map((tabItem) => (
+        <Button
+          key={tabItem.key}
+          variant="bare"
+          onClick={() => setTab(tabItem.key)}
+          disabled={tabItem.key === "tasks" && !user}
+          className={`shrink-0 whitespace-nowrap px-4 py-2 text-sm font-medium transition md:w-full md:text-left ${
+            tab === tabItem.key
+              ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          } disabled:cursor-not-allowed disabled:opacity-50`}
+        >
+          {t(tabItem.labelKey)}
+        </Button>
+      ))}
+      rightHeader={
+        <span className="flex min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 py-1 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
+          <span className="truncate">{env}</span>
         </span>
       }
-    >
-      <div className="text-center">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-          {t("app.heading_prefix")} <span className="gradient-text">Gatra</span>
-        </h1>
-        <p className="mt-3 text-slate-600 dark:text-slate-400">
-          {t("app.subtitle")}
-        </p>
-      </div>
-
-      <div className="mt-8 flex justify-center">
-        <div className="flex items-center gap-1 rounded-none border border-slate-200 bg-white/70 p-1 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
-          {TABS.map((tabItem) => (
+      mobileActions={
+        user ? (
+          <Button
+            variant="secondary"
+            onClick={handleLogout}
+            className="px-3 py-1.5 text-xs"
+          >
+            {t("auth.card.logout")}
+          </Button>
+        ) : undefined
+      }
+      right={
+        user ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-base font-bold text-white shadow-lg shadow-indigo-500/25">
+                {String(user.email).charAt(0).toUpperCase()}
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+                  {t("auth.card.account_title")}
+                </p>
+                <p className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {user.email}
+                </p>
+              </div>
+            </div>
             <Button
-              key={tabItem.key}
-              variant="bare"
-              onClick={() => setTab(tabItem.key)}
-              disabled={tabItem.key === "tasks" && !user}
-              className={`px-5 py-2 text-sm font-medium transition ${
-                tab === tabItem.key
-                  ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-              } disabled:cursor-not-allowed disabled:opacity-50`}
+              variant="secondary"
+              onClick={handleLogout}
+              className="w-full justify-center px-3 py-2 text-sm"
             >
-              {t(tabItem.labelKey)}
+              {t("auth.card.logout")}
             </Button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-10">
-        {tab === "auth" ? <AuthPage onUserChange={setUser} /> : <TasksPage />}
-      </div>
-    </PageShell>
+          </div>
+        ) : (
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {t("auth.card.login_sub")}
+          </p>
+        )
+      }
+    >
+      {tab === "auth" ? (
+        <AuthPage showLogout={false} onUserChange={setUser} />
+      ) : (
+        <TasksPage showHeader={false} />
+      )}
+    </AppShell>
   );
 }

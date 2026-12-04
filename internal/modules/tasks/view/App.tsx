@@ -7,7 +7,12 @@ import { TaskHeader } from "./components/TaskHeader";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList, type TaskItem } from "./components/TaskList";
 
-export function TasksPage() {
+type Props = {
+  /** Sembunyikan header internal bila induk sudah menyediakan judul (mis. /app). */
+  showHeader?: boolean;
+};
+
+export function TasksPage({ showHeader = true }: Props = {}) {
   const [items, setItems] = useState<TaskItem[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -72,7 +77,7 @@ export function TasksPage() {
   return (
     <div className="mx-auto w-full max-w-md">
       <Card>
-        <TaskHeader onLogout={handleLogout} />
+        {showHeader && <TaskHeader onLogout={handleLogout} />}
         {error && (
           <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
             {error}

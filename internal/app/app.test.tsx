@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { App } from "./app";
 import { t } from "./i18n";
 
@@ -36,6 +43,25 @@ afterEach(() => {
 });
 
 describe("App tab", () => {
+  it("menampilkan shell tiga kolom dengan navigasi dan panel akun", async () => {
+    mockFetch({
+      "/auth/me": () => ({ status: 200, body: { user: { id: "u1", email: "a@b.c" } } }),
+    });
+
+    render(<App initial={{ env: "test" }} />);
+
+    const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
+    expect(
+      within(nav).getByRole("button", { name: /^(Tasks|Tugas)$/ })
+    ).toBeTruthy();
+
+    const account = screen.getByRole("complementary", { name: "Akun" });
+    expect(await within(account).findByText("a@b.c")).toBeTruthy();
+    expect(
+      within(account).getByRole("button", { name: t("auth.card.logout") })
+    ).toBeTruthy();
+  });
+
   it("menonaktifkan tab Tugas untuk tamu", async () => {
     mockFetch({ "/auth/me": () => ({ status: 401, body: { error: "unauthorized" } }) });
 
@@ -55,7 +81,7 @@ describe("App tab", () => {
     await waitFor(() => expect((tasksTab() as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(tasksTab());
 
-    expect(await screen.findByText(t("tasks.header"))).toBeTruthy();
+    expect(await screen.findByPlaceholderText(t("tasks.add_ph"))).toBeTruthy();
   });
 
   it("mengaktifkan tab Tugas tepat setelah login dari tab Auth", async () => {
