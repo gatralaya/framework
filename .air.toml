@@ -1,0 +1,27 @@
+# Konfigurasi air — auto-restart server saat development (make dev).
+# Docs: https://github.com/air-verse/air
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  # Binaries hasil build ada di tmp/ (sudah di-gitignore).
+  cmd = "go build -o ./tmp/main ./cmd/gatra"
+  bin = "./tmp/main"
+  delay = 800
+  # Restart saat .go, wrapper .gohtml (di-parse saat startup), dan locales/*.json
+  # (di-load saat startup) berubah. Aset statis tidak perlu restart: disajikan
+  # dari disk dengan no-cache.
+  include_ext = ["go", "gohtml", "json"]
+  exclude_dir = ["node_modules", "tmp", "data", "dist", ".git", "internal/static"]
+  exclude_regex = ["_test\\.go$"]
+  # Build gagal → server lama tetap jalan (perbaiki lalu simpan lagi).
+  stop_on_error = false
+  # Graceful shutdown dulu (server punya graceful shutdown), baru kill.
+  send_interrupt = true
+  kill_delay = "1s"
+
+[log]
+  time = true
+
+[misc]
+  clean_on_exit = true

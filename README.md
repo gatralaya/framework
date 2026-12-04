@@ -23,8 +23,13 @@ main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app
 ```bash
 cp .env.example .env
 bun install
-make dev        # build assets + go run ./cmd/gatra
+go install github.com/air-verse/air@latest   # sekali saja, untuk auto-restart
+make dev        # build assets + server dengan auto-restart (air)
 ```
+
+Perubahan file `.go`, wrapper `page/*.gohtml`, dan `locales/*.json` akan
+membangun ulang dan me-restart server otomatis; perubahan CSS/JS cukup
+disimpan (disajikan dari disk, tanpa restart).
 
 Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 
