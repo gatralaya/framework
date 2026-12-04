@@ -5,10 +5,10 @@ import (
 	"html/template"
 )
 
-//go:embed page
+//go:embed app/page
 var pageFS embed.FS
 
-// parsePage mem-parse wrapper HTML (SEO shell) di folder page/.
+// parsePage mem-parse wrapper HTML (SEO shell) di folder app/page/.
 func parsePage() *template.Template {
-	return template.Must(template.ParseFS(pageFS, "page/*.gohtml"))
+	return template.Must(template.ParseFS(pageFS, "app/page/*.gohtml"))
 }

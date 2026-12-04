@@ -1,5 +1,5 @@
-import { t } from "../../../app/i18n";
-import { Button } from "../../../components/button";
+import { t } from "../../../../app/i18n";
+import { Button } from "../../../../components/button";
 
 export type TaskItem = {
   id: string;

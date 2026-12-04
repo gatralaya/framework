@@ -3,9 +3,9 @@ import { listTasks, createTask, updateTask, deleteTask } from "./api";
 import { t } from "../../../app/i18n";
 import { Card } from "../../../components/card";
 import { logout } from "../../auth/app/api";
-import { TaskHeader } from "../components/TaskHeader";
-import { TaskForm } from "../components/TaskForm";
-import { TaskList, type TaskItem } from "../components/TaskList";
+import { TaskHeader } from "./components/TaskHeader";
+import { TaskForm } from "./components/TaskForm";
+import { TaskList, type TaskItem } from "./components/TaskList";
 
 export function TasksPage() {
   const [items, setItems] = useState<TaskItem[]>([]);

@@ -3,7 +3,7 @@ import { logout, me } from "./api";
 import { t } from "../../../app/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
-import { LoginForm } from "../components/LoginForm";
+import { LoginForm } from "./components/LoginForm";
 
 type Props = {
   /** Memberi tahu induk (tab /app) saat status login berubah. */
