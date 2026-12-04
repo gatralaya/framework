@@ -59,9 +59,17 @@ export function PageShell({ children, right }: Props) {
           href="/"
           className="flex items-center gap-2.5 font-semibold tracking-tight"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-500/25">
-            G
-          </span>
+          <svg
+            viewBox="0 0 800 700"
+            className="h-8 w-8 shrink-0"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z"
+            />
+          </svg>
           Gatra
         </a>
         <div className="flex items-center gap-3">
