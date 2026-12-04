@@ -39,7 +39,7 @@
         {{if .User}}
           <!-- User sudah login: tampilkan avatar -->
           <a href="/app" class="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-sm font-bold text-white shadow-md shadow-indigo-500/25" aria-label="Profil">
-            {{substr .User.Email 0 1 | upper}}
+            {{slice .User.Email 0 1 | upper}}
           </a>
         {{else}}
           <!-- User belum login: tampilkan link Masuk -->
