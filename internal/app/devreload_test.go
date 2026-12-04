@@ -1,4 +1,4 @@
-package devreload
+package app
 
 import (
 	"bufio"

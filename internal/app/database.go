@@ -1,5 +1,4 @@
-// Package database menyediakan koneksi SQLite tunggal untuk aplikasi.
-package database
+package app
 
 import (
 	"context"

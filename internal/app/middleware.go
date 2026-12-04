@@ -1,6 +1,4 @@
-// Package middleware menyediakan middleware HTTP standar: logging, recovery,
-// security headers, request ID, dan autentikasi sesi.
-package middleware
+package app
 
 import (
 	"encoding/json"

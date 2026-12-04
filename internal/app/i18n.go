@@ -1,7 +1,4 @@
-// Package i18n menyediakan terjemahan wording dari berkas locales/*.json.
-// Sumber teks UI (template Go dan React) hidup di satu tempat: locales/id.json
-// dan locales/en.json — flat map dengan key bertitik.
-package i18n
+package app
 
 import (
 	"encoding/json"

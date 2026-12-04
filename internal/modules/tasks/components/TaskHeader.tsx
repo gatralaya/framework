@@ -1,4 +1,4 @@
-import { t } from "../../../web/i18n";
+import { t } from "../../../app/i18n";
 
 type Props = {
   onLogout: () => void;

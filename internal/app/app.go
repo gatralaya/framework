@@ -1,4 +1,5 @@
-// Package app menyediakan inti aplikasi Gatra: komposisi modul, router, dan server.
+// Package app adalah seluruh inti framework Gatra: konfigurasi, database SQLite,
+// router, middleware, SSR + i18n, live reload development, komposisi modul, dan server.
 package app
 
 import (
@@ -11,25 +12,19 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
-
-	"github.com/gatralaya/framework/internal/config"
-	"github.com/gatralaya/framework/internal/database"
-	"github.com/gatralaya/framework/internal/devreload"
-	"github.com/gatralaya/framework/internal/middleware"
-	"github.com/gatralaya/framework/internal/router"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.
 type App struct {
-	cfg    config.Config
-	db     *database.DB
+	cfg    Config
+	db     *DB
 	mux    *http.ServeMux
 	server *http.Server
 }
 
 // New membuat aplikasi baru dari konfigurasi.
-func New(cfg config.Config) (*App, error) {
-	db, err := database.Open(cfg.DatabaseURL)
+func New(cfg Config) (*App, error) {
+	db, err := Open(cfg.DatabaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
@@ -42,7 +37,7 @@ func New(cfg config.Config) (*App, error) {
 
 	a.server = &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           middleware.Logging(middleware.Recovery(middleware.Security(middleware.RequestID(devreload.Inject(a.mux))))),
+		Handler:           Logging(Recovery(Security(RequestID(Inject(a.mux))))),
 		ReadHeaderTimeout: cfg.ReadTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
@@ -52,15 +47,15 @@ func New(cfg config.Config) (*App, error) {
 
 	// Koneksi SSE live-reload (development) harus diputus saat shutdown agar
 	// graceful shutdown tidak menunggu stream yang tidak pernah selesai.
-	if devreload.Enabled() {
-		a.server.RegisterOnShutdown(devreload.Stop)
+	if Enabled() {
+		a.server.RegisterOnShutdown(Stop)
 	}
 
 	return a, nil
 }
 
-// DB mengembalikan koneksi database.
-func (a *App) DB() *database.DB {
+// DB mengembalikan koneksi
+func (a *App) DB() *DB {
 	return a.db
 }
 
@@ -70,7 +65,7 @@ func (a *App) Mux() *http.ServeMux {
 }
 
 // RegisterMount meletakkan rute modul pada mux.
-func (a *App) RegisterMount(g router.Group) {
+func (a *App) RegisterMount(g Group) {
 	g.Mount(a.mux)
 }
 
@@ -116,7 +111,7 @@ func (a *App) Start() error {
 	return nil
 }
 
-// Shutdown memaksa penutupan server dan database.
+// Shutdown memaksa penutupan server dan
 func (a *App) Shutdown(ctx context.Context) error {
 	if err := a.server.Shutdown(ctx); err != nil {
 		return err

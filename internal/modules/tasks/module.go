@@ -3,7 +3,6 @@ package tasks
 
 import (
 	"github.com/gatralaya/framework/internal/app"
-	"github.com/gatralaya/framework/internal/router"
 )
 
 func init() {
@@ -20,7 +19,7 @@ func Register(a *app.App) {
 	service := NewService(repo)
 	handler := NewHandler(service)
 
-	a.RegisterMount(router.Group{
+	a.RegisterMount(app.Group{
 		Prefix: "",
 		Routes: routes(handler),
 	})

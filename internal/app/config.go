@@ -1,5 +1,4 @@
-// Package config memuat konfigurasi aplikasi dari environment variables.
-package config
+package app
 
 import (
 	"os"

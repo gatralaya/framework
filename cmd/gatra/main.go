@@ -5,7 +5,6 @@ import (
 	"log"
 
 	"github.com/gatralaya/framework/internal/app"
-	"github.com/gatralaya/framework/internal/config"
 
 	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
 	// Urutan import menentukan prioritas rute.
@@ -14,7 +13,7 @@ import (
 )
 
 func main() {
-	cfg := config.Default()
+	cfg := app.Default()
 	log.Printf("🔧 Mode: %s | Database: %s | Port: %s", cfg.Env, cfg.DatabaseURL, cfg.Port)
 
 	if err := app.Run(cfg); err != nil {

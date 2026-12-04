@@ -1,5 +1,4 @@
-// Package router menyediakan pendaftaran rute HTTP yang sederhana dan eksplisit.
-package router
+package app
 
 import (
 	"net/http"

@@ -11,8 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gatralaya/framework/internal/i18n"
-	"github.com/gatralaya/framework/internal/middleware"
+	"github.com/gatralaya/framework/internal/app"
 )
 
 // Handler menangani permintaan auth.
@@ -28,15 +27,15 @@ func NewHandler(service *Service) *Handler {
 
 // loginPage menampilkan wrapper halaman login (page/login.gohtml); UI diisi React lewat auth.js.
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.Resolve(r)
+	lang := app.Resolve(r)
 	data, _ := json.Marshal(map[string]any{"path": "/login", "lang": lang})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
-		i18n.PageData
+		app.PageData
 	}{
 		InitialData: template.JS(data),
-		PageData:    i18n.PageData{Lang: lang},
+		PageData:    app.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "login.gohtml", page); err != nil {
 		log.Printf("render login page: %v", err)
@@ -44,52 +43,52 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.Resolve(r)
+	lang := app.Resolve(r)
 	var req RegisterRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.invalid_body"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.invalid_body"))
 		return
 	}
 	if req.Email == "" || req.Password == "" {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.required_fields"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.required_fields"))
 		return
 	}
 
 	res, err := h.service.RegisterAndLogin(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrEmailExists) {
-			middleware.ErrorJSON(w, http.StatusConflict, i18n.T(lang, "err.email_exists"))
+			app.ErrorJSON(w, http.StatusConflict, app.T(lang, "err.email_exists"))
 			return
 		}
 		log.Printf("register: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.register_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.register_failed"))
 		return
 	}
 	setSessionCookie(w, res.Token)
-	middleware.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
+	app.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.Resolve(r)
+	lang := app.Resolve(r)
 	var req LoginRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(lang, "err.invalid_body"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.invalid_body"))
 		return
 	}
 
 	res, err := h.service.Authenticate(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.invalid_credentials"))
+			app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.invalid_credentials"))
 			return
 		}
 		log.Printf("login: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.login_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.login_failed"))
 		return
 	}
 
 	setSessionCookie(w, res.Token)
-	middleware.JSON(w, http.StatusOK, res)
+	app.JSON(w, http.StatusOK, res)
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -100,27 +99,27 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	clearSessionCookie(w)
-	middleware.JSON(w, http.StatusOK, map[string]string{"status": i18n.T(i18n.Resolve(r), "err.logged_out")})
+	app.JSON(w, http.StatusOK, map[string]string{"status": app.T(app.Resolve(r), "err.logged_out")})
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
-	lang := i18n.Resolve(r)
-	_, ok := middleware.CurrentUser(r)
+	lang := app.Resolve(r)
+	_, ok := app.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.unauthorized"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.unauthorized"))
 		return
 	}
 	user, err := h.service.CurrentUserByToken(sessionToken(r))
 	if err != nil {
 		log.Printf("me: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(lang, "err.user_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.user_failed"))
 		return
 	}
 	if user == nil {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(lang, "err.invalid_session"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.invalid_session"))
 		return
 	}
-	middleware.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
+	app.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
 }
 
 func decodeBody(r *http.Request, v any) error {

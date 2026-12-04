@@ -1,10 +1,8 @@
-package web
+package app
 
 import (
 	"html/template"
 	"net/http"
-
-	"github.com/gatralaya/framework/internal/i18n"
 )
 
 // InitialData adalah data awal yang disisipkan ke halaman SSR untuk di-hidrate React.
@@ -13,7 +11,7 @@ type InitialData map[string]any
 // Page adalah argumen rendering halaman.
 type Page struct {
 	Title string
-	i18n.PageData
+	PageData
 	Body        template.HTML
 	InitialData InitialData
 }
@@ -26,7 +24,7 @@ func RenderLayout(w http.ResponseWriter, tmpl *template.Template, page Page) err
 		page.InitialData = InitialData{}
 	}
 	if page.Lang == "" {
-		page.Lang = i18n.DefaultLang
+		page.Lang = DefaultLang
 	}
 	if _, ok := page.InitialData["lang"]; !ok {
 		page.InitialData["lang"] = page.Lang

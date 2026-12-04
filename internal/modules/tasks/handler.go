@@ -10,8 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/i18n"
-	"github.com/gatralaya/framework/internal/middleware"
+	"github.com/gatralaya/framework/internal/app"
 )
 
 // Handler menangani permintaan tasks.
@@ -27,19 +26,19 @@ func NewHandler(service *Service) *Handler {
 
 // tasksPage menampilkan wrapper halaman tugas (page/index.gohtml); UI diisi React lewat tasks.js.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := middleware.CurrentUser(r); !ok {
+	if _, ok := app.CurrentUser(r); !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	lang := i18n.Resolve(r)
+	lang := app.Resolve(r)
 	data, _ := json.Marshal(map[string]any{"path": "/tasks/page", "lang": lang})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
-		i18n.PageData
+		app.PageData
 	}{
 		InitialData: template.JS(data),
-		PageData:    i18n.PageData{Lang: lang},
+		PageData:    app.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {
 		log.Printf("render tasks page: %v", err)
@@ -47,94 +46,94 @@ func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.CurrentUser(r)
+	userID, ok := app.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(i18n.Resolve(r), "err.unauthorized"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
 		return
 	}
 	items, err := h.service.ListTasks(userID)
 	if err != nil {
 		log.Printf("list tasks: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(i18n.Resolve(r), "err.tasks_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.tasks_failed"))
 		return
 	}
 	if items == nil {
 		items = []Task{}
 	}
-	middleware.JSON(w, http.StatusOK, map[string]any{"tasks": items})
+	app.JSON(w, http.StatusOK, map[string]any{"tasks": items})
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.CurrentUser(r)
+	userID, ok := app.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(i18n.Resolve(r), "err.unauthorized"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
 		return
 	}
 	var req CreateRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(i18n.Resolve(r), "err.invalid_body"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.invalid_body"))
 		return
 	}
 	task, err := h.service.CreateTask(userID, req.Title)
 	if err != nil {
 		if errors.Is(err, ErrEmptyTitle) {
-			middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(i18n.Resolve(r), "err.empty_title"))
+			app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.empty_title"))
 			return
 		}
 		log.Printf("create task: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(i18n.Resolve(r), "err.task_create_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_create_failed"))
 		return
 	}
-	middleware.JSON(w, http.StatusCreated, map[string]any{"task": task})
+	app.JSON(w, http.StatusCreated, map[string]any{"task": task})
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.CurrentUser(r)
+	userID, ok := app.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(i18n.Resolve(r), "err.unauthorized"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
 		return
 	}
 	id := idFromPath(r)
 	if id == "" {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(i18n.Resolve(r), "err.task_id_required"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.task_id_required"))
 		return
 	}
 	var req UpdateRequest
 	if err := decodeBody(r, &req); err != nil {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(i18n.Resolve(r), "err.invalid_body"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.invalid_body"))
 		return
 	}
 	task, err := h.service.UpdateTask(id, userID, req)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
-			middleware.ErrorJSON(w, http.StatusNotFound, i18n.T(i18n.Resolve(r), "err.task_not_found"))
+			app.ErrorJSON(w, http.StatusNotFound, app.T(app.Resolve(r), "err.task_not_found"))
 			return
 		}
 		log.Printf("update task: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(i18n.Resolve(r), "err.task_update_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_update_failed"))
 		return
 	}
-	middleware.JSON(w, http.StatusOK, map[string]any{"task": task})
+	app.JSON(w, http.StatusOK, map[string]any{"task": task})
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
-	userID, ok := middleware.CurrentUser(r)
+	userID, ok := app.CurrentUser(r)
 	if !ok {
-		middleware.ErrorJSON(w, http.StatusUnauthorized, i18n.T(i18n.Resolve(r), "err.unauthorized"))
+		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
 		return
 	}
 	id := idFromPath(r)
 	if id == "" {
-		middleware.ErrorJSON(w, http.StatusBadRequest, i18n.T(i18n.Resolve(r), "err.task_id_required"))
+		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.task_id_required"))
 		return
 	}
 	if err := h.service.DeleteTask(id, userID); err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
-			middleware.ErrorJSON(w, http.StatusNotFound, i18n.T(i18n.Resolve(r), "err.task_not_found"))
+			app.ErrorJSON(w, http.StatusNotFound, app.T(app.Resolve(r), "err.task_not_found"))
 			return
 		}
 		log.Printf("delete task: %v", err)
-		middleware.ErrorJSON(w, http.StatusInternalServerError, i18n.T(i18n.Resolve(r), "err.task_delete_failed"))
+		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_delete_failed"))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

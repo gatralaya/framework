@@ -1,7 +1,7 @@
 import { createRoot } from "react-dom/client";
-import { t } from "../../../web/i18n";
+import { t } from "../../../app/i18n";
 import { AuthPage } from "../app/App";
-import { PageShell } from "../../../web/shell";
+import { PageShell } from "../../../app/shell";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) {

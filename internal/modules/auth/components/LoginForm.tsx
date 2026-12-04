@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { login, register } from "../app/api";
-import { t } from "../../../web/i18n";
+import { t } from "../../../app/i18n";
 
 type Props = {
   onSuccess: (email: string) => void;

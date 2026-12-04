@@ -5,8 +5,6 @@ import (
 	"net/http"
 
 	"github.com/gatralaya/framework/internal/app"
-	"github.com/gatralaya/framework/internal/middleware"
-	"github.com/gatralaya/framework/internal/router"
 )
 
 func init() {
@@ -23,8 +21,8 @@ func Register(a *app.App) {
 	service := NewService(repo)
 	handler := NewHandler(service)
 
-	// Hubungkan middleware.CurrentUser ke resolusi sesi auth.
-	middleware.CurrentUser = func(r *http.Request) (string, bool) {
+	// Hubungkan app.CurrentUser ke resolusi sesi auth.
+	app.CurrentUser = func(r *http.Request) (string, bool) {
 		token := cookieToken(r)
 		if token == "" {
 			return "", false
@@ -36,7 +34,7 @@ func Register(a *app.App) {
 		return user.ID, true
 	}
 
-	a.RegisterMount(router.Group{
+	a.RegisterMount(app.Group{
 		Prefix: "",
 		Routes: routes(handler),
 	})

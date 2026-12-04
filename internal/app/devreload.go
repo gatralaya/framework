@@ -1,12 +1,4 @@
-// Package devreload menyediakan live-reload browser khusus development.
-//
-// Aktif hanya saat env GATRA_DEV=1 (disetel oleh make dev). Di produksi semua
-// fungsi menjadi no-op: tidak ada rute, tidak ada script.
-//
-// Alurnya sederhana: air membangun ulang aset + server setiap kali source
-// berubah lalu me-restart server. Koneksi SSE putus, script klien reconnect,
-// lalu reload halaman.
-package devreload
+package app
 
 import (
 	"bytes"

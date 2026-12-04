@@ -1,6 +1,6 @@
 # Konfigurasi air — development (make dev).
 # Setiap perubahan source: build ulang aset frontend + server, lalu restart.
-# Browser reload otomatis karena koneksi SSE putus saat restart (internal/devreload).
+# Browser reload otomatis karena koneksi SSE putus saat restart (internal/app).
 # Docs: https://github.com/air-verse/air
 root = "."
 tmp_dir = "tmp"

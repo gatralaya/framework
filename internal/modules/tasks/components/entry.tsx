@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { TasksPage } from "../app/App";
-import { PageShell } from "../../../web/shell";
+import { PageShell } from "../../../app/shell";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) {
