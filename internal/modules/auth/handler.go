@@ -25,7 +25,7 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// loginPage menampilkan wrapper halaman login (view/page/login.gohtml); UI diisi React lewat auth.js.
+// loginPage menampilkan wrapper halaman login (view/pages/login.gohtml); UI diisi React lewat auth.js.
 func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	lang := app.Resolve(r)
 	data, _ := json.Marshal(map[string]any{"path": "/login", "lang": lang})
