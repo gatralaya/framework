@@ -68,7 +68,9 @@
 
       <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
         <a href="/app" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.hero.cta_primary" }}</a>
+        {{if not .User}}
         <a href="/login" class="btn border border-slate-200 bg-white/70 px-7 py-3 text-base text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.hero.cta_secondary" }}</a>
+        {{end}}
       </div>
 
       <p class="mt-8 font-mono text-xs text-slate-500 dark:text-slate-400">$ make dev &nbsp;→&nbsp; http://localhost:3000</p>
@@ -263,7 +265,9 @@
         </p>
         <div class="relative mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <a href="/app" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.cta.primary" }}</a>
+          {{if not .User}}
           <a href="/login" class="btn border border-slate-300 bg-white/80 px-7 py-3 text-base text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.cta.secondary" }}</a>
+          {{end}}
         </div>
       </div>
     </section>
@@ -278,7 +282,9 @@
       <p class="font-mono text-xs">{{ .T "landing.footer.stack" }}</p>
       <nav class="flex gap-6">
         <a href="/app" class="hover:text-slate-900 dark:hover:text-white">{{ .T "landing.footer.app" }}</a>
+        {{if not .User}}
         <a href="/login" class="hover:text-slate-900 dark:hover:text-white">{{ .T "landing.footer.login" }}</a>
+        {{end}}
         <a href="/health" class="hover:text-slate-900 dark:hover:text-white">Health</a>
       </nav>
     </div>
