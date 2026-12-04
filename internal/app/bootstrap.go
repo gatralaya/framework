@@ -91,7 +91,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
       <div class="flex items-center gap-2">
         <div class="h-7 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
         <div class="h-7 w-14 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-        <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800"></div>
       </div>
     </header>
     <aside class="flex min-h-0 flex-col border-b border-slate-200/70 md:border-b-0 md:border-r dark:border-slate-800/70">
@@ -122,7 +122,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
     <aside aria-label="Kontrol aplikasi" class="hidden min-h-0 flex-col border-l border-slate-200/70 md:flex dark:border-slate-800/70">
       <div class="flex h-16 shrink-0 items-center justify-end gap-2 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
         <div class="h-7 w-14 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-        <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        <div class="h-8 w-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800"></div>
       </div>
     </aside>
   </div>

@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe("App tab", () => {
-  it("menampilkan switch bahasa dan logout di header nav-right", async () => {
+  it("menampilkan switch bahasa dan avatar; dropdown avatar membuka logout", async () => {
     mockFetch({
       "/auth/me": () => ({ status: 200, body: { user: { id: "u1", email: "a@b.c" } } }),
     });
@@ -63,10 +63,20 @@ describe("App tab", () => {
     expect(
       within(controls).getByRole("group", { name: "Bahasa / Language" })
     ).toBeTruthy();
+
+    // Avatar dengan inisial "A"; klik untuk membuka dropdown.
+    const avatar = within(controls).getByRole("button", { name: "a@b.c" });
+    expect(avatar.textContent).toBe("A");
     expect(
-      within(controls).getByRole("button", { name: t("auth.card.logout") })
-    ).toBeTruthy();
-    expect(within(controls).queryByText("a@b.c")).toBeNull();
+      within(controls).queryByRole("menuitem", { name: t("auth.card.logout") })
+    ).toBeNull();
+
+    fireEvent.click(avatar);
+    const item = within(controls).getByRole("menuitem", {
+      name: t("auth.card.logout"),
+    });
+    expect(item).toBeTruthy();
+    expect(within(controls).getByText("a@b.c")).toBeTruthy();
   });
 
   it("menonaktifkan tab Tugas untuk tamu", async () => {

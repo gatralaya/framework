@@ -282,6 +282,9 @@
   .-right-40 {
     right: calc(var(--spacing) * -40);
   }
+  .right-0 {
+    right: 0px;
+  }
   .-bottom-20 {
     bottom: calc(var(--spacing) * -20);
   }
@@ -293,6 +296,12 @@
   }
   .-left-32 {
     left: calc(var(--spacing) * -32);
+  }
+  .z-10 {
+    z-index: 10;
+  }
+  .z-20 {
+    z-index: 20;
   }
   .z-40 {
     z-index: 40;
@@ -459,9 +468,6 @@
   .w-14 {
     width: calc(var(--spacing) * 14);
   }
-  .w-16 {
-    width: calc(var(--spacing) * 16);
-  }
   .w-24 {
     width: calc(var(--spacing) * 24);
   }
@@ -470,6 +476,9 @@
   }
   .w-32 {
     width: calc(var(--spacing) * 32);
+  }
+  .w-48 {
+    width: calc(var(--spacing) * 48);
   }
   .w-56 {
     width: calc(var(--spacing) * 56);
@@ -518,6 +527,9 @@
   }
   .animate-pulse {
     animation: var(--animate-pulse);
+  }
+  .cursor-default {
+    cursor: default;
   }
   .cursor-pointer {
     cursor: pointer;
@@ -649,6 +661,9 @@
     --tw-border-style: dashed;
     border-style: dashed;
   }
+  .border-slate-100 {
+    border-color: var(--color-slate-100);
+  }
   .border-slate-200 {
     border-color: var(--color-slate-200);
   }
@@ -713,6 +728,12 @@
     background-color: color-mix(in srgb, #fff 80%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-white) 80%, transparent);
+    }
+  }
+  .bg-white\/95 {
+    background-color: color-mix(in srgb, #fff 95%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-white) 95%, transparent);
     }
   }
   .bg-gradient-to-bl {
@@ -902,6 +923,9 @@
   }
   .text-center {
     text-align: center;
+  }
+  .text-left {
+    text-align: left;
   }
   .text-right {
     text-align: right;
@@ -1108,6 +1132,9 @@
     .hover\:bg-red-50:hover {
       background-color: var(--color-red-50);
     }
+    .hover\:bg-slate-100:hover {
+      background-color: var(--color-slate-100);
+    }
     .hover\:bg-white:hover {
       background-color: var(--color-white);
     }
@@ -1119,6 +1146,10 @@
     }
     .hover\:text-slate-900:hover {
       color: var(--color-slate-900);
+    }
+    .hover\:brightness-110:hover {
+      --tw-brightness: brightness(110%);
+      filter: var(--tw-blur, ) var(--tw-brightness, ) var(--tw-contrast, ) var(--tw-grayscale, ) var(--tw-hue-rotate, ) var(--tw-invert, ) var(--tw-saturate, ) var(--tw-sepia, ) var(--tw-drop-shadow, );
     }
   }
   .disabled\:cursor-not-allowed:disabled {
@@ -1267,6 +1298,14 @@
         background-color: color-mix(in oklab, var(--color-slate-900) 70%, transparent);
       }
     }
+    .dark\:bg-slate-900\/95 {
+      background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 95%, transparent);
+    }
+    @supports (color: color-mix(in lab, red, red)) {
+      .dark\:bg-slate-900\/95 {
+        background-color: color-mix(in oklab, var(--color-slate-900) 95%, transparent);
+      }
+    }
     .dark\:bg-slate-950\/60 {
       background-color: color-mix(in srgb, oklch(12.9% 0.042 264.695) 60%, transparent);
     }
@@ -1335,6 +1374,9 @@
         .dark\:hover\:bg-red-950\/40:hover {
           background-color: color-mix(in oklab, var(--color-red-950) 40%, transparent);
         }
+      }
+      .dark\:hover\:bg-slate-800:hover {
+        background-color: var(--color-slate-800);
       }
       .dark\:hover\:bg-slate-900:hover {
         background-color: var(--color-slate-900);
