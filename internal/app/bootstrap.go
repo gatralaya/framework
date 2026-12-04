@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"strings"
 )
 
 // Run menjalankan orkestrasi penuh server: membuat aplikasi, memasang modul
@@ -25,7 +26,8 @@ func Run(cfg Config) error {
 	// Template SSR: layout.gohtml (shell aplikasi) + landing.gohtml (halaman depan).
 	// `safe` menandai HTML tepercaya dari locale (mis. <code> di dalam deskripsi).
 	tmpl, err := template.New("root").Funcs(template.FuncMap{
-		"safe": func(s string) template.HTML { return template.HTML(s) },
+		"safe":  func(s string) template.HTML { return template.HTML(s) },
+		"upper": strings.ToUpper,
 	}).ParseFiles("templates/layout.gohtml", "templates/landing.gohtml")
 	if err != nil {
 		return fmt.Errorf("parse template: %w", err)
