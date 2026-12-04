@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { logout, me } from "./api";
 import { t } from "../../../app/i18n";
+import { Card } from "../../../app/components/card";
 import { LoginForm } from "../components/LoginForm";
 
 export function AuthPage() {
@@ -28,7 +29,7 @@ export function AuthPage() {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="card">
+      <Card>
         {user ? (
           <div className="text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
@@ -63,7 +64,7 @@ export function AuthPage() {
             <LoginForm onSuccess={async () => setUser((await me())?.user ?? null)} />
           </>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

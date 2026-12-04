@@ -5,7 +5,7 @@
 @source "../../../locales";
 /* File tes tidak ikut produksi: token seperti `container` di kode tes bisa
    memicu utility yang tidak pernah dipakai UI. */
-@source not "../../**/*.test.tsx";
+@source not "../../**/*.test.*";
 
 @layer base {
   html { scroll-behavior: smooth; }

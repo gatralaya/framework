@@ -69,7 +69,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
 		page := Page{
 			Title:    T(lang, "app.title"),
 			PageData: PageData{Lang: lang},
-			Body:     template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800"></div></div>`),
+			Body:     template.HTML(`<div class="flex min-h-screen items-center justify-center px-6"><div class="h-80 w-full max-w-xl animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div></div>`),
 			InitialData: InitialData{
 				"env":  cfg.Env,
 				"lang": lang,

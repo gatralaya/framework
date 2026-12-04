@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { listTasks, createTask, updateTask, deleteTask } from "./api";
 import { t } from "../../../app/i18n";
+import { Card } from "../../../app/components/card";
 import { logout } from "../../auth/app/api";
 import { TaskHeader } from "../components/TaskHeader";
 import { TaskForm } from "../components/TaskForm";
@@ -70,7 +71,7 @@ export function TasksPage() {
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <div className="card">
+      <Card>
         <TaskHeader onLogout={handleLogout} />
         {error && (
           <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
@@ -79,7 +80,7 @@ export function TasksPage() {
         )}
         <TaskForm loading={loading} onAdd={add} />
         <TaskList items={items} onToggle={toggle} onRemove={remove} />
-      </div>
+      </Card>
     </div>
   );
 }
