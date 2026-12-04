@@ -300,12 +300,6 @@
   .z-40 {
     z-index: 40;
   }
-  .col-start-1 {
-    grid-column-start: 1;
-  }
-  .col-start-2 {
-    grid-column-start: 2;
-  }
   .mx-auto {
     margin-inline: auto;
   }
@@ -350,6 +344,9 @@
   }
   .ml-3 {
     margin-left: calc(var(--spacing) * 3);
+  }
+  .ml-auto {
+    margin-left: auto;
   }
   .block {
     display: block;
@@ -510,11 +507,11 @@
   .scroll-mt-24 {
     scroll-margin-top: calc(var(--spacing) * 24);
   }
-  .grid-cols-\[auto_minmax\(0\,1fr\)\] {
-    grid-template-columns: auto minmax(0,1fr);
-  }
   .flex-col {
     flex-direction: column;
+  }
+  .items-baseline {
+    align-items: baseline;
   }
   .items-center {
     align-items: center;
@@ -572,9 +569,6 @@
     --tw-space-y-reverse: 0;
     margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)));
-  }
-  .gap-x-5 {
-    column-gap: calc(var(--spacing) * 5);
   }
   .overflow-hidden {
     overflow: hidden;
@@ -873,6 +867,9 @@
   .text-center {
     text-align: center;
   }
+  .text-right {
+    text-align: right;
+  }
   .font-mono {
     font-family: var(--font-mono);
   }
@@ -944,9 +941,6 @@
   }
   .whitespace-nowrap {
     white-space: nowrap;
-  }
-  .whitespace-pre {
-    white-space: pre;
   }
   .text-emerald-400 {
     color: var(--color-emerald-400);
@@ -1436,28 +1430,39 @@
     background-clip: text;
     color: transparent;
   }
-  .tree-trunk,
-  .tree-files {
-    position: relative;
+  .tree,
+  .tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .tree-trunk::before,
-  .tree-files::after {
+  .tree ul {
+    padding-left: 1.5rem;
+  }
+  .tree li {
+    position: relative;
+    line-height: 1.25rem;
+  }
+  .tree ul > li::before,
+  .tree ul > li::after {
     content: "";
     position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
     background-color: currentColor;
   }
-  .tree-trunk::before {
-    left: calc(0.5ch - 0.5px);
+  .tree ul > li::before {
+    top: 0;
+    bottom: 0;
+    left: -1.5rem;
+    width: 1px;
   }
-  .tree-files::after {
-    left: calc(8.5ch - 0.5px);
+  .tree ul > li:last-child::before {
+    bottom: calc(100% - 0.625rem);
   }
-  .tree-trunk-end::before,
-  .tree-files-end::after {
-    bottom: calc(100% - 0.75rem);
+  .tree ul > li::after {
+    top: 0.625rem;
+    left: -1.5rem;
+    width: 1rem;
+    height: 1px;
   }
 }
 .float-slow {

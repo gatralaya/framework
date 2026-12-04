@@ -51,36 +51,49 @@
     @apply bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 bg-clip-text text-transparent;
   }
 
-  /* Garis penghubung tree landing digambar CSS: glif │/├ pada font monospace
-     tidak pernah menyentuh tepi line-height, jadi selalu tampak putus.
-     Ujung garis memakai 12px (setengah leading-6), bukan 50%, supaya tetap
-     berhenti di tengah baris pertama walau komentar di kanan membungkus. */
-  .tree-trunk,
-  .tree-files {
-    position: relative;
+  /* Tree landing digambar dengan pseudo-element: glif │/├ pada font monospace
+     tidak menyentuh tepi line-height, jadi garisnya tampak putus. Setiap li
+     menggambar garis vertikal dari induknya dan garis horizontal ke label;
+     anak terakhir berhenti di tengah baris (0.625rem = setengah leading-5). */
+  .tree,
+  .tree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
 
-  .tree-trunk::before,
-  .tree-files::after {
+  .tree ul {
+    padding-left: 1.5rem;
+  }
+
+  .tree li {
+    position: relative;
+    line-height: 1.25rem;
+  }
+
+  .tree ul > li::before,
+  .tree ul > li::after {
     content: "";
     position: absolute;
-    top: 0;
-    bottom: 0;
-    width: 1px;
     background-color: currentColor;
   }
 
-  .tree-trunk::before {
-    left: calc(0.5ch - 0.5px);
+  .tree ul > li::before {
+    top: 0;
+    bottom: 0;
+    left: -1.5rem;
+    width: 1px;
   }
 
-  .tree-files::after {
-    left: calc(8.5ch - 0.5px);
+  .tree ul > li:last-child::before {
+    bottom: calc(100% - 0.625rem);
   }
 
-  .tree-trunk-end::before,
-  .tree-files-end::after {
-    bottom: calc(100% - 0.75rem);
+  .tree ul > li::after {
+    top: 0.625rem;
+    left: -1.5rem;
+    width: 1rem;
+    height: 1px;
   }
 }
 
