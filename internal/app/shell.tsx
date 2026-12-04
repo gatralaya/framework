@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { getLang, setLang, type Lang } from "./i18n";
 import { Button } from "../components/button";
+import { LogoIcon } from "../components/icons";
 
 type Props = {
   children: ReactNode;
@@ -59,17 +60,7 @@ export function PageShell({ children, right }: Props) {
           href="/"
           className="flex items-center gap-2.5 font-semibold tracking-tight"
         >
-          <svg
-            viewBox="0 0 800 700"
-            className="h-8 w-8 shrink-0"
-            fill="currentColor"
-            aria-hidden="true"
-          >
-            <path
-              fillRule="evenodd"
-              d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z"
-            />
-          </svg>
+          <LogoIcon className="h-8 w-8 shrink-0" />
           Gatra
         </a>
         <div className="flex items-center gap-3">
