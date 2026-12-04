@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { logout, me } from "./api";
 import { t } from "../../../app/i18n";
+import { Button } from "../../../app/components/button";
 import { Card } from "../../../app/components/card";
 import { LoginForm } from "../components/LoginForm";
 
@@ -44,12 +45,12 @@ export function AuthPage() {
                 {user.email}
               </strong>
             </p>
-            <button
+            <Button
               onClick={handleLogout}
-              className="btn btn-primary mt-6 w-full py-2.5"
+              className="mt-6 w-full py-2.5"
             >
               {t("auth.card.logout")}
-            </button>
+            </Button>
           </div>
         ) : (
           <>

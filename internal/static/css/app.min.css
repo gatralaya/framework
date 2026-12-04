@@ -1283,7 +1283,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: var(--radius-lg);
+    border-radius: 0;
     border-style: var(--tw-border-style);
     border-width: 1px;
     border-color: transparent;

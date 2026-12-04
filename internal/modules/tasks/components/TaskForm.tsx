@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { t } from "../../../app/i18n";
+import { Button } from "../../../app/components/button";
 
 type Props = {
   loading: boolean;
@@ -25,12 +26,12 @@ export function TaskForm({ loading, onAdd }: Props) {
         placeholder={t("tasks.add_ph")}
         aria-label={t("tasks.add_aria")}
       />
-      <button
-        className="btn btn-primary"
+      <Button
+        type="submit"
         disabled={loading || !title.trim()}
       >
         {loading ? "…" : t("tasks.add")}
-      </button>
+      </Button>
     </form>
   );
 }

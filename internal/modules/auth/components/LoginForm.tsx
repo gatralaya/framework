@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { login, register } from "../app/api";
 import { t } from "../../../app/i18n";
+import { Button } from "../../../app/components/button";
 
 type Props = {
   onSuccess: (email: string) => void;
@@ -73,8 +74,9 @@ export function LoginForm({ onSuccess }: Props) {
             {error}
           </p>
         )}
-        <button
-          className="btn btn-primary w-full py-2.5"
+        <Button
+          type="submit"
+          className="w-full py-2.5"
           disabled={loading}
         >
           {loading
@@ -82,21 +84,21 @@ export function LoginForm({ onSuccess }: Props) {
             : mode === "login"
               ? t("auth.form.submit_login")
               : t("auth.form.submit_register")}
-        </button>
+        </Button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
         {mode === "login"
           ? t("auth.form.no_account")
           : t("auth.form.has_account")}
-        <button
-          type="button"
+        <Button
+          variant="bare"
           onClick={() => setMode(mode === "login" ? "register" : "login")}
           className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-500 dark:text-indigo-400"
         >
           {mode === "login"
             ? t("auth.form.to_register")
             : t("auth.form.to_login")}
-        </button>
+        </Button>
       </p>
     </>
   );

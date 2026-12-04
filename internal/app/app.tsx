@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { t } from "./i18n";
 import { PageShell } from "./shell";
+import { Button } from "./components/button";
 import { AuthPage } from "../modules/auth/app/App";
 import { TasksPage } from "../modules/tasks/app/App";
 
@@ -31,20 +32,21 @@ export function App({ initial }: { initial: any }) {
       </div>
 
       <div className="mt-8 flex justify-center">
-        <div className="flex items-center gap-1 rounded-full border border-slate-200 bg-white/70 p-1 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
+        <div className="flex items-center gap-1 rounded-none border border-slate-200 bg-white/70 p-1 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
           {TABS.map((tabItem) => (
-            <button
+            <Button
               key={tabItem.key}
+              variant="bare"
               onClick={() => setTab(tabItem.key)}
               disabled={tabItem.key === "tasks" && !initial.user}
-              className={`rounded-full px-5 py-2 text-sm font-medium transition ${
+              className={`rounded-none px-5 py-2 text-sm font-medium transition ${
                 tab === tabItem.key
                   ? "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
                   : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               {t(tabItem.labelKey)}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

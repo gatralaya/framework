@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { getLang, setLang, type Lang } from "./i18n";
+import { Button } from "./components/button";
 
 type Props = {
   children: ReactNode;
@@ -17,23 +18,23 @@ function LangSwitch() {
     <div
       role="group"
       aria-label="Bahasa / Language"
-      className="flex items-center gap-0.5 rounded-full border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
+      className="flex items-center gap-0.5 rounded-none border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
     >
       {LANGS.map((l) => (
-        <button
+        <Button
           key={l}
-          type="button"
+          variant="bare"
           lang={l}
           aria-pressed={current === l}
           onClick={() => setLang(l)}
           className={
             current === l
-              ? "rounded-full px-2.5 py-1 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
-              : "rounded-full px-2.5 py-1 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              ? "rounded-none px-2.5 py-1 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "rounded-none px-2.5 py-1 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           }
         >
           {l.toUpperCase()}
-        </button>
+        </Button>
       ))}
     </div>
   );

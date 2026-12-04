@@ -1,4 +1,5 @@
 import { t } from "../../../app/i18n";
+import { Button } from "../../../app/components/button";
 
 export type TaskItem = {
   id: string;
@@ -42,13 +43,14 @@ export function TaskList({ items, onToggle, onRemove }: Props) {
           >
             {item.title}
           </span>
-          <button
+          <Button
+            variant="bare"
             onClick={() => onRemove(item.id)}
             aria-label={t("tasks.delete_aria", { title: item.title })}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+            className="flex h-7 w-7 items-center justify-center text-slate-400 transition hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
           >
             ×
-          </button>
+          </Button>
         </li>
       ))}
     </ul>

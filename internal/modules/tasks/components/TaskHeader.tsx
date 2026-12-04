@@ -1,4 +1,5 @@
 import { t } from "../../../app/i18n";
+import { Button } from "../../../app/components/button";
 
 type Props = {
   onLogout: () => void;
@@ -10,12 +11,13 @@ export function TaskHeader({ onLogout }: Props) {
       <h2 className="text-xl font-semibold tracking-tight">
         {t("tasks.header")}
       </h2>
-      <button
+      <Button
+        variant="secondary"
         onClick={onLogout}
-        className="btn px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+        className="px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
       >
         {t("tasks.logout")}
-      </button>
+      </Button>
     </div>
   );
 }
