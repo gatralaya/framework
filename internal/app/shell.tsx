@@ -14,12 +14,10 @@ type AppShellProps = {
   title: ReactNode;
   /** Navigasi utama di panel kiri. */
   nav: ReactNode;
-  /** Kontrol ringkas di header panel kanan (env + bahasa). */
+  /** Kontrol ringkas (env badge). */
   rightHeader: ReactNode;
-  /** Aksi tambahan di bar atas mobile (panel kanan tersembunyi di sana). */
+  /** Aksi tambahan (logout). */
   mobileActions?: ReactNode;
-  /** Isi panel kanan (mis. info akun + logout). */
-  right?: ReactNode;
   children: ReactNode;
 };
 
@@ -98,15 +96,15 @@ export function PageShell({ children, right }: Props) {
 }
 
 // AppShell adalah kerangka /app setelah login: tiga kolom tanpa gap
-// (nav-left, main-panel, nav-right). Tiap kolom punya header sendiri dan
-// hanya panel tengah yang menggulir. Di mobile kolom kanan disembunyikan,
-// navigasi kiri menjadi tab horizontal, dan panel tengah mengisi sisa layar.
+// (nav-left, main-panel, nav-right). Nav-right hanya spacer kosong; kontrol
+// utilitas ada di header main-panel (desktop) dan bar atas (mobile). Hanya
+// panel tengah yang menggulir. Di mobile kolom kanan disembunyikan dan
+// navigasi kiri menjadi tab horizontal.
 export function AppShell({
   title,
   nav,
   rightHeader,
   mobileActions,
-  right,
   children,
 }: AppShellProps) {
   return (
@@ -114,7 +112,7 @@ export function AppShell({
       <Backdrop />
 
       <div className="relative flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
-        {/* Bar atas mobile: logo + kontrol panel kanan. */}
+        {/* Bar atas mobile: logo + kontrol utilitas. */}
         <header className={`${HEADER} justify-between px-5 md:hidden`}>
           <a href="/" aria-label="Gatra" className="flex items-center">
             <LogoIcon className="h-8 w-8 shrink-0" />
@@ -141,25 +139,26 @@ export function AppShell({
           </nav>
         </aside>
 
-        {/* Kolom tengah: header judul + konten yang menggulir. */}
+        {/* Kolom tengah: header judul + kontrol + konten yang menggulir. */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className={`${HEADER} gap-2 px-6`}>{title}</div>
+          <div className={`${HEADER} justify-between gap-2 px-6`}>
+            {title}
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              {rightHeader}
+              {mobileActions}
+              <LangSwitch />
+            </div>
+          </div>
           <main className="min-h-0 flex-1 overflow-y-auto px-6 py-10">
             {children}
           </main>
         </section>
 
-        {/* Kolom kanan: utilitas + akun; hanya desktop. */}
+        {/* Kolom kanan: spacer kosong; hanya mengisi ruang di desktop. */}
         <aside
-          aria-label="Akun"
-          className={`hidden min-h-0 flex-col border-l md:flex ${COLUMN}`}
-        >
-          <div className={`${HEADER} gap-2 px-4`}>
-            {rightHeader}
-            <LangSwitch />
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">{right}</div>
-        </aside>
+          aria-hidden="true"
+          className={`hidden border-l md:block ${COLUMN}`}
+        />
       </div>
     </div>
   );

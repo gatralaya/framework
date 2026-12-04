@@ -43,23 +43,26 @@ afterEach(() => {
 });
 
 describe("App tab", () => {
-  it("menampilkan shell tiga kolom dengan navigasi dan panel akun", async () => {
+  it("menampilkan shell tiga kolom dengan nav-left dan spacer kanan", async () => {
     mockFetch({
       "/auth/me": () => ({ status: 200, body: { user: { id: "u1", email: "a@b.c" } } }),
     });
 
-    render(<App initial={{ env: "test" }} />);
+    const { container } = render(<App initial={{ env: "test" }} />);
 
     const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
     expect(
       within(nav).getByRole("button", { name: /^(Tasks|Tugas)$/ })
     ).toBeTruthy();
 
-    const account = screen.getByRole("complementary", { name: "Akun" });
-    expect(await within(account).findByText("a@b.c")).toBeTruthy();
+    const spacer = container.querySelector('aside[aria-hidden="true"]');
+    expect(spacer).toBeTruthy();
+    expect(spacer?.textContent).toBe("");
+
+    await waitFor(() => expect((tasksTab() as HTMLButtonElement).disabled).toBe(false));
     expect(
-      within(account).getByRole("button", { name: t("auth.card.logout") })
-    ).toBeTruthy();
+      screen.getAllByRole("button", { name: t("auth.card.logout") }).length
+    ).toBeGreaterThan(0);
   });
 
   it("menonaktifkan tab Tugas untuk tamu", async () => {

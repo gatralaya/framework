@@ -89,9 +89,16 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
       </div>
     </aside>
     <section class="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/60 px-6 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
-        <div class="h-4 w-24 shrink-0 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-        <div class="h-5 w-28 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+      <div class="flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-white/60 px-6 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
+        <div class="flex min-w-0 items-center gap-2">
+          <div class="h-4 w-24 shrink-0 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-5 w-28 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        </div>
+        <div class="hidden shrink-0 items-center gap-2 md:flex">
+          <div class="h-7 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-7 w-14 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+        </div>
       </div>
       <div class="min-h-0 flex-1 overflow-y-auto px-6 py-10">
         <div class="mx-auto w-full max-w-md">
@@ -99,15 +106,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
         </div>
       </div>
     </section>
-    <aside class="hidden min-h-0 flex-col border-l border-slate-200/70 md:flex dark:border-slate-800/70">
-      <div class="flex h-16 shrink-0 items-center gap-2 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
-        <div class="h-7 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-        <div class="h-7 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-      </div>
-      <div class="min-h-0 flex-1 overflow-y-auto p-4">
-        <div class="h-24 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
-      </div>
-    </aside>
+    <aside aria-hidden="true" class="hidden border-l border-slate-200/70 md:block dark:border-slate-800/70"></aside>
   </div>
 </div>`),
 			InitialData: InitialData{
