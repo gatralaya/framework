@@ -56,12 +56,8 @@ export function PageShell({ children, right }: Props) {
       </div>
 
       <header className="relative flex h-16 items-center justify-between border-b border-slate-200/70 bg-white/60 px-6 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/60">
-        <a
-          href="/"
-          className="flex items-center gap-2.5 font-semibold tracking-tight"
-        >
+        <a href="/" aria-label="Gatra" className="flex items-center">
           <LogoIcon className="h-8 w-8 shrink-0" />
-          Gatra
         </a>
         <div className="flex items-center gap-3">
           {right}
