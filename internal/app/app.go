@@ -15,6 +15,7 @@ import (
 	"github.com/gatralaya/framework/internal/core/config"
 	"github.com/gatralaya/framework/internal/core/database"
 	"github.com/gatralaya/framework/internal/core/router"
+	"github.com/gatralaya/framework/internal/devreload"
 	"github.com/gatralaya/framework/internal/middleware"
 )
 
@@ -41,12 +42,18 @@ func New(cfg config.Config) (*App, error) {
 
 	a.server = &http.Server{
 		Addr:              ":" + cfg.Port,
-		Handler:           middleware.Logging(middleware.Recovery(middleware.Security(middleware.RequestID(a.mux)))),
+		Handler:           middleware.Logging(middleware.Recovery(middleware.Security(middleware.RequestID(devreload.Inject(a.mux))))),
 		ReadHeaderTimeout: cfg.ReadTimeout,
 		ReadTimeout:       cfg.ReadTimeout,
 		WriteTimeout:      cfg.WriteTimeout,
 		IdleTimeout:       cfg.IdleTimeout,
 		MaxHeaderBytes:    1 << 20,
+	}
+
+	// Koneksi SSE live-reload (development) harus diputus saat shutdown agar
+	// graceful shutdown tidak menunggu stream yang tidak pernah selesai.
+	if devreload.Enabled() {
+		a.server.RegisterOnShutdown(devreload.Stop)
 	}
 
 	return a, nil

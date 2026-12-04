@@ -1,19 +1,20 @@
-# Konfigurasi air — auto-restart server saat development (make dev).
+# Konfigurasi air — development (make dev).
+# Setiap perubahan source: build ulang aset frontend + server, lalu restart.
+# Browser reload otomatis karena koneksi SSE putus saat restart (internal/devreload).
 # Docs: https://github.com/air-verse/air
 root = "."
 tmp_dir = "tmp"
 
 [build]
-  # Binaries hasil build ada di tmp/ (sudah di-gitignore).
-  cmd = "go build -o ./tmp/main ./cmd/gatra"
-  bin = "./tmp/main"
+  # build:css + build:web + bundle semua modul (discovery) + binary Go.
+  cmd = "bun run build && go build -o ./tmp/main ./cmd/gatra"
+  entrypoint = ["./tmp/main"]
   delay = 800
-  # Restart saat .go, wrapper .gohtml (di-parse saat startup), dan locales/*.json
-  # (di-load saat startup) berubah. Aset statis tidak perlu restart: disajikan
-  # dari disk dengan no-cache.
-  include_ext = ["go", "gohtml", "json"]
-  exclude_dir = ["node_modules", "tmp", "data", "dist", ".git", "internal/static"]
-  exclude_regex = ["_test\\.go$"]
+  # .go/.gohtml/locales json untuk server; ts/tsx/css untuk aset frontend.
+  include_ext = ["go", "gohtml", "json", "ts", "tsx", "css"]
+  exclude_dir = ["node_modules", "tmp", "data", "dist", ".git"]
+  # hasil build (js + app.min.css) bukan sumber: jangan memicu rebuild.
+  exclude_regex = ["_test\\.go$", "/static/js/", "app\\.min\\.css$"]
   # Build gagal → server lama tetap jalan (perbaiki lalu simpan lagi).
   stop_on_error = false
   # Graceful shutdown dulu (server punya graceful shutdown), baru kill.

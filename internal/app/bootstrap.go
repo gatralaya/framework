@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/gatralaya/framework/internal/core/config"
+	"github.com/gatralaya/framework/internal/devreload"
 	"github.com/gatralaya/framework/internal/i18n"
 	"github.com/gatralaya/framework/internal/web"
 )
@@ -87,6 +88,9 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg config.Config) {
 	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
 	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.
 	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("internal/static")))))
+
+	// Live-reload browser saat development (GATRA_DEV=1); no-op di produksi.
+	devreload.Mount(a.Mux())
 }
 
 // noCache menyetel Cache-Control: no-cache agar konten selalu diverifikasi ulang.

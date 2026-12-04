@@ -4,7 +4,7 @@
   "workspaces": ["internal/modules/*"],
   "scripts": {
     "dev": "go run ./cmd/gatra",
-    "build": "bun run build:css && bun run build:web && bun run --cwd internal/modules/auth build && bun run --cwd internal/modules/tasks build",
+    "build": "bun run build:css && bun run build:web && bun scripts/build-modules.mjs",
     "build:css": "bunx --bun postcss internal/static/css/app.css -o internal/static/css/app.min.css",
     "build:web": "esbuild internal/web/entry.tsx --bundle --outfile=internal/static/js/entry.js --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\"",
     "watch:css": "bunx --bun postcss internal/static/css/app.css -o internal/static/css/app.min.css --watch",

@@ -1,7 +1,7 @@
 .PHONY: dev build test lint tidy run
 
 dev:
-	bun run build && air
+	GATRA_DEV=1 air
 
 build:
 	bun run build

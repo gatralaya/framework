@@ -24,19 +24,20 @@ main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app
 cp .env.example .env
 bun install
 go install github.com/air-verse/air@latest   # sekali saja, untuk auto-restart
-make dev        # build assets + server dengan auto-restart (air)
+make dev        # build assets + server: auto-restart (air) + auto-reload browser
 ```
 
-Perubahan file `.go`, wrapper `page/*.gohtml`, dan `locales/*.json` akan
-membangun ulang dan me-restart server otomatis; perubahan CSS/JS cukup
-disimpan (disajikan dari disk, tanpa restart).
+Perubahan file apa pun (`.go`, `.gohtml`, `locales/*.json`, `.ts/.tsx`, `.css`)
+memicu air membangun ulang aset + server lalu restart. Koneksi SSE putus dan
+browser **reload sendiri** (aktif hanya saat `GATRA_DEV=1` yang disetel
+`make dev`); produksi tidak terpengaruh.
 
 Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 
 ## Modul baru
 
 1. Buat folder `internal/modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
-2. Tambahkan `app/api.ts` + `app/App.tsx` (UI) + `components/entry.tsx` (mount).
+2. Tambahkan `app/api.ts` + `app/App.tsx` (UI) + `components/entry.tsx` (mount), lalu `package.json` dengan script `build` (lihat modul lain) — bundle-nya otomatis ikut `bun run build` (discovery `scripts/modules.mjs`).
 3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/internal/modules/<name>"`).
 
 ## Quality gate
