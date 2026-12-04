@@ -14,7 +14,7 @@ tmp_dir = "tmp"
   include_ext = ["go", "gohtml", "json", "ts", "tsx", "css"]
   exclude_dir = ["node_modules", "tmp", "data", "dist", ".git"]
   # hasil build (js + app.min.css) bukan sumber: jangan memicu rebuild.
-  exclude_regex = ["_test\\.go$", "/static/js/", "app\\.min\\.css$"]
+  exclude_regex = ["_test\\.go$", "static/js/", "app\\.min\\.css$"]
   # Build gagal → server lama tetap jalan (perbaiki lalu simpan lagi).
   stop_on_error = false
   # Graceful shutdown dulu (server punya graceful shutdown), baru kill.

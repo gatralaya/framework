@@ -82,7 +82,7 @@ func mountCoreRoutes(a *App, tmpl *template.Template, cfg Config) {
 
 	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
 	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.
-	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("internal/static")))))
+	a.Mux().Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("static")))))
 
 	// Live-reload browser saat development (GATRA_DEV=1); no-op di produksi.
 	Mount(a.Mux())

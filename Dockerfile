@@ -16,7 +16,7 @@ FROM debian:bookworm-slim
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY --from=gobuild /out/gatra /app/gatra
-COPY --from=webbuild /src/internal/static /app/internal/static
+COPY --from=webbuild /src/static /app/static
 COPY --from=webbuild /src/templates /app/templates
 COPY --from=webbuild /src/locales /app/locales
 EXPOSE 3000

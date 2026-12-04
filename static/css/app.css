@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 /* Template .gohtml dan locale JSON ikut dipindai (di luar auto-scan bawaan). */
-@source "../../../templates";
-@source "../../../locales";
+@source "../../templates";
+@source "../../locales";
 /* File tes tidak ikut produksi: token seperti `container` di kode tes bisa
    memicu utility yang tidak pernah dipakai UI. */
-@source not "../../**/*.test.*";
+@source not "../../internal/**/*.test.*";
 
 @layer base {
   html { scroll-behavior: smooth; }
