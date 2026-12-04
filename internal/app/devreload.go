@@ -109,17 +109,25 @@ func handleScript(w http.ResponseWriter, _ *http.Request) {
 // server baru sudah siap → reload.
 const reloadScript = `(function () {
   var seen = false;
+  var reloadTimer = null;
   function connect() {
     var es = new EventSource("` + ReloadPath + `");
     es.onopen = function () {
-      if (seen) location.reload();
+      if (seen) {
+        // Debounce reload agar tidak rapid-fire loop saat reconnect
+        clearTimeout(reloadTimer);
+        reloadTimer = setTimeout(function () { location.reload(); }, 500);
+      }
       seen = true;
     };
     es.onerror = function () {
       es.close();
       setTimeout(connect, 400);
     };
-    es.addEventListener("reload", function () { location.reload(); });
+    es.addEventListener("reload", function () {
+      clearTimeout(reloadTimer);
+      reloadTimer = setTimeout(function () { location.reload(); }, 500);
+    });
   }
   connect();
 })();`
@@ -157,6 +165,12 @@ func handleReload(w http.ResponseWriter, r *http.Request) {
 		case <-stopCh:
 			return
 		case <-events:
+			// Cek lagi apakah context sudah done sebelum write
+			select {
+			case <-r.Context().Done():
+				return
+			default:
+			}
 			_, _ = io.WriteString(w, "event: reload\ndata: 1\n\n")
 			flusher.Flush()
 		}
