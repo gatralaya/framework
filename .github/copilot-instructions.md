@@ -41,3 +41,9 @@ This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
 Do not write new feature procedures in this file. Keep them in the skill so all
 runtimes (OpenCode, Copilot, Codex, etc.) stay consistent.
+
+## Mermaid diagrams
+
+When adding or changing Mermaid diagrams in `internal/modules/docs/content/`,
+follow `.opencode/skills/mermaid-diagrams/SKILL.md`. That skill is also the
+source of truth for changes to the docs Mermaid renderer and styling.

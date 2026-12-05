@@ -43,6 +43,7 @@ file** at the path above. Reference the closest existing module as your template
 | Feature procedure (read first) | `.opencode/skills/feature/SKILL.md` |
 | Conventions | `.opencode/skills/feature/CONVENTIONS.md` |
 | Feature-builder agent plan (OpenCode) | `.opencode/agents/feature-builder.md` |
+| Mermaid diagram authoring | `.opencode/skills/mermaid-diagrams/SKILL.md` |
 | GitHub Copilot entry point | `.github/copilot-instructions.md` |
 | Template module (full CRUD) | `internal/modules/tasks/` |
 | Template module (auth/session) | `internal/modules/auth/` |
@@ -50,3 +51,6 @@ file** at the path above. Reference the closest existing module as your template
 
 Do not write new feature procedures in this file. Keep them in the skill so all
 runtimes stay consistent.
+
+For Mermaid diagrams in `internal/modules/docs/content/` or changes to their
+renderer, follow `.opencode/skills/mermaid-diagrams/SKILL.md`.

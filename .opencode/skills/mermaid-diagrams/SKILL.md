@@ -1,0 +1,85 @@
+---
+name: mermaid-diagrams
+description: Panduan menulis, mengubah, dan memvalidasi diagram Mermaid di dokumentasi Gatra. Gunakan saat mengerjakan diagram dalam internal/modules/docs/content/*.md atau renderer Mermaid.
+---
+
+# Membuat Diagram Mermaid di Gatra
+
+Ikuti skill ini saat menambahkan atau mengubah diagram Mermaid di dokumentasi
+Gatra. Konten dokumentasi berada di `internal/modules/docs/content/`; renderer
+dan gaya diagram berada di `internal/modules/docs/view/App.tsx` serta
+`static/css/app.css`.
+
+## Alur kerja
+
+1. Pastikan diagram membantu menjelaskan hubungan, alur, atau urutan yang sulit
+   dipahami dari prosa saja. Untuk perbandingan padat, gunakan tabel.
+2. Tulis diagram sebagai fenced code block `mermaid` di halaman Markdown yang
+   relevan.
+3. Rancang diagram agar ringkas dan terbaca pada lebar layar berbeda.
+4. Buka halaman dokumentasi untuk memeriksa hasil render pada tema terang dan
+   gelap.
+
+## Konvensi penulisan
+
+- Gunakan `flowchart TD` sebagai pilihan awal untuk alur dan arsitektur. Gunakan
+  `LR` hanya jika diagram kecil dan memang lebih mudah dipahami dari kiri ke
+  kanan.
+- Pertahankan satu gagasan utama per diagram. Jika diagram mulai padat, pecah
+  menjadi beberapa diagram dan beri judul atau pengantar yang menjelaskan
+  masing-masing.
+- Gunakan ID node ASCII yang singkat dan label yang pendek, jelas, serta sesuai
+  bahasa halaman. Bungkus label dengan tanda kutip jika berisi tanda baca atau
+  karakter khusus.
+- Susun alur dengan arah yang konsisten. Hindari edge yang saling menyilang,
+  pengulangan node, dan subgraph yang tidak menambah makna.
+- Sertakan prosa sebelum atau sesudah diagram untuk menjelaskan konteks dan
+  kesimpulan; jangan jadikan diagram satu-satunya sumber informasi.
+
+Contoh:
+
+```mermaid
+flowchart TD
+    Browser["Browser"] --> Router["Router Go"]
+    Router --> Handler["Handler"]
+    Handler --> Service["Service"]
+```
+
+## Tema dan perilaku renderer
+
+- Renderer docs memuat Mermaid secara dinamis hanya untuk halaman yang memiliki
+  diagram, lalu memilih tema `neutral` atau `dark` mengikuti tema aplikasi.
+- Jangan menambahkan CDN, import Mermaid baru, SVG manual, loader sendiri, atau
+  arahan tema `%%{init: ...}%%` di konten. Gunakan renderer yang sudah ada.
+- Jangan menetapkan warna, stroke, atau shadow pada node kecuali ada kebutuhan
+  khusus yang sudah diperiksa pada kedua tema. CSS aplikasi mengatur background
+  dan border container, memberi border tipis pada shape, serta menghapus shadow.
+- Diagram berada di container yang dipusatkan dan dapat di-scroll horizontal.
+  Utamakan tata letak kompak daripada mengandalkan scrolling untuk diagram yang
+  terlalu lebar.
+- Pertahankan `securityLevel: "strict"` pada renderer. Jangan menambahkan
+  interaksi Mermaid seperti `click` untuk menggantinya.
+
+## Validasi
+
+Untuk perubahan konten:
+
+1. Jalankan `go test ./internal/modules/docs/...`.
+2. Buka halaman yang diubah. Pastikan loader berganti menjadi diagram, elemen
+   tidak bertumpuk, dan diagram tetap berada di tengah container.
+3. Uji tema terang dan gelap; pastikan teks, shape, border diagram, dan
+   background container tetap terbaca.
+4. Periksa console browser untuk kegagalan render.
+
+Jika mengubah renderer atau CSS, jalankan tes frontend docs:
+
+```sh
+bun run vitest run internal/modules/docs/view/App.test.tsx
+bun run build
+go test ./internal/modules/docs/...
+```
+
+Build frontend menghasilkan chunk Mermaid di `static/js/chunks/`. Jangan
+menghapus chunk dari paket rilis: `scripts/deploy-gce.sh` membangun ulang aset,
+memastikan chunk Mermaid tersedia, lalu menyertakan seluruh `static/` ke arsip
+deploy.
