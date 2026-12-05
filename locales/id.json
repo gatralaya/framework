@@ -72,6 +72,7 @@
   "auth.page.meta": "Halaman autentikasi Gatra: daftar atau masuk dengan email dan kata sandi.",
   "auth.login.title": "Masuk — Gatra",
   "auth.login.meta": "Halaman masuk aplikasi Gatra dengan email dan kata sandi.",
+  "auth.login.back": "Kembali ke beranda",
   "auth.card.login_title": "Masuk",
   "auth.card.login_sub": "Gunakan email dan kata sandi Anda.",
   "auth.card.account_title": "Akun",
@@ -131,6 +132,8 @@
   "docs.open_nav": "Buka navigasi",
   "docs.close_nav": "Tutup navigasi",
   "docs.on_this_page": "Di halaman ini",
+  "docs.mermaid.loading": "Memuat diagram…",
+  "docs.mermaid.error": "Diagram tidak dapat ditampilkan.",
   "err.docs_not_found": "halaman dokumentasi tidak ditemukan",
   "landing.footer.docs": "Dokumentasi"
 }

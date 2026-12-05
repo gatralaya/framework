@@ -72,6 +72,7 @@
   "auth.page.meta": "Gatra authentication page: register or sign in with email and password.",
   "auth.login.title": "Sign in — Gatra",
   "auth.login.meta": "Gatra app sign-in page with email and password.",
+  "auth.login.back": "Back to home",
   "auth.card.login_title": "Sign in",
   "auth.card.login_sub": "Use your email and password.",
   "auth.card.account_title": "Account",
@@ -131,6 +132,8 @@
   "docs.open_nav": "Open navigation",
   "docs.close_nav": "Close navigation",
   "docs.on_this_page": "On this page",
+  "docs.mermaid.loading": "Loading diagram…",
+  "docs.mermaid.error": "This diagram could not be displayed.",
   "err.docs_not_found": "documentation page not found",
   "landing.footer.docs": "Docs"
 }

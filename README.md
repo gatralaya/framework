@@ -14,3 +14,5 @@ langsung ke [Quickstart](internal/modules/docs/content/quickstart.md).
 - [Frontend dan SSR](internal/modules/docs/content/frontend.md)
 - [Tes dan quality gate](internal/modules/docs/content/testing.md)
 - [Deploy GCE + Cloudflare](internal/modules/docs/content/deployment.md)
+- [Review arsitektur](internal/modules/docs/content/review.md)
+- [Pengembangan berbantuan agen](internal/modules/docs/content/agentic-development.md)

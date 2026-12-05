@@ -21,6 +21,28 @@ func TestMarkdownSupportsGFM(t *testing.T) {
 	}
 }
 
+func TestMarkdownPreservesMermaidFenceLanguage(t *testing.T) {
+	source := []byte("```mermaid\nflowchart TD\n  A --> B\n```\n")
+	var output bytes.Buffer
+	if err := newMarkdown().Convert(source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(output.String(), `class="language-mermaid"`) {
+		t.Fatalf("rendered Mermaid fence has no language marker:\n%s", output.String())
+	}
+}
+
+func TestAgenticDevelopmentPageIsCatalogued(t *testing.T) {
+	page, ok := FindPage("agentic-development")
+	if !ok {
+		t.Fatal("agentic development page not found")
+	}
+	if page.Title != "Pengembangan berbantuan agen" || page.Section != "Agentic development" {
+		t.Fatalf("unexpected agentic development page metadata: %+v", page)
+	}
+}
+
 func TestCatalogLoads(t *testing.T) {
 	sections := Catalog()
 	if len(sections) == 0 {

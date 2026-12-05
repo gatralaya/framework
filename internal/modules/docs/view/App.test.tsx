@@ -1,6 +1,15 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { useActiveHeading, type DocHeading } from "./App";
+import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import mermaid from "mermaid";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DocsPage, useActiveHeading, type DocHeading, type DocPage } from "./App";
+import { THEME_EVENT } from "../../index/view/shell";
+
+vi.mock("mermaid", () => ({
+  default: {
+    initialize: vi.fn(),
+    render: vi.fn().mockResolvedValue({ svg: "<svg></svg>" }),
+  },
+}));
 
 const headings: DocHeading[] = [
   { id: "what-is-gatra", title: "What is Gatra", level: 2 },
@@ -20,6 +29,8 @@ function setViewport(scrollY: number, innerHeight: number, scrollHeight: number)
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
+  document.documentElement.classList.remove("dark");
   document.body.innerHTML = "";
   for (const heading of headings) {
     const el = document.createElement("h2");
@@ -32,6 +43,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
+  document.documentElement.classList.remove("dark");
   window.history.replaceState(null, "", "/docs/introduction");
 });
 
@@ -87,5 +99,52 @@ describe("useActiveHeading", () => {
     });
 
     expect(result.current.activeId).toBe("whats-next");
+  });
+});
+
+describe("Mermaid diagrams", () => {
+  it("renders Mermaid code fences as diagrams", async () => {
+    const page: DocPage = {
+      slug: "review",
+      title: "Review arsitektur Gatra",
+      description: "",
+      section: "Review",
+      html: '<pre><code class="language-mermaid">flowchart TD\n  A --&gt; B</code></pre>',
+      headings: [],
+    };
+
+    const { container } = render(<DocsPage sections={[]} page={page} />);
+    const diagram = container.querySelector<HTMLElement>(".docs-prose .mermaid");
+    const reservedHeight = diagram?.style.minHeight ?? "";
+
+    expect(container.querySelector(".mermaid-loader")?.getAttribute("role")).toBe("status");
+    expect(diagram?.textContent).not.toContain("flowchart");
+    expect(reservedHeight).not.toBe("");
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalled());
+    expect(mermaid.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: "neutral" }),
+    );
+    expect(diagram?.classList.contains("is-loading")).toBe(false);
+    expect(diagram?.querySelector("svg")).not.toBeNull();
+    expect(diagram?.style.minHeight).toBe(reservedHeight);
+
+    act(() => {
+      document.documentElement.classList.add("dark");
+      window.dispatchEvent(new Event(THEME_EVENT));
+    });
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(2));
+    expect(mermaid.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: "dark" }),
+    );
+    expect(diagram?.classList.contains("is-loading")).toBe(false);
+
+    act(() => {
+      document.documentElement.classList.remove("dark");
+      window.dispatchEvent(new Event(THEME_EVENT));
+    });
+    await waitFor(() => expect(mermaid.render).toHaveBeenCalledTimes(3));
+    expect(mermaid.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ theme: "neutral" }),
+    );
   });
 });

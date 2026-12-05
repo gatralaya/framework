@@ -27,7 +27,7 @@ type AppShellProps = {
 type Theme = "light" | "dark";
 
 const THEME_COOKIE = "gatra_theme";
-const THEME_EVENT = "gatra:theme";
+export const THEME_EVENT = "gatra:theme";
 
 // readTheme membaca tema dari kelas <html> yang dipasang skrip head (cookie /
 // preferensi sistem), bukan state lokal, agar semua instance tetap sinkron.

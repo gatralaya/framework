@@ -3,14 +3,23 @@ import { logout, me } from "./api";
 import { t } from "../../../modules/index/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
+import { LogoIcon } from "../../../components/icons";
 import { LoginForm } from "./components/LoginForm";
 
 export function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-6 py-10 dark:bg-slate-950">
       <div className="w-full max-w-md">
+        <a
+          href="/"
+          className="btn mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-none"
+        >
+          <span aria-hidden="true">←</span>
+          <span>{t("auth.login.back")}</span>
+        </a>
         <Card className="min-h-[327px]">
           <div className="mb-6 text-center">
+            <LogoIcon className="mx-auto mb-3 h-8 w-8 text-slate-900 dark:text-white" />
             <h1 className="text-xl font-semibold tracking-tight">
               {t("auth.card.login_title")}
             </h1>

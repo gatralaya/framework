@@ -208,7 +208,10 @@ import hashlib
 import pathlib
 import sys
 
-files = [pathlib.Path(sys.argv[1]), *sorted(pathlib.Path(sys.argv[2]).glob("*.js"))]
+files = [
+    pathlib.Path(sys.argv[1]),
+    *sorted(pathlib.Path(sys.argv[2]).rglob("*.js")),
+]
 digest = hashlib.sha256()
 for path in files:
     digest.update(path.as_posix().encode("utf-8"))
@@ -271,11 +274,21 @@ PY
 # Assemble the binary, static assets, locales, and optional site config into one bundle.
 package_release() {
   local release_files=(gatraframework static locales)
+  if ! find "$BUILD_DIR/static/js/chunks" \
+    -maxdepth 1 -type f -name 'docs-mermaid.core-*.js' -print -quit 2>/dev/null | grep -q .; then
+    echo "Mermaid core chunk is missing from the release assets." >&2
+    return 1
+  fi
   if [[ -f "$ROOT_DIR/data/config.json" ]]; then
     write_site_config
     release_files+=(site-config.json)
   fi
   tar -czf "$BUILD_DIR/release.tar.gz" -C "$BUILD_DIR" "${release_files[@]}"
+  if ! tar -tzf "$BUILD_DIR/release.tar.gz" |
+    grep -E '^static/js/chunks/docs-mermaid\.core-[^/]+\.js$' >/dev/null; then
+    echo "Mermaid core chunk was not included in the release archive." >&2
+    return 1
+  fi
 }
 
 # Stage the bundle and installer on the VM over IAP.

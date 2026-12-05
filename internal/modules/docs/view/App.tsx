@@ -1,6 +1,18 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { t } from "../../index/view/i18n";
-import { LangSwitch, ThemeSwitch, readBrand } from "../../index/view/shell";
+import {
+  LangSwitch,
+  THEME_EVENT,
+  ThemeSwitch,
+  readBrand,
+} from "../../index/view/shell";
 import { BrandIcon, LogoIcon } from "../../../components/icons";
 
 export type DocItem = {
@@ -274,12 +286,124 @@ export function DocsPage({ sections, page }: Props) {
   const brand = readBrand();
   const [navOpen, setNavOpen] = useState(false);
   const { activeId, activate } = useActiveHeading(page.headings);
+  const articleRef = useRef<HTMLElement | null>(null);
   const path = currentPath();
 
   const activeSlug = useMemo(() => {
     const m = path.match(/^\/docs\/([^/]+)$/);
     return m?.[1] ?? page.slug;
   }, [path, page.slug]);
+
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+
+    const diagrams: {
+      element: HTMLDivElement;
+      id: string;
+      source: string;
+    }[] = [];
+    for (const [index, code] of Array.from(
+      article.querySelectorAll("pre > code.language-mermaid"),
+    ).entries()) {
+      const pre = code.parentElement;
+      if (!pre) continue;
+
+      const source = code.textContent ?? "";
+      const nodeCount = source.match(/\b[\w-]+(?=\s*\[)/g)?.length ?? 0;
+      const labelBreaks = source.match(/<br\s*\/?>/gi)?.length ?? 0;
+      const element = document.createElement("div");
+      element.className = "mermaid is-loading";
+      // Reserve space before async rendering so the article doesn't jump.
+      element.style.minHeight = `${Math.max(256, nodeCount * 72 + labelBreaks * 24 + 32)}px`;
+      element.setAttribute("aria-busy", "true");
+
+      const loader = document.createElement("span");
+      loader.className = "mermaid-loader";
+      loader.setAttribute("role", "status");
+      loader.textContent = t("docs.mermaid.loading");
+      element.append(loader);
+      pre.replaceWith(element);
+      diagrams.push({
+        element,
+        id: `gatra-docs-${page.slug}-${index}`,
+        source,
+      });
+    }
+
+    if (diagrams.length === 0) return;
+
+    let disposed = false;
+    let renderVersion = 0;
+    let onThemeChange: (() => void) | undefined;
+
+    const showRenderError = (element: HTMLDivElement) => {
+      element.classList.remove("is-loading");
+      element.setAttribute("aria-busy", "false");
+      const error = document.createElement("span");
+      error.className = "mermaid-error";
+      error.setAttribute("role", "alert");
+      error.textContent = t("docs.mermaid.error");
+      element.replaceChildren(error);
+    };
+
+    void import("mermaid")
+      .then(({ default: mermaid }) => {
+        if (disposed) return;
+
+        const renderForCurrentTheme = () => {
+          const currentRender = ++renderVersion;
+          const theme = document.documentElement.classList.contains("dark")
+            ? "dark"
+            : "neutral";
+
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: "strict",
+            theme,
+            flowchart: {
+              nodeSpacing: 28,
+              rankSpacing: 32,
+              curve: "linear",
+            },
+          });
+
+          void Promise.all(
+            diagrams.map(async ({ element, id, source }) => {
+              try {
+                const { svg, bindFunctions } = await mermaid.render(id, source);
+                if (disposed || currentRender !== renderVersion) return;
+                element.innerHTML = svg;
+                bindFunctions?.(element);
+                element.classList.remove("is-loading");
+                element.setAttribute("aria-busy", "false");
+              } catch (error: unknown) {
+                if (disposed || currentRender !== renderVersion) return;
+                console.error(`Failed to render Mermaid diagram "${id}".`, error);
+                showRenderError(element);
+              }
+            }),
+          );
+        };
+
+        onThemeChange = renderForCurrentTheme;
+        window.addEventListener(THEME_EVENT, renderForCurrentTheme);
+        renderForCurrentTheme();
+      })
+      .catch((error: unknown) => {
+        if (disposed) return;
+        console.error("Failed to load Mermaid renderer in docs.", error);
+        diagrams.forEach(({ element }) => showRenderError(element));
+      });
+
+    return () => {
+      disposed = true;
+      renderVersion++;
+      if (onThemeChange) {
+        window.removeEventListener(THEME_EVENT, onThemeChange);
+      }
+    };
+  }, [page.html, page.slug]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -371,6 +495,7 @@ export function DocsPage({ sections, page }: Props) {
             )}
 
             <article
+              ref={articleRef}
               className="docs-prose mt-10"
               dangerouslySetInnerHTML={{ __html: page.html }}
             />
