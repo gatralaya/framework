@@ -10,10 +10,10 @@ func TestLoadAndTranslate(t *testing.T) {
 	if err := Load("../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if got := T("id", "landing.cta.title"); got != "Siap membangun?" {
+	if got := T("id", "landing.cta.title"); got != "Lihat Gatra bekerja" {
 		t.Errorf("id landing.cta.title = %q", got)
 	}
-	if got := T("en", "landing.cta.title"); got != "Ready to build?" {
+	if got := T("en", "landing.cta.title"); got != "See Gatra in action" {
 		t.Errorf("en landing.cta.title = %q", got)
 	}
 	// Key yang belum ada → key itu sendiri (bukan kosong).
@@ -21,7 +21,7 @@ func TestLoadAndTranslate(t *testing.T) {
 		t.Errorf("missing key = %q", got)
 	}
 	// Bahasa tak dikenal → jatuh ke default.
-	if got := T("xx", "landing.cta.title"); got != "Siap membangun?" {
+	if got := T("xx", "landing.cta.title"); got != "Lihat Gatra bekerja" {
 		t.Errorf("unknown lang = %q", got)
 	}
 }

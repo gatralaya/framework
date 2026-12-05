@@ -39,15 +39,18 @@ func TestModuleLandingPages(t *testing.T) {
 		{name: "api me tanpa sesi", path: "/api/auth/me", status: http.StatusUnauthorized},
 	}
 
-	t.Run("semua CTA masuk landing menuju halaman login", func(t *testing.T) {
+	t.Run("CTA landing mengarahkan pengunjung ke quickstart dan aplikasi", func(t *testing.T) {
 		w := httptest.NewRecorder()
 		a.Mux().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
 
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d, harap %d", w.Code, http.StatusOK)
 		}
-		if got := strings.Count(w.Body.String(), `href="/login"`); got != 4 {
-			t.Errorf("jumlah CTA ke /login = %d, harap 4", got)
+		if got := strings.Count(w.Body.String(), `href="/docs/quickstart"`); got != 2 {
+			t.Errorf("jumlah CTA ke quickstart = %d, harap 2", got)
+		}
+		if got := strings.Count(w.Body.String(), `href="/app"`); got != 3 {
+			t.Errorf("jumlah tautan ke aplikasi = %d, harap 3", got)
 		}
 		if strings.Contains(w.Body.String(), `href="/auth"`) {
 			t.Error("landing masih memiliki tautan langsung ke halaman auth")

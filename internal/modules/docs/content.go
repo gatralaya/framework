@@ -329,16 +329,7 @@ func FindPage(slug string) (DocPage, bool) {
 
 // PageView mengubah DocPage ke bentuk JSON/SSR.
 func PageView(p DocPage) DocPageView {
-	return DocPageView{
-		Slug:        p.Slug,
-		Title:       p.Title,
-		Description: p.Description,
-		Section:     p.Section,
-		HTML:        p.HTML,
-		Headings:    p.Headings,
-		Prev:        p.Prev,
-		Next:        p.Next,
-	}
+	return DocPageView(p)
 }
 
 // ensure util imported used

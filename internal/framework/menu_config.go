@@ -34,7 +34,6 @@ type MenuConfig struct {
 
 var (
 	menuCfgMu   sync.RWMutex
-	menuCfg     MenuConfig
 	menuExclude map[string]bool
 	menuCfgAll  = true // fail-safe: semua tampil
 	brandCfg    BrandConfig
@@ -52,7 +51,6 @@ func LoadMenuConfig(path string) {
 	if err != nil {
 		log.Printf("[menu] %s tidak dapat dibaca (%v) — semua menu ditampilkan", path, err)
 		menuCfgMu.Lock()
-		menuCfg = MenuConfig{}
 		menuExclude = nil
 		menuCfgAll = true
 		brandCfg = BrandConfig{}
@@ -64,7 +62,6 @@ func LoadMenuConfig(path string) {
 	if err := json.Unmarshal(raw, &cfg); err != nil {
 		log.Printf("[menu] %s invalid JSON (%v) — semua menu ditampilkan", path, err)
 		menuCfgMu.Lock()
-		menuCfg = MenuConfig{}
 		menuExclude = nil
 		menuCfgAll = true
 		brandCfg = BrandConfig{}
@@ -80,7 +77,6 @@ func LoadMenuConfig(path string) {
 		set[e] = true
 	}
 	menuCfgMu.Lock()
-	menuCfg = cfg
 	menuExclude = set
 	menuCfgAll = false
 	brandCfg = cfg.Brand

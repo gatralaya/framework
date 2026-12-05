@@ -28,6 +28,9 @@
     "internal/modules/auth": {
       "name": "@gatra/auth",
     },
+    "internal/modules/docs": {
+      "name": "@gatra/docs",
+    },
     "internal/modules/tasks": {
       "name": "@gatra/tasks",
     },
@@ -138,6 +141,8 @@
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
     "@gatra/auth": ["@gatra/auth@workspace:internal/modules/auth"],
+
+    "@gatra/docs": ["@gatra/docs@workspace:internal/modules/docs"],
 
     "@gatra/tasks": ["@gatra/tasks@workspace:internal/modules/tasks"],
 
