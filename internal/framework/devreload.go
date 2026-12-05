@@ -189,11 +189,6 @@ func handleReload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	// Sapaan pertama: token generasi. Klien membandingkannya setiap
-	// (re)koneksi untuk mendeteksi proses server baru.
-	_, _ = io.WriteString(w, "event: hello\ndata: "+genToken+"\n\n")
-	flusher.Flush()
-
 	events := make(chan struct{}, 1)
 	clientsMu.Lock()
 	clients[events] = struct{}{}
@@ -203,6 +198,11 @@ func handleReload(w http.ResponseWriter, r *http.Request) {
 		delete(clients, events)
 		clientsMu.Unlock()
 	}()
+
+	// Daftarkan klien sebelum mengirim sapaan agar broadcast tidak hilang
+	// ketika browser bereaksi segera setelah menerima event hello.
+	_, _ = io.WriteString(w, "event: hello\ndata: "+genToken+"\n\n")
+	flusher.Flush()
 
 	ttl := time.NewTimer(streamTTL)
 	defer ttl.Stop()

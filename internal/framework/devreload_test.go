@@ -103,8 +103,11 @@ func TestReloadStreamSendsHelloToken(t *testing.T) {
 }
 
 func TestReloadStreamRotatesByTTL(t *testing.T) {
+	previousTTL := streamTTL
 	setStreamTTLForTest(150 * time.Millisecond)
-	defer setStreamTTLForTest(streamTTL)
+	t.Cleanup(func() {
+		setStreamTTLForTest(previousTTL)
+	})
 
 	server := httptest.NewServer(http.HandlerFunc(handleReload))
 	defer server.Close()
