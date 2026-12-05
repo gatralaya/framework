@@ -7,8 +7,8 @@
     "docs"
   ],
   "seo": {
-    "title": "Gatra — Fullstack Framework Go + React",
-    "description": "Gatra adalah fullstack framework Go + React dengan SSR, SQLite, dan pola kolokasi — modul otonom, halaman ringan, tanpa drama.",
+    "title": "Gatra — Framework Modular Monolith Go + React",
+    "description": "Bangun aplikasi Go + React/TypeScript sebagai modular monolith. Kolokasikan kode per fitur, gunakan SSR, dan deploy satu binary Go dengan SQLite.",
     "image": "/static/og-image.png"
   }
 }

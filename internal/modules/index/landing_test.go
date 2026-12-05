@@ -10,6 +10,26 @@ import (
 )
 
 func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
+	html := renderLanding(t)
+
+	if strings.Count(html, "background-color:currentColor") != 2 {
+		t.Errorf("expected both landing brand icons to use currentColor mask")
+	}
+	if strings.Contains(html, `<img src="/static/favicon.svg"`) {
+		t.Errorf("expected configured brand icons to render as masks, not images")
+	}
+}
+
+func TestLandingLinksToQuickstart(t *testing.T) {
+	html := renderLanding(t)
+	if strings.Count(html, `href="/docs/quickstart"`) != 2 {
+		t.Errorf("expected hero and footer CTAs to link to the quickstart")
+	}
+}
+
+func renderLanding(t *testing.T) string {
+	t.Helper()
+
 	tmpl, err := parseTemplates(template.FuncMap{
 		"safe":  func(s string) template.HTML { return template.HTML(s) },
 		"upper": strings.ToUpper,
@@ -39,11 +59,5 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	html := output.String()
-	if strings.Count(html, "background-color:currentColor") != 2 {
-		t.Errorf("expected both landing brand icons to use currentColor mask")
-	}
-	if strings.Contains(html, `<img src="/static/favicon.svg"`) {
-		t.Errorf("expected configured brand icons to render as masks, not images")
-	}
+	return output.String()
 }
