@@ -1,6 +1,6 @@
 {
   "brand": {
-    "name": "Gatra",
+    "name": "Gatra Framework",
     "icon": "/static/favicon.svg"
   },
   "exclude": [
@@ -8,6 +8,7 @@
   ],
   "seo": {
     "title": "Gatra — Fullstack Framework Go + React",
-    "description": "Gatra adalah fullstack framework Go + React dengan SSR, SQLite, dan pola kolokasi — modul otonom, halaman ringan, tanpa drama."
+    "description": "Gatra adalah fullstack framework Go + React dengan SSR, SQLite, dan pola kolokasi — modul otonom, halaman ringan, tanpa drama.",
+    "image": "/static/og-image.png"
   }
 }

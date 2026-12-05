@@ -25,6 +25,7 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 		User    *struct{ Email string }
 		Brand   framework.BrandConfig
 		BaseURL string
+		OGImage string
 	}{
 		Title:    "Test",
 		Desc:     "Test",

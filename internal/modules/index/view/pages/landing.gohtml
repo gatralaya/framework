@@ -53,9 +53,18 @@
         {{end}}
       </a>
       <nav class="hidden items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 sm:flex">
-        <a href="#fitur" class="hover:text-slate-900 dark:hover:text-white">{{ .T "landing.nav.features" }}</a>
-        <a href="#modul" class="hover:text-slate-900 dark:hover:text-white">{{ .T "landing.nav.structure" }}</a>
-        <a href="#mulai" class="hover:text-slate-900 dark:hover:text-white">{{ .T "landing.nav.start" }}</a>
+        <a href="#fitur" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
+          {{ .T "landing.nav.features" }}
+        </a>
+        <a href="#modul" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5 9-5Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 12 9 5 9-5" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 16 9 5 9-5" /></svg>
+          {{ .T "landing.nav.structure" }}
+        </a>
+        <a href="#mulai" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /><path stroke-linecap="round" stroke-linejoin="round" d="m13 6 6 6-6 6" /></svg>
+          {{ .T "landing.nav.start" }}
+        </a>
       </nav>
       <div class="flex items-center gap-3">
         <!-- Toggle tema: ikon bulan (terang) / matahari (gelap), cookie gatra_theme. -->
