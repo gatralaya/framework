@@ -16,7 +16,7 @@
   <meta name="description" content="{{ .T "auth.login.meta" }}" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="/static/css/app.min.css" />
+  <link rel="stylesheet" href="/static/css/app.min.css?v={{ .AssetVersion }}" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" />
   <script id="initial-data" type="application/json">{{ .InitialData }}</script>
   <script>
@@ -48,6 +48,6 @@
       </div>
     </main>
   </div>
-  <script type="module" src="/static/js/auth.js"></script>
+  <script type="module" src="/static/js/auth.js?v={{ .AssetVersion }}"></script>
 </body>
 </html>

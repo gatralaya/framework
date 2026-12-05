@@ -24,7 +24,10 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	if strings.Contains(body, "md:grid-cols-") || strings.Contains(body, "SiteNav") {
 		t.Fatal("login page unexpectedly renders the site shell")
 	}
-	if !strings.Contains(body, `src="/static/js/auth.js"`) {
+	if !strings.Contains(body, `src="/static/js/auth.js?v=dev"`) {
 		t.Fatal("login page does not load the auth bundle")
+	}
+	if !strings.Contains(body, `/static/css/app.min.css?v=dev`) {
+		t.Fatal("login page does not version its stylesheet URL")
 	}
 }

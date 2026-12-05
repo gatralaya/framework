@@ -58,6 +58,8 @@ Database dan `SESSION_SECRET` disimpan di `/var/lib/gatraframework` dan
 Jika `data/config.json` tersedia lokal, deploy hanya menyertakan `brand` dan
 `seo.image` ke `/opt/gatraframework/site-config.json`; konfigurasi menu, SEO
 lainnya, dan data runtime tidak ikut disalin.
+URL CSS dan JavaScript memakai hash hasil build agar browser mengambil aset
+terbaru setelah deploy.
 
 ## Modul baru
 

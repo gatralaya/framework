@@ -19,8 +19,9 @@ const DefaultLang = "id"
 var Supported = []string{"id", "en"}
 
 var (
-	mu    sync.RWMutex
-	dicts = map[string]map[string]string{}
+	mu           sync.RWMutex
+	dicts        = map[string]map[string]string{}
+	assetVersion = "dev"
 )
 
 // Load membaca semua berkas bahasa dari dir (mis. "locales").
@@ -76,6 +77,11 @@ type PageData struct {
 // T menerjemahkan key pada bahasa PageData.
 func (d PageData) T(key string) string {
 	return T(d.Lang, key)
+}
+
+// AssetVersion mengembalikan versi aset yang ditanam saat build.
+func (PageData) AssetVersion() string {
+	return assetVersion
 }
 
 // SetCookie menyimpan pilihan bahasa pengguna (bertahan 1 tahun).

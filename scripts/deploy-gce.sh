@@ -48,7 +48,7 @@ require_command() {
   }
 }
 
-for command in go bun gcloud tar python3; do
+for command in go bun gcloud tar python3 curl; do
   require_command "$command"
 done
 
@@ -87,6 +87,12 @@ if ! gcloud compute ssh "$INSTANCE" \
 fi
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+if [[ -f "$ROOT_DIR/.env.cloudflare" ]]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ROOT_DIR/.env.cloudflare"
+  set +a
+fi
 BUILD_DIR="$(mktemp -d)"
 RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-$$"
 REMOTE_STAGE="/tmp/gatraframework-deploy-$RELEASE_ID"
@@ -96,8 +102,25 @@ echo "Building Linux/amd64 binary and web assets..."
 (
   cd "$ROOT_DIR"
   bun run build
+  ASSET_VERSION="$(python3 - "$ROOT_DIR/static/css/app.min.css" "$ROOT_DIR/static/js" <<'PY'
+import hashlib
+import pathlib
+import sys
+
+files = [pathlib.Path(sys.argv[1]), *sorted(pathlib.Path(sys.argv[2]).glob("*.js"))]
+digest = hashlib.sha256()
+for path in files:
+    digest.update(path.as_posix().encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(path.read_bytes())
+    digest.update(b"\0")
+print(digest.hexdigest()[:16])
+PY
+)"
   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -trimpath -o "$BUILD_DIR/gatraframework" ./cmd/gatra
+    go build -trimpath \
+      -ldflags "-X github.com/gatralaya/framework/internal/framework.assetVersion=$ASSET_VERSION" \
+      -o "$BUILD_DIR/gatraframework" ./cmd/gatra
 )
 cp -a "$ROOT_DIR/static" "$ROOT_DIR/locales" "$BUILD_DIR/"
 RELEASE_FILES=(gatraframework static locales)
@@ -172,6 +195,26 @@ else
     --project="$PROJECT" --network=default --direction=INGRESS --action=ALLOW \
     --rules="tcp:$PORT" --source-ranges="$CF_IPV6_RANGES" --target-tags="$TAG"
 fi
+
+if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ZONE_ID:-}" ]]; then
+  echo "CF_API_TOKEN and CF_ZONE_ID are required to purge the Cloudflare cache." >&2
+  exit 1
+fi
+
+echo "Purging Cloudflare cache..."
+if ! CF_RESPONSE="$(curl --silent --show-error --fail --request POST \
+  "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+  --header "Authorization: Bearer $CF_API_TOKEN" \
+  --header "Content-Type: application/json" \
+  --data '{"purge_everything":true}')"; then
+  echo "Cloudflare cache purge request failed." >&2
+  exit 1
+fi
+if ! python3 -c 'import json, sys; raise SystemExit(0 if json.load(sys.stdin).get("success") is True else 1)' <<<"$CF_RESPONSE"; then
+  echo "Cloudflare rejected the cache purge request." >&2
+  exit 1
+fi
+echo "Cloudflare cache purge succeeded."
 
 echo "Deployment complete. Configure Cloudflare:"
 echo "  Proxied AAAA: $HOSTNAME -> $EXTERNAL_IPV6"
