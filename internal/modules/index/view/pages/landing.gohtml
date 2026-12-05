@@ -95,7 +95,7 @@
           </a>
         {{else}}
           <!-- User belum login: tampilkan link Masuk -->
-          <a href="/auth" class="inline-flex h-8 items-center text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">{{ .T "landing.nav.login" }}</a>
+          <a href="/login" class="inline-flex h-8 items-center text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">{{ .T "landing.nav.login" }}</a>
         {{end}}
       </div>
     </div>
@@ -121,7 +121,7 @@
       <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
         <a href="/app" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.hero.cta_primary" }}</a>
         {{if not .User}}
-        <a href="/auth" class="btn border border-slate-200 bg-white/70 px-7 py-3 text-base text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.hero.cta_secondary" }}</a>
+        <a href="/login" class="btn border border-slate-200 bg-white/70 px-7 py-3 text-base text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.hero.cta_secondary" }}</a>
         {{end}}
       </div>
 
@@ -329,7 +329,7 @@
         <div class="relative mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
           <a href="/app" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.cta.primary" }}</a>
           {{if not .User}}
-          <a href="/auth" class="btn border border-slate-300 bg-white/80 px-7 py-3 text-base text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.cta.secondary" }}</a>
+          <a href="/login" class="btn border border-slate-300 bg-white/80 px-7 py-3 text-base text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.cta.secondary" }}</a>
           {{end}}
         </div>
       </div>
@@ -337,7 +337,7 @@
   </main>
 
   <footer class="border-t border-slate-200 dark:border-slate-800">
-    <div class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-3 px-6 py-6 text-xs text-slate-500 dark:text-slate-400 sm:py-8 md:grid-cols-3 md:gap-4">
+    <div class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-3 px-6 py-6 text-xs text-slate-500 dark:text-slate-400 sm:py-8 md:grid-cols-3 md:gap-4 lg:flex lg:justify-between">
       <p class="flex min-h-8 items-center gap-2 justify-self-center md:justify-self-start">
         {{if .Brand.Icon}}
           <span aria-hidden="true" class="inline-block h-5 w-5 shrink-0" style="background-color:currentColor;-webkit-mask:url('{{.Brand.Icon}}') center / contain no-repeat;mask:url('{{.Brand.Icon}}') center / contain no-repeat;"></span>
@@ -348,7 +348,7 @@
         {{end}}
         <span class="font-medium text-slate-700 dark:text-slate-300">{{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}</span>
       </p>
-      <p class="inline-flex min-h-8 flex-wrap items-center justify-center gap-x-4 gap-y-2 justify-self-center text-center font-mono text-[11px]">
+      <p class="inline-flex min-h-8 flex-wrap items-center justify-center gap-x-4 gap-y-2 justify-self-center text-center font-mono text-xs">
         <span class="inline-flex items-center gap-1.5" title="Go">
           <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1.811 10.231c-.047 0-.058-.023-.035-.059l.246-.315c.023-.035.081-.058.128-.058h4.172c.046 0 .058.035.035.07l-.199.303c-.023.036-.082.07-.117.07zM.047 11.306c-.047 0-.059-.023-.035-.058l.245-.316c.023-.035.082-.058.129-.058h5.328c.047 0 .07.035.058.07l-.093.28c-.012.047-.058.07-.105.07zm2.828 1.075c-.047 0-.059-.035-.035-.07l.163-.292c.023-.035.07-.07.117-.07h2.337c.047 0 .07.035.07.082l-.023.28c0 .047-.047.082-.082.082zm12.129-2.36c-.736.187-1.239.327-1.963.514-.176.046-.187.058-.34-.117-.174-.199-.303-.327-.548-.444-.737-.362-1.45-.257-2.115.175-.795.514-1.204 1.274-1.192 2.22.011.935.654 1.706 1.577 1.835.795.105 1.46-.175 1.987-.77.105-.13.198-.27.315-.434H10.47c-.245 0-.304-.152-.222-.35.152-.362.432-.97.596-1.274a.315.315 0 01.292-.187h4.253c-.023.316-.023.631-.07.947a4.983 4.983 0 01-.958 2.29c-.841 1.11-1.94 1.8-3.33 1.986-1.145.152-2.209-.07-3.143-.77-.865-.655-1.356-1.52-1.484-2.595-.152-1.274.222-2.418.993-3.424.83-1.086 1.928-1.776 3.272-2.02 1.098-.2 2.15-.07 3.096.571.62.41 1.063.97 1.357 1.648.07.105.023.164-.117.2m3.868 6.461c-1.064-.024-2.034-.328-2.852-1.029a3.665 3.665 0 01-1.262-2.255c-.21-1.32.152-2.489.947-3.529.853-1.122 1.881-1.706 3.272-1.95 1.192-.21 2.314-.095 3.33.595.923.63 1.496 1.484 1.648 2.605.198 1.578-.257 2.863-1.344 3.962-.771.783-1.718 1.273-2.805 1.495-.315.06-.63.07-.934.106zm2.78-4.72c-.011-.153-.011-.27-.034-.387-.21-1.157-1.274-1.81-2.384-1.554-1.087.245-1.788.935-2.045 2.034-.21.912.234 1.835 1.075 2.21.643.28 1.285.244 1.905-.07.923-.48 1.425-1.228 1.484-2.233z"/></svg>
           <span>Go</span>
@@ -366,7 +366,7 @@
           <span>SQLite</span>
         </span>
       </p>
-      <nav class="flex min-h-8 flex-wrap items-center justify-center gap-x-5 gap-y-1 justify-self-center md:justify-self-end sm:gap-x-6">
+      <nav class="flex min-h-8 flex-wrap items-center justify-center gap-x-5 gap-y-1 justify-self-center md:justify-self-end sm:gap-x-6 lg:flex-nowrap">
         <a href="/docs" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
           <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
           <span>{{ .T "landing.footer.docs" }}</span>
@@ -376,7 +376,7 @@
           <span>{{ .T "landing.footer.app" }}</span>
         </a>
         {{if not .User}}
-        <a href="/auth" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+        <a href="/login" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
           <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
           <span>{{ .T "landing.footer.login" }}</span>
         </a>

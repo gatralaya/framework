@@ -82,6 +82,10 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 
 // App merender dashboard /app (SSR shell yang di-hidrate React).
 func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
+	if _, ok := framework.CurrentUser(r); !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	lang := framework.Resolve(r)
 	page := framework.Page{
 		Title:    framework.T(lang, "app.title"),

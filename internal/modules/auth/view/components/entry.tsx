@@ -1,5 +1,5 @@
 import { createRoot } from "react-dom/client";
-import { AuthPage } from "../App";
+import { AuthPage, LoginPage } from "../App";
 import { PageTitle, SiteShell } from "../../../../modules/index/view/shell";
 import { t } from "../../../../modules/index/view/i18n";
 import { useCurrentUser, UserMenu } from "../../../../components/user-menu";
@@ -23,4 +23,6 @@ function AuthRoot() {
   );
 }
 
-createRoot(rootEl).render(<AuthRoot />);
+createRoot(rootEl).render(
+  window.location.pathname === "/login" ? <LoginPage /> : <AuthRoot />,
+);

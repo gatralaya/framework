@@ -72,7 +72,7 @@
   "auth.page.title": "Autentikasi — Gatra",
   "auth.page.meta": "Halaman autentikasi Gatra: daftar atau masuk dengan email dan kata sandi.",
   "auth.login.title": "Masuk — Gatra",
-  "auth.login.meta": "Halaman masuk aplikasi Gatra: daftar atau masuk dengan email dan kata sandi.",
+  "auth.login.meta": "Halaman masuk aplikasi Gatra dengan email dan kata sandi.",
   "auth.card.login_title": "Masuk",
   "auth.card.login_sub": "Gunakan email dan kata sandi Anda.",
   "auth.card.account_title": "Akun",

@@ -3,6 +3,7 @@ package auth
 import "testing"
 
 func TestRoutes(t *testing.T) {
+	handler := &Handler{}
 	want := map[string]bool{
 		"GET /auth":               true,
 		"GET /login":              true,
@@ -12,11 +13,14 @@ func TestRoutes(t *testing.T) {
 		"GET /api/auth/me":        true,
 	}
 
-	for _, r := range routes(&Handler{}) {
+	for _, r := range routes(handler) {
 		key := r.Method + " " + r.Path
 		if !want[key] {
 			t.Errorf("rute tak terduga: %s", key)
 			continue
+		}
+		if key == "GET /login" && r.Handler == nil {
+			t.Error("GET /login tidak memiliki handler")
 		}
 		delete(want, key)
 	}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    (() => {
+      const m = document.cookie.match(/(?:^|;\s*)gatra_theme=(light|dark)/);
+      const dark = m
+        ? m[1] === "dark"
+        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      document.documentElement.classList.toggle("dark", dark);
+    })();
+  </script>
+  <title>{{ .T "auth.login.title" }}</title>
+  <meta name="description" content="{{ .T "auth.login.meta" }}" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/static/css/app.min.css" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" />
+  <script id="initial-data" type="application/json">{{ .InitialData }}</script>
+  <script>
+    const rawData = document.getElementById('initial-data').textContent;
+    window.__INITIAL_DATA__ = JSON.parse(rawData);
+  </script>
+</head>
+<body>
+  <div id="app">
+    <main class="flex min-h-dvh items-center justify-center bg-slate-50 px-6 py-10 dark:bg-slate-950">
+      <div class="w-full max-w-md">
+        <div class="card rounded-none min-h-[327px]">
+          <div class="mb-6 text-center">
+            <div class="mx-auto mb-2 h-6 w-20 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+            <div class="mx-auto h-4 w-48 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <div class="mb-1.5 h-4 w-16 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+              <div class="h-10 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+            </div>
+            <div>
+              <div class="mb-1.5 h-4 w-24 animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+              <div class="h-10 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+            </div>
+            <div class="h-10 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script type="module" src="/static/js/auth.js"></script>
+</body>
+</html>

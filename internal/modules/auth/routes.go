@@ -7,8 +7,7 @@ import "github.com/gatralaya/framework/internal/framework"
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
 		{Method: "GET", Path: "/auth", Handler: h.authPage, Access: framework.AccessPublic},
-		// Kompatibilitas tautan lama.
-		{Method: "GET", Path: "/login", Handler: h.loginRedirect, Access: framework.AccessPublic},
+		{Method: "GET", Path: "/login", Handler: h.loginPage, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/register", Handler: h.register, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/login", Handler: h.login, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/logout", Handler: h.logout, Access: framework.AccessPrivate},

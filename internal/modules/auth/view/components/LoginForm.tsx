@@ -5,9 +5,10 @@ import { Button } from "../../../../components/button";
 
 type Props = {
   onSuccess: (email: string) => void;
+  allowRegister?: boolean;
 };
 
-export function LoginForm({ onSuccess }: Props) {
+export function LoginForm({ onSuccess, allowRegister = true }: Props) {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -86,20 +87,22 @@ export function LoginForm({ onSuccess }: Props) {
               : t("auth.form.submit_register")}
         </Button>
       </form>
-      <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
-        {mode === "login"
-          ? t("auth.form.no_account")
-          : t("auth.form.has_account")}
-        <Button
-          variant="bare"
-          onClick={() => setMode(mode === "login" ? "register" : "login")}
-          className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-500 dark:text-indigo-400"
-        >
+      {allowRegister && (
+        <p className="mt-5 text-center text-sm text-slate-600 dark:text-slate-400">
           {mode === "login"
-            ? t("auth.form.to_register")
-            : t("auth.form.to_login")}
-        </Button>
-      </p>
+            ? t("auth.form.no_account")
+            : t("auth.form.has_account")}
+          <Button
+            variant="bare"
+            onClick={() => setMode(mode === "login" ? "register" : "login")}
+            className="font-medium text-indigo-600 underline underline-offset-4 hover:text-indigo-500 dark:text-indigo-400"
+          >
+            {mode === "login"
+              ? t("auth.form.to_register")
+              : t("auth.form.to_login")}
+          </Button>
+        </p>
+      )}
     </>
   );
 }

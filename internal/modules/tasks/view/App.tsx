@@ -71,7 +71,7 @@ export function TasksPage({ showHeader = true }: Props = {}) {
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = "/auth";
+    window.location.href = "/login";
   };
 
   return (

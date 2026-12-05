@@ -35,14 +35,14 @@ type UserMenuProps = {
 };
 
 // UserMenu adalah avatar + dropdown akun bersama untuk header /app, /auth,
-// dan /tasks. Logout cukup memanggil API lalu kembali ke /auth.
+// dan /tasks. Logout cukup memanggil API lalu kembali ke /login.
 export function UserMenu({ user }: UserMenuProps) {
   const [open, setOpen] = useState(false);
   if (!user) return null;
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = "/auth";
+    window.location.href = "/login";
   };
 
   return (

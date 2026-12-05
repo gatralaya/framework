@@ -72,7 +72,7 @@
   "auth.page.title": "Authentication — Gatra",
   "auth.page.meta": "Gatra authentication page: register or sign in with email and password.",
   "auth.login.title": "Sign in — Gatra",
-  "auth.login.meta": "Gatra app sign-in page: register or sign in with email and password.",
+  "auth.login.meta": "Gatra app sign-in page with email and password.",
   "auth.card.login_title": "Sign in",
   "auth.card.login_sub": "Use your email and password.",
   "auth.card.account_title": "Account",

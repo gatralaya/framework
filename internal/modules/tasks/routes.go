@@ -6,7 +6,7 @@ import "github.com/gatralaya/framework/internal/framework"
 // Halaman memakai path nama modul; endpoint data berada di bawah /api.
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
-		// Halaman bertugas redirect ke /auth bila tanpa sesi,
+		// Halaman bertugas redirect ke /login bila tanpa sesi,
 		// sehingga level router sengaja AccessPublic.
 		{Method: "GET", Path: "/tasks", Handler: h.tasksPage, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/api/tasks", Handler: h.list, Access: framework.AccessPrivate},

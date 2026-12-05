@@ -5,6 +5,29 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { LoginForm } from "./components/LoginForm";
 
+export function LoginPage() {
+  return (
+    <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-6 py-10 dark:bg-slate-950">
+      <div className="w-full max-w-md">
+        <Card className="min-h-[327px]">
+          <div className="mb-6 text-center">
+            <h1 className="text-xl font-semibold tracking-tight">
+              {t("auth.card.login_title")}
+            </h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              {t("auth.card.login_sub")}
+            </p>
+          </div>
+          <LoginForm
+            allowRegister={false}
+            onSuccess={() => window.location.replace("/app")}
+          />
+        </Card>
+      </div>
+    </main>
+  );
+}
+
 type Props = {
   /** Memberi tahu induk (tab /app) saat status login berubah. */
   onUserChange?: (user: any) => void;

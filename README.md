@@ -32,6 +32,33 @@ browser **reload sendiri** (aktif hanya saat `GATRA_DEV=1` yang disetel
 
 Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 
+## Deploy ke GCE melalui Cloudflare
+
+Skrip berikut membangun binary Linux/amd64 dan aset web secara lokal, lalu
+memasang `gatraframework.service` terpisah di port 3000 pada VM GCE. Firewall
+baru hanya mengizinkan rentang IPv6 Cloudflare; skrip tidak menghentikan atau
+mengganti service `gatralaya` maupun listener port 80. Perlu Go, Bun, gcloud
+yang sudah login, serta akses SSH lewat IAP.
+
+```bash
+# Deploy dengan hostname default framework.gatralaya.com:
+./scripts/deploy-gce.sh
+
+# Atau pilih hostname lain:
+GATRA_HOSTNAME=framework.example.com ./scripts/deploy-gce.sh
+```
+
+Di Cloudflare, buat record AAAA proxied untuk hostname tersebut ke IPv6 VM dan
+Origin Rule yang mencocokkan hostname lalu meng-override destination port ke
+3000. Origin harus menerima HTTP (misalnya dengan SSL mode Flexible); HTTPS
+publik berakhir di Cloudflare. Jangan arahkan hostname `gatralaya.com` yang
+sudah aktif ke port 3000.
+Database dan `SESSION_SECRET` disimpan di `/var/lib/gatraframework` dan
+`/etc/gatraframework`, terpisah dari rilis binary.
+Jika `data/config.json` tersedia lokal, deploy hanya menyertakan `brand` dan
+`seo.image` ke `/opt/gatraframework/site-config.json`; konfigurasi menu, SEO
+lainnya, dan data runtime tidak ikut disalin.
+
 ## Modul baru
 
 1. Buat folder `internal/modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.

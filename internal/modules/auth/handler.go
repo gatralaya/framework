@@ -25,10 +25,12 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// authPage menampilkan halaman auth (view/pages/auth.gohtml).
-// UI (React) sendiri membedakan tampilan login vs akun-terdaftar,
-// jadi tidak perlu redirect ke /app di sini.
+// authPage menampilkan halaman auth (view/pages/auth.gohtml) untuk pengguna yang sudah login.
 func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := framework.CurrentUser(r); !ok {
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
 	lang := framework.Resolve(r)
 	data, _ := json.Marshal(map[string]any{
 		"path":  "/auth",
@@ -49,9 +51,24 @@ func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// loginRedirect meneruskan tautan lama /login ke halaman auth.
-func (h *Handler) loginRedirect(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/auth", http.StatusMovedPermanently)
+// loginPage menampilkan halaman masuk mandiri (view/pages/login.gohtml).
+func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	data, _ := json.Marshal(map[string]string{
+		"path": "/login",
+		"lang": lang,
+	})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	page := struct {
+		InitialData template.JS
+		framework.PageData
+	}{
+		InitialData: template.JS(data),
+		PageData:    framework.PageData{Lang: lang},
+	}
+	if err := h.page.ExecuteTemplate(w, "login.gohtml", page); err != nil {
+		log.Printf("render login page: %v", err)
+	}
 }
 
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
