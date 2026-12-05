@@ -1,0 +1,23 @@
+package docs
+
+import "github.com/gatralaya/framework/internal/framework"
+
+func init() {
+	framework.RegisterModule(Register)
+}
+
+// Register memasang rute docs.
+func Register(a *framework.App) {
+	framework.RegisterMenu(framework.MenuItem{
+		Key:      "docs",
+		Href:     "/docs",
+		LabelKey: "app.menu.docs",
+		DescKey:  "app.dashboard.docs_desc",
+	})
+
+	handler := NewHandler()
+	a.RegisterMount(framework.Group{
+		Prefix: "",
+		Routes: routes(handler),
+	})
+}

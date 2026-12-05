@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
-	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -60,35 +59,62 @@ func TestRegisterAndAuthenticate(t *testing.T) {
 		t.Fatalf("harap ErrInvalidCredentials untuk user tidak ada, dapat %v", err)
 	}
 
-	// logout
-	if err := service.Logout(res.Token); err != nil {
-		t.Fatalf("logout: %v", err)
+	// JWT stateless: token harus bisa diverifikasi menjadi user ID tanpa DB.
+	id, err := service.UserIDFromToken(res.Token)
+	if err != nil || id != u.ID {
+		t.Fatalf("UserIDFromToken = %q, %v; harap %q", id, err, u.ID)
 	}
+
+	// CurrentUserByToken mengembalikan data user lengkap dari JWT.
 	user, err := service.CurrentUserByToken(res.Token)
-	if err != nil {
-		t.Fatalf("current user after logout: %v", err)
-	}
-	if user != nil {
-		t.Fatal("harap sesi sudah tidak valid setelah logout")
-	}
-}
-
-func TestCurrentUserByTokenExpired(t *testing.T) {
-	db := testDB(t)
-	service := NewService(NewRepository(db))
-
-	now := time.Now().UTC().Format(time.RFC3339)
-	repo := NewRepository(db)
-	if err := repo.CreateSession("s1", "u1", "token1", now); err != nil {
-		t.Fatalf("create session: %v", err)
-	}
-	// token sudah kadaluarsa (now = sekarang) seharusnya tidak valid karena expires_at > now gagal
-	user, err := service.CurrentUserByToken("token1")
 	if err != nil {
 		t.Fatalf("current user: %v", err)
 	}
-	if user != nil {
-		t.Fatal("harap sesi kadaluarsa dianggap tidak valid")
+	if user == nil || user.ID != u.ID {
+		t.Fatalf("harap user %q, dapat %+v", u.ID, user)
+	}
+}
+
+func TestUserIDFromTokenInvalid(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+
+	for _, token := range []string{"", "bukan-jwt", "a.b.c"} {
+		id, err := service.UserIDFromToken(token)
+		if err != nil || id != "" {
+			t.Fatalf("token %q: harap id kosong & no error, dapat %q, %v", token, id, err)
+		}
+	}
+}
+
+func TestCurrentUserByTokenInvalid(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+
+	user, err := service.CurrentUserByToken("bukan-jwt")
+	if err != nil || user != nil {
+		t.Fatalf("harap user nil & no error, dapat %+v, %v", user, err)
+	}
+}
+
+func TestJWTStatelessAcrossServiceInstances(t *testing.T) {
+	db := testDB(t)
+	signer := NewService(NewRepository(db))
+	verifier := NewService(NewRepository(db)) // instance lain, secret sama
+
+	u, err := signer.RegisterUser("stateless@example.com", "rahasia123")
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	res, err := signer.Authenticate("stateless@example.com", "rahasia123")
+	if err != nil {
+		t.Fatalf("authenticate: %v", err)
+	}
+
+	// Token divalidasi oleh instance lain tanpa session store bersama.
+	id, err := verifier.UserIDFromToken(res.Token)
+	if err != nil || id != u.ID {
+		t.Fatalf("verifier.UserIDFromToken = %q, %v; harap %q", id, err, u.ID)
 	}
 }
 

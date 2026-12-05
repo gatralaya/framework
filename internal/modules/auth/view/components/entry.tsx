@@ -1,24 +1,26 @@
 import { createRoot } from "react-dom/client";
-import { t } from "../../../../app/i18n";
 import { AuthPage } from "../App";
-import { PageShell } from "../../../../app/shell";
+import { PageTitle, SiteShell } from "../../../../modules/index/view/shell";
+import { t } from "../../../../modules/index/view/i18n";
+import { useCurrentUser, UserMenu } from "../../../../components/user-menu";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) {
-  throw new Error("elemen #app tidak tersedia untuk hydrasi");
+  throw new Error("elemen #app tidak tersedia untuk hidrasi");
 }
 
-createRoot(rootEl).render(
-  <PageShell
-    right={
-      <a
-        href="/"
-        className="text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white"
-      >
-        {t("common.home")}
-      </a>
-    }
-  >
-    <AuthPage />
-  </PageShell>
-);
+// AuthRoot menyatukan state sesi header dan kartu auth, sehingga avatar
+// langsung muncul/hilang saat login atau logout tanpa reload.
+function AuthRoot() {
+  const [user, setUser] = useCurrentUser();
+  return (
+    <SiteShell
+      title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
+      headerTrailing={<UserMenu user={user} />}
+    >
+      <AuthPage onUserChange={setUser} />
+    </SiteShell>
+  );
+}
+
+createRoot(rootEl).render(<AuthRoot />);

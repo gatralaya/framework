@@ -1,0 +1,92 @@
+package framework
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"log"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+// DB membungkus *sql.DB dengan lifecycle sederhana.
+type DB struct {
+	*sql.DB
+	mu     sync.Mutex
+	closed bool
+}
+
+// Open membuka koneksi SQLite dengan pengaturan aman untuk satu instance.
+func Open(dsn string) (*DB, error) {
+	// Buat direktori parent agar file database bisa dibuat otomatis.
+	if dsn != ":memory:" && !strings.Contains(dsn, "://") {
+		path := strings.SplitN(dsn, "?", 2)[0]
+		if dir := filepath.Dir(path); dir != "" && dir != "." {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				return nil, fmt.Errorf("buat direktori database: %w", err)
+			}
+		}
+	}
+
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("buka database: %w", err)
+	}
+
+	if err := db.Ping(); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping database: %w", err)
+	}
+
+	// Pengaturan SQLite aman untuk satu instance.
+	if _, err := db.Exec(`PRAGMA journal_mode = WAL`); err != nil {
+		log.Printf("peringatan PRAGMA journal_mode: %v", err)
+	}
+	if _, err := db.Exec(`PRAGMA foreign_keys = ON`); err != nil {
+		log.Printf("peringatan PRAGMA foreign_keys: %v", err)
+	}
+	if _, err := db.Exec(`PRAGMA busy_timeout = 5000`); err != nil {
+		log.Printf("peringatan PRAGMA busy_timeout: %v", err)
+	}
+
+	// SQLite WAL mendukung banyak pembaca paralel. Pool 1 koneksi memaksa
+	// semua request mengantri (gejala "pending" di DevTools); beri ruang
+	// agar konkurensi request tidak saling memblokir.
+	db.SetMaxOpenConns(8)
+	db.SetMaxIdleConns(8)
+	db.SetConnMaxLifetime(time.Hour)
+
+	return &DB{DB: db}, nil
+}
+
+// Close menutup koneksi database secara aman.
+func (d *DB) Close() error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.closed {
+		return nil
+	}
+	d.closed = true
+	return d.DB.Close()
+}
+
+// ExecTx menjalankan fungsi dalam transaksi dengan rollback otomatis pada error.
+func ExecTx(ctx context.Context, db *DB, fn func(*sql.Tx) error) error {
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	if err := fn(tx); err != nil {
+		rbErr := tx.Rollback()
+		if rbErr != nil {
+			return fmt.Errorf("transaksi gagal: %w; rollback: %v", err, rbErr)
+		}
+		return err
+	}
+	return tx.Commit()
+}

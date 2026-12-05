@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { logout, me } from "./api";
-import { t } from "../../../app/i18n";
+import { t } from "../../../modules/index/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { LoginForm } from "./components/LoginForm";

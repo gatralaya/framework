@@ -7,12 +7,13 @@ hidup di dalam `internal/modules/<name>/`, tidak ada folder `web/` terpisah.
 
 ```
 internal/
-  app/           # seluruh framework: bootstrap + registry modul, config, database (SQLite), router, middleware, sesi auth, SSR + i18n, live reload dev, dan runtime React bersama (shell, entry, i18n.ts)
-  modules/       # tiap modul: model, repository, service, handler, routes.go, view/ (App.tsx, api.ts, pages/*.gohtml wrapper SEO, components/*.tsx UI React + entry), module.go
+  framework/     # inti framework Go: bootstrap + registry modul, config, database (SQLite), router, middleware, sesi auth, SSR + i18n, live reload dev
+  modules/
+    index/       # module khusus halaman web inti (/, /app): routes + handler + template SSR (view/pages), runtime React (view/) — editable, bukan modul CRUD biasa
+    <nama>/      # modul fitur: model, repository, service, handler, routes.go, view/ (App.tsx, api.ts, pages/*.gohtml, components/*.tsx + entry), module.go
 static/          # aset ter-build (css + bundle js per modul)
-templates/       # layout.gohtml (SSR shell) + landing.gohtml (halaman /) — aset developer, di luar paket inti
 locales/         # id.json + en.json: sumber tunggal semua wording (template Go & React), ganti bahasa via cookie gatra_lang
-main.go         # (di cmd/gatra/) entrypoint; modul auto-daftar via init() + app.RegisterModule, cukup blank import
+cmd/gatra/       # entrypoint; import module index + modul fitur untuk registrasi (init)
 ```
 
 ## Menjalankan
@@ -35,7 +36,7 @@ Lalu buka http://localhost:3000/ (landing page) atau http://localhost:3000/app
 
 1. Buat folder `internal/modules/<name>/` dengan `model.go`, `repository.go`, `service.go`, `handler.go`, `module.go`.
 2. Tambahkan `view/api.ts` + `view/App.tsx` (UI) + `view/pages/*.gohtml` (wrapper SEO) + `view/components/*.tsx` (UI React + entry), lalu `package.json` dengan script `build` (lihat modul lain) — bundle-nya otomatis ikut `bun run build` (discovery `scripts/modules.mjs`).
-3. Daftarkan otomatis: tambah `func init() { app.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/internal/modules/<name>"`).
+3. Daftarkan otomatis: tambah `func init() { framework.RegisterModule(Register) }` di `module.go` lalu blank import paketnya di `main.go` (`_ "github.com/gatralaya/framework/internal/modules/<name>"`).
 
 ## Quality gate
 

@@ -1,14 +1,17 @@
 package tasks
 
-import "github.com/gatralaya/framework/internal/app"
+import "github.com/gatralaya/framework/internal/framework"
 
-// routes mendefinisikan semua rute HTTP modul tasks (semua privat).
-func routes(h *Handler) []app.Route {
-	return []app.Route{
-		{Method: "GET", Path: "/tasks", Handler: h.list, Access: app.AccessPrivate},
-		{Method: "POST", Path: "/tasks", Handler: h.create, Access: app.AccessPrivate},
-		{Method: "PATCH", Path: "/tasks/{id}", Handler: h.update, Access: app.AccessPrivate},
-		{Method: "DELETE", Path: "/tasks/{id}", Handler: h.delete, Access: app.AccessPrivate},
-		{Method: "GET", Path: "/tasks/page", Handler: h.tasksPage, Access: app.AccessPrivate},
+// routes mendefinisikan semua rute HTTP modul tasks.
+// Halaman memakai path nama modul; endpoint data berada di bawah /api.
+func routes(h *Handler) []framework.Route {
+	return []framework.Route{
+		// Halaman bertugas redirect ke /auth bila tanpa sesi,
+		// sehingga level router sengaja AccessPublic.
+		{Method: "GET", Path: "/tasks", Handler: h.tasksPage, Access: framework.AccessPublic},
+		{Method: "GET", Path: "/api/tasks", Handler: h.list, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/tasks", Handler: h.create, Access: framework.AccessPrivate},
+		{Method: "PATCH", Path: "/api/tasks/{id}", Handler: h.update, Access: framework.AccessPrivate},
+		{Method: "DELETE", Path: "/api/tasks/{id}", Handler: h.delete, Access: framework.AccessPrivate},
 	}
 }

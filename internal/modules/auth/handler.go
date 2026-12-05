@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/gatralaya/framework/internal/app"
+	"github.com/gatralaya/framework/internal/framework"
 )
 
 // Handler menangani permintaan auth.
@@ -25,108 +25,109 @@ func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
 }
 
-// loginPage menampilkan wrapper halaman login (view/pages/login.gohtml); UI diisi React lewat auth.js.
-// Jika user sudah login, redirect ke /app.
-func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
-	// Cek apakah user sudah login
-	if _, ok := app.CurrentUser(r); ok {
-		http.Redirect(w, r, "/app", http.StatusSeeOther)
-		return
-	}
-
-	lang := app.Resolve(r)
-	data, _ := json.Marshal(map[string]any{"path": "/login", "lang": lang})
+// authPage menampilkan halaman auth (view/pages/auth.gohtml).
+// UI (React) sendiri membedakan tampilan login vs akun-terdaftar,
+// jadi tidak perlu redirect ke /app di sini.
+func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	data, _ := json.Marshal(map[string]any{
+		"path":  "/auth",
+		"lang":  lang,
+		"menu":  framework.Menu(),
+		"brand": framework.Brand(),
+	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
-		app.PageData
+		framework.PageData
 	}{
 		InitialData: template.JS(data),
-		PageData:    app.PageData{Lang: lang},
+		PageData:    framework.PageData{Lang: lang},
 	}
-	if err := h.page.ExecuteTemplate(w, "login.gohtml", page); err != nil {
-		log.Printf("render login page: %v", err)
+	if err := h.page.ExecuteTemplate(w, "auth.gohtml", page); err != nil {
+		log.Printf("render auth page: %v", err)
 	}
 }
 
+// loginRedirect meneruskan tautan lama /login ke halaman auth.
+func (h *Handler) loginRedirect(w http.ResponseWriter, r *http.Request) {
+	http.Redirect(w, r, "/auth", http.StatusMovedPermanently)
+}
+
 func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
-	lang := app.Resolve(r)
+	lang := framework.Resolve(r)
 	var req RegisterRequest
 	if err := decodeBody(r, &req); err != nil {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.invalid_body"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
 	if req.Email == "" || req.Password == "" {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.required_fields"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.required_fields"))
 		return
 	}
 
 	res, err := h.service.RegisterAndLogin(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrEmailExists) {
-			app.ErrorJSON(w, http.StatusConflict, app.T(lang, "err.email_exists"))
+			framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.email_exists"))
 			return
 		}
 		log.Printf("register: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.register_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.register_failed"))
 		return
 	}
 	setSessionCookie(w, res.Token)
-	app.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
+	framework.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
 }
 
 func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
-	lang := app.Resolve(r)
+	lang := framework.Resolve(r)
 	var req LoginRequest
 	if err := decodeBody(r, &req); err != nil {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(lang, "err.invalid_body"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
 
 	res, err := h.service.Authenticate(req.Email, req.Password)
 	if err != nil {
 		if errors.Is(err, ErrInvalidCredentials) {
-			app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.invalid_credentials"))
+			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.invalid_credentials"))
 			return
 		}
 		log.Printf("login: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.login_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.login_failed"))
 		return
 	}
 
 	setSessionCookie(w, res.Token)
-	app.JSON(w, http.StatusOK, res)
+	framework.JSON(w, http.StatusOK, res)
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
-	token := sessionToken(r)
-	if token != "" {
-		if err := h.service.Logout(token); err != nil {
-			log.Printf("logout: %v", err)
-		}
-	}
+	// JWT stateless: logout cukup menghapus cookie di klien. Tidak ada sesi
+	// di database yang perlu dihapus.
 	clearSessionCookie(w)
-	app.JSON(w, http.StatusOK, map[string]string{"status": app.T(app.Resolve(r), "err.logged_out")})
+	framework.JSON(w, http.StatusOK, map[string]string{"status": framework.T(framework.Resolve(r), "err.logged_out")})
 }
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
-	lang := app.Resolve(r)
-	_, ok := app.CurrentUser(r)
+	lang := framework.Resolve(r)
+	_, ok := framework.CurrentUser(r)
 	if !ok {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.unauthorized"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.unauthorized"))
 		return
 	}
 	user, err := h.service.CurrentUserByToken(sessionToken(r))
 	if err != nil {
 		log.Printf("me: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(lang, "err.user_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
 		return
 	}
 	if user == nil {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(lang, "err.invalid_session"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.invalid_session"))
 		return
 	}
-	app.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
 }
 
 func decodeBody(r *http.Request, v any) error {

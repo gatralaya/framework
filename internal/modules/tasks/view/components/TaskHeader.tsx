@@ -1,4 +1,4 @@
-import { t } from "../../../../app/i18n";
+import { t } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 
 type Props = {

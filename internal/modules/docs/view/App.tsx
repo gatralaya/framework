@@ -1,0 +1,427 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { t } from "../../index/view/i18n";
+import { LangSwitch, ThemeSwitch, readBrand } from "../../index/view/shell";
+import { BrandIcon, LogoIcon } from "../../../components/icons";
+
+export type DocItem = {
+  slug: string;
+  title: string;
+  description: string;
+  href: string;
+};
+
+export type DocSection = {
+  key: string;
+  title: string;
+  items: DocItem[];
+};
+
+export type DocHeading = {
+  id: string;
+  title: string;
+  level: number;
+};
+
+export type DocPage = {
+  slug: string;
+  title: string;
+  description: string;
+  section: string;
+  html: string;
+  headings: DocHeading[];
+  prev?: DocItem | null;
+  next?: DocItem | null;
+};
+
+type Props = {
+  sections: DocSection[];
+  page: DocPage;
+};
+
+function currentPath(): string {
+  if (typeof window === "undefined") return "";
+  return window.location.pathname.replace(/\/+$/, "") || "/";
+}
+
+function DocNav({
+  sections,
+  activeSlug,
+  onNavigate,
+}: {
+  sections: DocSection[];
+  activeSlug: string;
+  onNavigate?: () => void;
+}) {
+  return (
+    <nav aria-label={t("docs.nav.label")} className="space-y-6">
+      {sections.map((section) => (
+        <div key={section.key}>
+          <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+            {section.title}
+          </p>
+          <ul className="space-y-0.5">
+            {section.items.map((item) => {
+              const active = item.slug === activeSlug;
+              return (
+                <li key={item.slug}>
+                  <a
+                    href={item.href}
+                    onClick={onNavigate}
+                    aria-current={active ? "page" : undefined}
+                    className={
+                      "block rounded-md px-2 py-1.5 text-sm transition " +
+                      (active
+                        ? "bg-sky-50 font-medium text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-white")
+                    }
+                  >
+                    {item.title}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+function Toc({
+  headings,
+  activeId,
+  onSelect,
+}: {
+  headings: DocHeading[];
+  activeId: string;
+  onSelect?: (id: string) => void;
+}) {
+  if (headings.length === 0) {
+    return (
+      <p className="text-sm text-slate-500 dark:text-slate-400">
+        {t("docs.toc.empty")}
+      </p>
+    );
+  }
+  return (
+    <nav aria-label={t("docs.toc.label")}>
+      <p className="mb-3 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+        {t("docs.on_this_page")}
+      </p>
+      <ul className="space-y-1 border-l border-slate-200 dark:border-slate-800">
+        {headings.map((h) => {
+          const active = h.id === activeId;
+          return (
+            <li key={h.id}>
+              <a
+                href={`#${h.id}`}
+                onClick={() => onSelect?.(h.id)}
+                className={
+                  "block border-l-2 py-1 text-sm transition " +
+                  (h.level === 3 ? "pl-5 " : "pl-3 ") +
+                  (active
+                    ? "-ml-px border-sky-500 font-medium text-sky-700 dark:text-sky-300"
+                    : "-ml-px border-transparent text-slate-500 hover:border-slate-300 hover:text-slate-900 dark:text-slate-400 dark:hover:border-slate-600 dark:hover:text-white")
+                }
+              >
+                {h.title}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+function hashHeadingId(ids: string[]): string {
+  if (typeof window === "undefined") return "";
+  let hash = window.location.hash.replace(/^#/, "");
+  try {
+    hash = decodeURIComponent(hash);
+  } catch {
+    // abaikan hash yang rusak
+  }
+  return ids.includes(hash) ? hash : "";
+}
+
+export function useActiveHeading(headings: DocHeading[]): {
+  activeId: string;
+  activate: (id: string) => void;
+} {
+  const ids = useMemo(() => headings.map((h) => h.id), [headings]);
+  const pinnedRef = useRef("");
+  const [activeId, setActiveId] = useState<string>(
+    () => hashHeadingId(ids) || ids[0] || "",
+  );
+
+  // Dipakai saat pengguna mengklik item TOC. Hash di URL bisa saja tidak
+  // berubah (klik anchor yang sama), jadi kita pin langsung dari event klik.
+  const activate = useCallback((id: string) => {
+    if (!id) return;
+    pinnedRef.current = id;
+    setActiveId((prev) => (prev === id ? prev : id));
+  }, []);
+
+  useEffect(() => {
+    if (ids.length === 0) {
+      pinnedRef.current = "";
+      setActiveId("");
+      return;
+    }
+
+    // Heading dari hash (landing/klik TOC/back-forward) dipin agar tetap
+    // aktif walau halaman terlalu pendek untuk menggulirnya sampai offset.
+    pinnedRef.current = hashHeadingId(ids);
+
+    const pickFromScroll = () => {
+      const offset = 128;
+      let current = ids[0] ?? "";
+      for (const id of ids) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        if (el.getBoundingClientRect().top <= offset) {
+          current = id;
+        }
+      }
+
+      // Saat berada di paling bawah halaman, aktifkan heading terakhir.
+      const scrolledToBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 40;
+      if (scrolledToBottom) {
+        current = ids[ids.length - 1] ?? current;
+      }
+      return current;
+    };
+
+    const sync = () => {
+      const pinned = pinnedRef.current;
+      if (pinned) {
+        if (document.getElementById(pinned)) {
+          setActiveId((prev) => (prev === pinned ? prev : pinned));
+          return;
+        }
+        pinnedRef.current = "";
+      }
+      const current = pickFromScroll();
+      setActiveId((prev) => (prev === current ? prev : current));
+    };
+
+    // Lepas pin hanya saat pengguna benar-benar menggulir sendiri, supaya
+    // smooth-scroll menuju anchor tidak langsung menimpa heading target.
+    const releasePin = () => {
+      if (!pinnedRef.current) return;
+      pinnedRef.current = "";
+      sync();
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        [
+          "ArrowUp",
+          "ArrowDown",
+          "PageUp",
+          "PageDown",
+          "Home",
+          "End",
+          " ",
+        ].includes(event.key)
+      ) {
+        releasePin();
+      }
+    };
+
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        sync();
+        ticking = false;
+      });
+    };
+
+    const onHashChange = () => {
+      pinnedRef.current = hashHeadingId(ids);
+      sync();
+    };
+
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    window.addEventListener("hashchange", onHashChange);
+    window.addEventListener("wheel", releasePin, { passive: true });
+    window.addEventListener("touchmove", releasePin, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+
+    // Inisialisasi: hormati hash jika ada, lalu sinkronkan dengan posisi scroll.
+    sync();
+
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      window.removeEventListener("hashchange", onHashChange);
+      window.removeEventListener("wheel", releasePin);
+      window.removeEventListener("touchmove", releasePin);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [ids]);
+
+  return { activeId, activate };
+}
+
+export function DocsPage({ sections, page }: Props) {
+  const brand = readBrand();
+  const [navOpen, setNavOpen] = useState(false);
+  const { activeId, activate } = useActiveHeading(page.headings);
+  const path = currentPath();
+
+  const activeSlug = useMemo(() => {
+    const m = path.match(/^\/docs\/([^/]+)$/);
+    return m?.[1] ?? page.slug;
+  }, [path, page.slug]);
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <header className="sticky top-0 z-40 flex h-16 shrink-0 items-center justify-between border-b border-slate-200/70 bg-white/90 px-4 backdrop-blur-md sm:px-6 dark:border-slate-800/70 dark:bg-slate-950/90">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            aria-label={navOpen ? t("docs.close_nav") : t("docs.open_nav")}
+            aria-expanded={navOpen}
+            aria-controls="docs-sidebar"
+            onClick={() => setNavOpen((v) => !v)}
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+              {navOpen ? (
+                <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
+              ) : (
+                <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
+              )}
+            </svg>
+          </button>
+          <a href="/" aria-label={brand?.name || "Gatra"} className="flex items-center gap-2">
+            {brand?.icon ? (
+              <BrandIcon src={brand.icon} className="h-8 w-8 shrink-0" />
+            ) : (
+              <LogoIcon className="h-8 w-8 shrink-0" />
+            )}
+            <span className="hidden text-sm font-semibold tracking-tight text-slate-900 sm:inline dark:text-white">
+              {brand?.name || t("docs.brand")}
+            </span>
+          </a>
+          <span className="hidden text-slate-300 sm:inline dark:text-slate-700">/</span>
+          <a
+            href="/docs"
+            className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline dark:text-slate-300 dark:hover:text-white"
+          >
+            {t("app.menu.docs")}
+          </a>
+        </div>
+        <div className="flex items-center gap-2">
+          <a
+            href="/app"
+            className="hidden rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 sm:inline-flex dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          >
+            {t("landing.cta.primary")}
+          </a>
+          <ThemeSwitch />
+          <LangSwitch />
+        </div>
+      </header>
+
+      <div className="mx-auto flex w-full max-w-[1440px]">
+        {/* Left sidebar */}
+        <aside
+          id="docs-sidebar"
+          className={
+            "fixed inset-y-0 left-0 top-16 z-30 w-72 shrink-0 overflow-y-auto border-r border-slate-200/70 bg-slate-50 px-5 py-8 transition-transform lg:static lg:translate-x-0 dark:border-slate-800/70 dark:bg-slate-950 " +
+            (navOpen ? "translate-x-0" : "-translate-x-full")
+          }
+        >
+          <DocNav
+            sections={sections}
+            activeSlug={activeSlug}
+            onNavigate={() => setNavOpen(false)}
+          />
+        </aside>
+        {navOpen && (
+          <button
+            type="button"
+            aria-label={t("docs.close_nav")}
+            className="fixed inset-0 top-16 z-20 bg-slate-900/20 lg:hidden"
+            onClick={() => setNavOpen(false)}
+          />
+        )}
+
+        {/* Main content */}
+        <main className="min-w-0 flex-1 px-6 py-10 lg:px-10 xl:px-14">
+          <div className="mx-auto max-w-3xl">
+            <p className="mb-3 text-sm font-medium text-sky-600 dark:text-sky-400">
+              {page.section}
+            </p>
+            <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
+              {page.title}
+            </h1>
+            {page.description && (
+              <p className="mt-4 text-lg leading-7 text-slate-600 dark:text-slate-300">
+                {page.description}
+              </p>
+            )}
+
+            <article
+              className="docs-prose mt-10"
+              dangerouslySetInnerHTML={{ __html: page.html }}
+            />
+
+            <hr className="mt-12 border-slate-200 dark:border-slate-800" />
+            <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              {page.prev ? (
+                <a
+                  href={page.prev.href}
+                  className="group rounded-lg border border-slate-200 p-4 transition hover:border-sky-300 hover:bg-sky-50/50 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
+                >
+                  <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    {t("docs.prev")}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-white dark:group-hover:text-sky-300">
+                    ← {page.prev.title}
+                  </div>
+                </a>
+              ) : (
+                <div />
+              )}
+              {page.next ? (
+                <a
+                  href={page.next.href}
+                  className="group rounded-lg border border-slate-200 p-4 text-right transition hover:border-sky-300 hover:bg-sky-50/50 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
+                >
+                  <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                    {t("docs.next")}
+                  </div>
+                  <div className="mt-1 text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-white dark:group-hover:text-sky-300">
+                    {page.next.title} →
+                  </div>
+                </a>
+              ) : (
+                <div />
+              )}
+            </div>
+          </div>
+        </main>
+
+        {/* Right TOC */}
+        <aside className="hidden w-64 shrink-0 xl:block">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto px-5 py-8">
+            <Toc
+              headings={page.headings}
+              activeId={activeId}
+              onSelect={activate}
+            />
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

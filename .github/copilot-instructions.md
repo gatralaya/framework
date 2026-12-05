@@ -1,0 +1,43 @@
+# Repository Custom Instructions
+
+> **Entry point:** this file tells GitHub Copilot where the repo's feature-build
+> procedure lives. It only *points to* authoritative documents — it does not
+> duplicate their instructions.
+
+## Canonical source of truth
+
+- Building or extending a feature in this repo follows the **`feature` skill**:
+  `.opencode/skills/feature/SKILL.md` (step-by-step) + `.opencode/skills/feature/CONVENTIONS.md`
+  (per-domain conventions). Those files are authoritative.
+- If this file conflicts with the skill, the `.opencode/skills/` version takes
+  precedence. Update the source skill, never copy its rules here.
+
+## When to apply
+
+Apply the `feature` skill for any request to **add a feature / module / new page
+/ CRUD / implement / extend** something in the Gatra Framework.
+
+Examples: "buat fitur X", "add a module", "implement a CRUD page", "create a
+new page".
+
+## How to "load" the skill in this runtime
+
+This runtime has no `skill` tool for repo skills. **Open and follow the file**:
+
+1. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
+2. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant
+   conventions (Go, React/TS, i18n, SSR skeleton, SQLite, tests, quality gate).
+3. If the task is large enough to delegate, use the agent described in
+   `.opencode/agents/feature-builder.md` as your operating plan — its rules are
+   verbatim from the skill.
+
+## Quick reference
+
+- Feature to build: `.opencode/skills/feature/SKILL.md`
+- Conventions: `.opencode/skills/feature/CONVENTIONS.md`
+- Feature-builder agent plan: `.opencode/agents/feature-builder.md`
+- Reference modules to mirror: `internal/modules/tasks/`, `internal/modules/auth/`
+- Build/quality gate: `make lint`, `make test`
+
+Do not write new feature procedures in this file. Keep them in the skill so all
+runtimes (OpenCode, Copilot, Codex, etc.) stay consistent.

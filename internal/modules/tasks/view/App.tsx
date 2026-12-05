@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { listTasks, createTask, updateTask, deleteTask } from "./api";
-import { t } from "../../../app/i18n";
+import { t } from "../../../modules/index/view/i18n";
 import { Card } from "../../../components/card";
 import { logout } from "../../auth/view/api";
 import { TaskHeader } from "./components/TaskHeader";
@@ -71,7 +71,7 @@ export function TasksPage({ showHeader = true }: Props = {}) {
 
   const handleLogout = async () => {
     await logout();
-    window.location.href = "/login";
+    window.location.href = "/auth";
   };
 
   return (

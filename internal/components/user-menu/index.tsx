@@ -1,0 +1,90 @@
+import { useEffect, useState } from "react";
+import { t } from "../../modules/index/view/i18n";
+import { logout, me } from "../../modules/auth/view/api";
+import { Avatar } from "../avatar";
+
+// SessionUser adalah bentuk minimal sesi yang dibutuhkan header.
+export type SessionUser = { id: string; email: string };
+
+// useCurrentUser mengambil sesi aktif saat hidrasi. initialUser hanya untuk
+// seed awal; hasil /api/auth/me tetap sumber kebenaran.
+export function useCurrentUser(initialUser: SessionUser | null = null) {
+  const [user, setUser] = useState<SessionUser | null>(initialUser);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const u = (await me())?.user ?? null;
+        if (!cancelled) setUser(u);
+      } catch {
+        // jaringan gagal: tetap anggap tamu
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return [user, setUser] as const;
+}
+
+type UserMenuProps = {
+  /** Sesi aktif; null menyembunyikan menu (tamu). */
+  user: SessionUser | null;
+};
+
+// UserMenu adalah avatar + dropdown akun bersama untuk header /app, /auth,
+// dan /tasks. Logout cukup memanggil API lalu kembali ke /auth.
+export function UserMenu({ user }: UserMenuProps) {
+  const [open, setOpen] = useState(false);
+  if (!user) return null;
+
+  const handleLogout = async () => {
+    await logout();
+    window.location.href = "/auth";
+  };
+
+  return (
+    <div className="relative flex items-center">
+      <Avatar
+        email={user.email}
+        size={32}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+      />
+      {open && (
+        <>
+          <div
+            className="fixed inset-0 z-10 cursor-default"
+            onClick={() => setOpen(false)}
+          />
+          <div
+            role="menu"
+            className="absolute right-0 top-full z-20 mt-2 w-48 overflow-hidden rounded-none border border-slate-200 bg-white/95 shadow-lg backdrop-blur dark:border-slate-700 dark:bg-slate-900/95"
+          >
+            <p className="truncate border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+              {user.email}
+            </p>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleLogout}
+              className="block w-full px-3 py-2 text-left text-xs font-medium text-slate-700 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {t("auth.card.logout")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+// SessionUserMenu mengambil sesi sendiri; dipakai header halaman mandiri
+// (/auth, /tasks) yang tidak punya state user di induknya.
+export function SessionUserMenu() {
+  const [user] = useCurrentUser();
+  return <UserMenu user={user} />;
+}

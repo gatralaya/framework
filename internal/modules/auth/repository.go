@@ -1,11 +1,12 @@
-// Package auth — lapisan penyimpanan SQLite untuk users dan sessions.
+// Package auth — lapisan penyimpanan SQLite untuk users.
 package auth
 
 import (
 	"database/sql"
 )
 
-// Migrations membuat tabel yang dibutuhkan modul auth.
+// Migrations membuat tabel yang dibutuhkan modul auth. Sesi tidak disimpan
+// di database: JWT stateless di cookie cukup untuk resolusi identitas.
 const Migrations = `
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -13,17 +14,6 @@ CREATE TABLE IF NOT EXISTS users (
     password_hash TEXT NOT NULL,
     created_at TEXT NOT NULL
 );
-
-CREATE TABLE IF NOT EXISTS sessions (
-    id TEXT PRIMARY KEY,
-    user_id TEXT NOT NULL,
-    token TEXT UNIQUE NOT NULL,
-    expires_at TEXT NOT NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_sessions_token ON sessions(token);
-CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
 `
 
 // Repository beroperasi pada database tunggal.
@@ -64,35 +54,4 @@ func (r *Repository) GetUserByEmail(email string) (*User, error) {
 	}
 	u.Password = pw
 	return u, nil
-}
-
-// CreateSession menyimpan sesi baru.
-func (r *Repository) CreateSession(id, userID, token, expiresAt string) error {
-	_, err := r.db.Exec(
-		`INSERT INTO sessions (id, user_id, token, expires_at) VALUES (?, ?, ?, ?)`,
-		id, userID, token, expiresAt,
-	)
-	return err
-}
-
-// GetSessionByToken mencari sesi berdasarkan token dan memastikan belum kadaluarsa.
-func (r *Repository) GetSessionByToken(token, now string) (*Session, error) {
-	row := r.db.QueryRow(
-		`SELECT id, user_id, token, expires_at FROM sessions WHERE token = ? AND expires_at > ?`,
-		token, now,
-	)
-	s := &Session{}
-	if err := row.Scan(&s.ID, &s.UserID, &s.Token, &s.ExpiresAt); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return s, nil
-}
-
-// DeleteSession menghapus sesi (logout).
-func (r *Repository) DeleteSession(token string) error {
-	_, err := r.db.Exec(`DELETE FROM sessions WHERE token = ?`, token)
-	return err
 }

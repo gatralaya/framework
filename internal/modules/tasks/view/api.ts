@@ -9,21 +9,23 @@ async function request(path: string, opts: RequestInit = {}) {
   return data;
 }
 
+const BASE = "/api/tasks";
+
 export async function listTasks() {
-  return request("/tasks", { method: "GET" });
+  return request(BASE, { method: "GET" });
 }
 
 export async function createTask(title: string) {
-  return request("/tasks", { method: "POST", body: JSON.stringify({ title }) });
+  return request(BASE, { method: "POST", body: JSON.stringify({ title }) });
 }
 
 export async function updateTask(id: string, body: { title?: string; done?: boolean }) {
-  return request(`/tasks/${encodeURIComponent(id)}`, {
+  return request(`${BASE}/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
   });
 }
 
 export async function deleteTask(id: string) {
-  return request(`/tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+  return request(`${BASE}/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

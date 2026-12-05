@@ -3,6 +3,8 @@ module github.com/gatralaya/framework
 go 1.27.1
 
 require (
+	github.com/golang-jwt/jwt/v5 v5.4.0
+	github.com/yuin/goldmark v1.7.8
 	golang.org/x/crypto v0.59.0
 	modernc.org/sqlite v1.33.0
 )

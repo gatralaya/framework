@@ -1,0 +1,101 @@
+package index
+
+import (
+	"html/template"
+	"net/http"
+
+	"github.com/gatralaya/framework/internal/framework"
+)
+
+// Handler menangani halaman web inti (landing, dashboard) dan endpoint health.
+type Handler struct {
+	tmpl *template.Template
+	cfg  framework.Config
+}
+
+func NewHandler(tmpl *template.Template, cfg framework.Config) *Handler {
+	return &Handler{tmpl: tmpl, cfg: cfg}
+}
+
+// Health mengembalikan status layanan.
+func (h *Handler) Health(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write([]byte(`{"status":"ok"}`))
+}
+
+// Landing merender halaman depan statis (tanpa JS). Ganti bahasa lewat
+// ?lang=<id|en> yang menulis cookie lalu render ulang.
+func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	if q := r.URL.Query().Get("lang"); framework.IsSupported(q) {
+		lang = q
+		framework.SetCookie(w, lang)
+	}
+	// Cek apakah user sudah login; User nil saat tamu agar {{if .User}} falsy.
+	_, loggedIn := framework.CurrentUser(r)
+	var user *struct{ Email string }
+	if loggedIn {
+		// Placeholder inisial "U" (detail user ada di dashboard /app).
+		user = &struct{ Email string }{Email: "u"}
+	}
+
+	seo := framework.SEO()
+	// SEO dari config meng-override teks i18n bawaan bila diisi.
+	seoTitle := seo.Title
+	if seoTitle == "" {
+		seoTitle = framework.T(lang, "landing.title")
+	}
+	seoDesc := seo.Description
+	if seoDesc == "" {
+		seoDesc = framework.T(lang, "landing.meta_desc")
+	}
+	// og:image: pakai seo.image bila di-set, jika tidak fallback ke ikon brand.
+	seoImage := seo.Image
+	brand := framework.Brand()
+	if seoImage == "" {
+		seoImage = brand.Icon
+	}
+
+	data := struct {
+		Title   string
+		Desc    string
+		OGImage string
+		framework.PageData
+		User *struct {
+			Email string
+		}
+		Brand   framework.BrandConfig
+		BaseURL string
+	}{
+		Title:    seoTitle,
+		Desc:     seoDesc,
+		OGImage:  seoImage,
+		PageData: framework.PageData{Lang: lang},
+		User:     user,
+		Brand:    brand,
+		BaseURL:  h.cfg.BaseURL,
+	}
+	if err := h.tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}
+
+// App merender dashboard /app (SSR shell yang di-hidrate React).
+func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	page := framework.Page{
+		Title:    framework.T(lang, "app.title"),
+		PageData: framework.PageData{Lang: lang},
+		Body:     template.HTML(navSkeleton(appSkeleton)),
+		InitialData: framework.InitialData{
+			"env":   h.cfg.Env,
+			"lang":  lang,
+			"path":  "/app",
+			"menu":  framework.Menu(),
+			"brand": framework.Brand(),
+		},
+	}
+	if err := framework.RenderLayout(w, h.tmpl, page); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}

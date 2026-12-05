@@ -6,7 +6,7 @@
     "dev": "go run ./cmd/gatra",
     "build": "bun run build:css && bun run build:web && bun scripts/build-modules.mjs",
     "build:css": "bunx --bun postcss static/css/app.css -o static/css/app.min.css",
-    "build:web": "esbuild internal/app/entry.tsx --bundle --outfile=static/js/entry.js --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\"",
+    "build:web": "esbuild internal/modules/index/view/entry.tsx --bundle --outfile=static/js/entry.js --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\"",
     "watch:css": "bunx --bun postcss static/css/app.css -o static/css/app.min.css --watch",
     "test:all": "go test ./... && bun run vitest run",
     "test:go": "go test ./...",

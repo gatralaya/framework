@@ -10,20 +10,22 @@ async function request(path: string, body: any) {
   return data;
 }
 
+const BASE = "/api/auth";
+
 export async function register(email: string, password: string) {
-  return request("/auth/register", { email, password });
+  return request(`${BASE}/register`, { email, password });
 }
 
 export async function login(email: string, password: string) {
-  return request("/auth/login", { email, password });
+  return request(`${BASE}/login`, { email, password });
 }
 
 export async function logout() {
-  await request("/auth/logout", null);
+  await request(`${BASE}/logout`, null);
 }
 
 export async function me() {
-  const res = await fetch("/auth/me", { credentials: "include" });
+  const res = await fetch(`${BASE}/me`, { credentials: "include" });
   if (!res.ok) return null;
   return res.json();
 }

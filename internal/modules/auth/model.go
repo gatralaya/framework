@@ -9,14 +9,6 @@ type User struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// Session merekam sesi login aktif.
-type Session struct {
-	ID        string `json:"id"`
-	UserID    string `json:"-"`
-	Token     string `json:"-"`
-	ExpiresAt string `json:"-"`
-}
-
 // RegisterRequest adalah body pendaftaran.
 type RegisterRequest struct {
 	Email    string `json:"email"`

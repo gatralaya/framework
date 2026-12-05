@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-import { createTask, listTasks } from "./api";
+import { createTask, deleteTask, listTasks, updateTask } from "./api";
 
 describe("tasks api", () => {
-  it("listTasks memanggil GET /tasks", async () => {
+  it("listTasks memanggil GET /api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve([{ id: "1", title: "t", done: false }]),
@@ -10,14 +10,14 @@ describe("tasks api", () => {
     vi.stubGlobal("fetch", fetchMock);
     const data = await listTasks();
     expect(fetchMock).toHaveBeenCalledWith(
-      "/tasks",
+      "/api/tasks",
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     expect(data).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 
-  it("createTask mengirim body JSON", async () => {
+  it("createTask mengirim body JSON ke /api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({ id: "2", title: "baru", done: false }),
@@ -25,9 +25,23 @@ describe("tasks api", () => {
     vi.stubGlobal("fetch", fetchMock);
     await createTask("baru");
     const call = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(call[0]).toBe("/api/tasks");
     const [, init] = call;
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body as string)).toEqual({ title: "baru" });
+    vi.unstubAllGlobals();
+  });
+
+  it("updateTask dan deleteTask memakai /api/tasks/{id}", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await updateTask("a/b", { done: true });
+    await deleteTask("a/b");
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe("/api/tasks/a%2Fb");
+    expect((fetchMock.mock.calls[1] as [string])[0]).toBe("/api/tasks/a%2Fb");
     vi.unstubAllGlobals();
   });
 

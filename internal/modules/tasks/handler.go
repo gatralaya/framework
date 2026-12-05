@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/app"
+	"github.com/gatralaya/framework/internal/framework"
 )
 
 // Handler menangani permintaan tasks.
@@ -26,19 +26,24 @@ func NewHandler(service *Service) *Handler {
 
 // tasksPage menampilkan wrapper halaman tugas (view/pages/index.gohtml); UI diisi React lewat tasks.js.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := app.CurrentUser(r); !ok {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+	if _, ok := framework.CurrentUser(r); !ok {
+		http.Redirect(w, r, "/auth", http.StatusSeeOther)
 		return
 	}
-	lang := app.Resolve(r)
-	data, _ := json.Marshal(map[string]any{"path": "/tasks/page", "lang": lang})
+	lang := framework.Resolve(r)
+	data, _ := json.Marshal(map[string]any{
+		"path":  "/tasks",
+		"lang":  lang,
+		"menu":  framework.Menu(),
+		"brand": framework.Brand(),
+	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
-		app.PageData
+		framework.PageData
 	}{
 		InitialData: template.JS(data),
-		PageData:    app.PageData{Lang: lang},
+		PageData:    framework.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {
 		log.Printf("render tasks page: %v", err)
@@ -46,94 +51,94 @@ func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
-	userID, ok := app.CurrentUser(r)
+	userID, ok := framework.CurrentUser(r)
 	if !ok {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
 	items, err := h.service.ListTasks(userID)
 	if err != nil {
 		log.Printf("list tasks: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.tasks_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
 		return
 	}
 	if items == nil {
 		items = []Task{}
 	}
-	app.JSON(w, http.StatusOK, map[string]any{"tasks": items})
+	framework.JSON(w, http.StatusOK, map[string]any{"tasks": items})
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
-	userID, ok := app.CurrentUser(r)
+	userID, ok := framework.CurrentUser(r)
 	if !ok {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
 	var req CreateRequest
 	if err := decodeBody(r, &req); err != nil {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.invalid_body"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
 	task, err := h.service.CreateTask(userID, req.Title)
 	if err != nil {
 		if errors.Is(err, ErrEmptyTitle) {
-			app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.empty_title"))
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.empty_title"))
 			return
 		}
 		log.Printf("create task: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_create_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.task_create_failed"))
 		return
 	}
-	app.JSON(w, http.StatusCreated, map[string]any{"task": task})
+	framework.JSON(w, http.StatusCreated, map[string]any{"task": task})
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	userID, ok := app.CurrentUser(r)
+	userID, ok := framework.CurrentUser(r)
 	if !ok {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
 	id := idFromPath(r)
 	if id == "" {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.task_id_required"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_id_required"))
 		return
 	}
 	var req UpdateRequest
 	if err := decodeBody(r, &req); err != nil {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.invalid_body"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
 	task, err := h.service.UpdateTask(id, userID, req)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
-			app.ErrorJSON(w, http.StatusNotFound, app.T(app.Resolve(r), "err.task_not_found"))
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.task_not_found"))
 			return
 		}
 		log.Printf("update task: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_update_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.task_update_failed"))
 		return
 	}
-	app.JSON(w, http.StatusOK, map[string]any{"task": task})
+	framework.JSON(w, http.StatusOK, map[string]any{"task": task})
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
-	userID, ok := app.CurrentUser(r)
+	userID, ok := framework.CurrentUser(r)
 	if !ok {
-		app.ErrorJSON(w, http.StatusUnauthorized, app.T(app.Resolve(r), "err.unauthorized"))
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
 	id := idFromPath(r)
 	if id == "" {
-		app.ErrorJSON(w, http.StatusBadRequest, app.T(app.Resolve(r), "err.task_id_required"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_id_required"))
 		return
 	}
 	if err := h.service.DeleteTask(id, userID); err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
-			app.ErrorJSON(w, http.StatusNotFound, app.T(app.Resolve(r), "err.task_not_found"))
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.task_not_found"))
 			return
 		}
 		log.Printf("delete task: %v", err)
-		app.ErrorJSON(w, http.StatusInternalServerError, app.T(app.Resolve(r), "err.task_delete_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.task_delete_failed"))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -153,8 +158,11 @@ func idFromPath(r *http.Request) string {
 		return p
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	if len(parts) >= 2 && parts[0] == "tasks" {
-		return parts[1]
+	for i, part := range parts {
+		// Mendukung /tasks/{id} maupun /api/tasks/{id}.
+		if part == "tasks" && i+1 < len(parts) {
+			return parts[i+1]
+		}
 	}
 	return ""
 }

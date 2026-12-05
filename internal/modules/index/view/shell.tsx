@@ -1,0 +1,240 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { getLang, setLang, t, type Lang } from "./i18n";
+import { Button } from "../../../components/button";
+import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
+import { SiteNav, type MenuItem } from "../../../components/nav";
+
+export type Brand = { name?: string; icon?: string };
+
+export function readBrand(): Brand | undefined {
+  if (typeof window === "undefined") return undefined;
+  const d = (window as unknown as { __INITIAL_DATA__?: { brand?: Brand } }).__INITIAL_DATA__;
+  return d?.brand;
+}
+
+type AppShellProps = {
+  /** Judul halaman aktif di header panel tengah. */
+  title: ReactNode;
+  /** Navigasi utama di panel kiri (mis. <SiteNav/>). */
+  nav: ReactNode;
+  /** Kontrol ringkas (env badge). */
+  rightHeader: ReactNode;
+  /** Aksi tambahan (logout). */
+  mobileActions?: ReactNode;
+  children: ReactNode;
+};
+
+type Theme = "light" | "dark";
+
+const THEME_COOKIE = "gatra_theme";
+const THEME_EVENT = "gatra:theme";
+
+// readTheme membaca tema dari kelas <html> yang dipasang skrip head (cookie /
+// preferensi sistem), bukan state lokal, agar semua instance tetap sinkron.
+function readTheme(): Theme {
+  if (typeof document === "undefined") return "light";
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+// ThemeSwitch mengganti mode terang/gelap dan menyimpan pilihan di cookie.
+// Beberapa instance (bar mobile + panel kanan) disinkronkan lewat event.
+export function ThemeSwitch() {
+  const [theme, setTheme] = useState<Theme>(readTheme);
+
+  useEffect(() => {
+    const sync = () => setTheme(readTheme());
+    window.addEventListener(THEME_EVENT, sync);
+    return () => window.removeEventListener(THEME_EVENT, sync);
+  }, []);
+
+  const toggle = () => {
+    const next: Theme = readTheme() === "dark" ? "light" : "dark";
+    document.documentElement.classList.toggle("dark", next === "dark");
+    document.cookie = `${THEME_COOKIE}=${next};path=/;max-age=31536000;samesite=lax`;
+    window.dispatchEvent(new Event(THEME_EVENT));
+  };
+
+  const label =
+    theme === "dark" ? t("common.theme.light") : t("common.theme.dark");
+
+  return (
+    <Button
+      variant="bare"
+      onClick={toggle}
+      aria-pressed={theme === "dark"}
+      aria-label={label}
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+    >
+      {theme === "dark" ? (
+        <SunIcon className="h-4 w-4" />
+      ) : (
+        <MoonIcon className="h-4 w-4" />
+      )}
+    </Button>
+  );
+}
+
+const LANGS: Lang[] = ["id", "en"];
+
+// PageTitle adalah judul halaman di header panel tengah: label kecil "Ruang
+// kerja" + nama halaman aktif. Dipakai AppShell dan SiteShell agar header
+// halaman fitur seragam dengan /app.
+export function PageTitle({ children }: { children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-baseline gap-2">
+      <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+        {t("app.heading_prefix")}
+      </span>
+      <h1 className="truncate text-base font-semibold tracking-tight">
+        {children}
+      </h1>
+    </div>
+  );
+}
+
+// LangSwitch adalah pemilih bahasa ID/EN; menyimpan cookie lalu render ulang
+// sehingga SSR (judul, meta) ikut berganti.
+export function LangSwitch() {
+  const current = getLang();
+  return (
+    <div
+      role="group"
+      aria-label="Bahasa / Language"
+      className="inline-flex h-8 items-center gap-0.5 rounded-none border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
+    >
+      {LANGS.map((l) => (
+        <Button
+          key={l}
+          variant="bare"
+          lang={l}
+          aria-pressed={current === l}
+          onClick={() => setLang(l)}
+          className={
+            current === l
+              ? "inline-flex h-full items-center justify-center px-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "inline-flex h-full items-center justify-center px-2.5 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+          }
+        >
+          {l.toUpperCase()}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+// Backdrop adalah latar artistik landing (grid pudar + orb melayang). Halaman
+// after-login tidak memakainya agar latar solid dan bebas distraksi.
+
+const COLUMN =
+  "border-slate-200/70 dark:border-slate-800/70";
+const HEADER = `flex h-16 shrink-0 items-center border-b ${COLUMN} bg-white/60 backdrop-blur-md dark:bg-slate-950/60`;
+
+function BrandMark() {
+  const brand = readBrand();
+  const name = brand?.name || "Gatra";
+  return (
+    <a href="/" aria-label={name} className="flex items-center text-slate-900 dark:text-white">
+      {brand?.icon ? (
+        <BrandIcon src={brand.icon} className="h-8 w-8 shrink-0" />
+      ) : (
+        <LogoIcon className="h-8 w-8 shrink-0" />
+      )}
+    </a>
+  );
+}
+
+type SiteShellProps = {
+  children: ReactNode;
+  /** Judul halaman di header panel tengah (mis. <PageTitle>). */
+  title?: ReactNode;
+  /** Daftar menu modul (dari SSR, fallback currentPath()). */
+  menu?: MenuItem[];
+  /** Item menu yang dinonaktifkan untuk pengguna saat ini. */
+  navDisabled?: (item: MenuItem) => boolean;
+  /** Kontrol di header panel tengah (mis. env badge). */
+  headerActions?: ReactNode;
+  /** Tautan kecil di samping switch bahasa (mis. tautan masuk). */
+  headerTrailing?: ReactNode;
+};
+
+// SiteShell membungkus halaman fitur mandiri (/auth, /tasks): sidebar kiri,
+// header judul + panel kontrol kanan yang sama seperti /app, dan konten di
+// tengah. Landing (/) sengaja TIDAK memakai shell ini (tanpa navigasi).
+export function SiteShell({
+  children,
+  title,
+  menu,
+  navDisabled,
+  headerActions,
+  headerTrailing,
+}: SiteShellProps) {
+  return (
+    <AppShell
+      title={title}
+      nav={<SiteNav items={menu} disabled={navDisabled} />}
+      rightHeader={headerActions}
+      mobileActions={headerTrailing}
+    >
+      <div className="mx-auto w-full max-w-xl">{children}</div>
+    </AppShell>
+  );
+}
+
+// AppShell adalah kerangka /app: sidebar nav (SiteNav) + panel tengah +
+// panel kontrol kanan. Hanya panel tengah yang menggulir; di mobile kolom
+// kanan disembunyikan dan navigasi menjadi bar horizontal.
+export function AppShell({
+  title,
+  nav,
+  rightHeader,
+  mobileActions,
+  children,
+}: AppShellProps) {
+  return (
+    <div className="relative h-dvh overflow-hidden bg-slate-50 dark:bg-slate-950">
+      <div className="relative flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
+        {/* Bar atas mobile: logo + kontrol utilitas. */}
+        <header className={`${HEADER} justify-between px-5 md:hidden`}>
+          <BrandMark />
+          <div className="flex items-center gap-2">
+            {rightHeader}
+            {mobileActions}
+            <ThemeSwitch />
+            <LangSwitch />
+          </div>
+        </header>
+
+        {/* Kolom kiri: logo + navigasi utama. */}
+        <aside className={`flex min-h-0 flex-col border-b md:border-b-0 md:border-r ${COLUMN}`}>
+          <div className={`${HEADER} hidden px-5 md:flex`}><BrandMark /></div>
+          {nav}
+        </aside>
+
+        {/* Kolom tengah: header judul + kontrol + konten yang menggulir. */}
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className={`${HEADER} justify-between gap-2 px-6`}>
+            {title}
+            <div className="hidden shrink-0 items-center gap-2 md:flex">
+              {rightHeader}
+            </div>
+          </div>
+          <main className="min-h-0 flex-1 overflow-y-auto px-6 py-10">
+            {children}
+          </main>
+        </section>
+
+        {/* Kolom kanan: header kontrol + badan kosong (spacer) di desktop. */}
+        <aside
+          aria-label="Kontrol aplikasi"
+          className={`hidden min-h-0 flex-col border-l md:flex ${COLUMN}`}
+        >
+          <div className={`${HEADER} justify-end gap-2 px-4`}>
+            <ThemeSwitch />
+            <LangSwitch />
+            {mobileActions}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

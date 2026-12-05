@@ -4,15 +4,15 @@ package auth
 import (
 	"net/http"
 
-	"github.com/gatralaya/framework/internal/app"
+	"github.com/gatralaya/framework/internal/framework"
 )
 
 func init() {
-	app.RegisterModule(Register)
+	framework.RegisterModule(Register)
 }
 
 // Register memasang rute auth, menjalankan migrasi, dan menghubungkan middleware sesi.
-func Register(a *app.App) {
+func Register(a *framework.App) {
 	repo := NewRepository(a.DB().DB)
 	if err := repo.RunMigrations(); err != nil {
 		panic("auth migrations: " + err.Error())
@@ -21,20 +21,25 @@ func Register(a *app.App) {
 	service := NewService(repo)
 	handler := NewHandler(service)
 
-	// Hubungkan app.CurrentUser ke resolusi sesi auth.
-	app.CurrentUser = func(r *http.Request) (string, bool) {
-		token := cookieToken(r)
-		if token == "" {
+	// Hubungkan framework.CurrentUser ke verifikasi JWT stateless: nol query database
+	// per request. Cookie ditandatangani & berisi user ID + exp.
+	framework.CurrentUser = func(r *http.Request) (string, bool) {
+		id, err := service.UserIDFromToken(cookieToken(r))
+		if err != nil || id == "" {
 			return "", false
 		}
-		user, err := service.CurrentUserByToken(token)
-		if err != nil || user == nil {
-			return "", false
-		}
-		return user.ID, true
+		return id, true
 	}
 
-	a.RegisterMount(app.Group{
+	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
+	framework.RegisterMenu(framework.MenuItem{
+		Key:      "auth",
+		Href:     "/auth",
+		LabelKey: "app.menu.auth",
+		DescKey:  "app.dashboard.auth_desc",
+	})
+
+	a.RegisterMount(framework.Group{
 		Prefix: "",
 		Routes: routes(handler),
 	})

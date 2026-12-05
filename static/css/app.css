@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Tema gelap dikendalikan kelas `.dark` pada <html> (cookie gatra_theme),
+   bukan media query, agar tombol tema bisa menimpa preferensi sistem. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Template .gohtml dan locale JSON ikut dipindai (di luar auto-scan bawaan). */
 @source "../../templates";
 @source "../../locales";
@@ -17,10 +21,8 @@
 @layer base {
   html { scroll-behavior: smooth; }
   body { @apply bg-white text-slate-900 antialiased; }
-  /* Selaras dengan variant `dark:` Tailwind v4 (prefers-color-scheme). */
-  @media (prefers-color-scheme: dark) {
-    body { @apply bg-slate-950 text-slate-100; }
-  }
+  /* Selaras dengan variant `dark:` Tailwind v4 (kelas .dark pada <html>). */
+  html.dark body { @apply bg-slate-950 text-slate-100; }
 }
 
 @layer components {
@@ -127,4 +129,144 @@
   .float-slower {
     animation: none;
   }
+}
+
+/* Docs prose (konten markdown yang dirender). */
+.docs-prose {
+  color: rgb(51 65 85);
+  line-height: 1.75;
+  font-size: 1rem;
+}
+.dark .docs-prose {
+  color: rgb(203 213 225);
+}
+.docs-prose > * + * {
+  margin-top: 1rem;
+}
+.docs-prose h2 {
+  margin-top: 2.25rem;
+  margin-bottom: 0.75rem;
+  scroll-margin-top: 6rem;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgb(15 23 42);
+}
+.dark .docs-prose h2 {
+  color: rgb(248 250 252);
+}
+.docs-prose h3 {
+  margin-top: 1.75rem;
+  margin-bottom: 0.5rem;
+  scroll-margin-top: 6rem;
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+.dark .docs-prose h3 {
+  color: rgb(248 250 252);
+}
+.docs-prose p {
+  margin-top: 1rem;
+}
+.docs-prose a {
+  color: rgb(2 132 199);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dark .docs-prose a {
+  color: rgb(56 189 248);
+}
+.docs-prose ul,
+.docs-prose ol {
+  margin-top: 1rem;
+  padding-left: 1.5rem;
+}
+.docs-prose ul {
+  list-style: disc;
+}
+.docs-prose ol {
+  list-style: decimal;
+}
+.docs-prose li + li {
+  margin-top: 0.375rem;
+}
+.docs-prose code {
+  border-radius: 0.25rem;
+  background: rgb(241 245 249);
+  padding: 0.125rem 0.375rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.875em;
+  color: rgb(15 23 42);
+}
+.dark .docs-prose code {
+  background: rgb(30 41 59);
+  color: rgb(226 232 240);
+}
+.docs-prose pre {
+  margin-top: 1.25rem;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(226 232 240);
+  background: rgb(15 23 42);
+  padding: 1rem 1.25rem;
+  color: rgb(226 232 240);
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.dark .docs-prose pre {
+  border-color: rgb(30 41 59);
+  background: rgb(2 6 23);
+}
+.docs-prose pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font-size: inherit;
+}
+.docs-prose blockquote {
+  margin-top: 1.25rem;
+  border-left: 3px solid rgb(186 230 253);
+  padding-left: 1rem;
+  color: rgb(71 85 105);
+}
+.dark .docs-prose blockquote {
+  border-left-color: rgb(7 89 133);
+  color: rgb(148 163 184);
+}
+.docs-prose hr {
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+  border-color: rgb(226 232 240);
+}
+.dark .docs-prose hr {
+  border-color: rgb(30 41 59);
+}
+.docs-prose table {
+  margin-top: 1.25rem;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+.docs-prose th,
+.docs-prose td {
+  border: 1px solid rgb(226 232 240);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+.dark .docs-prose th,
+.dark .docs-prose td {
+  border-color: rgb(51 65 85);
+}
+.docs-prose th {
+  background: rgb(248 250 252);
+  font-weight: 600;
+  color: rgb(15 23 42);
+}
+.dark .docs-prose th {
+  background: rgb(15 23 42);
+  color: rgb(241 245 249);
 }

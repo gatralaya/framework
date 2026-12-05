@@ -1,0 +1,7 @@
+{
+  "name": "@gatra/docs",
+  "private": true,
+  "scripts": {
+    "build": "esbuild view/components/entry.tsx --bundle --outfile=../../../static/js/docs.js --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\""
+  }
+}

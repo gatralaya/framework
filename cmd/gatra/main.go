@@ -4,19 +4,22 @@ package main
 import (
 	"log"
 
-	"github.com/gatralaya/framework/internal/app"
+	"github.com/gatralaya/framework/internal/framework"
 
-	// Modul mendaftarkan diri sendiri via init() + app.RegisterModule.
+	// Module index adalah module khusus (dashboard /app) — bukan modul CRUD biasa.
+	_ "github.com/gatralaya/framework/internal/modules/index"
+	// Modul mendaftarkan diri sendiri via init() + framework.RegisterModule.
 	// Urutan import menentukan prioritas rute.
 	_ "github.com/gatralaya/framework/internal/modules/auth"
+	_ "github.com/gatralaya/framework/internal/modules/docs"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
 )
 
 func main() {
-	cfg := app.Default()
+	cfg := framework.Default()
 	log.Printf("🔧 Mode: %s | Database: %s | Port: %s", cfg.Env, cfg.DatabaseURL, cfg.Port)
 
-	if err := app.Run(cfg); err != nil {
+	if err := framework.Run(cfg); err != nil {
 		log.Fatalf("⚠️ Server berhenti: %v", err)
 	}
 }

@@ -7,8 +7,10 @@ import (
 	"encoding/base64"
 	"errors"
 	"log"
+	"os"
 	"time"
 
+	"github.com/golang-jwt/jwt/v5"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -18,15 +20,23 @@ type Service struct {
 	tokenTTL      time.Duration
 	bcryptCost    int
 	sessionCookie string
+	signingKey    []byte
 }
 
-// NewService membuat service auth.
+// NewService membuat service auth. Kunci penandatanganan JWT diambil dari
+// SESSION_SECRET; wajib sama untuk semua instance agar cookie valid lintas
+// instance (stateless, tanpa session store bersama).
 func NewService(repo *Repository) *Service {
+	secret := os.Getenv("SESSION_SECRET")
+	if secret == "" {
+		secret = "change-me-in-production"
+	}
 	return &Service{
 		repo:          repo,
 		tokenTTL:      24 * time.Hour,
 		bcryptCost:    bcrypt.DefaultCost,
 		sessionCookie: "gatra_session",
+		signingKey:    []byte(secret),
 	}
 }
 
@@ -42,15 +52,6 @@ func (s *Service) HashPassword(password string) (string, error) {
 // VerifyPassword membandingkan kata sandi dengan hash.
 func (s *Service) VerifyPassword(password, hash string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
-}
-
-// GenerateToken membuat token sesi acak aman.
-func (s *Service) GenerateToken() (string, error) {
-	b := make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.URLEncoding.EncodeToString(b), nil
 }
 
 // Now mengembalikan waktu UTC dalam format RFC3339 (dapat di-override untuk tes).
@@ -100,34 +101,57 @@ func (s *Service) Authenticate(email, password string) (*AuthResponse, error) {
 	return s.createSession(user)
 }
 
+// createSession membuat JWT stateless berisi ID pengguna dan masa berlaku.
+// Tidak ada baris ditulis ke tabel sessions — cookie saja cukup untuk
+// memverifikasi identitas di request berikutnya (tanpa query database).
 func (s *Service) createSession(user *User) (*AuthResponse, error) {
-	token, err := s.GenerateToken()
+	now := time.Now().UTC()
+	claims := jwt.MapClaims{
+		"sub": user.ID,
+		"iat": now.Unix(),
+		"exp": now.Add(s.tokenTTL).Unix(),
+	}
+	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	signed, err := token.SignedString(s.signingKey)
 	if err != nil {
 		return nil, err
 	}
-	expires := time.Now().UTC().Add(s.tokenTTL).Format(time.RFC3339)
-	id := mustID()
-	if err := s.repo.CreateSession(id, user.ID, token, expires); err != nil {
-		return nil, err
-	}
-	return &AuthResponse{User: User{ID: user.ID, Email: user.Email, CreatedAt: user.CreatedAt}, Token: token}, nil
+	return &AuthResponse{User: User{ID: user.ID, Email: user.Email, CreatedAt: user.CreatedAt}, Token: signed}, nil
 }
 
-// Logout menghapus sesi berdasarkan token.
-func (s *Service) Logout(token string) error {
-	return s.repo.DeleteSession(token)
-}
-
-// CurrentUserByToken mengembalikan pengguna yang terkait dengan token sesi yang valid.
+// CurrentUserByToken memverifikasi JWT (tanda tangan + exp) dan mengembalikan
+// pengguna. Untuk user ID saja (dipakai framework.CurrentUser) gunakan
+// UserIDFromToken yang benar-benar nol query DB. Fungsi ini tetap menyediakan
+// data user lengkap untuk endpoint /api/auth/me.
 func (s *Service) CurrentUserByToken(token string) (*User, error) {
-	sess, err := s.repo.GetSessionByToken(token, Now())
-	if err != nil {
-		return nil, err
-	}
-	if sess == nil {
+	id, err := s.UserIDFromToken(token)
+	if err != nil || id == "" {
 		return nil, nil
 	}
-	return s.getUserByID(sess.UserID)
+	return s.getUserByID(id)
+}
+
+// UserIDFromToken memverifikasi JWT dan mengembalikan user ID tanpa menyentuh
+// database sama sekali — dipakai oleh framework.CurrentUser tiap request.
+func (s *Service) UserIDFromToken(token string) (string, error) {
+	if token == "" {
+		return "", nil
+	}
+	parsed, err := jwt.Parse(token, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("metode tanda tangan JWT tidak didukung")
+		}
+		return s.signingKey, nil
+	})
+	if err != nil || !parsed.Valid {
+		return "", nil // token invalid/kedaluwarsa = tamu, bukan error
+	}
+	claims, ok := parsed.Claims.(jwt.MapClaims)
+	if !ok {
+		return "", nil
+	}
+	sub, _ := claims["sub"].(string)
+	return sub, nil
 }
 
 func (s *Service) getUserByID(id string) (*User, error) {
