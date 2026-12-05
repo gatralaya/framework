@@ -3,13 +3,16 @@ module github.com/gatralaya/framework
 go 1.27.1
 
 require (
+	github.com/alecthomas/chroma/v2 v2.2.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/yuin/goldmark v1.7.8
+	github.com/yuin/goldmark-highlighting/v2 v2.0.0-20230729083705-37449abec8cc
 	golang.org/x/crypto v0.59.0
 	modernc.org/sqlite v1.33.0
 )
 
 require (
+	github.com/dlclark/regexp2 v1.7.0 // indirect
 	github.com/dustin/go-humanize v1.0.1 // indirect
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/hashicorp/golang-lru/v2 v2.0.7 // indirect

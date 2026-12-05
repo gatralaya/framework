@@ -1,22 +1,53 @@
 ---
 title: Project structure
-description: Where code lives in a Gatra project.
+description: Where application, framework, and feature code lives.
 section: Getting started
 order: 3
 ---
 
-## Top level
+## Top-level directories
 
-The main entrypoint is `cmd/gatra/main.go`. Shared runtime code lives under `internal/framework/`. Feature modules live under `internal/modules/`.
+```text
+cmd/gatra/                 Application entrypoint and module imports
+internal/framework/        Shared Go runtime: config, routing, SQLite, SSR, i18n
+internal/components/       Reusable React/TypeScript UI primitives
+internal/modules/          Feature modules, including their views
+locales/                   Shared Indonesian and English message catalogs
+static/                    Built CSS and frontend bundles
+```
 
-Static assets are served from `static/`, and locale files live in `locales/`.
+`cmd/gatra/main.go` composes the framework with the modules imported by the
+application. The result is one Go process and one deployable binary.
 
-## Module layout
+## Feature module layout
 
-A typical module contains Go files for model, repository, service, handler, routes, and registration, plus a `view/` directory for React code and SSR page wrappers.
+```text
+internal/modules/<name>/
+  model.go
+  repository.go
+  service.go
+  handler.go
+  routes.go
+  module.go
+  view/
+    pages/*.gohtml
+    App.tsx
+    api.ts
+    components/*.tsx
+    entry.tsx
+  package.json
+```
 
-This keeps the feature easy to find and easy to change without jumping across unrelated folders.
+Not every module needs every file. The convention keeps backend code, SSR page
+wrappers, and interactive UI close to the feature they implement.
 
-## Shared layer
+## Request flow
 
-Use `internal/framework/` for cross-cutting runtime concerns and `internal/components/` for reusable UI primitives. Avoid adding new shared abstractions unless multiple modules truly need them.
+API requests pass through a module handler to its service and repository, which
+uses the shared SQLite database. Page requests render Go HTML templates for the
+initial response; React hydrates the page to add client-side interaction.
+
+Use `internal/framework/` for shared runtime behavior and
+`internal/components/` for UI primitives used across modules. Keep feature
+specific behavior in its owning module rather than adding shared abstractions
+prematurely.

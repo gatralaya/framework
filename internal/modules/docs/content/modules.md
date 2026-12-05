@@ -1,22 +1,50 @@
 ---
 title: Modules
-description: How modules are registered and wired.
+description: Create, register, and build feature modules.
 section: Guides
 order: 1
 ---
 
+## Module boundaries
+
+Modules are feature-oriented packages under `internal/modules/<name>/`. A
+module may own its model, repository, service, handlers, routes, SSR templates,
+and React UI. Modules run in the same process and share the framework runtime;
+they are not independent services.
+
 ## Registration
 
-Each module registers itself with `init()` and `framework.RegisterModule(Register)`. The main program imports modules with blank imports so registration happens automatically.
+Each module registers itself during initialization:
 
-The import order in `cmd/gatra/main.go` determines route priority.
+```go
+func init() {
+    framework.RegisterModule(Register)
+}
+```
+
+Add a blank import for the module in `cmd/gatra/main.go` so its `init` function
+runs. Import order determines route priority.
 
 ## Routes
 
-Routes are declared in `routes.go` and return `[]framework.Route`. Use `AccessPublic` for public pages and `AccessPrivate` for endpoints that require a session.
+Declare routes in `routes.go` and return `[]framework.Route`. Use
+`framework.AccessPublic` for public routes and `framework.AccessPrivate` for
+routes that require a session. Page routes commonly render an SSR shell; API
+routes return JSON.
 
-Page routes typically render an SSR shell, while `/api/...` routes return JSON.
+## Frontend build discovery
+
+Keep React/TypeScript code and page wrappers in the module's `view/` directory.
+If the module has a frontend bundle, add a `build` script to its `package.json`.
+The root `bun run build` discovers and builds those modules automatically.
 
 ## Conventions
 
-Keep module code colocated, keep user-facing text in locale files, and make sure SSR skeleton geometry matches the hydrated UI. Write tests and run the quality gate before finishing.
+- Keep feature-specific code in its module; use `internal/framework/` for
+  cross-cutting runtime behavior and `internal/components/` for shared UI.
+- Put user-facing text in both `locales/id.json` and `locales/en.json`.
+- Keep the server-rendered skeleton aligned with the hydrated layout.
+- Add focused tests and run `make lint` and `make test` before merging.
+
+See `internal/modules/tasks/` for a backend and UI example, and
+`internal/modules/auth/` for session-aware routes and integration with `/app`.

@@ -1,22 +1,50 @@
 ---
 title: Introduction
-description: What Gatra is and how to think about it.
+description: What Gatra is and how its modular monolith architecture works.
 section: Getting started
 order: 1
 ---
 
-## What is Gatra
+## What is Gatra?
 
-Gatra is a Go + React fullstack framework built around a simple idea: keep one feature in one place. Backend logic, SSR pages, and React UI live together inside a single module.
+Gatra is a fullstack framework built with Go, React, and TypeScript. It follows
+**colocation**: a feature's backend and frontend live together in
+`internal/modules/<name>/`.
 
-It gives you server-side rendering with Go templates, hydrated React components for interactivity, SQLite for storage, and a small core that stays out of your way.
+The application is a **modular monolith**. All modules are composed into one Go
+process and one binary, and use the shared SQLite database. Modules provide
+logical boundaries in the codebase; they are not separately deployed services.
 
-## Core ideas
+## Why colocation?
 
-Gatra favors colocation over layers scattered across the repository. A module owns its routes, handlers, data model, and frontend. Shared primitives stay in the framework and shared UI components.
+A feature module owns its routes, handlers, data access, SSR page wrappers, and
+React UI. Keeping these pieces together makes a feature easier to locate and
+change without scattering its implementation across global technical layers.
+Cross-cutting runtime code belongs in `internal/framework/`, while reusable UI
+primitives belong in `internal/components/`.
 
-The framework also ships with conventions and agent skills so humans and AI coding agents can add features in a consistent way.
+## Architecture at a glance
 
-## What's next
+```text
+Browser → Go handler → service → repository → SQLite
+       ↘ .gohtml (initial HTML) → React hydration
 
-Start with the quickstart to run the project locally, then read the project structure guide to understand where things belong.
+cmd/gatra → framework + registered modules → one process / one binary
+```
+
+Modules register through `framework.RegisterModule` and are imported by
+`cmd/gatra`. The module import order also determines route priority. This
+approach keeps deployment simple while preserving feature-oriented code
+boundaries; it does not make modules independently scalable services.
+
+## Trade-offs
+
+Colocation keeps everyday feature work focused, but a very large module can
+still need deliberate internal organization. The frontend build uses Bun and
+esbuild, so contributors need Bun in addition to Go.
+
+## Next steps
+
+Use the [Quickstart](quickstart) to run Gatra locally, then read
+[Project structure](project-structure) and [Modules](modules) to learn where
+code belongs and how modules are composed.

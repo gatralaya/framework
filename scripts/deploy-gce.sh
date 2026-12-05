@@ -1,46 +1,78 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-PROJECT="${GCP_PROJECT:-replix-394315}"
-ZONE="${GCP_ZONE:-us-central1-a}"
-INSTANCE="${GCP_INSTANCE:-replixflow}"
-PORT=3000
-HOSTNAME="${GATRA_HOSTNAME:-framework.gatralaya.com}"
-CF_IPV6_RANGES="2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Target settings are populated from .env.cloudflare or the environment.
+PROJECT=""
+ZONE=""
+INSTANCE=""
+PORT=""
+HOSTNAME=""
+CLOUDFLARE_IPV6_RANGES=""
+
+# Per-run state shared by the deployment stages.
+BASE_URL=""
+ACTIVE_ACCOUNT=""
+INSTANCE_STATUS=""
+EXTERNAL_IPV6=""
+BUILD_DIR=""
+RELEASE_ID=""
+REMOTE_STAGE=""
 
 usage() {
   cat <<'EOF'
 Usage: scripts/deploy-gce.sh
 
-Build and deploy GatraFramework to the configured GCE instance on port 3000.
+Build and deploy GatraFramework to the configured GCE instance and port.
 The new firewall rule allows only Cloudflare IPv6 source ranges.
 
-GCP_PROJECT, GCP_ZONE, and GCP_INSTANCE may override the target.
-GATRA_HOSTNAME overrides the proxied hostname (default: framework.gatralaya.com).
+Copy .env.cloudflare.example to .env.cloudflare and set the deployment values.
+GCP_PROJECT, GCP_ZONE, GCP_INSTANCE, GATRA_PORT, GATRA_HOSTNAME, and
+CF_IPV6_RANGES can also be supplied through the environment.
 The app's origin connection is HTTP; Cloudflare handles visitor HTTPS.
 This installs a separate service and does not stop or reconfigure gatralaya.
 EOF
 }
 
-while (($#)); do
-  case "$1" in
-    --help|-h)
-      usage
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1" >&2
-      usage >&2
+# Parse supported CLI options before loading deployment configuration.
+parse_args() {
+  while (($#)); do
+    case "$1" in
+      --help|-h)
+        usage
+        exit 0
+        ;;
+      *)
+        echo "Unknown option: $1" >&2
+        usage >&2
+        exit 2
+        ;;
+    esac
+  done
+}
+
+# Fail early on missing settings and values that would make deploy unsafe.
+validate_config() {
+  local name
+  for name in GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME CF_IPV6_RANGES; do
+    if [[ -z "${!name:-}" ]]; then
+      echo "Missing required deployment setting: $name (set it in .env.cloudflare or the environment)." >&2
       exit 2
-      ;;
-  esac
-done
+    fi
+  done
 
-if [[ ! "$HOSTNAME" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
-  echo "Invalid hostname: $HOSTNAME" >&2
-  exit 2
-fi
+  if [[ ! "$HOSTNAME" =~ ^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+    echo "Invalid hostname: $HOSTNAME" >&2
+    exit 2
+  fi
+  if [[ ! "$PORT" =~ ^[0-9]+$ ]] || (( PORT < 1024 || PORT > 65535 )); then
+    echo "Invalid GATRA_PORT: $PORT (must be between 1024 and 65535)." >&2
+    exit 2
+  fi
+}
 
+# Report missing local tools with the command name required by deployment.
 require_command() {
   command -v "$1" >/dev/null 2>&1 || {
     echo "Required command not found: $1" >&2
@@ -48,61 +80,130 @@ require_command() {
   }
 }
 
-for command in go bun gcloud tar python3 curl; do
-  require_command "$command"
-done
+# Check for all local tools used to build and deploy a release.
+check_dependencies() {
+  local command
+  for command in go bun gcloud tar python3 curl; do
+    require_command "$command"
+  done
+}
 
-ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
-if [[ -z "$ACTIVE_ACCOUNT" ]]; then
-  echo "No active gcloud account. Run 'gcloud auth login' first." >&2
-  exit 1
-fi
+check_gcloud_auth() {
+  ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
+  if [[ -z "$ACTIVE_ACCOUNT" ]]; then
+    echo "No active gcloud account. Run 'gcloud auth login' first." >&2
+    exit 1
+  fi
+}
 
-INSTANCE_STATUS="$(gcloud compute instances describe "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" --format='value(status)')"
-if [[ "$INSTANCE_STATUS" != "RUNNING" ]]; then
-  echo "GCE instance $INSTANCE is not RUNNING (status: $INSTANCE_STATUS)." >&2
-  exit 1
-fi
+check_instance() {
+  INSTANCE_STATUS="$(gcloud compute instances describe "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --format='value(status)')"
+  if [[ "$INSTANCE_STATUS" != "RUNNING" ]]; then
+    echo "GCE instance $INSTANCE is not RUNNING (status: $INSTANCE_STATUS)." >&2
+    exit 1
+  fi
+}
 
-EXTERNAL_IPV6="$(gcloud compute instances describe "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" \
-  --format='value(networkInterfaces[0].ipv6AccessConfigs[0].externalIpv6)')"
-if [[ -z "$EXTERNAL_IPV6" ]]; then
-  echo "GCE instance $INSTANCE has no external IPv6 address." >&2
-  exit 1
-fi
-if [[ ! "$EXTERNAL_IPV6" =~ ^[0-9A-Fa-f:]+$ ]]; then
-  echo "Unexpected external IPv6 address: $EXTERNAL_IPV6" >&2
-  exit 1
-fi
+get_instance_ipv6() {
+  EXTERNAL_IPV6="$(gcloud compute instances describe "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" \
+    --format='value(networkInterfaces[0].ipv6AccessConfigs[0].externalIpv6)')"
+  if [[ -z "$EXTERNAL_IPV6" ]]; then
+    echo "GCE instance $INSTANCE has no external IPv6 address." >&2
+    exit 1
+  fi
+  if [[ ! "$EXTERNAL_IPV6" =~ ^[0-9A-Fa-f:]+$ ]]; then
+    echo "Unexpected external IPv6 address: $EXTERNAL_IPV6" >&2
+    exit 1
+  fi
+}
 
-BASE_URL="https://$HOSTNAME"
-echo "Checking SSH-over-IAP access..."
-if ! gcloud compute ssh "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap --quiet \
-  --command="true" >/dev/null 2>&1; then
-  echo "IAP SSH is unavailable. Ensure the active account has IAP tunnel and VM SSH access; no service or firewall changes were made." >&2
-  exit 1
-fi
+check_iap_ssh() {
+  echo "Checking SSH-over-IAP access..."
+  if ! gcloud compute ssh "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap --quiet \
+    --command="true" >/dev/null 2>&1; then
+    echo "IAP SSH is unavailable. Ensure the active account has IAP tunnel and VM SSH access; no service or firewall changes were made." >&2
+    exit 1
+  fi
+}
 
-ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-if [[ -f "$ROOT_DIR/.env.cloudflare" ]]; then
-  set -a
-  # shellcheck disable=SC1090
-  source "$ROOT_DIR/.env.cloudflare"
-  set +a
-fi
-BUILD_DIR="$(mktemp -d)"
-RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-$$"
-REMOTE_STAGE="/tmp/gatraframework-deploy-$RELEASE_ID"
-trap 'rm -rf "$BUILD_DIR"' EXIT
+# Collect target details and confirm the VM is reachable before deployment.
+preflight() {
+  check_dependencies
+  check_gcloud_auth
+  check_instance
+  get_instance_ipv6
+  BASE_URL="https://$HOSTNAME"
+  check_iap_ssh
+}
 
-echo "Building Linux/amd64 binary and web assets..."
-(
-  cd "$ROOT_DIR"
-  bun run build
-  ASSET_VERSION="$(python3 - "$ROOT_DIR/static/css/app.min.css" "$ROOT_DIR/static/js" <<'PY'
+# Preserve shell-provided values while loading the local config; environment
+# variables intentionally take precedence over values in .env.cloudflare.
+load_deploy_config() {
+  local name
+  local -a variables=(GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME CF_IPV6_RANGES CF_API_TOKEN CF_ZONE_ID)
+  local -a was_set=()
+  local -a values=()
+
+  for name in "${variables[@]}"; do
+    if [[ -v "$name" ]]; then
+      was_set+=(true)
+      values+=("${!name}")
+    else
+      was_set+=(false)
+      values+=("")
+    fi
+  done
+
+  if [[ -f "$ROOT_DIR/.env.cloudflare" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ROOT_DIR/.env.cloudflare"
+    set +a
+  fi
+
+  for name in "${!variables[@]}"; do
+    if [[ "${was_set[$name]}" == "true" ]]; then
+      printf -v "${variables[$name]}" '%s' "${values[$name]}"
+      export "${variables[$name]}"
+    fi
+  done
+}
+
+# Map the external configuration names to the internal names used by deploy stages.
+apply_config() {
+  PROJECT="${GCP_PROJECT:-}"
+  ZONE="${GCP_ZONE:-}"
+  INSTANCE="${GCP_INSTANCE:-}"
+  PORT="${GATRA_PORT:-}"
+  HOSTNAME="${GATRA_HOSTNAME:-}"
+  CLOUDFLARE_IPV6_RANGES="${CF_IPV6_RANGES:-}"
+}
+
+# Create a unique local build directory and matching remote staging path.
+create_build_dir() {
+  BUILD_DIR="$(mktemp -d)"
+  RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-$$"
+  REMOTE_STAGE="/tmp/gatraframework-deploy-$RELEASE_ID"
+}
+
+# Remove local build artifacts whether deployment succeeds or fails.
+cleanup() {
+  if [[ -n "$BUILD_DIR" && -d "$BUILD_DIR" ]]; then
+    rm -rf "$BUILD_DIR"
+  fi
+}
+
+# Build the Linux binary and frontend assets, embedding a content-based asset version.
+build_release() {
+  echo "Building Linux/amd64 binary and web assets..."
+  (
+    cd "$ROOT_DIR"
+    bun run build
+    local asset_version
+    asset_version="$(python3 - "$ROOT_DIR/static/css/app.min.css" "$ROOT_DIR/static/js" <<'PY'
 import hashlib
 import pathlib
 import sys
@@ -117,14 +218,17 @@ for path in files:
 print(digest.hexdigest()[:16])
 PY
 )"
-  CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -trimpath \
-      -ldflags "-X github.com/gatralaya/framework/internal/framework.assetVersion=$ASSET_VERSION" \
-      -o "$BUILD_DIR/gatraframework" ./cmd/gatra
-)
-cp -a "$ROOT_DIR/static" "$ROOT_DIR/locales" "$BUILD_DIR/"
-RELEASE_FILES=(gatraframework static locales)
-if [[ -f "$ROOT_DIR/data/config.json" ]]; then
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+      go build -trimpath \
+        -ldflags "-X github.com/gatralaya/framework/internal/framework.assetVersion=$asset_version" \
+        -o "$BUILD_DIR/gatraframework" ./cmd/gatra
+  )
+
+  cp -a "$ROOT_DIR/static" "$ROOT_DIR/locales" "$BUILD_DIR/"
+}
+
+# Keep only public branding and SEO image settings in the release config.
+write_site_config() {
   python3 - "$ROOT_DIR/data/config.json" "$BUILD_DIR/site-config.json" <<'PY'
 import json
 import sys
@@ -162,61 +266,106 @@ with open(sys.argv[2], "w", encoding="utf-8") as target:
     )
     target.write("\n")
 PY
-  RELEASE_FILES+=(site-config.json)
-fi
-tar -czf "$BUILD_DIR/release.tar.gz" -C "$BUILD_DIR" "${RELEASE_FILES[@]}"
+}
 
-echo "Preparing upload to $INSTANCE ($PROJECT / $ZONE)..."
-gcloud compute ssh "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
-  --command="mkdir -m 700 -p '$REMOTE_STAGE'"
-gcloud compute scp \
-  --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
-  "$BUILD_DIR/release.tar.gz" \
-  "$ROOT_DIR/scripts/install-gce-release.sh" \
-  "$INSTANCE:$REMOTE_STAGE/"
+# Assemble the binary, static assets, locales, and optional site config into one bundle.
+package_release() {
+  local release_files=(gatraframework static locales)
+  if [[ -f "$ROOT_DIR/data/config.json" ]]; then
+    write_site_config
+    release_files+=(site-config.json)
+  fi
+  tar -czf "$BUILD_DIR/release.tar.gz" -C "$BUILD_DIR" "${release_files[@]}"
+}
 
-echo "Installing separate systemd service on port $PORT..."
-gcloud compute ssh "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
-  --command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL'"
+# Stage the bundle and installer on the VM over IAP.
+upload_release() {
+  echo "Preparing upload to $INSTANCE ($PROJECT / $ZONE)..."
+  gcloud compute ssh "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
+    --command="mkdir -m 700 -p '$REMOTE_STAGE'"
+  gcloud compute scp \
+    --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
+    "$BUILD_DIR/release.tar.gz" \
+    "$ROOT_DIR/scripts/install-gce-release.sh" \
+    "$INSTANCE:$REMOTE_STAGE/"
+}
 
-TAG="gatraframework-$PORT"
-RULE="allow-gatraframework-$PORT-cloudflare-v6"
-echo "Adding a dedicated firewall rule for Cloudflare IPv6 only..."
-gcloud compute instances add-tags "$INSTANCE" \
-  --project="$PROJECT" --zone="$ZONE" --tags="$TAG"
-if gcloud compute firewall-rules describe "$RULE" --project="$PROJECT" >/dev/null 2>&1; then
-  gcloud compute firewall-rules update "$RULE" \
-    --project="$PROJECT" \
-    --rules="tcp:$PORT" --source-ranges="$CF_IPV6_RANGES" --target-tags="$TAG"
-else
-  gcloud compute firewall-rules create "$RULE" \
-    --project="$PROJECT" --network=default --direction=INGRESS --action=ALLOW \
-    --rules="tcp:$PORT" --source-ranges="$CF_IPV6_RANGES" --target-tags="$TAG"
-fi
+# Run the uploaded installer with the selected app port and public base URL.
+install_release() {
+  echo "Installing separate systemd service on port $PORT..."
+  gcloud compute ssh "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
+    --command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL'"
+}
 
-if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ZONE_ID:-}" ]]; then
-  echo "CF_API_TOKEN and CF_ZONE_ID are required to purge the Cloudflare cache." >&2
-  exit 1
-fi
+# Allow the app port only from Cloudflare IPv6 ranges using a dedicated VM tag.
+configure_firewall() {
+  local tag="gatraframework-$PORT"
+  local rule="allow-gatraframework-$PORT-cloudflare-v6"
 
-echo "Purging Cloudflare cache..."
-if ! CF_RESPONSE="$(curl --silent --show-error --fail --request POST \
-  "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
-  --header "Authorization: Bearer $CF_API_TOKEN" \
-  --header "Content-Type: application/json" \
-  --data '{"purge_everything":true}')"; then
-  echo "Cloudflare cache purge request failed." >&2
-  exit 1
-fi
-if ! python3 -c 'import json, sys; raise SystemExit(0 if json.load(sys.stdin).get("success") is True else 1)' <<<"$CF_RESPONSE"; then
-  echo "Cloudflare rejected the cache purge request." >&2
-  exit 1
-fi
-echo "Cloudflare cache purge succeeded."
+  echo "Adding a dedicated firewall rule for Cloudflare IPv6 only..."
+  gcloud compute instances add-tags "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --tags="$tag"
+  if gcloud compute firewall-rules describe "$rule" --project="$PROJECT" >/dev/null 2>&1; then
+    gcloud compute firewall-rules update "$rule" \
+      --project="$PROJECT" \
+      --rules="tcp:$PORT" --source-ranges="$CLOUDFLARE_IPV6_RANGES" --target-tags="$tag"
+  else
+    gcloud compute firewall-rules create "$rule" \
+      --project="$PROJECT" --network=default --direction=INGRESS --action=ALLOW \
+      --rules="tcp:$PORT" --source-ranges="$CLOUDFLARE_IPV6_RANGES" --target-tags="$tag"
+  fi
+}
 
-echo "Deployment complete. Configure Cloudflare:"
-echo "  Proxied AAAA: $HOSTNAME -> $EXTERNAL_IPV6"
-echo "  Origin Rule: match http.host eq \"$HOSTNAME\", override destination port to $PORT"
-echo "  Origin protocol must be HTTP (for example, Cloudflare SSL mode Flexible)."
+# Purge cached responses after installing the new release.
+purge_cloudflare_cache() {
+  local response
+  if [[ -z "${CF_API_TOKEN:-}" || -z "${CF_ZONE_ID:-}" ]]; then
+    echo "CF_API_TOKEN and CF_ZONE_ID are required to purge the Cloudflare cache." >&2
+    exit 1
+  fi
+
+  echo "Purging Cloudflare cache..."
+  if ! response="$(curl --silent --show-error --fail --request POST \
+    "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+    --header "Authorization: Bearer $CF_API_TOKEN" \
+    --header "Content-Type: application/json" \
+    --data '{"purge_everything":true}')"; then
+    echo "Cloudflare cache purge request failed." >&2
+    exit 1
+  fi
+  if ! python3 -c 'import json, sys; raise SystemExit(0 if json.load(sys.stdin).get("success") is True else 1)' <<<"$response"; then
+    echo "Cloudflare rejected the cache purge request." >&2
+    exit 1
+  fi
+  echo "Cloudflare cache purge succeeded."
+}
+
+print_deployment_instructions() {
+  echo "Deployment complete. Configure Cloudflare:"
+  echo "  Proxied AAAA: $HOSTNAME -> $EXTERNAL_IPV6"
+  echo "  Origin Rule: match http.host eq \"$HOSTNAME\", override destination port to $PORT"
+  echo "  Origin protocol must be HTTP (for example, Cloudflare SSL mode Flexible)."
+}
+
+# Execute deployment stages in order; always remove the local temporary build.
+main() {
+  parse_args "$@"
+  load_deploy_config
+  apply_config
+  validate_config
+  preflight
+  create_build_dir
+  trap cleanup EXIT
+
+  build_release
+  package_release
+  upload_release
+  install_release
+  configure_firewall
+  purge_cloudflare_cache
+  print_deployment_instructions
+}
+
+main "$@"

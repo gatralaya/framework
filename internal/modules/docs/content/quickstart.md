@@ -1,31 +1,51 @@
 ---
 title: Quickstart
-description: Run Gatra locally in a few minutes.
+description: Install dependencies and run Gatra locally.
 section: Getting started
 order: 2
 ---
 
 ## Prerequisites
 
-You need Go, Bun, and a C toolchain available for SQLite support through the configured driver. The project also uses Tailwind and esbuild through the Bun toolchain.
+- Go, using the version declared in `go.mod`
+- Bun
+- Make
+- Air for automatic server restarts during development
 
-## Run dev
+Node.js and Playwright are additionally needed only for the optional E2E smoke
+test.
 
-Install dependencies and start the development server:
+## Set up the project
 
 ```bash
+cp .env.example .env
 bun install
+go install github.com/air-verse/air@latest
+```
+
+Ensure `GOPATH/bin` is on your `PATH` so the `air` command can be found.
+
+## Run development mode
+
+```bash
 make dev
 ```
 
-The server runs locally and serves the landing page, app workspace, auth, tasks, and docs.
+Open [http://localhost:3000/](http://localhost:3000/) for the landing page or
+[http://localhost:3000/app](http://localhost:3000/app) for the application.
+`make dev` sets `GATRA_DEV=1` and runs Air. Source changes rebuild the frontend
+assets and Go server; the browser reloads when the server restarts. This
+development reload behavior is disabled in production.
 
 ## Build
 
-To build production assets and the server binary:
+Build frontend assets and the Go binary with:
 
 ```bash
 make build
 ```
 
-This compiles CSS, bundles module frontends, and builds the Go binary.
+To build frontend assets only, use `bun run build`. It builds CSS and the
+frontend entrypoint, then runs `scripts/build-modules.mjs`. That script uses
+`scripts/modules.mjs` to discover module packages with a `build` script and
+builds them in order.

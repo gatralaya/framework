@@ -10,8 +10,8 @@ tmp_dir = "tmp"
   cmd = "bun run build && go build -o ./tmp/main ./cmd/gatra"
   entrypoint = ["./tmp/main"]
   delay = 800
-  # .go/.gohtml/locales json untuk server; ts/tsx/css untuk aset frontend.
-  include_ext = ["go", "gohtml", "json", "ts", "tsx", "css"]
+  # .go/.gohtml/.md untuk server; ts/tsx/css untuk aset frontend.
+  include_ext = ["go", "gohtml", "md", "json", "ts", "tsx", "css"]
   exclude_dir = ["node_modules", "tmp", "data", "dist", ".git"]
   # hasil build (js + app.min.css) bukan sumber: jangan memicu rebuild.
   exclude_regex = ["_test\\.go$", "static/js/", "app\\.min\\.css$"]

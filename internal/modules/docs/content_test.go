@@ -1,6 +1,25 @@
 package docs
 
-import "testing"
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestMarkdownSupportsGFM(t *testing.T) {
+	source := []byte("| Name | Value |\n| --- | --- |\n| Gatra | framework |\n\n~~old~~\n\n```go\nfmt.Println(\"ok\")\n```\n")
+	var output bytes.Buffer
+	if err := newMarkdown().Convert(source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	rendered := output.String()
+	for _, want := range []string{"<table>", "<del>old</del>", `class="chroma"`, `class="s"`} {
+		if !strings.Contains(rendered, want) {
+			t.Errorf("rendered markdown missing %q:\n%s", want, rendered)
+		}
+	}
+}
 
 func TestCatalogLoads(t *testing.T) {
 	sections := Catalog()

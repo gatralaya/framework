@@ -11,8 +11,11 @@ import (
 	"strconv"
 	"strings"
 
+	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/yuin/goldmark"
+	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
 )
@@ -47,9 +50,7 @@ func init() {
 }
 
 func loadDocs() error {
-	md := goldmark.New(
-		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
-	)
+	md := newMarkdown()
 	entries, err := fs.ReadDir(contentFS, "content")
 	if err != nil {
 		return err
@@ -151,6 +152,20 @@ func loadDocs() error {
 		loadedPages[slug] = p
 	}
 	return nil
+}
+
+func newMarkdown() goldmark.Markdown {
+	return goldmark.New(
+		goldmark.WithExtensions(
+			extension.GFM,
+			highlighting.NewHighlighting(
+				highlighting.WithStyle("github"),
+				highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
+				highlighting.WithGuessLanguage(false),
+			),
+		),
+		goldmark.WithParserOptions(parser.WithAutoHeadingID()),
+	)
 }
 
 func sectionRank(s string) int {
