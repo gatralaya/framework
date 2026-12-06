@@ -1,0 +1,101 @@
+package auth
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/modules/tasks"
+)
+
+func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	cfg := framework.Default()
+	cfg.DatabaseURL = filepath.Join(t.TempDir(), "onboarding.db")
+	cfg.SessionSecret = "onboarding-test-secret"
+	app, err := framework.New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.DB().Close() })
+
+	previousCurrentUser := framework.CurrentUser
+	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
+	Register(app)
+	tasks.Register(app)
+
+	server := httptest.NewServer(app.Mux())
+	defer server.Close()
+
+	requestResponse, err := http.Post(
+		server.URL+"/api/auth/otp/request",
+		"application/json",
+		strings.NewReader(`{"email":"e2e@example.com"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = requestResponse.Body.Close() }()
+	if requestResponse.StatusCode != http.StatusOK {
+		t.Fatalf("OTP request status = %d", requestResponse.StatusCode)
+	}
+	var otpResponse struct {
+		DevCode string `json:"dev_code"`
+	}
+	if err := json.NewDecoder(requestResponse.Body).Decode(&otpResponse); err != nil {
+		t.Fatal(err)
+	}
+	if otpResponse.DevCode == "" || otpResponse.DevCode != sent["e2e@example.com"] {
+		t.Fatalf("OTP response code = %q; sent code = %q", otpResponse.DevCode, sent["e2e@example.com"])
+	}
+
+	verifyResponse, err := http.Post(
+		server.URL+"/api/auth/otp/verify",
+		"application/json",
+		strings.NewReader(`{"email":"e2e@example.com","code":"`+otpResponse.DevCode+`"}`),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = verifyResponse.Body.Close() }()
+	if verifyResponse.StatusCode != http.StatusOK {
+		t.Fatalf("OTP verify status = %d", verifyResponse.StatusCode)
+	}
+	var sessionCookie *http.Cookie
+	for _, cookie := range verifyResponse.Cookies() {
+		if cookie.Name == "gatra_session" {
+			sessionCookie = cookie
+			break
+		}
+	}
+	if sessionCookie == nil {
+		t.Fatal("OTP verification did not set a session cookie")
+	}
+
+	listRequest, err := http.NewRequest(http.MethodGet, server.URL+"/api/tasks", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listRequest.AddCookie(sessionCookie)
+	listResponse, err := http.DefaultClient.Do(listRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listResponse.Body.Close() }()
+	if listResponse.StatusCode != http.StatusOK {
+		t.Fatalf("task list status = %d", listResponse.StatusCode)
+	}
+	var list struct {
+		Tasks []tasks.Task `json:"tasks"`
+	}
+	if err := json.NewDecoder(listResponse.Body).Decode(&list); err != nil {
+		t.Fatal(err)
+	}
+	if len(list.Tasks) != 10 {
+		t.Fatalf("tasks visible after signup = %d; want 10", len(list.Tasks))
+	}
+}

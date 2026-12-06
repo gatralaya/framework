@@ -119,7 +119,7 @@ func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := h.service.VerifyOTPAndLogin(req.Email, req.Code)
+	res, err := h.service.VerifyOTPAndLogin(req.Email, req.Code, lang)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidEmail):

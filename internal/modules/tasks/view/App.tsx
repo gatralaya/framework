@@ -494,7 +494,7 @@ export function TasksApp() {
       navPath={route.path}
       onNavigate={navigate}
       contentClassName="max-w-7xl"
-      mainClassName="px-4 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
+      mainClassName="tasks-scroll px-4 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
       <TasksPage

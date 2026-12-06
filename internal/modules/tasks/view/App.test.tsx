@@ -321,4 +321,32 @@ describe("TasksPage", () => {
     ).toBeTruthy();
     expect(menu).toBeTruthy();
   });
+
+  it("menerapkan scrollbar panel pada main /tasks", async () => {
+    window.history.replaceState(null, "", "/tasks?view=board");
+    (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ = {
+      lang: "id",
+      path: "/tasks?view=board",
+      menu: [],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) =>
+        Promise.resolve({
+          ok: true,
+          json: async () =>
+            path === "/api/auth/me"
+              ? { user: { id: "user-1", email: "tasks@example.com" } }
+              : { tasks: [] },
+        }),
+      ),
+    );
+
+    render(<TasksApp />);
+    await screen.findByRole("tab", { name: t("tasks.view.board") });
+
+    const main = document.querySelector("main");
+    expect(main?.className).toContain("tasks-scroll");
+    expect(main?.className).toContain("overflow-y-auto");
+  });
 });

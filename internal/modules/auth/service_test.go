@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gatralaya/framework/internal/modules/tasks"
 	_ "modernc.org/sqlite"
 )
 
@@ -18,6 +19,9 @@ func testDB(t *testing.T) *sql.DB {
 	}
 	if err := NewRepository(db).RunMigrations(); err != nil {
 		t.Fatalf("migrasi: %v", err)
+	}
+	if err := tasks.NewRepository(db).RunMigrations(); err != nil {
+		t.Fatalf("migrasi tasks: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
@@ -56,7 +60,7 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 		t.Fatalf("OTP yang dikirim tidak valid: sent=%q dev=%q", code, devCode)
 	}
 
-	res, err := service.VerifyOTPAndLogin("JONI@example.com", code)
+	res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
 	if err != nil {
 		t.Fatalf("verifikasi: %v", err)
 	}
@@ -66,8 +70,60 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	if _, err := db.Exec(`SELECT password_hash FROM users WHERE id = ?`, res.User.ID); err == nil {
 		t.Fatal("skema users masih menyimpan password_hash")
 	}
-	if _, err := service.VerifyOTPAndLogin("joni@example.com", code); !errors.Is(err, ErrOTPExpired) {
+	initialTasks, err := tasks.NewRepository(db).ListTasks(res.User.ID)
+	if err != nil || len(initialTasks) != 10 {
+		t.Fatalf("starter tasks = %d, err=%v; want 10", len(initialTasks), err)
+	}
+	if initialTasks[0].Title != "Rencanakan prioritas minggu ini" {
+		t.Fatalf("first Indonesian starter title = %q", initialTasks[0].Title)
+	}
+	if _, err := service.VerifyOTPAndLogin("joni@example.com", code, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("OTP kedua kali = %v, harap ErrOTPExpired", err)
+	}
+}
+
+func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	repo := NewRepository(db)
+	if _, err := db.Exec(
+		`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`,
+		"existing-user", "existing@example.com", time.Now().UTC().Format(time.RFC3339),
+	); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(repo, "test-secret")
+	if _, _, err := service.RequestOTP("existing@example.com", "id"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.VerifyOTPAndLogin("existing@example.com", sent["existing@example.com"], "id"); err != nil {
+		t.Fatal(err)
+	}
+
+	initialTasks, err := tasks.NewRepository(db).ListTasks("existing-user")
+	if err != nil || len(initialTasks) != 0 {
+		t.Fatalf("existing user's tasks = %d, err=%v; want no seeded tasks", len(initialTasks), err)
+	}
+}
+
+func TestNewUserAndStarterTasksRollbackTogether(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	if _, err := db.Exec(`DROP TABLE tasks`); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewRepository(db)
+	service := NewService(repo, "test-secret")
+	email := "rollback@example.com"
+	if _, _, err := service.RequestOTP(email, "id"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.VerifyOTPAndLogin(email, sent[email], "id"); err == nil {
+		t.Fatal("login succeeded without the tasks table")
+	}
+	user, err := repo.GetUserByEmail(email)
+	if err != nil || user != nil {
+		t.Fatalf("user after failed starter-task seed = %+v, err=%v; want no account", user, err)
 	}
 }
 
@@ -94,13 +150,13 @@ func TestOTPResendCooldownAndAttemptLock(t *testing.T) {
 	if code == secondWrong {
 		secondWrong = "000003"
 	}
-	if _, err := service.VerifyOTPAndLogin(email, wrong); !errors.Is(err, ErrOTPInvalid) {
+	if _, err := service.VerifyOTPAndLogin(email, wrong, "id"); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("tebakan salah pertama = %v", err)
 	}
-	if _, err := service.VerifyOTPAndLogin(email, secondWrong); !errors.Is(err, ErrOTPLocked) {
+	if _, err := service.VerifyOTPAndLogin(email, secondWrong, "id"); !errors.Is(err, ErrOTPLocked) {
 		t.Fatalf("tebakan salah kedua = %v", err)
 	}
-	if _, err := service.VerifyOTPAndLogin(email, code); !errors.Is(err, ErrOTPExpired) {
+	if _, err := service.VerifyOTPAndLogin(email, code, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("kode setelah terkunci = %v, harap ErrOTPExpired", err)
 	}
 }
@@ -115,7 +171,7 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 			t.Fatalf("request OTP: %v", err)
 		}
 		time.Sleep(10 * time.Millisecond)
-		if _, err := service.VerifyOTPAndLogin(email, sent[email]); !errors.Is(err, ErrOTPExpired) {
+		if _, err := service.VerifyOTPAndLogin(email, sent[email], "id"); !errors.Is(err, ErrOTPExpired) {
 			t.Fatalf("verify expired = %v", err)
 		}
 	})
@@ -231,7 +287,7 @@ func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	res, err := signer.VerifyOTPAndLogin("jwt@example.com", sent["jwt@example.com"])
+	res, err := signer.VerifyOTPAndLogin("jwt@example.com", sent["jwt@example.com"], "id")
 	if err != nil {
 		t.Fatal(err)
 	}

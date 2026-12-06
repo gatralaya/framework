@@ -74,9 +74,9 @@ func (r *Repository) RunMigrations() error {
 	return err
 }
 
-// CreateUser menyimpan akun pengguna passwordless.
-func (r *Repository) CreateUser(id, email, createdAt string) error {
-	_, err := r.db.Exec(
+// CreateUser menyimpan akun pengguna passwordless dalam transaksi.
+func (r *Repository) CreateUser(tx *sql.Tx, id, email, createdAt string) error {
+	_, err := tx.Exec(
 		`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`,
 		id, email, createdAt,
 	)

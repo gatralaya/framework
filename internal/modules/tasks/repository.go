@@ -101,6 +101,50 @@ func (r *Repository) RunMigrations() error {
 	return tx.Commit()
 }
 
+// SeedStarterTasks menambahkan sepuluh tugas awal ke transaksi pembuatan akun.
+func SeedStarterTasks(tx *sql.Tx, ownerID, lang, now string) error {
+	titles := starterTaskTitles(lang)
+	for position, title := range titles {
+		if _, err := tx.Exec(
+			`INSERT INTO tasks (id, owner_id, title, details, status, position, created_at, updated_at)
+			 VALUES (?, ?, ?, '', ?, ?, ?, ?)`,
+			mustID(), ownerID, title, TaskStatusTodo, position, now, now,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func starterTaskTitles(lang string) []string {
+	if lang == "en" {
+		return []string{
+			"Plan this week's priorities",
+			"Break a large task into smaller steps",
+			"Schedule focused work time",
+			"Review upcoming deadlines",
+			"Complete one overdue task",
+			"Clean up the task list",
+			"Capture an idea to follow up on",
+			"Check progress on an active project",
+			"Prepare what you need for the next task",
+			"Review today's progress and plan tomorrow",
+		}
+	}
+	return []string{
+		"Rencanakan prioritas minggu ini",
+		"Pecah pekerjaan besar menjadi langkah kecil",
+		"Jadwalkan waktu fokus untuk bekerja",
+		"Tinjau tenggat waktu yang akan datang",
+		"Selesaikan satu tugas yang tertunda",
+		"Rapikan daftar tugas",
+		"Catat ide yang perlu ditindaklanjuti",
+		"Periksa progres proyek yang sedang berjalan",
+		"Siapkan kebutuhan untuk tugas berikutnya",
+		"Tinjau progres hari ini dan rencanakan besok",
+	}
+}
+
 type rowScanner interface {
 	Scan(dest ...any) error
 }

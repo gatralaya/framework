@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -97,7 +98,7 @@ func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int
 }
 
 // VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
-func (s *Service) VerifyOTPAndLogin(email, code string) (*AuthResponse, error) {
+func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return nil, err
@@ -162,8 +163,20 @@ func (s *Service) VerifyOTPAndLogin(email, code string) (*AuthResponse, error) {
 			return nil, err
 		}
 		user = &User{ID: id, Email: email, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
-		if err := s.repo.CreateUser(user.ID, user.Email, user.CreatedAt); err != nil {
-			createErr := err
+		tx, err := s.repo.db.Begin()
+		if err != nil {
+			return nil, err
+		}
+		createErr := s.repo.CreateUser(tx, user.ID, user.Email, user.CreatedAt)
+		if createErr == nil {
+			createErr = tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
+		}
+		if createErr == nil {
+			createErr = tx.Commit()
+		} else {
+			_ = tx.Rollback()
+		}
+		if createErr != nil {
 			user, err = s.repo.GetUserByEmail(email)
 			if err != nil {
 				return nil, err
