@@ -99,12 +99,20 @@ type ${singularPascal} struct {
 type CreateRequest struct {
 	Title string \`json:"title"\`
 }
+
+// UpdateRequest adalah body pembaruan (pointer agar partial update).
+type UpdateRequest struct {
+	Title *string \`json:"title"\`
+}
 `;
 
 const goRepo = `// Package ${name} — lapisan penyimpanan SQLite.
 package ${name}
 
-import "database/sql"
+import (
+	"database/sql"
+	"errors"
+)
 
 // Migrations membuat tabel ${name}.
 const Migrations = \`
@@ -162,6 +170,31 @@ func (r *Repository) List${pascal}(ownerID string) ([]${singularPascal}, error) 
 	return items, rows.Err()
 }
 
+// Get${singularPascal} mencari ${singularTitle.toLowerCase()} berdasarkan id dan owner.
+func (r *Repository) Get${singularPascal}(id, ownerID string) (*${singularPascal}, error) {
+	var item ${singularPascal}
+	err := r.db.QueryRow(
+		\`SELECT id, owner_id, title, created_at, updated_at FROM ${name} WHERE id = ? AND owner_id = ?\`,
+		id, ownerID,
+	).Scan(&item.ID, &item.OwnerID, &item.Title, &item.CreatedAt, &item.UpdatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &item, nil
+}
+
+// Update${singularPascal} memperbarui ${singularTitle.toLowerCase()} milik pengguna.
+func (r *Repository) Update${singularPascal}(id, ownerID, title, now string) error {
+	_, err := r.db.Exec(
+		\`UPDATE ${name} SET title = ?, updated_at = ? WHERE id = ? AND owner_id = ?\`,
+		title, now, id, ownerID,
+	)
+	return err
+}
+
 // Delete${singularPascal} menghapus ${singularTitle.toLowerCase()} milik pengguna.
 func (r *Repository) Delete${singularPascal}(id, ownerID string) error {
 	_, err := r.db.Exec(\`DELETE FROM ${name} WHERE id = ? AND owner_id = ?\`, id, ownerID)
@@ -177,6 +210,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -190,6 +224,7 @@ func NewService(repo *Repository) *Service { return &Service{repo: repo} }
 var Now = func() string { return time.Now().UTC().Format(time.RFC3339) }
 
 var ErrEmptyTitle = errors.New("judul wajib diisi")
+var ErrNotFound = errors.New("${singularTitle.toLowerCase()} tidak ditemukan")
 
 // Create${singularPascal} membuat ${singularTitle.toLowerCase()} baru untuk owner.
 func (s *Service) Create${singularPascal}(ownerID, title string) (*${singularPascal}, error) {
@@ -209,8 +244,39 @@ func (s *Service) List${pascal}(ownerID string) ([]${singularPascal}, error) {
 	return s.repo.List${pascal}(ownerID)
 }
 
+// Update${singularPascal} memperbarui ${singularTitle.toLowerCase()} jika milik owner.
+func (s *Service) Update${singularPascal}(id, ownerID string, req UpdateRequest) (*${singularPascal}, error) {
+	item, err := s.repo.Get${singularPascal}(id, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if item == nil {
+		return nil, ErrNotFound
+	}
+	if req.Title == nil {
+		return item, nil
+	}
+	if strings.TrimSpace(*req.Title) == "" {
+		return nil, ErrEmptyTitle
+	}
+	now := Now()
+	if err := s.repo.Update${singularPascal}(id, ownerID, *req.Title, now); err != nil {
+		return nil, err
+	}
+	item.Title = *req.Title
+	item.UpdatedAt = now
+	return item, nil
+}
+
 // Delete${singularPascal} menghapus ${singularTitle.toLowerCase()} milik owner.
 func (s *Service) Delete${singularPascal}(id, ownerID string) error {
+	item, err := s.repo.Get${singularPascal}(id, ownerID)
+	if err != nil {
+		return err
+	}
+	if item == nil {
+		return ErrNotFound
+	}
 	return s.repo.Delete${singularPascal}(id, ownerID)
 }
 
@@ -233,6 +299,7 @@ func routes(h *Handler) []framework.Route {
 		{Method: "GET", Path: "/${name}", Handler: h.page, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/api/${name}", Handler: h.list, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/${name}", Handler: h.create, Access: framework.AccessPrivate},
+		{Method: "PATCH", Path: "/api/${name}/{id}", Handler: h.update, Access: framework.AccessPrivate},
 		{Method: "DELETE", Path: "/api/${name}/{id}", Handler: h.delete, Access: framework.AccessPrivate},
 	}
 }
@@ -332,6 +399,39 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	framework.JSON(w, http.StatusCreated, map[string]any{"item": item})
 }
 
+func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
+	userID, ok := framework.CurrentUser(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	id := idFromPath(r)
+	if id == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.${name}_id_required"))
+		return
+	}
+	var req UpdateRequest
+	if err := decodeBody(r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	item, err := h.service.Update${singularPascal}(id, userID, req)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.${name}_not_found"))
+			return
+		}
+		if errors.Is(err, ErrEmptyTitle) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.empty_title"))
+			return
+		}
+		log.Printf("update ${name}: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.${name}_update_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"item": item})
+}
+
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	userID, ok := framework.CurrentUser(r)
 	if !ok {
@@ -344,6 +444,10 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.Delete${singularPascal}(id, userID); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.${name}_not_found"))
+			return
+		}
 		log.Printf("delete ${name}: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.${name}_delete_failed"))
 		return
@@ -460,7 +564,20 @@ const pageGohtml = `<!DOCTYPE html>
           <main class="min-h-0 flex-1 overflow-y-auto px-6 py-10">
             <div class="mx-auto w-full max-w-xl">
               <div class="mx-auto w-full max-w-md">
-                <div class="h-72 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
+                <div role="status" aria-label="{{ .T "auth.form.loading" }}" aria-busy="true" class="animate-pulse">
+                  <div class="mb-4 flex items-center justify-between">
+                    <div class="h-7 w-28 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+                    <div class="h-8 w-16 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+                  </div>
+                  <div class="mb-4 flex gap-2">
+                    <div class="h-10 flex-1 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+                    <div class="h-10 w-20 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+                  </div>
+                  <div class="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+                    <div class="py-3"><div class="h-4 w-40 rounded-none bg-slate-200 dark:bg-slate-800"></div></div>
+                    <div class="py-3"><div class="h-4 w-32 rounded-none bg-slate-200 dark:bg-slate-800"></div></div>
+                  </div>
+                </div>
               </div>
             </div>
           </main>
@@ -502,7 +619,7 @@ createRoot(rootEl).render(
 `;
 
 const appTsx = `import { useEffect, useState } from "react";
-import { list${pascal}, create${singularPascal}, delete${singularPascal}, type ${singularPascal}Item } from "./api";
+import { list${pascal}, create${singularPascal}, update${singularPascal}, delete${singularPascal}, type ${singularPascal}Item } from "./api";
 import { t } from "../../../modules/index/view/i18n";
 import { Card } from "../../../components/card";
 import { Button } from "../../../components/button";
@@ -512,8 +629,11 @@ type Props = { showHeader?: boolean };
 export function ${pascal}Page({ showHeader = true }: Props = {}) {
   const [items, setItems] = useState<${singularPascal}Item[]>([]);
   const [title, setTitle] = useState("");
+  const [editingID, setEditingID] = useState("");
+  const [editingTitle, setEditingTitle] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingItems, setLoadingItems] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -521,11 +641,17 @@ export function ${pascal}Page({ showHeader = true }: Props = {}) {
       try {
         const data = await list${pascal}();
         if (!cancelled) setItems(data.items || []);
-      } catch (err: any) {
-        if (!cancelled) setError(err.message || t("${name}.error_load"));
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : t("${name}.error_load"));
+        }
+      } finally {
+        if (!cancelled) setLoadingItems(false);
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const add = async (e: { preventDefault(): void }) => {
@@ -536,10 +662,10 @@ export function ${pascal}Page({ showHeader = true }: Props = {}) {
     setLoading(true);
     try {
       const data = await create${singularPascal}(v);
-      setItems([data.item, ...items]);
+      setItems((current) => [data.item, ...current]);
       setTitle("");
-    } catch (err: any) {
-      setError(err.message || t("${name}.error_create"));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("${name}.error_create"));
     } finally {
       setLoading(false);
     }
@@ -548,18 +674,64 @@ export function ${pascal}Page({ showHeader = true }: Props = {}) {
   const remove = async (id: string) => {
     setError("");
     try {
+      setLoading(true);
       await delete${singularPascal}(id);
-      setItems(items.filter((i) => i.id !== id));
-    } catch (err: any) {
-      setError(err.message || t("${name}.error_delete"));
+      setItems((current) => current.filter((i) => i.id !== id));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("${name}.error_delete"));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const save = async (id: string) => {
+    const value = editingTitle.trim();
+    if (!value) {
+      setError(t("err.empty_title"));
+      return;
+    }
+    setError("");
+    setLoading(true);
+    try {
+      const data = await update${singularPascal}(id, value);
+      setItems((current) =>
+        current.map((item) => item.id === id ? data.item : item),
+      );
+      setEditingID("");
+      setEditingTitle("");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("${name}.error_update"));
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
     <div className="mx-auto w-full max-w-md">
+      {loadingItems ? (
+        <div
+          role="status"
+          aria-label={t("auth.form.loading")}
+          aria-busy="true"
+          className="animate-pulse"
+        >
+          <div className="mb-4 flex items-center justify-between">
+            {showHeader && <div className="h-7 w-28 rounded-none bg-slate-200 dark:bg-slate-800" />}
+            <div className="h-8 w-16 rounded-none bg-slate-200 dark:bg-slate-800" />
+          </div>
+          <div className="mb-4 flex gap-2">
+            <div className="h-10 flex-1 rounded-none bg-slate-200 dark:bg-slate-800" />
+            <div className="h-10 w-20 rounded-none bg-slate-200 dark:bg-slate-800" />
+          </div>
+          <div className="divide-y divide-slate-200/70 dark:divide-slate-800/70">
+            <div className="py-3"><div className="h-4 w-40 rounded-none bg-slate-200 dark:bg-slate-800" /></div>
+            <div className="py-3"><div className="h-4 w-32 rounded-none bg-slate-200 dark:bg-slate-800" /></div>
+          </div>
+        </div>
+      ) : (
       <Card>
         {showHeader && <h2 className="mb-4 text-lg font-semibold text-slate-900 dark:text-white">{t("${name}.heading")}</h2>}
-        {error && <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">{error}</p>}
+        {error && <p className="mb-3 border-l-2 border-red-500 px-3 py-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
         <form onSubmit={add} className="mb-4 flex gap-2">
           <input
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
@@ -575,20 +747,60 @@ export function ${pascal}Page({ showHeader = true }: Props = {}) {
           <ul className="divide-y divide-slate-200 dark:divide-slate-800">
             {items.map((it) => (
               <li key={it.id} className="flex items-center justify-between gap-3 py-2">
-                <span className="min-w-0 truncate text-sm text-slate-800 dark:text-slate-200">{it.title}</span>
-                <button
-                  type="button"
-                  className="shrink-0 text-xs text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                  onClick={() => remove(it.id)}
-                  aria-label={t("${name}.delete_aria", { title: it.title })}
-                >
-                  {t("${name}.delete")}
-                </button>
+                {editingID === it.id ? (
+                  <>
+                    <input
+                      className="min-w-0 flex-1 border-b border-slate-300 bg-transparent px-1 py-1 text-sm text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-700 dark:text-white"
+                      value={editingTitle}
+                      disabled={loading}
+                      onChange={(e) => setEditingTitle(e.target.value)}
+                      aria-label={t("${name}.edit")}
+                    />
+                    <button
+                      type="button"
+                      disabled={loading || !editingTitle.trim()}
+                      className="shrink-0 text-xs text-indigo-600 disabled:opacity-50 dark:text-indigo-400"
+                      onClick={() => save(it.id)}
+                    >
+                      {t("${name}.save")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="shrink-0 text-xs text-slate-400 disabled:opacity-50"
+                      onClick={() => { setEditingID(""); setEditingTitle(""); }}
+                    >
+                      {t("${name}.cancel")}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span className="min-w-0 flex-1 truncate text-sm text-slate-800 dark:text-slate-200">{it.title}</span>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="shrink-0 text-xs text-slate-500 disabled:opacity-50"
+                      onClick={() => { setEditingID(it.id); setEditingTitle(it.title); }}
+                    >
+                      {t("${name}.edit")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      className="shrink-0 text-xs text-slate-400 hover:text-red-600 disabled:opacity-50 dark:hover:text-red-400"
+                      onClick={() => remove(it.id)}
+                      aria-label={t("${name}.delete_aria", { title: it.title })}
+                    >
+                      {t("${name}.delete")}
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
         )}
       </Card>
+      )}
     </div>
   );
 }
@@ -607,10 +819,20 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     headers: { "Content-Type": "application/json" },
     ...init,
+    credentials: "include",
   });
   if (res.status === 204) return undefined as T;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data as { error?: string }).error || res.statusText);
+  const data: unknown = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message =
+      typeof data === "object" &&
+      data !== null &&
+      "error" in data &&
+      typeof data.error === "string"
+        ? data.error
+        : res.statusText;
+    throw new Error(message);
+  }
   return data as T;
 }
 
@@ -621,6 +843,13 @@ export function list${pascal}() {
 export function create${singularPascal}(title: string) {
   return request<{ item: ${singularPascal}Item }>("/api/${name}", {
     method: "POST",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function update${singularPascal}(id: string, title: string) {
+  return request<{ item: ${singularPascal}Item }>(\`/api/${name}/\${encodeURIComponent(id)}\`, {
+    method: "PATCH",
     body: JSON.stringify({ title }),
   });
 }
@@ -672,16 +901,22 @@ addI18n("locales/id.json", {
   [`${name}.heading`]: title,
   [`${name}.add_ph`]: `Tambah ${singularTitle.toLowerCase()}…`,
   [`${name}.add`]: "Tambah",
+  [`${name}.edit`]: "Ubah",
+  [`${name}.save`]: "Simpan",
+  [`${name}.cancel`]: "Batal",
   [`${name}.empty`]: `Belum ada ${singularTitle.toLowerCase()}.`,
   [`${name}.delete`]: "Hapus",
   [`${name}.delete_aria`]: `Hapus ${singularTitle.toLowerCase()} {title}`,
   [`${name}.error_load`]: `Gagal memuat ${title.toLowerCase()}`,
   [`${name}.error_create`]: `Gagal membuat ${singularTitle.toLowerCase()}`,
+  [`${name}.error_update`]: `Gagal memperbarui ${singularTitle.toLowerCase()}`,
   [`${name}.error_delete`]: `Gagal menghapus ${singularTitle.toLowerCase()}`,
   [`err.${name}_list_failed`]: `gagal memuat ${title.toLowerCase()}`,
   [`err.${name}_create_failed`]: `gagal membuat ${singularTitle.toLowerCase()}`,
+  [`err.${name}_update_failed`]: `gagal memperbarui ${singularTitle.toLowerCase()}`,
   [`err.${name}_delete_failed`]: `gagal menghapus ${singularTitle.toLowerCase()}`,
   [`err.${name}_id_required`]: `id ${singularTitle.toLowerCase()} wajib`,
+  [`err.${name}_not_found`]: `${singularTitle} tidak ditemukan`,
 });
 
 addI18n("locales/en.json", {
@@ -692,16 +927,22 @@ addI18n("locales/en.json", {
   [`${name}.heading`]: title,
   [`${name}.add_ph`]: `Add a ${singularTitle.toLowerCase()}…`,
   [`${name}.add`]: "Add",
+  [`${name}.edit`]: "Edit",
+  [`${name}.save`]: "Save",
+  [`${name}.cancel`]: "Cancel",
   [`${name}.empty`]: `No ${title.toLowerCase()} yet.`,
   [`${name}.delete`]: "Delete",
   [`${name}.delete_aria`]: `Delete ${singularTitle.toLowerCase()} {title}`,
   [`${name}.error_load`]: `Failed to load ${title.toLowerCase()}`,
   [`${name}.error_create`]: `Failed to create ${singularTitle.toLowerCase()}`,
+  [`${name}.error_update`]: `Failed to update ${singularTitle.toLowerCase()}`,
   [`${name}.error_delete`]: `Failed to delete ${singularTitle.toLowerCase()}`,
   [`err.${name}_list_failed`]: `failed to load ${title.toLowerCase()}`,
   [`err.${name}_create_failed`]: `failed to create ${singularTitle.toLowerCase()}`,
+  [`err.${name}_update_failed`]: `failed to update ${singularTitle.toLowerCase()}`,
   [`err.${name}_delete_failed`]: `failed to delete ${singularTitle.toLowerCase()}`,
   [`err.${name}_id_required`]: `${singularTitle.toLowerCase()} id is required`,
+  [`err.${name}_not_found`]: `${singularTitle} not found`,
 });
 
 // Daftarkan import di main.go
@@ -718,5 +959,5 @@ if (!main.includes(importLine)) {
 }
 
 console.log(`✅ Modul "${name}" dibuat di internal/modules/${name}`);
-console.log(`   route:  GET /${name}  +  /api/${name} (GET/POST/DELETE)`);
+console.log(`   route:  GET /${name}  +  /api/${name} (GET/POST/PATCH/DELETE)`);
 console.log(`   next:   bun install && make lint && make test`);

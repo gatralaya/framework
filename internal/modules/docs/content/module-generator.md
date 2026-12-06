@@ -57,8 +57,8 @@ The generated module follows the same conventions as the hand-written modules:
 - `Register()` runs migrations, wires repository → service → handler, registers a
   menu item, and mounts routes.
 - The page route (`GET /<name>`) is public at the router level and redirects to
-  `/login` when there is no session; the `/api/<name>` routes require an
-  authenticated session (`AccessPrivate`).
+  `/login` when there is no session; the `/api/<name>` routes (GET/POST and
+  PATCH/DELETE by ID) require an authenticated session (`AccessPrivate`).
 - The SSR shell includes the initial-data payload and a skeleton whose geometry
   matches the hydrated layout.
 
