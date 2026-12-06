@@ -1,6 +1,6 @@
 <h1 align="center">
-  <img src="./static/favicon.svg" alt="" width="28" align="absmiddle" />
-  &nbsp;&nbsp;Gatra Framework
+  <img src="./static/favicon.svg" alt="" width="30" align="absmiddle" style="background-color: #0f172a; padding: 3px; border-radius: 5px; margin-right: 10px;" />
+  <span style="font-size: 32px; vertical-align: middle;">Gatra Framework</span>
 </h1>
 
 <p align="center"><strong>Dari ide ke aplikasi, tanpa jalan berliku.</strong></p>
