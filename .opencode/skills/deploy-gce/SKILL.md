@@ -38,8 +38,8 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
   - `/var/lib/gatraframework/data/app.db` (SQLite)
   - `/etc/gatraframework/gatraframework.env` (env runtime; `SESSION_SECRET`
     dan variabel `JOBS_*`/`SCHEDULER_*`/`MAILER_*` dipertahankan)
-  - `/opt/gatraframework/site-config.json` (hanya `brand` + `seo.image`, bila
-    `data/config.json` lokal ada)
+  - `/opt/gatraframework/site-config.json` (`brand`, `exclude`, dan
+    `seo.image`, bila `data/config.json` lokal ada)
 - Asset version di-embed saat build (`internal/framework.assetVersion`) dari
   hash isi CSS/JS agar cache browser invalid setelah deploy.
 - Setelah install, script cek `http://127.0.0.1:<PORT>/health` di VM; lalu purge
@@ -47,7 +47,7 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 
 ## Prasyarat lokal
 
-- Tools: `go`, `bun`, `gcloud`, `tar`, `python3`, `curl` (dicek script).
+- Tools: `go`, `bun`, `gcloud`, `tar`, `python3`, `curl`, `make`.
 - `gcloud auth login` sudah aktif; akun punya izin Compute + IAP tunnel/SSH.
 - VM status `RUNNING` dan punya external IPv6.
 - `.env.cloudflare` terisi (atau env var set). Jangan commit secret.
@@ -80,23 +80,28 @@ Semua variabel di atas divalidasi script sebelum deploy.
 
 1. **Baca konfigurasi**: pastikan `.env.cloudflare` ada/benar; konfirmasi tidak
    ada secret yang akan ikut ter-commit (`.env.cloudflare` harus diabaikan git).
-2. **Preflight manual (opsional, saat debug)**:
+2. **Quality gate wajib sebelum setiap deploy**:
+   - Dari root repo, jalankan `make test`; perintah harus selesai dengan exit code 0.
+   - Jika tes gagal, hentikan proses. Jangan jalankan deploy atau perintah lain
+     yang mengubah VM, firewall, atau Cloudflare sampai kegagalan diperbaiki dan
+     `make test` lulus.
+3. **Preflight manual (opsional, saat debug)**:
    - `gcloud auth list --filter=status:ACTIVE`
    - `gcloud compute instances describe "$GCP_INSTANCE" --project "$GCP_PROJECT" --zone "$GCP_ZONE" --format='value(status,networkInterfaces[0].ipv6AccessConfigs[0].externalIpv6)'`
    - cek IAP SSH: `gcloud compute ssh "$GCP_INSTANCE" --project "$GCP_PROJECT" --zone "$GCP_ZONE" --tunnel-through-iap --command=true`
-3. **Jalankan deploy** (dari root repo):
+4. **Jalankan deploy** (dari root repo):
    ```bash
    ./scripts/deploy-gce.sh
    ```
    Script akan: preflight → build (`bun run build` + `go build` linux/amd64)
    → paket `release.tar.gz` → upload ke `/tmp/gatraframework-deploy-*` → install
    via sudo → tag+firewall rule → purge Cloudflare cache → cetak instruksi DNS.
-4. **Konfigurasi Cloudflare (setelah deploy berhasil)**:
+5. **Konfigurasi Cloudflare (setelah deploy berhasil)**:
    - Proxied AAAA: `GATRA_HOSTNAME` -> external IPv6 VM.
    - Origin Rule: match `http.host eq "<hostname>"`, override destination port ke
      `GATRA_PORT`.
    - SSL mode origin HTTP (mis. Flexible) sesuai model script.
-5. **Verifikasi**:
+6. **Verifikasi**:
    - `curl -I https://<hostname>/health` (lewat Cloudflare) atau cek service di VM:
      `gcloud compute ssh ... --command='systemctl status gatraframework --no-pager'`.
    - Pastikan asset ter-load (CSS/JS) dan halaman utama merespons.
