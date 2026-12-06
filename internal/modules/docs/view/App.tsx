@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 import { t } from "../../index/view/i18n";
 import {
@@ -50,9 +51,32 @@ type Props = {
   page: DocPage;
 };
 
-function currentPath(): string {
-  if (typeof window === "undefined") return "";
-  return window.location.pathname.replace(/\/+$/, "") || "/";
+function handleDocLinkClick(
+  event: ReactMouseEvent<HTMLAnchorElement>,
+  onNavigate: (href: string) => void,
+): void {
+  if (
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey ||
+    event.currentTarget.target === "_blank" ||
+    event.currentTarget.hasAttribute("download")
+  ) {
+    return;
+  }
+
+  const target = new URL(event.currentTarget.href);
+  if (
+    target.origin !== window.location.origin ||
+    !/^\/docs\/[^/]+$/.test(target.pathname)
+  ) {
+    return;
+  }
+
+  event.preventDefault();
+  onNavigate(`${target.pathname}${target.search}${target.hash}`);
 }
 
 function DocNav({
@@ -62,7 +86,7 @@ function DocNav({
 }: {
   sections: DocSection[];
   activeSlug: string;
-  onNavigate?: () => void;
+  onNavigate: (href: string) => void;
 }) {
   return (
     <nav aria-label={t("docs.nav.label")} className="space-y-6">
@@ -78,7 +102,7 @@ function DocNav({
                 <li key={item.slug}>
                   <a
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={(event) => handleDocLinkClick(event, onNavigate)}
                     aria-current={active ? "page" : undefined}
                     className={
                       "block rounded-md px-2 py-1.5 text-sm transition " +
@@ -285,14 +309,82 @@ export function useActiveHeading(headings: DocHeading[]): {
 export function DocsPage({ sections, page }: Props) {
   const brand = readBrand();
   const [navOpen, setNavOpen] = useState(false);
-  const { activeId, activate } = useActiveHeading(page.headings);
+  const [currentPage, setCurrentPage] = useState(page);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [navigationError, setNavigationError] = useState(false);
+  const currentPageRef = useRef(currentPage);
+  currentPageRef.current = currentPage;
+  const navigationRef = useRef<AbortController | null>(null);
+  const { activeId, activate } = useActiveHeading(currentPage.headings);
   const articleRef = useRef<HTMLElement | null>(null);
-  const path = currentPath();
+  const activeSlug = currentPage.slug;
 
-  const activeSlug = useMemo(() => {
-    const m = path.match(/^\/docs\/([^/]+)$/);
-    return m?.[1] ?? page.slug;
-  }, [path, page.slug]);
+  const navigateTo = useCallback(async (href: string, pushHistory = true) => {
+    const target = new URL(href, window.location.href);
+    const match = target.pathname.match(/^\/docs\/([^/]+)$/);
+    if (target.origin !== window.location.origin || !match) return;
+
+    setNavOpen(false);
+    if (target.pathname === `/docs/${currentPageRef.current.slug}`) return;
+
+    navigationRef.current?.abort();
+    const controller = new AbortController();
+    navigationRef.current = controller;
+    setIsNavigating(true);
+    setNavigationError(false);
+
+    try {
+      const response = await fetch(`/api/docs/${match[1]}`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        throw new Error(`Docs request failed with status ${response.status}`);
+      }
+
+      const result = (await response.json()) as { current?: DocPage };
+      if (!result.current?.slug || !Array.isArray(result.current.headings)) {
+        throw new Error("Docs response is missing page data");
+      }
+
+      setCurrentPage(result.current);
+      if (pushHistory) {
+        window.history.pushState(
+          null,
+          "",
+          `${target.pathname}${target.search}${target.hash}`,
+        );
+      }
+      document.title = `${result.current.title} — ${t("docs.brand")}`;
+      window.scrollTo(0, 0);
+    } catch (error: unknown) {
+      if (controller.signal.aborted) return;
+      console.error("Failed to navigate to documentation page.", error);
+      setNavigationError(true);
+      if (!pushHistory) {
+        window.history.replaceState(
+          null,
+          "",
+          `/docs/${currentPageRef.current.slug}`,
+        );
+      }
+    } finally {
+      if (navigationRef.current === controller) {
+        navigationRef.current = null;
+        setIsNavigating(false);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      void navigateTo(window.location.href, false);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      navigationRef.current?.abort();
+    };
+  }, [navigateTo]);
 
   useLayoutEffect(() => {
     const article = articleRef.current;
@@ -326,7 +418,7 @@ export function DocsPage({ sections, page }: Props) {
       pre.replaceWith(element);
       diagrams.push({
         element,
-        id: `gatra-docs-${page.slug}-${index}`,
+        id: `gatra-docs-${currentPage.slug}-${index}`,
         source,
       });
     }
@@ -409,7 +501,7 @@ export function DocsPage({ sections, page }: Props) {
         window.removeEventListener(THEME_EVENT, onThemeChange);
       }
     };
-  }, [page.html, page.slug]);
+  }, [currentPage.html, currentPage.slug]);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -463,14 +555,14 @@ export function DocsPage({ sections, page }: Props) {
         <aside
           id="docs-sidebar"
           className={
-            "fixed inset-y-0 left-0 top-16 z-30 w-72 shrink-0 overflow-y-auto border-r border-slate-200/70 bg-slate-50 px-5 py-8 transition-transform lg:static lg:translate-x-0 dark:border-slate-800/70 dark:bg-slate-950 " +
+            "fixed inset-y-0 left-0 top-16 z-30 w-72 shrink-0 overflow-y-auto border-r border-slate-200/70 bg-slate-50 px-5 py-8 transition-transform lg:sticky lg:inset-y-auto lg:top-16 lg:h-[calc(100vh-4rem)] lg:translate-x-0 dark:border-slate-800/70 dark:bg-slate-950 " +
             (navOpen ? "translate-x-0" : "-translate-x-full")
           }
         >
           <DocNav
             sections={sections}
             activeSlug={activeSlug}
-            onNavigate={() => setNavOpen(false)}
+            onNavigate={(href) => void navigateTo(href)}
           />
         </aside>
         {navOpen && (
@@ -483,53 +575,63 @@ export function DocsPage({ sections, page }: Props) {
         )}
 
         {/* Main content */}
-        <main className="min-w-0 flex-1 px-6 py-10 lg:px-10 xl:px-14">
+        <main
+          aria-busy={isNavigating}
+          className="min-w-0 flex-1 px-6 py-10 lg:px-10 xl:px-14"
+        >
+          {navigationError && (
+            <p role="alert" className="mx-auto mb-6 max-w-3xl text-sm text-red-600 dark:text-red-400">
+              {t("docs.navigation_error")}
+            </p>
+          )}
           <div className="mx-auto max-w-3xl">
             <p className="mb-3 text-sm font-medium text-sky-600 dark:text-sky-400">
-              {page.section}
+              {currentPage.section}
             </p>
             <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl dark:text-white">
-              {page.title}
+              {currentPage.title}
             </h1>
-            {page.description && (
+            {currentPage.description && (
               <p className="mt-4 text-lg leading-7 text-slate-600 dark:text-slate-300">
-                {page.description}
+                {currentPage.description}
               </p>
             )}
 
             <article
               ref={articleRef}
               className="docs-prose mt-10"
-              dangerouslySetInnerHTML={{ __html: page.html }}
+              dangerouslySetInnerHTML={{ __html: currentPage.html }}
             />
 
             <hr className="mt-12 border-slate-200 dark:border-slate-800" />
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {page.prev ? (
+              {currentPage.prev ? (
                 <a
-                  href={page.prev.href}
+                  href={currentPage.prev.href}
+                  onClick={(event) => handleDocLinkClick(event, (href) => void navigateTo(href))}
                   className="group rounded-lg border border-slate-200 p-4 transition hover:border-sky-300 hover:bg-sky-50/50 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
                 >
                   <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     {t("docs.prev")}
                   </div>
                   <div className="mt-1 text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-white dark:group-hover:text-sky-300">
-                    ← {page.prev.title}
+                    ← {currentPage.prev.title}
                   </div>
                 </a>
               ) : (
                 <div />
               )}
-              {page.next ? (
+              {currentPage.next ? (
                 <a
-                  href={page.next.href}
+                  href={currentPage.next.href}
+                  onClick={(event) => handleDocLinkClick(event, (href) => void navigateTo(href))}
                   className="group rounded-lg border border-slate-200 p-4 text-right transition hover:border-sky-300 hover:bg-sky-50/50 dark:border-slate-800 dark:hover:border-sky-800 dark:hover:bg-sky-950/20"
                 >
                   <div className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     {t("docs.next")}
                   </div>
                   <div className="mt-1 text-sm font-semibold text-slate-900 group-hover:text-sky-700 dark:text-white dark:group-hover:text-sky-300">
-                    {page.next.title} →
+                    {currentPage.next.title} →
                   </div>
                 </a>
               ) : (
@@ -543,7 +645,7 @@ export function DocsPage({ sections, page }: Props) {
         <aside className="hidden w-64 shrink-0 xl:block">
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto px-5 py-8">
             <Toc
-              headings={page.headings}
+              headings={currentPage.headings}
               activeId={activeId}
               onSelect={activate}
             />

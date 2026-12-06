@@ -178,6 +178,7 @@
   "docs.on_this_page": "On this page",
   "docs.mermaid.loading": "Loading diagram…",
   "docs.mermaid.error": "This diagram could not be displayed.",
+  "docs.navigation_error": "This documentation page could not be loaded.",
   "err.docs_not_found": "documentation page not found",
   "landing.footer.docs": "Docs",
   "landing.features.f5_title": "Ready for agentic development",

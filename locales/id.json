@@ -178,6 +178,7 @@
   "docs.on_this_page": "Di halaman ini",
   "docs.mermaid.loading": "Memuat diagram…",
   "docs.mermaid.error": "Diagram tidak dapat ditampilkan.",
+  "docs.navigation_error": "Halaman dokumentasi ini tidak dapat dimuat.",
   "err.docs_not_found": "halaman dokumentasi tidak ditemukan",
   "landing.footer.docs": "Dokumentasi",
   "landing.features.f5_title": "Siap untuk agentic development",

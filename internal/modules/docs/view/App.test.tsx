@@ -1,4 +1,11 @@
-import { act, cleanup, render, renderHook, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  waitFor,
+} from "@testing-library/react";
 import mermaid from "mermaid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocsPage, useActiveHeading, type DocHeading, type DocPage } from "./App";
@@ -146,5 +153,84 @@ describe("Mermaid diagrams", () => {
     expect(mermaid.initialize).toHaveBeenLastCalledWith(
       expect.objectContaining({ theme: "neutral" }),
     );
+  });
+});
+
+describe("docs navigation", () => {
+  it("updates the page and URL without a full reload", async () => {
+    const firstPage: DocPage = {
+      slug: "first",
+      title: "First page",
+      description: "",
+      section: "Guide",
+      html: "<p>First content</p>",
+      headings: [],
+    };
+    const nextPage: DocPage = {
+      slug: "next",
+      title: "Next page",
+      description: "",
+      section: "Guide",
+      html: '<h2 id="next-heading">Next content</h2>',
+      headings: [{ id: "next-heading", title: "Next content", level: 2 }],
+    };
+    const sections = [
+      {
+        key: "guide",
+        title: "Guide",
+        items: [
+          {
+            slug: "next",
+            title: "Next page",
+            description: "",
+            href: "/docs/next",
+          },
+        ],
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ current: nextPage }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/docs/first");
+
+    const { container, getByRole } = render(
+      <DocsPage sections={sections} page={firstPage} />,
+    );
+
+    fireEvent.click(getByRole("link", { name: "Next page" }));
+
+    await waitFor(() => {
+      expect(getByRole("heading", { name: "Next page" }).textContent).toBe(
+        "Next page",
+      );
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/docs/next",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(window.location.pathname).toBe("/docs/next");
+    expect(container.querySelector('a[aria-current="page"]')?.textContent).toBe(
+      "Next page",
+    );
+    expect(container.querySelector('a[href="#next-heading"]')?.textContent).toBe(
+      "Next content",
+    );
+
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ current: firstPage }),
+    });
+    window.history.pushState(null, "", "/docs/first");
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+
+    await waitFor(() => {
+      expect(getByRole("heading", { name: "First page" }).textContent).toBe(
+        "First page",
+      );
+    });
+    expect(window.location.pathname).toBe("/docs/first");
   });
 });

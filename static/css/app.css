@@ -267,6 +267,52 @@
   background: #6e7681;
   background-clip: content-box;
 }
+#docs-sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  overscroll-behavior-y: contain;
+}
+#docs-sidebar:hover,
+#docs-sidebar:focus-within {
+  scrollbar-color: #d0d7de transparent;
+}
+.dark #docs-sidebar:hover,
+.dark #docs-sidebar:focus-within {
+  scrollbar-color: #3d444d transparent;
+}
+#docs-sidebar::-webkit-scrollbar {
+  width: 8px;
+}
+#docs-sidebar::-webkit-scrollbar-track,
+#docs-sidebar::-webkit-scrollbar-corner {
+  background: transparent;
+}
+#docs-sidebar::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: content-box;
+}
+#docs-sidebar:hover::-webkit-scrollbar-thumb,
+#docs-sidebar:focus-within::-webkit-scrollbar-thumb {
+  background: #d0d7de;
+  background-clip: content-box;
+}
+#docs-sidebar:hover::-webkit-scrollbar-thumb:hover,
+#docs-sidebar:focus-within::-webkit-scrollbar-thumb:hover {
+  background: #8c959f;
+  background-clip: content-box;
+}
+.dark #docs-sidebar:hover::-webkit-scrollbar-thumb,
+.dark #docs-sidebar:focus-within::-webkit-scrollbar-thumb {
+  background: #3d444d;
+  background-clip: content-box;
+}
+.dark #docs-sidebar:hover::-webkit-scrollbar-thumb:hover,
+.dark #docs-sidebar:focus-within::-webkit-scrollbar-thumb:hover {
+  background: #6e7681;
+  background-clip: content-box;
+}
 .docs-prose pre code {
   display: block;
   background: transparent;
