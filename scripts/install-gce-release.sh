@@ -70,6 +70,33 @@ ENV_TMP="$(mktemp "$ENV_DIR/gatraframework.env.XXXXXX")"
   fi
   printf 'SESSION_SECRET=%s\n' "$SESSION_SECRET"
 } >"$ENV_TMP"
+if [[ -f "$ENV_FILE" ]]; then
+  awk -v keys="
+    SCHEDULER_ENABLED SCHEDULER_POLL_INTERVAL SCHEDULER_MAX_WORKERS
+    JOBS_ENABLED JOBS_MAX_WORKERS JOBS_POLL_INTERVAL JOBS_DEFAULT_TIMEOUT JOBS_MAX_RETRIES JOBS_BACKOFF
+    MAILER_ENABLED MAILER_PROVIDER MAILER_FROM MAILER_SMTP_HOST MAILER_SMTP_PORT MAILER_SMTP_USER
+    MAILER_SMTP_PASS MAILER_SMTP_TLS_REQUIRED MAILER_MAX_WORKERS MAILER_RATE_PER_MIN
+  " '
+    BEGIN {
+      gsub(/[[:space:]]+/, " ", keys)
+      sub(/^ /, "", keys)
+      sub(/ $/, "", keys)
+      count = split(keys, key_list, " ")
+      for (i = 1; i <= count; i++) allowed[key_list[i]] = 1
+    }
+    {
+      separator = index($0, "=")
+      if (separator == 0) next
+      name = substr($0, 1, separator - 1)
+      if (name in allowed) selected[name] = $0
+    }
+    END {
+      for (i = 1; i <= count; i++) {
+        if (key_list[i] in selected) print selected[key_list[i]]
+      }
+    }
+  ' "$ENV_FILE" >>"$ENV_TMP"
+fi
 chown root:root "$ENV_TMP"
 chmod 0600 "$ENV_TMP"
 mv -f "$ENV_TMP" "$ENV_FILE"

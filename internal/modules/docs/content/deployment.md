@@ -2,7 +2,7 @@
 title: Deploy to GCE with Cloudflare
 description: Configure and run the existing GCE instance deployment script.
 section: Guides
-order: 4
+order: 5
 ---
 
 ## Overview
@@ -73,3 +73,22 @@ included in the release.
 
 CSS and JavaScript asset versions are derived from build contents so browsers
 fetch updated assets after deployment.
+
+## Optional background modules
+
+Jobs, scheduler, and mailer stay disabled by default. Configure their
+`JOBS_*`, `SCHEDULER_*`, and `MAILER_*` variables in
+`/etc/gatraframework/gatraframework.env` on the VM. The installer preserves
+these module settings across deployments; it does not copy them from the local
+environment or include them in the release bundle.
+
+After changing the file manually, restart the service:
+
+```bash
+sudo systemctl restart gatraframework
+```
+
+For SMTP, set `MAILER_ENABLED=true`, `MAILER_PROVIDER=smtp`, and
+`JOBS_ENABLED=true`. Keep `MAILER_SMTP_PASS` restricted to the root-owned
+environment file. See [Jobs](job), [Scheduler](scheduler), and [Mailer](mailer)
+for each variable and its constraints.

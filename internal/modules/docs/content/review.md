@@ -1,6 +1,6 @@
 ---
 title: Review arsitektur Gatra
-description: Tinjauan menyeluruh atas colocation, modular monolith, frontend, developer experience, dan deployment Gatra.
+description: Tinjauan menyeluruh atas colocation, modular monolith, lifecycle modul, pekerjaan latar belakang opsional, frontend, dokumentasi, developer experience, dan deployment Gatra.
 section: Review
 order: 1
 ---
@@ -10,6 +10,11 @@ untuk server dengan React dan TypeScript untuk antarmuka. Gatra memilih
 **colocation**: kode yang membentuk suatu fitur tinggal bersama di
 `internal/modules/<name>/`, bukan tersebar ke direktori global berdasarkan
 jenis teknologinya.
+
+Di atas fondasi itu, Gatra kini memiliki lifecycle modul yang eksplisit serta
+tiga modul pekerjaan latar belakang opsional: job queue, scheduler interval, dan
+mailer. Ketiganya memperluas kemampuan aplikasi tanpa mengubah bentuk
+deployment: tetap satu proses dan satu binary.
 
 Pilihan struktur ini memberi Gatra identitas yang jelas: satu aplikasi yang
 tetap sederhana untuk dijalankan, tetapi kode fiturnya disusun dalam modul
@@ -26,6 +31,7 @@ unit utama, dan lapisan teknisnya tinggal di dalam rumah fitur tersebut.
 
 ```text
 internal/modules/
+├── index/        # halaman web inti dan aset
 ├── auth/
 │   ├── handler.go
 │   ├── service.go
@@ -39,15 +45,21 @@ internal/modules/
 │   ├── service.go
 │   ├── repository.go
 │   └── view/
-└── docs/
-    ├── handler.go
-    └── view/
+├── docs/
+│   ├── content/
+│   ├── handler.go
+│   └── view/
+├── jobs/         # opsional: queue dan worker
+├── scheduler/    # opsional: penjadwal interval
+└── mailer/       # opsional: pengiriman email
 ```
 
 Tidak semua modul harus memiliki semua lapisan. Modul yang tidak menyimpan
-data, misalnya, tidak perlu membuat repository. Prinsip utamanya adalah
-menjaga kode khusus fitur berdekatan, sementara kemampuan lintas fitur berada
-di tempat bersama seperti `internal/framework/` atau `internal/components/`.
+data, misalnya, tidak perlu membuat repository. Modul runtime seperti `jobs`,
+`scheduler`, dan `mailer` juga tidak memiliki view React. Prinsip utamanya
+adalah menjaga kode khusus fitur berdekatan, sementara kemampuan lintas fitur
+berada di tempat bersama seperti `internal/framework/` atau
+`internal/components/`.
 
 | Aspek | Struktur layer-based | Colocation Gatra |
 |---|---|---|
@@ -72,16 +84,20 @@ logis di dalam codebase, bukan pemisahan proses atau layanan.
 flowchart TB
     Main["cmd/gatra<br/>blank imports"] --> Registry["Module registry<br/>init()"]
     Registry --> Runtime["Satu proses Go<br/>router dan modul"]
-    Runtime --> Modules["auth · tasks · docs"]
+    Runtime --> Modules["auth · tasks · docs · index"]
+    Runtime --> Optional["jobs · scheduler · mailer<br/>opsional"]
     Modules --> Database[("SQLite bersama")]
+    Optional --> Database
 ```
 
-Pendaftaran modul memakai `framework.RegisterModule`, yang dijalankan saat
-package diinisialisasi. Aplikasi utama mengaktifkan modul melalui blank import
-di `cmd/gatra/main.go`; urutan import juga dapat memengaruhi prioritas rute.
-Pola ini membuat komposisi aplikasi tetap sederhana, tetapi bukan sistem plugin
-yang membuat modul dapat dipasang dan dilepas secara mandiri setelah aplikasi
-dibangun.
+Pendaftaran modul dijalankan saat package diinisialisasi. Modul fitur biasa
+memakai `framework.RegisterModule` atau `RegisterModuleNamed`, sedangkan modul
+yang membutuhkan lifecycle memakai `RegisterModuleInstance` dan
+mengimplementasikan `Start`, `Stop`, serta `Health` bila relevan. Aplikasi
+utama mengaktifkan modul melalui blank import di `cmd/gatra/main.go`; urutan
+import juga dapat memengaruhi prioritas rute. Pola ini membuat komposisi
+aplikasi tetap sederhana, tetapi bukan sistem plugin yang membuat modul dapat
+dipasang dan dilepas secara mandiri setelah aplikasi dibangun.
 
 | Karakteristik | Monolith tradisional | Gatra: modular monolith | Microservices |
 |---|---|---|---|
@@ -101,6 +117,60 @@ perencanaan, tetapi ekstraksi tetap membutuhkan pekerjaan pada kontrak API,
 kepemilikan data, autentikasi, deployment, dan observabilitas. Perpindahan ke
 microservices tidak otomatis menjadi mudah hanya karena foldernya sudah
 terpisah.
+
+## Lifecycle modul dan pekerjaan latar belakang
+
+Registrasi hanya memasang modul. Resource runtime baru dibuat pada fase start,
+dan hanya untuk modul yang mengimplementasikan `Start` serta memenuhi
+prasyaratnya. State modul dicatat sebagai `registered`, `disabled`, `started`,
+`stopped`, atau `failed`.
+
+Urutan startup-nya adalah:
+
+1. `init()` tiap modul mendaftar tanpa membuat worker.
+2. `MountModules` memanggil `Register` untuk migrasi dan rute.
+3. Setelah locale dan halaman inti terpasang, `StartEnabledModules` menjalankan
+   `Start` modul.
+4. Server mulai melayani request.
+
+Kegagalan `Start` menghentikan proses startup agar aplikasi tidak berjalan
+dengan resource setengah siap. Saat shutdown, HTTP dikuras lebih dulu, lalu
+modul dihentikan dalam urutan terbalik dengan batas waktu, dan database ditutup
+setelah server serta modul berhenti. Setiap transisi state dicatat sebagai satu
+baris `module=<nama> state=<state>`; saat modul nonaktif karena konfigurasi atau
+prasyarat, log menambahkan `reason=`.
+
+Status dapat diperiksa melalui `GET /internal/health/modules`. Endpoint ini
+privat dan melaporkan state, `last_error`, serta `health_error` bila modul punya
+health check. Status tersebut bersifat in-process; ia membantu operasional
+dasar, bukan pengganti metrics atau tracing terpusat.
+
+Tiga modul opsional memakai lifecycle ini untuk menunda resource sampai benar-
+benar dibutuhkan:
+
+| Modul | Tanggung jawab | Aktif hanya jika | Saat nonaktif |
+|---|---|---|---|
+| `jobs` | Antrean job persisten di SQLite dan worker in-process | `JOBS_ENABLED=true` dan ada handler terdaftar | Tidak ada worker atau polling; log memakai `jobs_disabled` atau `no_handlers` |
+| `scheduler` | Memasukkan job berdasarkan interval | `SCHEDULER_ENABLED=true`, `JOBS_ENABLED=true`, `jobs` berstatus `started`, dan ada schedule | Tidak ada ticker atau query schedule; log memakai `scheduler_disabled`, `jobs_disabled`, `jobs_not_started`, atau `no_schedules` |
+| `mailer` | Mengirim email lewat provider `noop`, `log`, atau SMTP | `MAILER_ENABLED=true` | Provider `noop` tanpa koneksi; log memakai `mailer_disabled`. Provider SMTP juga membutuhkan `jobs` |
+
+```mermaid
+flowchart TD
+    App["Handler atau service"] -->|Enqueue| Jobs[("Jobs queue<br/>SQLite")]
+    Scheduler["Scheduler interval"] -->|Enqueue| Jobs
+    Jobs --> Worker["Job worker"]
+    Worker --> Handler["Handler job"]
+    Handler --> Mailer["Mailer<br/>log, noop, atau SMTP"]
+```
+
+Pendekatan ini menjaga default tetap ringan: tanpa konfigurasi, tidak ada
+goroutine tambahan, polling, atau koneksi jaringan. Namun antrean berjalan di
+proses dan SQLite yang sama, sehingga bukan pengganti queue terdistribusi.
+Scheduler hanya mendukung interval, belum ekspresi cron, dan mailer mengirim
+satu penerima per pesan. Pada provider SMTP, `mailer.Send` memasukkan job
+`mail.send` ke antrean yang sama agar request HTTP tidak tertahan koneksi SMTP.
+Detail perilaku dan konfigurasi ada di [Job](job), [Scheduler](scheduler),
+[Mailer](mailer), dan [Contoh penggunaan di modul](module-usage).
 
 ## Alur request dan tanggung jawab komponen
 
@@ -132,6 +202,8 @@ Karena lapisan ini berada dalam satu proses, komunikasi antarkomponen tetap
 berupa pemanggilan fungsi, bukan request jaringan. Pemisahan tersebut membantu
 pemeliharaan dan pengujian, tetapi bukan mekanisme isolasi data atau keamanan
 antar-modul. Response API kembali melalui lapisan yang sama ke browser.
+Pekerjaan yang tidak harus selesai di dalam request dapat dipindahkan ke job
+queue, tetapi jalur sinkron ini tetap menjadi default untuk operasi biasa.
 
 ## SSR, React, dan pengalaman halaman
 
@@ -185,6 +257,22 @@ bundle tersebut dipanggil oleh halaman.
 | `internal/components/` | Menyediakan primitif UI yang digunakan lintas modul |
 | `scripts/build-modules.mjs` | Menemukan dan membangun modul frontend yang terdaftar |
 
+## Dokumentasi sebagai modul
+
+Dokumentasi bukan situs terpisah. Modul `docs` memiliki konten Markdown di
+`internal/modules/docs/content/`, template halaman, dan UI React sendiri.
+Frontmatter menentukan judul, deskripsi, section, dan urutan; konten di-embed
+ke binary saat build lalu dirender dengan dukungan GFM dan syntax
+highlighting.
+
+Diagram Mermaid dirender di klien setelah hydration, sehingga diagram bukan
+bagian dari HTML awal. Navigasi, daftar isi, dan tautan prev/next dibangun dari
+katalog yang sama, dan endpoint `/api/docs/{slug}` tersedia untuk data halaman.
+
+Konsekuensinya, memperbarui dokumentasi berarti membangun ulang binary, bukan
+mengedit konten di production. Sebaliknya, dokumentasi selalu sejalan dengan
+versi aplikasi yang dikirim dan tidak menambah layanan eksternal.
+
 ## Developer experience dan kualitas
 
 Gatra menyediakan beberapa kebiasaan kerja yang membantu siklus pengembangan.
@@ -192,6 +280,18 @@ Saat mode development aktif, live reload dapat menyegarkan browser setelah
 perubahan aplikasi. Teks UI dikelola dalam `locales/id.json` dan
 `locales/en.json`, sehingga template Go dan React dapat menggunakan sumber
 terjemahan yang sama.
+
+`make module name=<snake_case>` menjalankan generator yang membuat skeleton
+modul colocation lengkap: handler, service, repository, routes, halaman React,
+key i18n, contoh tes, dan pendaftaran di `cmd/gatra/main.go`. Generator
+mempercepat titik awal, tetapi hasil scaffold tetap perlu disesuaikan karena ia
+tidak memilih skema domain atau aturan akses secara otomatis.
+
+Panduan pengembangan berbantuan agen juga tersedia di repository: `AGENTS.md`,
+feature skill, conventions, dan definisi `feature-builder`. Panduan ini
+menyatukan prosedur bagi pengembang dan coding agent. Seperti generator, ia
+adalah alat bantu pengembangan, bukan bagian dari binary aplikasi atau autopilot
+yang menggantikan keputusan manusia.
 
 Quality gate menggabungkan pemeriksaan backend dan frontend. `make lint`
 menjalankan pemeriksaan format dan analisis Go, TypeScript, serta ESLint.
@@ -202,6 +302,8 @@ untuk memeriksa perubahan sebelum digabungkan.
 |---|---|---|
 | Live reload | Mempercepat umpan balik saat mengembangkan | Aktif di mode development, bukan fitur runtime produksi |
 | Locale Indonesia dan Inggris | Mengurangi teks UI yang tersebar dan hardcoded | Key dan terjemahan tetap perlu dipelihara berpasangan |
+| Module generator | Menyiapkan modul Go, React, i18n, dan tes dalam satu perintah | Hasil scaffold tetap perlu ditinjau dan disesuaikan |
+| Panduan agentic | Menjaga prosedur fitur konsisten antara pengembang dan agent | Tidak menegakkan aturan saat compile dan tidak menggantikan review |
 | TypeScript | Membantu menangkap kesalahan tipe sebelum runtime | Tidak menggantikan validasi data dari jaringan |
 | Go tests dan Vitest | Memeriksa logika backend dan frontend | Tes tetap perlu mencakup alur penting yang sesuai |
 | `make lint` dan `make test` | Memberi perintah quality gate yang mudah diulang | Hasil bergantung pada pemeriksaan yang benar-benar dijalankan |
@@ -234,6 +336,14 @@ Versi aset diturunkan dari isi CSS dan JavaScript lalu ditambahkan ke URL
 sebagai cache-busting version; ini bukan berarti nama setiap berkas memakai
 hash.
 
+Modul `jobs`, `scheduler`, dan `mailer` nonaktif secara default. Deployment
+standar karena itu tidak menambah worker, polling, atau koneksi jaringan.
+Mengaktifkan modul tersebut mengubah profil runtime di proses yang sama, bukan
+topologi deployment; untuk SMTP, `jobs` juga harus aktif.
+Konfigurasi runtime modul disimpan di
+`/etc/gatraframework/gatraframework.env` pada VM dan dipertahankan oleh
+installer saat deploy ulang; nilainya tidak dimasukkan ke paket release.
+
 | Bagian deployment | Yang dilakukan | Batas cakupan |
 |---|---|---|
 | Build release | Menghasilkan binary Linux/amd64 dan aset web | Bukan build multi-arsitektur |
@@ -241,6 +351,7 @@ hash.
 | Service | Memasang layanan systemd terpisah | Tidak membuat VM atau mengatur ulang layanan lain |
 | Firewall | Membuka port aplikasi untuk rentang IPv6 Cloudflare | Rentang dan kebijakan jaringan harus tetap dikelola |
 | Cache | Meminta purge setelah instalasi | Memerlukan token dan zone Cloudflare yang sesuai |
+| Runtime opsional | Worker job, scheduler, dan mailer berjalan di proses aplikasi | Tidak menambah layanan; tetap membutuhkan konfigurasi env |
 
 Dengan demikian, deployment ini adalah alur operasional yang spesifik dan
 terdokumentasi, bukan abstraksi deployment yang langsung cocok untuk semua
@@ -253,8 +364,11 @@ cloud atau platform.
 | Kode backend dan UI fitur mudah ditemukan bersama | Modul yang tumbuh besar tetap perlu struktur internal |
 | Satu binary dan satu proses memudahkan deployment awal | Modul dirilis dan diskalakan bersama aplikasi |
 | Registrasi modul menyederhanakan komposisi aplikasi | Batas modul bergantung pada konvensi, bukan isolasi proses |
+| Lifecycle, health endpoint, dan shutdown berurutan membuat operasional lebih jelas | Status bersifat in-process; queue dan scheduler tetap berjalan di proses dan SQLite yang sama |
+| Pekerjaan latar belakang tersedia tanpa layanan tambahan | Bukan pengganti queue terdistribusi; scheduler hanya interval dan mailer satu penerima per pesan |
 | SSR shell dan React menggabungkan HTML awal dengan interaktivitas | Geometri SSR dan UI perlu dijaga agar tidak terjadi layout shift |
 | Bundle per modul membuat aset terorganisasi | Bundle terpisah tidak otomatis berarti lazy-loading |
+| Dokumentasi, generator, dan panduan agent hidup di repo yang sama | Dokumentasi perlu rebuild; hasil scaffold dan saran agent tetap perlu ditinjau |
 | Toolchain dan quality gate terdokumentasi | Frontend membutuhkan Bun dan pemeriksaan runtime tetap diperlukan |
 | Batas fitur membantu perubahan terarah | Memisahkan modul menjadi microservice tetap membutuhkan desain dan pekerjaan tambahan |
 
@@ -270,9 +384,9 @@ karena modul sudah memiliki direktori tersendiri.
 
 Gatra adalah **modular monolith yang feature-oriented**: satu aplikasi Go
 dengan modul yang mengelompokkan backend dan frontend per fitur. Colocation,
-komposisi modul, SSR shell, toolchain frontend, dan quality gate membentuk
-pengalaman yang terarah tanpa memerlukan infrastruktur layanan terdistribusi
-sejak awal.
+komposisi modul, lifecycle yang eksplisit, pekerjaan latar belakang opsional,
+SSR shell, toolchain frontend, serta quality gate membentuk pengalaman yang
+terarah tanpa memerlukan infrastruktur layanan terdistribusi sejak awal.
 
 Nilai utamanya bukan bahwa setiap modul sudah terisolasi seperti microservice,
 melainkan bahwa satu aplikasi tetap memiliki batas tanggung jawab yang lebih

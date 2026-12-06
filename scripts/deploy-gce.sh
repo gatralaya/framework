@@ -31,6 +31,8 @@ Copy .env.cloudflare.example to .env.cloudflare and set the deployment values.
 GCP_PROJECT, GCP_ZONE, GCP_INSTANCE, GATRA_PORT, GATRA_HOSTNAME, and
 CF_IPV6_RANGES can also be supplied through the environment.
 The app's origin connection is HTTP; Cloudflare handles visitor HTTPS.
+Optional module settings are managed in /etc/gatraframework/gatraframework.env
+on the VM and are preserved across deployments.
 This installs a separate service and does not stop or reconfigure gatralaya.
 EOF
 }

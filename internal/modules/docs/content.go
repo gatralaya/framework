@@ -175,6 +175,12 @@ func sectionRank(s string) int {
 		return 0
 	case "guides":
 		return 1
+	case "job, scheduler, dan mailer":
+		return 2
+	case "agentic development":
+		return 3
+	case "review":
+		return 4
 	default:
 		return 100
 	}

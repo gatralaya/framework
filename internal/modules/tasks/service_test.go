@@ -1,9 +1,11 @@
 package tasks
 
 import (
+	"context"
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -86,3 +88,18 @@ func errorsIs(err, target error) bool {
 
 func strPtr(s string) *string { return &s }
 func boolPtr(b bool) *bool    { return &b }
+
+func TestDeleteCompletedOlderThanHonorsCanceledContext(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	deleted, err := repo.DeleteCompletedOlderThan(ctx, time.Now())
+	if !errorsIs(err, context.Canceled) {
+		t.Fatalf("DeleteCompletedOlderThan error = %v, want context canceled", err)
+	}
+	if deleted != 0 {
+		t.Fatalf("deleted = %d, want 0", deleted)
+	}
+}

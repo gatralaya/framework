@@ -8,7 +8,7 @@ build:
 	go build -o gatra ./cmd/gatra
 
 test:
-	go test ./... -count=1
+	go test -race ./... -count=1
 	bun run vitest run
 
 lint:

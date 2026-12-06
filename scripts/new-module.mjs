@@ -56,7 +56,7 @@ import (
 )
 
 func init() {
-	framework.RegisterModule(Register)
+	framework.RegisterModuleNamed("${name}", Register)
 }
 
 // Register memasang rute ${name} dan menjalankan migrasi.

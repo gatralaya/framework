@@ -2,7 +2,9 @@
 package tasks
 
 import (
+	"context"
 	"database/sql"
+	"time"
 )
 
 // Migrations membuat tabel tugas.
@@ -110,4 +112,20 @@ func (r *Repository) UpdateTask(id, ownerID, title string, done *bool, now strin
 func (r *Repository) DeleteTask(id, ownerID string) error {
 	_, err := r.db.Exec(`DELETE FROM tasks WHERE id = ? AND owner_id = ?`, id, ownerID)
 	return err
+}
+
+// DeleteCompletedOlderThan menghapus tugas selesai yang sudah melewati retensi.
+func (r *Repository) DeleteCompletedOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	res, err := r.db.ExecContext(
+		ctx,
+		`DELETE FROM tasks WHERE done=1 AND updated_at<=?`,
+		cutoff.UTC().Format(time.RFC3339),
+	)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }

@@ -26,8 +26,14 @@ type Service struct {
 // NewService membuat service auth. Kunci penandatanganan JWT diambil dari
 // SESSION_SECRET; wajib sama untuk semua instance agar cookie valid lintas
 // instance (stateless, tanpa session store bersama).
-func NewService(repo *Repository) *Service {
-	secret := os.Getenv("SESSION_SECRET")
+func NewService(repo *Repository, secretOverride ...string) *Service {
+	secret := ""
+	if len(secretOverride) > 0 {
+		secret = secretOverride[0]
+	}
+	if secret == "" {
+		secret = os.Getenv("SESSION_SECRET")
+	}
 	if secret == "" {
 		secret = "change-me-in-production"
 	}

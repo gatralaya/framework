@@ -43,6 +43,34 @@ func TestAgenticDevelopmentPageIsCatalogued(t *testing.T) {
 	}
 }
 
+func TestJobSchedulerMailerPagesAreGrouped(t *testing.T) {
+	const section = "Job, scheduler, dan mailer"
+	want := []string{"job", "scheduler", "mailer", "module-usage"}
+
+	for _, slug := range want {
+		page, ok := FindPage(slug)
+		if !ok {
+			t.Fatalf("page %q not found", slug)
+		}
+		if page.Section != section {
+			t.Errorf("%s section = %q, want %q", slug, page.Section, section)
+		}
+	}
+
+	var got []string
+	for _, s := range Catalog() {
+		if s.Title != section {
+			continue
+		}
+		for _, item := range s.Items {
+			got = append(got, item.Slug)
+		}
+	}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("%s items = %v, want %v", section, got, want)
+	}
+}
+
 func TestCatalogLoads(t *testing.T) {
 	sections := Catalog()
 	if len(sections) == 0 {

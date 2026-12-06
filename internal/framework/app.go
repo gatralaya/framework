@@ -4,22 +4,28 @@ package framework
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.
 type App struct {
-	cfg    Config
-	db     *DB
-	mux    *http.ServeMux
-	server *http.Server
+	cfg          Config
+	db           *DB
+	mux          *http.ServeMux
+	server       *http.Server
+	shutdownOnce sync.Once
+	shutdownMu   sync.Mutex
+	shutdownDone chan struct{}
+	shutdownErr  error
 }
 
 // New membuat aplikasi baru dari konfigurasi.
@@ -30,9 +36,10 @@ func New(cfg Config) (*App, error) {
 	}
 
 	a := &App{
-		cfg: cfg,
-		db:  db,
-		mux: http.NewServeMux(),
+		cfg:          cfg,
+		db:           db,
+		mux:          http.NewServeMux(),
+		shutdownDone: make(chan struct{}),
 	}
 
 	a.server = &http.Server{
@@ -59,6 +66,11 @@ func (a *App) DB() *DB {
 	return a.db
 }
 
+// Config mengembalikan konfigurasi aplikasi.
+func (a *App) Config() Config {
+	return a.cfg
+}
+
 // Mux mengembalikan ServeMux untuk pendaftaran rute.
 func (a *App) Mux() *http.ServeMux {
 	return a.mux
@@ -79,44 +91,128 @@ func (a *App) Start() error {
 	} else {
 		ln, err = net.Listen("tcp", ":"+a.cfg.Port)
 		if err != nil {
+			_ = a.beginShutdownWithTimeout(context.Background(), context.Background(), a.moduleStopTimeout())
 			return fmt.Errorf("gagal listen: %w", err)
 		}
 		log.Printf("🚀 Server berjalan pada http://localhost:%s", a.cfg.Port)
 	}
 
-	idleConnsClosed := make(chan struct{})
+	serveDone := make(chan struct{})
+	defer close(serveDone)
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
 	go func() {
-		sigCh := make(chan os.Signal, 1)
-		signal.Notify(sigCh, syscall.SIGINT, syscall.SIGTERM)
-		sig := <-sigCh
-		log.Printf("\n🛑 Menerima %v. Shutdown graceful...", sig)
-
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		if err := a.server.Shutdown(ctx); err != nil {
-			log.Printf("⚠️ Server paksa shutdown: %v", err)
+		defer signal.Stop(sigCh)
+		select {
+		case sig := <-sigCh:
+			log.Printf("\n🛑 Menerima %v. Shutdown graceful...", sig)
+		case <-serveDone:
+			return
 		}
-		if err := a.db.Close(); err != nil {
-			log.Printf("⚠️ Tutup database: %v", err)
+
+		serverCtx, serverCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer serverCancel()
+		if err := a.beginShutdownWithTimeout(serverCtx, context.Background(), a.moduleStopTimeout()); err != nil {
+			log.Printf("⚠️ Shutdown gagal: %v", err)
 		}
-		close(idleConnsClosed)
 	}()
 
-	if err := a.server.Serve(ln); err != http.ErrServerClosed {
-		return fmt.Errorf("gagal melayani: %w", err)
+	serveErr := a.server.Serve(ln)
+	if serveErr != nil && serveErr != http.ErrServerClosed {
+		serverCtx, serverCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer serverCancel()
+		if shutdownErr := a.beginShutdownWithTimeout(serverCtx, context.Background(), a.moduleStopTimeout()); shutdownErr != nil {
+			log.Printf("⚠️ Shutdown gagal: %v", shutdownErr)
+		}
+		<-a.shutdownDoneChannel()
+		shutdownErr := a.shutdownError()
+		if shutdownErr != nil {
+			return fmt.Errorf("gagal melayani: %w", errors.Join(serveErr, shutdownErr))
+		}
+		return fmt.Errorf("gagal melayani: %w", serveErr)
 	}
-
-	<-idleConnsClosed
+	if serveErr == http.ErrServerClosed {
+		<-a.shutdownDoneChannel()
+		if err := a.shutdownError(); err != nil {
+			return fmt.Errorf("shutdown: %w", err)
+		}
+	}
 	return nil
 }
 
-// Shutdown memaksa penutupan server dan
+// Shutdown memaksa penutupan server dan lifecycle. Context pemanggil mengatur
+// drain server dan batas atas stop modul; stop modul dibatasi juga oleh
+// moduleStopTimeout().
 func (a *App) Shutdown(ctx context.Context) error {
-	if err := a.server.Shutdown(ctx); err != nil {
-		return err
+	return a.beginShutdownWithTimeout(ctx, ctx, a.moduleStopTimeout())
+}
+
+// beginShutdown menjalankan cleanup server, modul, dan database tepat satu kali.
+func (a *App) beginShutdown(serverCtx context.Context) error {
+	return a.beginShutdownWithTimeout(serverCtx, context.Background(), a.moduleStopTimeout())
+}
+
+// beginShutdownWithTimeout membuat context stop modul setelah drain HTTP selesai.
+func (a *App) beginShutdownWithTimeout(serverCtx, moduleBase context.Context, moduleTimeout time.Duration) error {
+	done := a.shutdownDoneChannel()
+	a.shutdownOnce.Do(func() {
+		var shutdownErr error
+		serverStopped := true
+		if a.server != nil {
+			if err := a.server.Shutdown(serverCtx); err != nil && shutdownErr == nil {
+				shutdownErr = fmt.Errorf("shutdown server: %w", err)
+				serverStopped = false
+			}
+		}
+		moduleCtx, moduleCancel := context.WithTimeout(moduleBase, moduleTimeout)
+		defer moduleCancel()
+		modulesStopped := true
+		if err := a.StopModules(moduleCtx); err != nil {
+			modulesStopped = false
+			if shutdownErr == nil {
+				shutdownErr = fmt.Errorf("stop modules: %w", err)
+			}
+		}
+		if serverStopped && modulesStopped && a.db != nil {
+			if err := a.db.Close(); err != nil && shutdownErr == nil {
+				shutdownErr = fmt.Errorf("close database: %w", err)
+			}
+		}
+		a.shutdownMu.Lock()
+		a.shutdownErr = shutdownErr
+		a.shutdownMu.Unlock()
+		close(done)
+	})
+	<-done
+	a.shutdownMu.Lock()
+	defer a.shutdownMu.Unlock()
+	return a.shutdownErr
+}
+
+func (a *App) shutdownDoneChannel() chan struct{} {
+	a.shutdownMu.Lock()
+	defer a.shutdownMu.Unlock()
+	if a.shutdownDone == nil {
+		a.shutdownDone = make(chan struct{})
 	}
-	return a.db.Close()
+	return a.shutdownDone
+}
+
+func (a *App) shutdownError() error {
+	a.shutdownMu.Lock()
+	defer a.shutdownMu.Unlock()
+	return a.shutdownErr
+}
+
+func (a *App) moduleStopTimeout() time.Duration {
+	timeout := a.cfg.JobsDefaultTimeout + 5*time.Second
+	if timeout < 10*time.Second {
+		return 10 * time.Second
+	}
+	if timeout > 65*time.Second {
+		return 65 * time.Second
+	}
+	return timeout
 }
 
 // activationListeners mencoba mendapatkan listener dari systemd socket activation.

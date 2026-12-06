@@ -9,6 +9,7 @@ import (
 )
 
 func init() {
+	framework.RegisterModuleNamed("index", func(*framework.App) {})
 	framework.RegisterPages(mountRoutes)
 }
 

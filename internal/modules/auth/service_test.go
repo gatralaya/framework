@@ -118,6 +118,28 @@ func TestJWTStatelessAcrossServiceInstances(t *testing.T) {
 	}
 }
 
+func TestSessionSecretOverrideIsUsedByService(t *testing.T) {
+	db := testDB(t)
+	signer := NewService(NewRepository(db), "secret-from-config")
+	verifier := NewService(NewRepository(db), "different-secret")
+
+	u, err := signer.RegisterUser("config-secret@example.com", "rahasia123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := signer.Authenticate("config-secret@example.com", "rahasia123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, err := verifier.UserIDFromToken(res.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id != "" || u.ID == "" {
+		t.Fatalf("different secret should reject token; id=%q", id)
+	}
+}
+
 func errorsIs(err, target error) bool {
 	return err == target
 }

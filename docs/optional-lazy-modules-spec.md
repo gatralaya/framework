@@ -2,7 +2,7 @@
 
 Dokumen ini mendefinisikan spesifikasi teknis agar fitur berat (scheduler/cron, worker, email, dsb.) **tidak jalan jika tidak dipakai**, tetap ringan untuk GCE e2-micro (1 shared vCPU, ~1GB RAM), dan konsisten dengan arsitektur Gatra saat ini (Go single binary, SQLite, modul ter-colocate, registrasi via `init()`).
 
-> Status: DRAFT rujukan desain (belum diimplementasikan).  
+> Status: Diimplementasikan dengan runtime gate (implementasi dan follow-up review diterapkan).
 > Baseline kode: `internal/framework/{app,bootstrap,registry,config,database,router}.go`, `cmd/gatra/main.go`, contoh modul `internal/modules/tasks/`.
 
 ---
@@ -108,9 +108,8 @@ DATABASE_URL=data/app.db
 SCHEDULER_ENABLED=false
 SCHEDULER_POLL_INTERVAL=30s        # baru relevan jika enabled
 SCHEDULER_MAX_WORKERS=1            # bounded
-SCHEDULER_LOCK_TTL=5m
 
-# job queue / worker (default OFF; bisa ikut nyala oleh scheduler)
+# job queue / worker (default OFF; scheduler tidak menyalakan jobs otomatis)
 JOBS_ENABLED=false
 JOBS_MAX_WORKERS=1
 JOBS_POLL_INTERVAL=5s
@@ -126,12 +125,13 @@ MAILER_SMTP_HOST=
 MAILER_SMTP_PORT=587
 MAILER_SMTP_USER=
 MAILER_SMTP_PASS=
+MAILER_SMTP_TLS_REQUIRED=true
 MAILER_MAX_WORKERS=1
 MAILER_RATE_PER_MIN=30
 ```
 
 Aturan:
-- `SCHEDULER_ENABLED=false` => tidak ada goroutine ticker/poller, tidak ada query schedule.
+- `SCHEDULER_ENABLED=false` atau `JOBS_ENABLED=false` => scheduler tidak membuat goroutine ticker/poller dan tidak melakukan query schedule.
 - `MAILER_PROVIDER=log` & `MAILER_ENABLED=false` => panggilan kirim menjadi no-op/log terstruktur (berguna dev), **tanpa koneksi SMTP, tanpa worker**.
 - Fitur yang tidak “dipakai” (tidak ada job/cron terdaftar) tetap boleh enabled secara config, tapi runtime harus mendeteksi “tidak ada pekerjaan” dan tidak melakukan polling agresif (lihat §7.4).
 
@@ -190,7 +190,7 @@ scheduler.Register(Schedule{...})
 Perilaku:
 - Evaluasi jadwal in-memory; persistensi state minimal: catat `last_run_at` per schedule di tabel `schedules` agar tidak double-run setelah restart.
 - Locking: satu proses = satu leader implisit (mutex). Untuk masa depan multi-instance, lock via row SQLite (`locked_at` + TTL).
-- **Lazy**: ticker dibuat hanya saat `SCHEDULER_ENABLED=true` DAN ada >=1 schedule terdaftar. Jika kosong, Start menjadi no-op (nol goroutine).
+- **Lazy**: ticker dibuat hanya saat `SCHEDULER_ENABLED=true`, `JOBS_ENABLED=true`, modul `jobs` berstatus `started`, DAN ada >=1 schedule terdaftar. Jika salah satu syarat tidak terpenuhi, Start menjadi no-op (nol goroutine).
 
 ### 7.3 Mailer / Notifikasi
 ```go
@@ -250,16 +250,16 @@ Tidak ada `go ...` di sini. Worker/ticker dihidupkan framework hanya jika `SCHED
 - SQLite: WAL sudah aktif; pertahankan pool kecil (saat ini 8). Queue memakai transaksi pendek.
 
 ## 10. Observability & operasional
-- Log terstruktur saat transisi state modul: `module=name state=started enabled=true`.
-- Endpoint internal (private/admin): `/internal/health/modules` menampilkan state, last_error, queue depth, next_run.
-- Metrik minimal (log/expvar): jumlah job pending/running/dead, durasi job, jumlah email terkirim/gagal.
+- Log terstruktur saat transisi state modul, misalnya `module=name state=started`. Saat state `disabled` disebabkan konfigurasi atau prasyarat, log menyertakan `reason=`, misalnya `jobs_disabled`, `jobs_not_started`, `no_handlers`, `no_schedules`, `scheduler_disabled`, atau `mailer_disabled`.
+- Endpoint internal (private/admin): `/internal/health/modules` menampilkan `name`, `state`, dan `last_error` untuk setiap modul, serta `health_error` bila pemeriksaan health gagal. Queue depth dan `next_run` belum termasuk dalam payload endpoint.
+- Job dan mailer saat ini menyediakan log per kejadian, bukan metrik agregat. Jumlah job per status, durasi eksekusi, dan jumlah email terkirim/gagal belum diekspos.
 - Setiap job punya `job_id` untuk korelasi log.
 
 ## 11. Keamanan & keandalan
 - Payload job tidak menyimpan secret mentah; referensikan ID resource.
 - Email: jangan log isi sensitif; redact alamat bila perlu di prod.
 - `SESSION_SECRET` dan kredensial SMTP wajib dari env, bukan hardcode.
-- Graceful shutdown: berhenti ambil job baru, tunggu job berjalan sampai timeout, lalu exit.
+- Graceful shutdown: berhenti mengambil job baru dan menunggu job berjalan sampai batas waktu. Jika handler mengabaikan context, `Stop` mengembalikan timeout sementara satu goroutine waiter tetap menunggu worker selesai; waiter dipakai ulang dan tidak bertambah pada pemanggilan `Stop` berikutnya.
 - Recovery panic di worker (jangan matikan proses).
 
 ## 12. Rencana implementasi bertahap (inkremental)
@@ -274,14 +274,14 @@ Tidak ada `go ...` di sini. Worker/ticker dihidupkan framework hanya jika `SCHED
 Setiap langkah harus lolos `make lint` dan `make test`, dan menjaga modul yang ada tetap jalan tanpa perubahan perilaku.
 
 ## 13. Kriteria penerimaan (definition of done)
-- [ ] Dengan `SCHEDULER_ENABLED=false JOBS_ENABLED=false MAILER_ENABLED=false` (default): tidak ada goroutine worker/ticker fitur tersebut; tidak ada query polling; server berperilaku sama seperti sekarang.
-- [ ] Menyalakan `JOBS_ENABLED=true` tanpa job terdaftar tidak menyebabkan polling agresif / error.
-- [ ] Enqueue + proses job berhasil end-to-end (happy path) dan retry/dead-letter bekerja.
-- [ ] Schedule memicu enqueue tepat waktu (toleransi interval) dan tidak double-run setelah restart.
-- [ ] Email mode `log/noop` tidak membuka koneksi jaringan; mode `smtp` mengirim lewat queue dengan timeout.
-- [ ] Graceful shutdown menghentikan worker bersih (tanpa goroutine leak terdeteksi di tes).
-- [ ] Semua modul existing (`index`, `auth`, `docs`, `tasks`) lolos tes dan perilaku rute tidak berubah.
-- [ ] `make lint` dan `make test` exit 0.
+- [x] Dengan `SCHEDULER_ENABLED=false JOBS_ENABLED=false MAILER_ENABLED=false` (default): tidak ada goroutine worker/ticker fitur tersebut; tidak ada query polling; server berperilaku sama seperti sekarang.
+- [x] Menyalakan `JOBS_ENABLED=true` tanpa job terdaftar tidak menyebabkan polling agresif / error.
+- [x] Enqueue + proses job berhasil end-to-end (happy path) dan retry/dead-letter bekerja.
+- [x] Schedule memicu enqueue tepat waktu (toleransi interval) dan tidak double-run setelah restart.
+- [x] Email mode `log/noop` tidak membuka koneksi jaringan; mode `smtp` mengirim lewat queue dengan timeout.
+- [x] Graceful shutdown menghentikan worker bersih (job running basi dipulihkan saat startup). Handler yang mengabaikan context dapat meninggalkan satu waiter sampai worker selesai setelah deadline `Stop`; ini batas yang diketahui, bukan waiter baru per pemanggilan.
+- [x] Semua modul existing (`index`, `auth`, `docs`, `tasks`) lolos tes dan perilaku rute tidak berubah.
+- [x] `make lint` dan `make test` exit 0.
 
 ## 14. Keputusan terbuka (perlu dipilih saat implementasi)
 - Scheduler expression: interval-only dulu (paling ringan) vs dukung cron expression sejak awal.

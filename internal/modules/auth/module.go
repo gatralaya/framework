@@ -8,7 +8,7 @@ import (
 )
 
 func init() {
-	framework.RegisterModule(Register)
+	framework.RegisterModuleNamed("auth", Register)
 }
 
 // Register memasang rute auth, menjalankan migrasi, dan menghubungkan middleware sesi.
@@ -18,7 +18,7 @@ func Register(a *framework.App) {
 		panic("auth migrations: " + err.Error())
 	}
 
-	service := NewService(repo)
+	service := NewService(repo, a.Config().SessionSecret)
 	handler := NewHandler(service)
 
 	// Hubungkan framework.CurrentUser ke verifikasi JWT stateless: nol query database

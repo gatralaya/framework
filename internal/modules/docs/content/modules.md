@@ -38,6 +38,15 @@ Keep React/TypeScript code and page wrappers in the module's `view/` directory.
 If the module has a frontend bundle, add a `build` script to its `package.json`.
 The root `bun run build` discovers and builds those modules automatically.
 
+## Background work
+
+Some features need work outside the request path. Gatra provides optional
+runtime modules for a persistent job queue, interval scheduling, and email
+delivery. They stay inactive—without goroutines or network connections—until
+enabled. See [Job](job), [scheduler](scheduler), and [mailer](mailer) when a
+feature needs asynchronous or scheduled work. For an end-to-end example inside
+a feature module, see [Contoh penggunaan di modul](module-usage).
+
 ## Conventions
 
 - Keep feature-specific code in its module; use `internal/framework/` for

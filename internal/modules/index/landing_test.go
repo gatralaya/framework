@@ -27,6 +27,19 @@ func TestLandingLinksToQuickstart(t *testing.T) {
 	}
 }
 
+func TestLandingHeaderDocumentationAfterQuickstart(t *testing.T) {
+	html := renderLanding(t)
+	quickstart := strings.Index(html, `href="#mulai"`)
+	documentation := strings.Index(html, `href="/docs"`)
+
+	if quickstart == -1 || documentation == -1 {
+		t.Fatalf("expected header to contain Quickstart and Documentation links")
+	}
+	if documentation < quickstart {
+		t.Errorf("expected Documentation to appear after Quickstart in header")
+	}
+}
+
 func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
@@ -53,6 +66,48 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 	} {
 		if !strings.Contains(htmlID, want) {
 			t.Errorf("expected id landing to contain %q", want)
+		}
+	}
+}
+
+func TestLandingShowsBackgroundWorkModules(t *testing.T) {
+	cases := []struct {
+		lang  string
+		wants []string
+	}{
+		{
+			lang: "en",
+			wants: []string{
+				"Job queue",
+				"Interval scheduler",
+				"Transactional email",
+				`href="/docs/job"`,
+				`href="/docs/scheduler"`,
+				`href="/docs/mailer"`,
+			},
+		},
+		{
+			lang: "id",
+			wants: []string{
+				"Antrean job",
+				"Penjadwal interval",
+				"Email transaksional",
+				`href="/docs/job"`,
+				`href="/docs/scheduler"`,
+				`href="/docs/mailer"`,
+			},
+		},
+	}
+
+	for _, tc := range cases {
+		html := renderLandingWithLocales(t, tc.lang)
+		for _, want := range tc.wants {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s landing missing %q", tc.lang, want)
+			}
+		}
+		if got := strings.Count(html, `class="card rounded-none p-4"`); got != 9 {
+			t.Errorf("%s landing expected 9 equal feature cards, got %d", tc.lang, got)
 		}
 	}
 }

@@ -3,7 +3,7 @@ package docs
 import "github.com/gatralaya/framework/internal/framework"
 
 func init() {
-	framework.RegisterModule(Register)
+	framework.RegisterModuleNamed("docs", Register)
 }
 
 // Register memasang rute docs.

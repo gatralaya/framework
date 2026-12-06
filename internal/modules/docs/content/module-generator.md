@@ -1,0 +1,87 @@
+---
+title: Module generator
+description: Scaffold a new feature module with the built-in generator.
+section: Guides
+order: 2
+---
+
+## Overview
+
+Gatra includes a generator that scaffolds a complete, colocation-ready module
+under `internal/modules/<name>/`. It creates the Go backend, a React page,
+localization keys, and wires the module into the application.
+
+## Usage
+
+```bash
+make module name=<snake_case_name>
+```
+
+This runs `scripts/new-module.mjs` and then formats the generated Go files and
+`cmd/gatra/main.go` with `gofmt`.
+
+You can also run the script directly:
+
+```bash
+bun scripts/new-module.mjs <snake_case_name>
+```
+
+The name must be `snake_case` (lowercase letters, digits, underscores) and must
+not be one of the reserved names: `index`, `framework`, `app`, `api`, `static`.
+The command fails if `internal/modules/<name>/` already exists.
+
+## What it generates
+
+```text
+internal/modules/<name>/
+  module.go              # init() auto-registration + Register()
+  model.go               # entity and request types
+  repository.go          # SQLite migrations and queries
+  service.go             # business logic
+  handler.go             # HTTP handlers (page + JSON API)
+  routes.go              # route declarations
+  pages.go               # embedded SSR page template parser
+  service_test.go        # starter unit test
+  package.json           # frontend build script
+  view/
+    api.ts               # typed API client
+    App.tsx              # React page component
+    components/entry.tsx # hydration entrypoint
+    pages/index.gohtml   # SSR shell
+```
+
+The generated module follows the same conventions as the hand-written modules:
+
+- `func init()` calls `framework.RegisterModuleNamed("<name>", Register)` for
+  auto-registration with a stable lifecycle status name.
+- `Register()` runs migrations, wires repository → service → handler, registers a
+  menu item, and mounts routes.
+- The page route (`GET /<name>`) is public at the router level and redirects to
+  `/login` when there is no session; the `/api/<name>` routes require an
+  authenticated session (`AccessPrivate`).
+- The SSR shell includes the initial-data payload and a skeleton whose geometry
+  matches the hydrated layout.
+
+## Automatic wiring
+
+The generator also updates project-wide integration points:
+
+- Adds a blank import for the new module in `cmd/gatra/main.go`, so its `init()`
+  runs.
+- Adds the menu and page/API localization keys to both `locales/id.json` and
+  `locales/en.json` (existing keys are not overwritten).
+
+## After generating
+
+Install dependencies (needed for the new module `package.json` in the workspace),
+then run the quality gate:
+
+```bash
+bun install
+make lint
+make test
+```
+
+The generated code is a starting point. Rename fields, adjust the route access
+level, and extend the repository/service/handler to match your feature, keeping
+the colocation and i18n conventions described in [Modules](./modules).

@@ -224,6 +224,40 @@
   background: #161b22;
   color: #e6edf3;
 }
+/* Scrollbar horizontal tipis yang menyatu dengan latar kode. */
+.docs-prose pre {
+  scrollbar-width: thin;
+  scrollbar-color: #d0d7de transparent;
+  overscroll-behavior-x: contain;
+}
+.dark .docs-prose pre {
+  scrollbar-color: #3d444d transparent;
+}
+.docs-prose pre::-webkit-scrollbar {
+  height: 8px;
+}
+.docs-prose pre::-webkit-scrollbar-track,
+.docs-prose pre::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.docs-prose pre::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #d0d7de;
+  background-clip: content-box;
+}
+.docs-prose pre::-webkit-scrollbar-thumb:hover {
+  background: #8c959f;
+  background-clip: content-box;
+}
+.dark .docs-prose pre::-webkit-scrollbar-thumb {
+  background: #3d444d;
+  background-clip: content-box;
+}
+.dark .docs-prose pre::-webkit-scrollbar-thumb:hover {
+  background: #6e7681;
+  background-clip: content-box;
+}
 .docs-prose pre code {
   display: block;
   background: transparent;

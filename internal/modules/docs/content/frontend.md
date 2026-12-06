@@ -2,7 +2,7 @@
 title: Frontend
 description: SSR, React hydration, localization, and frontend builds.
 section: Guides
-order: 2
+order: 3
 ---
 
 ## Server-rendered page shell
