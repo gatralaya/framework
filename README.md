@@ -1,11 +1,7 @@
-<table align="center" border="0">
-  <tr>
-    <td align="center" bgcolor="#0f172a">
-      <img src="./static/favicon.svg" alt="Logo Gatra Framework" width="44" />
-    </td>
-    <td><h1>Gatra Framework</h1></td>
-  </tr>
-</table>
+<h1 align="center">
+  <img src="./static/favicon.svg" alt="" width="28" align="absmiddle" />
+  &nbsp;&nbsp;Gatra Framework
+</h1>
 
 <p align="center"><strong>Dari ide ke aplikasi, tanpa jalan berliku.</strong></p>
 
