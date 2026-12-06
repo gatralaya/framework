@@ -41,7 +41,7 @@ kegunaan. Pertimbangkan `Start` menandai modul `disabled` bila jobs off (config
 bersifat statis), atau menulis log skip hanya sekali per schedule.
 
 ### 2. [Rendah] Endpoint health belum sesuai spek observability
-**Lokasi:** `docs/optional-lazy-modules-spec.md:254`, `internal/framework/registry.go:282-305`, `internal/modules/jobs/queue.go:348`
+**Lokasi:** `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:254`, `internal/framework/registry.go:282-305`, `internal/modules/jobs/queue.go:348`
 
 Spek menyebut `/internal/health/modules` menampilkan state, `last_error`,
 **queue depth**, dan **next run**. Implementasi hanya mengirim `name`, `state`,
@@ -67,7 +67,7 @@ jejak di log. Scheduler sudah mencatat error query-nya; jobs sebaiknya melakukan
 hal yang sama (setidaknya sekali per beberapa detik agar tidak membanjiri log).
 
 ### 4. [Info] Kriteria shutdown §13 berubah cakupan; goroutine penunggu tetap bisa melewati `Stop`
-**Lokasi:** `docs/optional-lazy-modules-spec.md:282`, `jobs/module.go:99-115`, `scheduler/module.go:112-128`
+**Lokasi:** `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:282`, `jobs/module.go:99-115`, `scheduler/module.go:112-128`
 
 Butir §13 sebelumnya menuntut "tanpa goroutine leak terdeteksi di tes", kini
 diganti menjadi "job running basi dipulihkan saat startup". Perbaikan v7 hanya

@@ -32,7 +32,7 @@ namun tidak memiliki schedule mencatat
 alasan tersebut tercatat dan worker/ticker tidak dibuat.
 
 ### 2. [Info] Dokumentasi operasional belum mencantumkan token `reason` — beres
-**Lokasi:** `internal/modules/docs/content/job-scheduler-mailer.md`, `docs/optional-lazy-modules-spec.md`
+**Lokasi:** `internal/modules/docs/content/job-scheduler-mailer.md`, `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md`
 
 Bagian “Operasional” dan §10 spek kini menyebut token
 `jobs_disabled`, `jobs_not_started`, `no_handlers`, dan `no_schedules`, sehingga

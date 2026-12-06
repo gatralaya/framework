@@ -24,7 +24,7 @@ asersi log scheduler. Tidak ada blocker rilis.
 
 ### 1. [Rendah] Klaim dokumentasi tentang `reason` lebih luas daripada implementasi
 
-**Lokasi:** `internal/modules/scheduler/module.go:67-70`, `internal/modules/mailer/module.go:92-95`, `internal/modules/docs/content/job-scheduler-mailer.md:238-241`, `docs/optional-lazy-modules-spec.md:253`
+**Lokasi:** `internal/modules/scheduler/module.go:67-70`, `internal/modules/mailer/module.go:92-95`, `internal/modules/docs/content/job-scheduler-mailer.md:238-241`, `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:253`
 
 Dokumentasi menyatakan bahwa saat modul `disabled` karena konfigurasi atau
 prasyarat, log menyertakan `reason=`. Kenyataannya dua jalur konfigurasi masih

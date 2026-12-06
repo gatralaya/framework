@@ -26,7 +26,7 @@ tes `-race` pada lifecycle modul semuanya lulus.
 ## Temuan tersisa
 
 ### 1. [Rendah] Spek §10 masih menjanjikan metrik yang belum ada
-**Lokasi:** `docs/optional-lazy-modules-spec.md:255`, `internal/modules/jobs/queue.go:197-221`, `internal/modules/mailer/module.go:142`
+**Lokasi:** `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:255`, `internal/modules/jobs/queue.go:197-221`, `internal/modules/mailer/module.go:142`
 
 Spek masih menulis:
 

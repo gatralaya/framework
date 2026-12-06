@@ -1,8 +1,9 @@
-# Review Implementasi: Modul Opsional & Lazy (Revisi)
+# Review Implementasi: Modul Opsional & Lazy (Revisi 2)
 
 - **Tanggal review:** 2026-12-06
 - **Baseline commit:** `20f8918` (`main`) + perubahan working tree
-- **Spek acuan:** [`docs/optional-lazy-modules-spec.md`](./optional-lazy-modules-spec.md)
+- **Spek acuan:** [`docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md`](./optional-lazy-modules-spec.md)
+- **Review sebelumnya:** [`docs/specs/optional-lazy-modules/optional-lazy-modules-review.md`](./optional-lazy-modules-review.md)
 - **Dokumentasi fitur:** [`internal/modules/docs/content/job-scheduler-mailer.md`](../internal/modules/docs/content/job-scheduler-mailer.md)
 - **Cakupan:** `internal/framework/{app,bootstrap,config,registry}.go`, `cmd/gatra/main.go`, `internal/modules/{jobs,scheduler,mailer}`, perubahan `tasks`, beserta tes.
 
@@ -128,7 +129,7 @@ Subject/To/From ditulis langsung ke header tanpa sanitasi CRLF. Jika nilai beras
 
 ### 9. [Rendah] Checklist spek ditandai selesai terlalu dini
 
-`docs/optional-lazy-modules-spec.md` §13 sudah menandai semua item `[x]`, termasuk graceful shutdown dan "server berperilaku sama". Dengan regresi #1, worker tidak berjalan setelah 10 detik, sehingga status implementasi belum bisa dianggap selesai. Sebaiknya kembalikan ke belum dicentang sampai regresi diperbaiki dan ada tes yang membuktikannya.
+`docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md` §13 sudah menandai semua item `[x]`, termasuk graceful shutdown dan "server berperilaku sama". Dengan regresi #1, worker tidak berjalan setelah 10 detik, sehingga status implementasi belum bisa dianggap selesai. Sebaiknya kembalikan ke belum dicentang sampai regresi diperbaiki dan ada tes yang membuktikannya.
 
 ---
 

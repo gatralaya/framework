@@ -31,7 +31,7 @@ ada temuan baru dan tidak ada blocker rilis.
   `module=<nama> state=<state>`, dan state `disabled` menyertakan `reason=`
   dengan keenam token yang sama seperti implementasi
   (`internal/modules/docs/content/job-scheduler-mailer.md:238-241`,
-  `docs/optional-lazy-modules-spec.md:253`).
+  `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:253`).
 
 ## Verifikasi
 

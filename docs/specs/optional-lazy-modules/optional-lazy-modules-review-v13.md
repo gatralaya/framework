@@ -18,7 +18,7 @@ kebersihan tes.
 
 | v12 | Status | Bukti |
 |---|---|---|
-| #1 Klaim dokumentasi `reason` lebih luas daripada implementasi | Selesai | Scheduler mencatat `reason=scheduler_disabled` (`internal/modules/scheduler/module.go:67-70`); mailer mencatat `reason=mailer_disabled` (`internal/modules/mailer/module.go:92-95`). Dokumentasi memuat keenam token (`internal/modules/docs/content/job-scheduler-mailer.md:238-241`, `docs/optional-lazy-modules-spec.md:253`). |
+| #1 Klaim dokumentasi `reason` lebih luas daripada implementasi | Selesai | Scheduler mencatat `reason=scheduler_disabled` (`internal/modules/scheduler/module.go:67-70`); mailer mencatat `reason=mailer_disabled` (`internal/modules/mailer/module.go:92-95`). Dokumentasi memuat keenam token (`internal/modules/docs/content/job-scheduler-mailer.md:238-241`, `docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:253`). |
 | #2 Satu transisi `disabled` menghasilkan dua baris log | Masih ditunda | `SetModuleState` tetap menulis log generik (`internal/framework/registry.go:194`), sehingga setiap baris `reason=...` diikuti baris `module=<nama> state=disabled`. Tidak memengaruhi fungsi; sentralisasi `reason` ke registry tetap opsional. |
 | #3 Asersi log scheduler belum merata | Selesai | Keempat alasan scheduler kini diuji: `scheduler_disabled` (`scheduler_test.go:204-233`), `jobs_disabled` (`:235-271`), `jobs_not_started` (`:273-309`), `no_schedules` (`:311-359`). Mailer menguji `mailer_disabled` (`mailer_test.go:178-208`). |
 

@@ -2,8 +2,8 @@
 
 - **Tanggal review:** 2026-12-06
 - **Baseline commit:** `20f8918` (`main`) + perubahan working tree
-- **Spek acuan:** [`docs/optional-lazy-modules-spec.md`](./optional-lazy-modules-spec.md)
-- **Review sebelumnya:** [`docs/optional-lazy-modules-review-v3.md`](./optional-lazy-modules-review-v3.md)
+- **Spek acuan:** [`docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md`](./optional-lazy-modules-spec.md)
+- **Review sebelumnya:** [`docs/specs/optional-lazy-modules/optional-lazy-modules-review-v3.md`](./optional-lazy-modules-review-v3.md)
 - **Dokumentasi fitur:** [`internal/modules/docs/content/job-scheduler-mailer.md`](../internal/modules/docs/content/job-scheduler-mailer.md)
 - **Cakupan:** `internal/framework/{app,bootstrap,config,registry}.go`, `cmd/gatra/main.go`,
   `internal/modules/{jobs,scheduler,mailer}`, perubahan `tasks`/`index`, beserta tes.
@@ -142,7 +142,7 @@ atau pertahankan dedupe sampai `recordRun` berhasil.
 
 ### 6. [Info] Dua kriteria penerimaan §13 masih terbuka
 
-`docs/optional-lazy-modules-spec.md:276,281` masih menandai `[ ]` untuk:
+`docs/specs/optional-lazy-modules/optional-lazy-modules-spec.md:276,281` masih menandai `[ ]` untuk:
 
 - default OFF benar-benar tanpa goroutine/query polling, dan
 - graceful shutdown tanpa leak.
