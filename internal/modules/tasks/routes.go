@@ -10,7 +10,12 @@ func routes(h *Handler) []framework.Route {
 		// sehingga level router sengaja AccessPublic.
 		{Method: "GET", Path: "/tasks", Handler: h.tasksPage, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/api/tasks", Handler: h.list, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/tasks/archived", Handler: h.listArchived, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/tasks/settings", Handler: h.archiveSettings, Access: framework.AccessPrivate},
+		{Method: "PATCH", Path: "/api/tasks/settings", Handler: h.updateArchiveSettings, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/tasks", Handler: h.create, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/tasks/{id}/archive", Handler: h.archive, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/tasks/{id}/restore", Handler: h.restore, Access: framework.AccessPrivate},
 		{Method: "PATCH", Path: "/api/tasks/{id}", Handler: h.update, Access: framework.AccessPrivate},
 		{Method: "DELETE", Path: "/api/tasks/{id}", Handler: h.delete, Access: framework.AccessPrivate},
 	}

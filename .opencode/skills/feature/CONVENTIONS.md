@@ -10,13 +10,39 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
 - Modul backend + sesi: `internal/modules/auth/` — integrasi `framework.CurrentUser`,
   cookie sesi, halaman login SSR.
 - Frontend manage mandiri (SPA, bundle sendiri): `internal/modules/tasks/view/` —
-  `App.tsx`, `api.ts`, `components/entry.tsx`; shell dokumen menjadi entry point
-  dan data CRUD diambil melalui API.
+  `App.tsx`, `api.ts`, `components/entry.tsx`; Tasks adalah referensi utama
+  untuk layout fitur, routing SPA, state CRUD, dan interaksi lintas tampilan.
 - Halaman publik SSR: tambahkan template di `view/pages/` hanya jika modul
   menyediakan view/detail publik yang butuh URL tersendiri, crawlability, atau
   metadata SEO.
 - Frontend di dalam workspace `/app`: `internal/modules/auth/view/App.tsx` dan
   `internal/modules/index/view/app/app.tsx` (cara halaman di-embed ke `AppShell` sebagai tab).
+
+### Tasks sebagai referensi UI lintas modul
+
+Gunakan Tasks untuk mempelajari pola yang sudah berjalan dan komponen bersama,
+bukan untuk mewajibkan setiap modul meniru jenis tampilan atau fitur Tasks.
+
+- `internal/modules/tasks/view/App.tsx`: orkestrasi data, loading/error/busy,
+  route state, navigasi client-side, dan sinkronisasi URL dengan Back/Forward.
+- `components/TaskBoard.tsx`, `TaskList.tsx`, dan `TaskArchive.tsx`: tampilan
+  aktif dan arsip, grouping, layout responsif, tab aksesibel, serta view
+  opsional. Modul lain hanya menambah Board/List/Archive bila cocok dengan
+  domainnya.
+- `components/TaskCard.tsx`, `TaskCreateModal.tsx`, dan
+  `components/TaskStatusMenu.tsx`: aksi kontekstual, composer modal, edit
+  Markdown, serta reuse kontrol bersama.
+- `internal/components/dropdown/` dan
+  `internal/components/markdown-composer/`: gunakan komponen ini saat
+  kebutuhannya cocok; jangan menduplikasi perilaku, aksesibilitas, atau styling.
+- `internal/modules/index/view/shell.tsx`: `SiteShell` untuk halaman fitur
+  mandiri dan `AppShell` untuk area workspace. Konten yang bisa di-embed tidak
+  boleh membawa shell kedua atau header duplikat.
+
+Arsip Tasks, retensi otomatis, dan tampilan kanban bukan persyaratan generik.
+Yang dapat digunakan ulang adalah prinsipnya: status/route yang eksplisit,
+state UI yang tersinkron dengan URL bila perlu, kontrol yang konsisten, dan
+perilaku CRUD yang sama di semua tampilan.
 
 ## Go
 
@@ -37,6 +63,40 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   `Avatar`. Jangan buat ulang perilaku/komponen yang sudah ada.
 - Pakai `t("<prefix>.key")` dari `../../../modules/index/view/i18n` (sesuaikan kedalaman path)
   — tidak ada string hardcode yang tampak ke pengguna.
+
+## Layout dan UX modul
+
+- **Gunakan shell yang sudah ada.** Halaman mandiri memakai `SiteShell` dari
+  `internal/modules/index/view/shell.tsx`; halaman di `/app` memakai shell
+  workspace yang disediakan induknya. Jangan menggandakan header, sidebar,
+  navigasi mobile, pemilih tema/bahasa, atau kontrol akun. Sediakan satu
+  komponen konten yang dapat dipakai pada kedua konteks dengan props yang jelas.
+- **Buat hierarki halaman yang konsisten.** Tampilkan konteks/judul, tab atau
+  filter jika ada, aksi utama di dekat area yang dipengaruhinya, lalu konten.
+  Atur batas lebar konten dan padding melalui props shell; jangan menetapkan
+  layout global baru untuk satu modul.
+- **Gunakan surface dan kontrol bersama.** Reuse `Card`, `Button`, dropdown,
+  modal, composer, serta token warna/spacing yang ada. Bedakan container dan
+  item di dalamnya secara konsisten; jaga border, background, alignment,
+  ukuran kontrol, dan jarak antar elemen. Dukung light/dark theme.
+- **Responsif berdasarkan tugas pengguna.** Gunakan grid/kolom saat ruang
+  tersedia; pada layar kecil, stack atau sediakan scrolling yang disengaja.
+  Periksa konten panjang, toolbar yang membungkus, dan lebar tombol/input agar
+  tidak overflow atau sulit disentuh.
+- **Pilih interaksi sesuai kompleksitas.** Modal seperti composer Tasks cocok
+  untuk create/edit yang ringkas atau memiliki Markdown; form penuh lebih tepat
+  untuk alur panjang/kompleks. Hindari inline form untuk form multi-field/rich
+  text. Aksi yang sama harus tetap tersedia dan konsisten di setiap tampilan
+  data.
+- **State harus lengkap dan mempertahankan layout.** Sediakan loading, error,
+  empty, dan loaded states yang spesifik; gunakan `role="status"` dan
+  `aria-busy="true"` untuk loading serta `role="alert"` untuk error. Skeleton
+  boleh dipakai jika mewakili bentuk konten yang dimuat. Hindari layout shift
+  yang tidak perlu, tanpa menyembunyikan error atau empty state.
+- **Aksesibilitas adalah bagian dari layout.** Gunakan elemen semantik, nama
+  aksesibel, focus-visible, dan keyboard interaction sesuai role. Tab harus
+  punya selected state dan navigasi keyboard yang sesuai; menu, dialog, dan
+  dropdown memakai komponen bersama bila tersedia.
 
 ## i18n
 
@@ -69,9 +129,20 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   (mis. pencarian, filter, halaman, atau tab) disimpan di URL bila sesuai.
   Gunakan navigasi client-side untuk perpindahan internal dan pertahankan
   perilaku back/forward browser.
+- Ikuti pola `TasksApp` di `internal/modules/tasks/view/App.tsx`: parse route
+  awal dari URL, normalisasi URL non-canonical, update URL dengan History API,
+  dengarkan `popstate`, dan sinkronkan tab/submenu aktif. Tentukan fallback
+  route yang stabil. Hindari full-page reload dalam modul; gunakan navigasi
+  browser normal untuk keluar ke modul/halaman lain.
+- Pisahkan orkestrasi SPA (API, state, navigasi) dari komponen tampilan.
+  Komponen turunan menerima data dan aksi melalui props; `view/api.ts` menjadi
+  client API modul, bukan tempat aturan bisnis/otorisasi.
 - Shell manage tidak menampilkan data pengguna sebelum sesi diverifikasi.
   Route manage yang gagal autentikasi mengarahkan ke login; seluruh API tetap
   mengembalikan respons unauthorized yang sesuai.
+- Bila menggunakan optimistic update, pulihkan state atau rekonsiliasi dari
+  respons server saat gagal; tampilkan error nyata. Server tetap sumber data
+  otoritatif.
 - Untuk halaman publik yang dihidrasi, pastikan markup SSR dan hasil React
   konsisten agar konten tidak bergeser atau berubah setelah JavaScript berjalan.
 - Untuk SEO, markup SSR memuat konten utama dan metadata, bukan hanya

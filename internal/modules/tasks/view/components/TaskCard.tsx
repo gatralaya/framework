@@ -1,0 +1,240 @@
+import { useState, type DragEvent } from "react";
+import { t, getLang } from "../../../../modules/index/view/i18n";
+import { Button } from "../../../../components/button";
+import { CloseButton } from "../../../../components/close-button";
+import {
+  MarkdownComposerModal,
+  type MarkdownComposerValue,
+} from "../../../../components/markdown-composer";
+import { type TaskItem, type TaskStatus } from "../types";
+import { taskComposerLabels } from "./taskComposerLabels";
+import { TaskStatusMenu } from "./TaskStatusMenu";
+
+type Props = {
+  item: TaskItem;
+  busy: boolean;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  moveUpPosition: number;
+  moveDownPosition: number;
+  dropPosition: number;
+  variant?: "board" | "list";
+  draggable?: boolean;
+  onStatusChange: (item: TaskItem, status: TaskStatus) => void;
+  onMove: (item: TaskItem, position: number) => void;
+  onArchive: (id: string) => void;
+  onRemove: (id: string) => void;
+  onUpdateTask: (
+    item: TaskItem,
+    updates: { title: string; details: string },
+  ) => Promise<void>;
+  onDropTask?: (
+    sourceID: string,
+    status: TaskStatus,
+    position: number,
+  ) => void;
+};
+
+function formatCreatedAt(value: string) {
+  return new Intl.DateTimeFormat(getLang(), {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
+export function TaskCard({
+  item,
+  busy,
+  canMoveUp,
+  canMoveDown,
+  moveUpPosition,
+  moveDownPosition,
+  dropPosition,
+  variant = "board",
+  draggable = false,
+  onStatusChange,
+  onMove,
+  onArchive,
+  onRemove,
+  onUpdateTask,
+  onDropTask,
+}: Props) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [titleDraft, setTitleDraft] = useState(item.title);
+  const [detailsDraft, setDetailsDraft] = useState(item.details);
+
+  const openDetails = () => {
+    setTitleDraft(item.title);
+    setDetailsDraft(item.details);
+    setIsEditing(true);
+  };
+
+  const saveTask = ({ title, content }: MarkdownComposerValue) => {
+    const trimmedTitle = title?.trim();
+    if (!trimmedTitle) throw new Error(t("err.empty_title"));
+    return onUpdateTask(item, { title: trimmedTitle, details: content });
+  };
+
+  const handleDrop = (event: DragEvent<HTMLElement>) => {
+    if (!onDropTask) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const sourceID = event.dataTransfer.getData("text/plain");
+    if (sourceID) onDropTask(sourceID, item.status, dropPosition);
+  };
+
+  const statusMenu = (
+    <TaskStatusMenu
+      taskID={item.id}
+      taskTitle={item.title}
+      status={item.status}
+      disabled={busy}
+      onChange={(status) => onStatusChange(item, status)}
+    />
+  );
+
+  return (
+    <>
+      <article
+        data-task-id={item.id}
+        draggable={draggable && !busy}
+        onDragStart={(event) => {
+          event.dataTransfer.setData("text/plain", item.id);
+          event.dataTransfer.effectAllowed = "move";
+        }}
+        onDragOver={(event) => {
+          if (!onDropTask) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+        }}
+        onDrop={handleDrop}
+        className={
+          variant === "list"
+            ? "grid gap-x-2 gap-y-1 px-2.5 py-1.5 sm:px-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
+            : `border border-slate-100 bg-white p-2 dark:border-slate-800/70 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`
+        }
+      >
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-baseline gap-2">
+            {variant === "list" && statusMenu}
+            <button
+              type="button"
+              onClick={openDetails}
+              aria-label={t("tasks.details_toggle", { title: item.title })}
+              aria-haspopup="dialog"
+              className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100"
+            >
+              {item.title}
+            </button>
+            <time
+              dateTime={item.created_at}
+              className="shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500"
+            >
+              {formatCreatedAt(item.created_at)}
+            </time>
+          </div>
+          {item.details ? (
+            <p
+              className={`break-words whitespace-pre-wrap text-xs leading-4 text-slate-500 dark:text-slate-400 ${
+                variant === "list"
+                  ? "mt-1 line-clamp-1"
+                  : "mt-0.5 line-clamp-2"
+              }`}
+            >
+              {item.details}
+            </p>
+          ) : null}
+        </div>
+        <div
+          className={`flex items-center gap-2 ${
+            variant === "list"
+              ? "justify-end"
+              : "mt-1.5 justify-between"
+          }`}
+        >
+          {variant !== "list" && statusMenu}
+          <div className="flex shrink-0 items-center">
+            <Button
+              variant="bare"
+              disabled={busy || !canMoveUp}
+              aria-label={t("tasks.move_up", { title: item.title })}
+              onClick={() => onMove(item, moveUpPosition)}
+              className="h-6 w-6 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              ↑
+            </Button>
+            <Button
+              variant="bare"
+              disabled={busy || !canMoveDown}
+              aria-label={t("tasks.move_down", { title: item.title })}
+              onClick={() => onMove(item, moveDownPosition)}
+              className="h-6 w-6 text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              ↓
+            </Button>
+            {item.status === "done" && (
+              <Button
+                variant="bare"
+                disabled={busy}
+                aria-label={t("tasks.archive.archive_task", {
+                  title: item.title,
+                })}
+                onClick={() => onArchive(item.id)}
+                className="inline-flex h-7 w-7 items-center justify-center text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                >
+                  <path d="M2.5 5.5h11v8h-11zM1.5 2.5h13v3h-13zM6 8.5h4" />
+                </svg>
+              </Button>
+            )}
+            <CloseButton
+              disabled={busy}
+              onClick={() => onRemove(item.id)}
+              aria-label={t("tasks.delete_aria", { title: item.title })}
+              className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+            />
+          </div>
+        </div>
+      </article>
+      <MarkdownComposerModal
+        id={`task-details-${item.id}`}
+        open={isEditing}
+        title={t("tasks.edit_task")}
+        description={
+          <time dateTime={item.created_at}>
+            {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
+          </time>
+        }
+        closeLabel={t("tasks.details_close", { title: item.title })}
+        titleField={{
+          id: `task-title-${item.id}`,
+          label: t("tasks.title_label"),
+          placeholder: t("tasks.title_ph"),
+          value: titleDraft,
+          required: true,
+          onChange: setTitleDraft,
+        }}
+        value={detailsDraft}
+        onChange={setDetailsDraft}
+        saveDisabled={
+          titleDraft.trim() === "" ||
+          (titleDraft === item.title && detailsDraft === item.details)
+        }
+        labels={taskComposerLabels(
+          t("tasks.details_save"),
+          t("tasks.details_saving"),
+          t("tasks.error_update"),
+        )}
+        onSave={saveTask}
+        onClose={() => setIsEditing(false)}
+      />
+    </>
+  );
+}

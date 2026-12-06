@@ -57,6 +57,7 @@ describe("UserMenu", () => {
     render(<SessionUserMenu />);
     const skeleton = screen.getByRole("status", { name: t("auth.form.loading") });
     expect(skeleton.className).toContain("h-8 w-8");
+    expect(skeleton.querySelector(".animate-pulse")).toBeNull();
 
     resolveResponse({
       ok: true,

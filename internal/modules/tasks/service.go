@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -25,15 +26,29 @@ var Now = func() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // CreateTask membuat tugas baru untuk owner.
 func (s *Service) CreateTask(ownerID, title string) (*Task, error) {
+	return s.CreateTaskInStatus(ownerID, title, TaskStatusTodo)
+}
+
+// CreateTaskInStatus membuat tugas baru pada status yang dipilih.
+func (s *Service) CreateTaskInStatus(ownerID, title string, status TaskStatus) (*Task, error) {
+	return s.CreateTaskWithDetailsInStatus(ownerID, title, "", status)
+}
+
+// CreateTaskWithDetailsInStatus membuat tugas dengan detail Markdown pada status yang dipilih.
+func (s *Service) CreateTaskWithDetailsInStatus(ownerID, title, details string, status TaskStatus) (*Task, error) {
 	if title == "" {
 		return nil, ErrEmptyTitle
 	}
+	if !status.Valid() {
+		return nil, ErrInvalidStatus
+	}
 	id := mustID()
 	now := Now()
-	if err := s.repo.CreateTask(id, ownerID, title, now); err != nil {
+	task, err := s.repo.CreateTask(id, ownerID, title, details, status, now)
+	if err != nil {
 		return nil, err
 	}
-	return &Task{ID: id, OwnerID: ownerID, Title: title, Done: false, CreatedAt: now, UpdatedAt: now}, nil
+	return task, nil
 }
 
 // ListTasks mengembalikan tugas milik owner.
@@ -41,37 +56,75 @@ func (s *Service) ListTasks(ownerID string) ([]Task, error) {
 	return s.repo.ListTasks(ownerID)
 }
 
-// UpdateTask memperbarui tugas jika milik owner.
-func (s *Service) UpdateTask(id, ownerID string, req UpdateRequest) (*Task, error) {
-	t, err := s.repo.GetTaskByID(id, ownerID)
+// ListArchivedTasks mengembalikan arsip terbaru milik owner.
+func (s *Service) ListArchivedTasks(ownerID string) ([]Task, error) {
+	return s.repo.ListArchivedTasks(ownerID)
+}
+
+// GetArchiveSettings mengembalikan retensi arsip milik owner.
+func (s *Service) GetArchiveSettings(ownerID string) (ArchiveSettings, error) {
+	return s.repo.GetArchiveSettings(ownerID)
+}
+
+// UpdateArchiveSettings mengubah retensi arsip milik owner.
+func (s *Service) UpdateArchiveSettings(ownerID string, settings ArchiveSettings) (ArchiveSettings, error) {
+	if settings.ArchiveAfterDays < 1 {
+		return ArchiveSettings{}, ErrInvalidArchiveAfterDays
+	}
+	if err := s.repo.SaveArchiveSettings(ownerID, settings, Now()); err != nil {
+		return ArchiveSettings{}, err
+	}
+	return settings, nil
+}
+
+// ArchiveTask mengarsipkan task Done milik owner.
+func (s *Service) ArchiveTask(id, ownerID string) (*Task, error) {
+	task, err := s.repo.ArchiveTask(id, ownerID, Now())
 	if err != nil {
 		return nil, err
 	}
-	if t == nil {
+	if task == nil {
 		return nil, ErrTaskNotFound
 	}
+	return task, nil
+}
+
+// RestoreTask mengembalikan task ke kelompok Done aktif.
+func (s *Service) RestoreTask(id, ownerID string) (*Task, error) {
+	task, err := s.repo.RestoreTask(id, ownerID, Now())
+	if err != nil {
+		return nil, err
+	}
+	if task == nil {
+		return nil, ErrTaskNotFound
+	}
+	return task, nil
+}
+
+// ArchiveExpiredTasks mengarsipkan task Done sesuai retensi per owner.
+func (s *Service) ArchiveExpiredTasks(ctx context.Context, now time.Time) (int64, error) {
+	return s.repo.ArchiveExpiredTasks(ctx, now)
+}
+
+// UpdateTask memperbarui tugas jika milik owner.
+func (s *Service) UpdateTask(id, ownerID string, req UpdateRequest) (*Task, error) {
 	if req.Title != nil && strings.TrimSpace(*req.Title) == "" {
 		return nil, ErrEmptyTitle
 	}
-
-	title := t.Title
-	if req.Title != nil {
-		title = *req.Title
+	if req.Status != nil && !req.Status.Valid() {
+		return nil, ErrInvalidStatus
 	}
-	done := t.Done
-	if req.Done != nil {
-		done = *req.Done
+	if req.Position != nil && *req.Position < 0 {
+		return nil, ErrInvalidPosition
 	}
-	details := t.Details
-	if req.Details != nil {
-		details = *req.Details
-	}
-
-	now := Now()
-	if err := s.repo.UpdateTask(id, ownerID, req, now); err != nil {
+	task, err := s.repo.UpdateTask(id, ownerID, req, Now())
+	if err != nil {
 		return nil, err
 	}
-	return &Task{ID: id, OwnerID: ownerID, Title: title, Details: details, Done: done, CreatedAt: t.CreatedAt, UpdatedAt: now}, nil
+	if task == nil {
+		return nil, ErrTaskNotFound
+	}
+	return task, nil
 }
 
 // DeleteTask menghapus tugas jika milik owner.
@@ -91,6 +144,14 @@ var (
 	ErrEmptyTitle = errors.New("judul wajib diisi")
 	// ErrTaskNotFound dikembalikan saat tugas tidak ditemukan atau bukan milik peminta.
 	ErrTaskNotFound = errors.New("tugas tidak ditemukan")
+	// ErrInvalidStatus dikembalikan saat status tugas tidak didukung.
+	ErrInvalidStatus = errors.New("status tugas tidak valid")
+	// ErrInvalidPosition dikembalikan saat posisi tugas negatif.
+	ErrInvalidPosition = errors.New("posisi tugas tidak valid")
+	// ErrTaskNotDone dikembalikan saat arsip manual diminta untuk task yang belum selesai.
+	ErrTaskNotDone = errors.New("task belum selesai")
+	// ErrInvalidArchiveAfterDays dikembalikan saat retensi arsip bukan bilangan positif.
+	ErrInvalidArchiveAfterDays = errors.New("retensi arsip harus minimal satu hari")
 )
 
 func mustID() string {

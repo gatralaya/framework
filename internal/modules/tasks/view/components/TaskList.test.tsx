@@ -8,13 +8,15 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLang, t } from "../../../../modules/index/view/i18n";
-import { TaskList, type TaskItem } from "./TaskList";
+import { TaskList } from "./TaskList";
+import type { TaskItem } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
   title: "Rencana mingguan",
   details: "",
-  done: false,
+  status: "todo",
+  position: 0,
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-01T10:00:00Z",
 };
@@ -64,19 +66,14 @@ describe("TaskList", () => {
     const { container } = render(
       <TaskList
         items={[task]}
-        onToggle={vi.fn()}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
         onRemove={vi.fn()}
         onUpdateTask={onUpdateTask}
       />,
-    );
-
-    const time = container.querySelector("time");
-    expect(time?.getAttribute("dateTime")).toBe(task.created_at);
-    expect(time?.textContent).toContain(
-      new Intl.DateTimeFormat(getLang(), {
-        dateStyle: "short",
-        timeStyle: "short",
-      }).format(new Date(task.created_at)),
     );
 
     fireEvent.click(
@@ -85,6 +82,14 @@ describe("TaskList", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
+    const time = container.querySelector("time");
+    expect(time?.getAttribute("dateTime")).toBe(task.created_at);
+    expect(time?.textContent).toContain(
+      new Intl.DateTimeFormat(getLang(), {
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date(task.created_at)),
+    );
     expect(screen.getByRole("heading", { name: t("tasks.edit_task") })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(t("tasks.details_label")), {
       target: { value: "Bahas prioritas dan susun jadwal." },
@@ -109,7 +114,11 @@ describe("TaskList", () => {
     render(
       <TaskList
         items={[task]}
-        onToggle={vi.fn()}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
         onRemove={vi.fn()}
         onUpdateTask={vi.fn()}
       />,
@@ -146,5 +155,248 @@ describe("TaskList", () => {
     });
     expect(document.activeElement).toBe(previewTab);
     expect(previewTab.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("membuka modal Markdown untuk menambah task ke kelompok yang dipilih", async () => {
+    const onAddTask = vi.fn().mockResolvedValue(true);
+    render(
+      <TaskList
+        items={[{ ...task, status: "in_progress" }]}
+        busy={false}
+        onAddTask={onAddTask}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText(task.title)).toBeTruthy();
+    const addButton = screen.getByRole("button", {
+      name: t("tasks.add_to_status", {
+        status: t("tasks.status.done"),
+      }),
+    });
+    fireEvent.click(addButton);
+    const dialog = await screen.findByRole("dialog", {
+      name: t("tasks.add_to_status", {
+        status: t("tasks.status.done"),
+      }),
+    });
+    fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
+      target: { value: "Tugas selesai" },
+    });
+    fireEvent.change(
+      within(dialog).getByLabelText(t("tasks.details_label")),
+      { target: { value: "## Catatan selesai" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.add") }),
+    );
+
+    await waitFor(() =>
+      expect(onAddTask).toHaveBeenCalledWith(
+        "Tugas selesai",
+        "done",
+        "## Catatan selesai",
+      ),
+    );
+  });
+
+  it("hanya menyediakan aksi archive untuk task yang sudah done", () => {
+    const doneTask: TaskItem = {
+      ...task,
+      id: "task-done",
+      title: "Sudah selesai",
+      status: "done",
+    };
+    const onArchive = vi.fn();
+    render(
+      <TaskList
+        items={[task, doneTask]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={onArchive}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("button", {
+        name: t("tasks.archive.archive_task", { title: task.title }),
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.archive.archive_task", { title: doneTask.title }),
+      }),
+    );
+    expect(onArchive).toHaveBeenCalledWith(doneTask.id);
+  });
+
+  it("menempatkan kontrol kolaps di kanan tombol tambah", () => {
+    render(
+      <TaskList
+        items={[]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      name: t("tasks.status.todo"),
+    });
+    const header = heading.closest("header");
+    const buttons = Array.from(header?.querySelectorAll("button") ?? []);
+    expect(buttons[0]?.getAttribute("aria-label")).toBe(
+      t("tasks.add_to_status", { status: t("tasks.status.todo") }),
+    );
+    expect(buttons[1]?.getAttribute("aria-label")).toBe(
+      t("tasks.collapse_status", { status: t("tasks.status.todo") }),
+    );
+  });
+
+  it("menyediakan perubahan status dan pengurutan yang dapat dioperasikan dengan keyboard", () => {
+    const second = { ...task, id: "task-2", title: "Berikutnya", position: 1 };
+    const onStatusChange = vi.fn();
+    const onMove = vi.fn();
+    render(
+      <TaskList
+        items={[task, second]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={onStatusChange}
+        onMove={onMove}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const articles = screen.getAllByRole("article");
+    expect(articles).toHaveLength(2);
+    expect(articles[0]?.querySelector("time")?.getAttribute("datetime")).toBe(
+      task.created_at,
+    );
+    const firstItemButtons = Array.from(
+      articles[0]?.querySelectorAll("button") ?? [],
+    );
+    expect(firstItemButtons[0]?.getAttribute("aria-label")).toBe(
+      t("tasks.move_status", { title: task.title }),
+    );
+    expect(firstItemButtons.at(-1)?.getAttribute("aria-label")).toBe(
+      t("tasks.delete_aria", { title: task.title }),
+    );
+    expect(articles[0]?.parentElement?.classList.contains("border-b")).toBe(true);
+    expect(articles[1]?.parentElement?.classList.contains("border-b")).toBe(false);
+
+    const statusTrigger = screen.getByRole("button", {
+      name: t("tasks.move_status", { title: task.title }),
+    });
+    expect(statusTrigger.className).toContain("border-slate-200");
+    fireEvent.click(statusTrigger);
+    expect(screen.getByRole("menu").className).toContain("left-0");
+    const todoOption = screen.getByRole("menuitemradio", {
+      name: t("tasks.status.short.todo"),
+    });
+    const inProgressOption = screen.getByRole("menuitemradio", {
+      name: t("tasks.status.short.in_progress"),
+    });
+    expect(todoOption.getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(todoOption, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(inProgressOption);
+    fireEvent.click(inProgressOption);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.move_up", { title: second.title }),
+      }),
+    );
+    expect(onStatusChange).toHaveBeenCalledWith(task, "in_progress");
+    expect(onMove).toHaveBeenCalledWith(second, 0);
+
+    fireEvent.click(statusTrigger);
+    fireEvent.keyDown(todoOption, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(statusTrigger);
+  });
+
+  it("menganimasikan kartu ketika urutannya berubah", () => {
+    const second = { ...task, id: "task-2", title: "Berikutnya", position: 1 };
+    const tops = new Map([
+      [task.id, 0],
+      [second.id, 40],
+    ]);
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const top = tops.get(this.dataset.taskId ?? "") ?? 0;
+        return {
+          x: 0,
+          y: top,
+          left: 0,
+          right: 240,
+          top,
+          bottom: top + 36,
+          width: 240,
+          height: 36,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
+    const animateDescriptor = Object.getOwnPropertyDescriptor(
+      HTMLElement.prototype,
+      "animate",
+    );
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "animate", {
+      configurable: true,
+      value: animate,
+    });
+
+    try {
+      const props = {
+        busy: false,
+        onAddTask: vi.fn().mockResolvedValue(true),
+        onStatusChange: vi.fn(),
+        onMove: vi.fn(),
+        onArchive: vi.fn(),
+        onRemove: vi.fn(),
+        onUpdateTask: vi.fn().mockResolvedValue(undefined),
+      };
+      const { rerender } = render(
+        <TaskList items={[task, second]} {...props} />,
+      );
+      tops.set(task.id, 40);
+      tops.set(second.id, 0);
+      rerender(
+        <TaskList
+          items={[
+            { ...second, position: 0 },
+            { ...task, position: 1 },
+          ]}
+          {...props}
+        />,
+      );
+      expect(animate).toHaveBeenCalledTimes(2);
+    } finally {
+      rectSpy.mockRestore();
+      if (animateDescriptor) {
+        Object.defineProperty(
+          HTMLElement.prototype,
+          "animate",
+          animateDescriptor,
+        );
+      } else {
+        Reflect.deleteProperty(HTMLElement.prototype, "animate");
+      }
+    }
   });
 });

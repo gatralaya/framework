@@ -6,10 +6,13 @@ import "sync"
 // sidebar /app. Label dan deskripsi memakai key i18n agar diterjemahkan di
 // frontend (t(labelKey)); Go hanya membawa key-nya.
 type MenuItem struct {
-	Key      string `json:"key"`
-	Href     string `json:"href"`
-	LabelKey string `json:"labelKey"`
-	DescKey  string `json:"descKey,omitempty"`
+	Key              string     `json:"key"`
+	Href             string     `json:"href"`
+	LabelKey         string     `json:"labelKey"`
+	DescKey          string     `json:"descKey,omitempty"`
+	ExpandLabelKey   string     `json:"expandLabelKey,omitempty"`
+	CollapseLabelKey string     `json:"collapseLabelKey,omitempty"`
+	Children         []MenuItem `json:"children,omitempty"`
 }
 
 // dashboardMenu adalah entri bawaan untuk halaman /app; selalu pertama.

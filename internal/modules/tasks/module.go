@@ -27,10 +27,17 @@ func Register(a *framework.App) {
 
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
 	framework.RegisterMenu(framework.MenuItem{
-		Key:      "tasks",
-		Href:     "/tasks",
-		LabelKey: "app.menu.tasks",
-		DescKey:  "app.dashboard.tasks_desc",
+		Key:              "tasks",
+		Href:             "/tasks?view=board",
+		LabelKey:         "app.menu.tasks",
+		DescKey:          "app.dashboard.tasks_desc",
+		ExpandLabelKey:   "tasks.menu.expand",
+		CollapseLabelKey: "tasks.menu.collapse",
+		Children: []framework.MenuItem{
+			{Key: "tasks-board", Href: "/tasks?view=board", LabelKey: "tasks.view.board"},
+			{Key: "tasks-list", Href: "/tasks?view=list", LabelKey: "tasks.view.list"},
+			{Key: "tasks-archive", Href: "/tasks?view=archive", LabelKey: "tasks.view.archive"},
+		},
 	})
 
 	a.RegisterMount(framework.Group{
@@ -42,17 +49,18 @@ func Register(a *framework.App) {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		cutoff := time.Now().UTC().Add(-30 * 24 * time.Hour)
-		deletedTasks, err := repo.DeleteCompletedOlderThan(ctx, cutoff)
+		now := time.Now().UTC()
+		archivedTasks, err := service.ArchiveExpiredTasks(ctx, now)
 		if err != nil {
 			return err
 		}
+		cutoff := now.Add(-30 * 24 * time.Hour)
 		queue := jobs.ConfigureRetentionQueue(a.DB().DB, a.Config())
 		deletedJobs, err := queue.DeleteOlderThan(ctx, cutoff)
 		if err != nil {
 			return err
 		}
-		log.Printf("module=tasks job=tasks.maintenance status=ok deleted_tasks=%d deleted_jobs=%d", deletedTasks, deletedJobs)
+		log.Printf("module=tasks job=tasks.maintenance status=ok archived_tasks=%d deleted_jobs=%d", archivedTasks, deletedJobs)
 		return nil
 	})
 	scheduler.RegisterSchedule(scheduler.Schedule{

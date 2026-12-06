@@ -24,6 +24,10 @@ dengan dokumen lain, skill ini yang menang.
    terautentikasi berjalan sebagai SPA dan memakai JSON API. Gunakan SSR hanya
    untuk halaman view/detail publik yang memang membutuhkan URL publik,
    crawlability, atau metadata SEO.
+6. **Tasks adalah acuan UI, bukan cetakan wajib.** Gunakan pola layout, shell,
+   routing SPA, state, dan komponen bersama dari `internal/modules/tasks/view/`
+   untuk modul baru; sesuaikan bentuk Board/List/Archive dengan kebutuhan
+   domain, jangan menyalin fitur Tasks yang tidak relevan.
 
 ## Langkah 1 — Rencanakan modul
 
@@ -266,22 +270,21 @@ export async function create<Nama>(body: CreateRequest) {
 ### 4c. view/components/entry.tsx
 ```tsx
 import { createRoot } from "react-dom/client";
-import { <Nama>Page } from "../App";
-import { SiteShell } from "../../../../modules/index/view/shell";
+import { <Nama>App } from "../App";
 
 const rootEl = document.getElementById("app");
 if (!rootEl) throw new Error("elemen #app tidak tersedia untuk hydrasi");
 
-createRoot(rootEl).render(
-  <SiteShell>
-    <<Nama>Page />
-  </SiteShell>
-);
+createRoot(rootEl).render(<<Nama>App />);
 ```
-> Gunakan `SiteShell` (dari module khusus `index`: `internal/modules/index/view/shell.tsx`) untuk halaman manage mandiri (login, tasks).
-> Bila halaman akan ditampilkan di dalam `/app` (workspace), komponen `<Nama>Page` harus menerima
-> prop opsional (mis. `showHeader`, `onUserChange`) dan di-embed dari
-> `internal/modules/index/view/app/app.tsx` — lihat bagaimana `TasksPage` dan `AuthPage` dipakai.
+> Untuk halaman manage mandiri, bungkus konten dengan `SiteShell` dari
+> `internal/modules/index/view/shell.tsx` dan atur `title`, `contentClassName`,
+> serta `mainClassName` sesuai kebutuhan. Jangan membuat ulang sidebar,
+> navigasi mobile, theme/language switch, atau header shell.
+> Pisahkan komponen halaman konten dari shell/router agar bisa dipakai mandiri
+> maupun di-embed di `/app`. Bila di-embed, komponen menerima props yang
+> dibutuhkan dan tidak merender shell/header duplikat; lihat `TasksPage` dan
+> integrasinya di `internal/modules/index/view/app/app.tsx`.
 > Catatan: `internal/modules/index/` adalah module khusus (halaman web inti `/`, `/app`, template SSR root, runtime view) — bukan pola modul CRUD biasa.
 
 > Untuk CRUD, komponen manage adalah SPA: seluruh interaksi (list, filter,
@@ -291,14 +294,59 @@ createRoot(rootEl).render(
 > atau refresh pada route manage. Data otoritatif, validasi, dan otorisasi tetap
 > berada di server.
 
-### 4d. view/App.tsx
+> Jadikan `internal/modules/tasks/view/App.tsx` acuan pengelolaan state dan
+> route SPA: baca state awal dari URL, ubah URL dengan History API untuk
+> perpindahan internal, tangani `popstate`, dan sinkronkan tab/submenu aktif.
+> Route harus punya nilai default/canonical yang stabil. Hindari full-page
+> reload untuk perpindahan dalam modul; navigasi ke modul atau origin lain tetap
+> memakai navigasi browser normal.
+
+### 4d. Layout, komponen, dan interaksi manage
+
+- Mulai dari shell dan sistem komponen bersama. Gunakan `SiteShell` untuk
+  halaman fitur mandiri dan konten halaman yang sama (tanpa shell ganda) untuk
+  embed workspace. Atur lebar konten dan padding responsif berdasarkan
+  kepadatan informasi, bukan dengan membuat layout global baru.
+- Bentuk halaman dengan hierarki jelas: judul/konteks, navigasi tampilan bila
+  ada, aksi utama dekat konteksnya, lalu konten. Kelompokkan data terkait dalam
+  section semantik; jaga alignment kontrol dan kepadatan antarbaris konsisten.
+  Gunakan token warna, border, surface, spacing, dan komponen yang telah ada.
+- Pastikan layout beradaptasi ke layar kecil: jangan memaksakan kolom desktop
+  sempit; gunakan grid pada ruang yang cukup dan scroll/stack yang disengaja
+  pada layar kecil. Uji overflow, teks panjang, dan kontrol yang berdampingan.
+- Untuk beberapa tampilan domain, tiru prinsip `TaskBoard`/`TaskList`:
+  gunakan tampilan yang cocok untuk pekerjaan pengguna, tetapi pertahankan
+  model data dan aksi yang konsisten antar tampilan. State pilihan yang harus
+  bisa dibagikan atau dipulihkan masuk ke URL. Archive adalah tampilan opsional
+  Tasks, bukan persyaratan untuk semua modul.
+- Gunakan modal composer Tasks sebagai acuan untuk create/edit yang ringkas
+  tetapi membutuhkan beberapa field atau konten Markdown; gunakan form halaman
+  bila alurnya kompleks. Hindari inline-add untuk form multi-field/rich text.
+  Pakai dropdown, modal, tombol, dan composer bersama sebelum membuat versi
+  khusus modul; opsi custom dan popup dropdown harus tetap selaras dengan
+  trigger serta mendukung keyboard.
+- Berikan state loading, error, empty, dan loaded yang eksplisit dan sesuai
+  konteks. Loading harus accessible (`role="status"`, `aria-busy="true"`),
+  error diumumkan (`role="alert"`), dan transisi loading tidak mengubah layout
+  secara mengejutkan.
+- Kontrol interaktif harus punya label accessible, fokus terlihat, urutan
+  keyboard yang masuk akal, dan status disabled/busy. Untuk tab/listbox/menu,
+  ikuti pola keyboard dan ARIA sesuai role; jangan membuat elemen non-interaktif
+  menjadi satu-satunya cara menjalankan aksi.
+- Optimistic UI boleh dipakai untuk aksi yang mudah direkonsiliasi (mis.
+  reorder Tasks), tetapi jika request gagal tampilkan error dan pulihkan state
+  yang benar. Jangan menyamarkan kegagalan API.
+
+### 4e. view/App.tsx
 - `export function <Nama>Page({ showHeader = true }: Props = {})`.
-- State lokal untuk data, error, loading.
+- Pisahkan orkestrasi route/API/state dari komponen presentasional; turunkan data
+  dan callback melalui props, jangan menaruh aturan otorisasi di client.
+- Kelola state data, error, loading, dan aksi yang sedang berjalan secara eksplisit.
 - Gunakan komponen bersama: `Card` (`internal/components/card`), `Button`
   (`internal/components/button`), `Avatar`.
 - Gunakan `t("<prefix>.key")` untuk semua teks.
 
-### 4e. `view/pages/*.gohtml` (opsional, halaman publik SSR saja)
+### 4f. `view/pages/*.gohtml` (opsional, halaman publik SSR saja)
 
 File template ini hanya dibuat untuk view/detail publik yang membutuhkan
 crawlability atau SEO. Halaman manage privat tidak memerlukan wrapper SEO atau
@@ -359,7 +407,10 @@ Setiap fitur wajib punya tes regresi.
   ```bash
   go test ./internal/modules/<nama>/... -count=1
   ```
-- **Frontend (api/komponen):** `view/api.test.ts` dengan Vitest. Jalankan:
+- **Frontend:** tes client API di `view/api.test.ts` bila ada perilaku API client;
+  tes halaman/komponen diletakkan dekat komponen yang diuji. Untuk SPA, cakup
+  route awal/direct load, sinkronisasi URL dan Back/Forward, aksi CRUD penting,
+  serta state loading/error/empty yang relevan. Jalankan:
   ```bash
   bun run vitest run internal/modules/<nama>
   ```

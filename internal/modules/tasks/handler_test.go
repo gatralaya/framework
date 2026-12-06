@@ -1,0 +1,137 @@
+package tasks
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gatralaya/framework/internal/framework"
+)
+
+func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	handler := NewHandler(service)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+	oldNow := Now
+	Now = func() string { return "2026-01-20T12:00:00Z" }
+	t.Cleanup(func() { Now = oldNow })
+
+	otherUserTask, err := service.CreateTaskInStatus("user-2", "Task milik lain", TaskStatusDone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	notOwned := runTaskHandler(t, handler.archive, http.MethodPost, otherUserTask.ID, "")
+	if notOwned.Code != http.StatusNotFound {
+		t.Fatalf("archive task milik pengguna lain = %d, want 404", notOwned.Code)
+	}
+
+	todo, err := service.CreateTask("user-1", "Belum selesai")
+	if err != nil {
+		t.Fatal(err)
+	}
+	notDone := runTaskHandler(t, handler.archive, http.MethodPost, todo.ID, "")
+	if notDone.Code != http.StatusBadRequest {
+		t.Fatalf("archive task todo = %d, want 400", notDone.Code)
+	}
+
+	done, err := service.CreateTaskInStatus("user-1", "Selesai", TaskStatusDone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archived := runTaskHandler(t, handler.archive, http.MethodPost, done.ID, "")
+	if archived.Code != http.StatusOK {
+		t.Fatalf("archive task done = %d, body=%s", archived.Code, archived.Body)
+	}
+	var archivedResponse struct {
+		Task Task `json:"task"`
+	}
+	if err := json.Unmarshal(archived.Body.Bytes(), &archivedResponse); err != nil {
+		t.Fatal(err)
+	}
+	if archivedResponse.Task.ArchivedAt == nil {
+		t.Fatalf("archive response has no archived_at: %+v", archivedResponse.Task)
+	}
+
+	restored := runTaskHandler(t, handler.restore, http.MethodPost, done.ID, "")
+	if restored.Code != http.StatusOK {
+		t.Fatalf("restore task = %d, body=%s", restored.Code, restored.Body)
+	}
+	var restoredResponse struct {
+		Task Task `json:"task"`
+	}
+	if err := json.Unmarshal(restored.Body.Bytes(), &restoredResponse); err != nil {
+		t.Fatal(err)
+	}
+	if restoredResponse.Task.ArchivedAt != nil || restoredResponse.Task.CompletedAt == nil {
+		t.Fatalf("restore response timestamps = archived:%v completed:%v", restoredResponse.Task.ArchivedAt, restoredResponse.Task.CompletedAt)
+	}
+}
+
+func TestArchiveSettingsHandlerValidatesAndRequiresSession(t *testing.T) {
+	db := testDB(t)
+	handler := NewHandler(NewService(NewRepository(db)))
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "", false }
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+	unauthorized := runTaskHandler(t, handler.archiveSettings, http.MethodGet, "", "")
+	if unauthorized.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized settings status = %d, want 401", unauthorized.Code)
+	}
+
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	invalid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":0}`)
+	if invalid.Code != http.StatusBadRequest {
+		t.Fatalf("invalid retention status = %d, want 400", invalid.Code)
+	}
+	valid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":30}`)
+	if valid.Code != http.StatusOK {
+		t.Fatalf("valid retention status = %d, body=%s", valid.Code, valid.Body)
+	}
+}
+
+func TestCreateHandlerPersistsMarkdownDetails(t *testing.T) {
+	db := testDB(t)
+	handler := NewHandler(NewService(NewRepository(db)))
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	response := runTaskHandler(
+		t,
+		handler.create,
+		http.MethodPost,
+		"",
+		`{"title":"Task baru","status":"in_progress","details":"**Catatan**"}`,
+	)
+	if response.Code != http.StatusCreated {
+		t.Fatalf("create task status = %d, body=%s", response.Code, response.Body)
+	}
+	var result struct {
+		Task Task `json:"task"`
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Task.Details != "**Catatan**" || result.Task.Status != TaskStatusInProgress {
+		t.Fatalf("created task = %+v", result.Task)
+	}
+}
+
+func runTaskHandler(t *testing.T, handler http.HandlerFunc, method, id, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	request := httptest.NewRequest(method, "/api/tasks/"+id, strings.NewReader(body))
+	if id != "" {
+		request.SetPathValue("id", id)
+	}
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, request)
+	return recorder
+}

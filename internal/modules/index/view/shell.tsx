@@ -21,6 +21,8 @@ type AppShellProps = {
   rightHeader: ReactNode;
   /** Aksi tambahan (logout). */
   mobileActions?: ReactNode;
+  /** Spasi konten utama. */
+  mainClassName?: string;
   children: ReactNode;
 };
 
@@ -149,8 +151,16 @@ type SiteShellProps = {
   title?: ReactNode;
   /** Daftar menu modul (dari SSR, fallback currentPath()). */
   menu?: MenuItem[];
+  /** Path aktif, termasuk query yang menentukan submenu terpilih. */
+  navPath?: string;
+  /** Navigasi client-side untuk host SPA. */
+  onNavigate?: (href: string) => void;
   /** Item menu yang dinonaktifkan untuk pengguna saat ini. */
   navDisabled?: (item: MenuItem) => boolean;
+  /** Lebar konten utama; default cocok untuk formulir. */
+  contentClassName?: string;
+  /** Spasi konten halaman. */
+  mainClassName?: string;
   /** Kontrol di header panel tengah (mis. env badge). */
   headerActions?: ReactNode;
   /** Tautan kecil di samping switch bahasa (mis. tautan masuk). */
@@ -164,18 +174,23 @@ export function SiteShell({
   children,
   title,
   menu,
+  navPath,
+  onNavigate,
   navDisabled,
+  contentClassName = "max-w-xl",
+  mainClassName,
   headerActions,
   headerTrailing,
 }: SiteShellProps) {
   return (
     <AppShell
       title={title}
-      nav={<SiteNav items={menu} disabled={navDisabled} />}
+      nav={<SiteNav items={menu} path={navPath} disabled={navDisabled} onNavigate={onNavigate} />}
       rightHeader={headerActions}
       mobileActions={headerTrailing}
+      mainClassName={mainClassName}
     >
-      <div className="mx-auto w-full max-w-xl">{children}</div>
+      <div className={`mx-auto w-full ${contentClassName}`}>{children}</div>
     </AppShell>
   );
 }
@@ -188,6 +203,7 @@ export function AppShell({
   nav,
   rightHeader,
   mobileActions,
+  mainClassName = "px-6 py-10",
   children,
 }: AppShellProps) {
   return (
@@ -218,7 +234,7 @@ export function AppShell({
               {rightHeader}
             </div>
           </div>
-          <main className="min-h-0 flex-1 overflow-y-auto px-6 py-10">
+          <main className={`min-h-0 flex-1 overflow-y-auto ${mainClassName}`}>
             {children}
           </main>
         </section>

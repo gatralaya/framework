@@ -52,7 +52,7 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
       >
         <span
           aria-hidden="true"
-          className="h-8 w-8 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800"
+          className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800"
         />
       </div>
     );
@@ -101,8 +101,7 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
   );
 }
 
-// SessionUserMenu mengambil sesi sendiri; dipakai header halaman mandiri
-// (/auth, /tasks) yang tidak punya state user di induknya.
+// SessionUserMenu menggabungkan lookup sesi dan dropdown untuk satu slot akun.
 export function SessionUserMenu() {
   const [user, , loading] = useCurrentUser();
   return <UserMenu user={user} loading={loading} />;
