@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { logout, me } from "./api";
+import { logout, me, type AuthUser } from "./api";
 import { t } from "../../../modules/index/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
@@ -38,13 +38,13 @@ export function LoginPage() {
 
 type Props = {
   /** Memberi tahu induk (tab /app) saat status login berubah. */
-  onUserChange?: (user: any) => void;
+  onUserChange?: (user: AuthUser | null) => void;
   /** Sembunyikan tombol logout bila induk menyediakannya (mis. /app). */
   showLogout?: boolean;
 };
 
 export function AuthPage({ onUserChange, showLogout = true }: Props = {}) {
-  const [user, setUser] = useState<any>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,7 +73,7 @@ export function AuthPage({ onUserChange, showLogout = true }: Props = {}) {
         {user ? (
           <div className="text-center">
             <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
-              {String(user.email).charAt(0).toUpperCase()}
+              {user.email.charAt(0).toUpperCase()}
             </span>
             <h2 className="mt-4 text-xl font-semibold tracking-tight">
               {t("auth.card.account_title")}

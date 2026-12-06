@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import { listTasks, createTask, updateTask, deleteTask } from "./api";
 import { t } from "../../../modules/index/view/i18n";
-import { Card } from "../../../components/card";
-import { logout } from "../../auth/view/api";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskForm } from "./components/TaskForm";
 import { TaskList, type TaskItem } from "./components/TaskList";
@@ -23,8 +21,10 @@ export function TasksPage({ showHeader = true }: Props = {}) {
       try {
         const data = await listTasks();
         if (!cancelled) setItems(data.tasks || []);
-      } catch (err: any) {
-        if (!cancelled) setError(err.message || t("tasks.error_load"));
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : t("tasks.error_load"));
+        }
       }
     })();
     return () => {
@@ -37,9 +37,9 @@ export function TasksPage({ showHeader = true }: Props = {}) {
     setLoading(true);
     try {
       const data = await createTask(title);
-      setItems([data.task, ...items]);
-    } catch (err: any) {
-      setError(err.message || t("tasks.error_create"));
+      setItems((current) => [data.task, ...current]);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("tasks.error_create"));
     } finally {
       setLoading(false);
     }
@@ -49,9 +49,15 @@ export function TasksPage({ showHeader = true }: Props = {}) {
     setLoading(true);
     try {
       const data = await updateTask(item.id, { done: !item.done });
-      setItems(items.map((i) => (i.id === item.id ? data.task : i)));
-    } catch (err: any) {
-      setError(err.message || t("tasks.error_update"));
+      setItems((current) =>
+        current.map((i) =>
+          i.id === item.id
+            ? { ...i, done: data.task.done, updated_at: data.task.updated_at }
+            : i,
+        ),
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("tasks.error_update"));
     } finally {
       setLoading(false);
     }
@@ -61,31 +67,49 @@ export function TasksPage({ showHeader = true }: Props = {}) {
     setLoading(true);
     try {
       await deleteTask(id);
-      setItems(items.filter((i) => i.id !== id));
-    } catch (err: any) {
-      setError(err.message || t("tasks.error_delete"));
+      setItems((current) => current.filter((i) => i.id !== id));
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : t("tasks.error_delete"));
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogout = async () => {
-    await logout();
-    window.location.href = "/login";
+  const saveTask = async (
+    item: TaskItem,
+    updates: { title: string; details: string },
+  ) => {
+    setError("");
+    const data = await updateTask(item.id, updates);
+    setItems((current) =>
+      current.map((i) =>
+        i.id === item.id
+          ? {
+              ...i,
+              title: data.task.title,
+              details: data.task.details,
+              updated_at: data.task.updated_at,
+            }
+          : i,
+      ),
+    );
   };
 
   return (
-    <div className="mx-auto w-full max-w-md">
-      <Card>
-        {showHeader && <TaskHeader onLogout={handleLogout} />}
-        {error && (
-          <p className="mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600 dark:bg-red-950/40 dark:text-red-400">
-            {error}
-          </p>
-        )}
-        <TaskForm loading={loading} onAdd={add} />
-        <TaskList items={items} onToggle={toggle} onRemove={remove} />
-      </Card>
+    <div className="w-full">
+      {showHeader && <TaskHeader />}
+      {error && (
+        <p className="mb-3 border-l-2 border-red-500 px-3 py-2 text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <TaskForm loading={loading} onAdd={add} />
+      <TaskList
+        items={items}
+        onToggle={toggle}
+        onRemove={remove}
+        onUpdateTask={saveTask}
+      />
     </div>
   );
 }

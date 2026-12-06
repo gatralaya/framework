@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"log"
+	"strings"
 	"time"
 )
 
@@ -49,21 +50,28 @@ func (s *Service) UpdateTask(id, ownerID string, req UpdateRequest) (*Task, erro
 	if t == nil {
 		return nil, ErrTaskNotFound
 	}
+	if req.Title != nil && strings.TrimSpace(*req.Title) == "" {
+		return nil, ErrEmptyTitle
+	}
 
 	title := t.Title
 	if req.Title != nil {
 		title = *req.Title
 	}
-	done := &t.Done
+	done := t.Done
 	if req.Done != nil {
-		done = req.Done
+		done = *req.Done
+	}
+	details := t.Details
+	if req.Details != nil {
+		details = *req.Details
 	}
 
 	now := Now()
-	if err := s.repo.UpdateTask(id, ownerID, title, done, now); err != nil {
+	if err := s.repo.UpdateTask(id, ownerID, req, now); err != nil {
 		return nil, err
 	}
-	return &Task{ID: id, OwnerID: ownerID, Title: title, Done: *done, CreatedAt: t.CreatedAt, UpdatedAt: now}, nil
+	return &Task{ID: id, OwnerID: ownerID, Title: title, Details: details, Done: done, CreatedAt: t.CreatedAt, UpdatedAt: now}, nil
 }
 
 // DeleteTask menghapus tugas jika milik owner.

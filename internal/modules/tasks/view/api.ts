@@ -19,7 +19,10 @@ export async function createTask(title: string) {
   return request(BASE, { method: "POST", body: JSON.stringify({ title }) });
 }
 
-export async function updateTask(id: string, body: { title?: string; done?: boolean }) {
+export async function updateTask(
+  id: string,
+  body: { title?: string; details?: string; done?: boolean },
+) {
   return request(`${BASE}/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),

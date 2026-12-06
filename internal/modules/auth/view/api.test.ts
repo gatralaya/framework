@@ -8,13 +8,15 @@ const okResponse = (body: unknown = {}) => ({
 
 describe("auth api", () => {
   it("memakai prefix /api/auth untuk semua endpoint", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(okResponse({ user: { id: "u1" } }));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(okResponse({ user: { id: "u1", email: "a@b.c" } }));
     vi.stubGlobal("fetch", fetchMock);
 
     await requestOTP("a@b.c");
     await verifyOTP("a@b.c", "123456");
     await logout();
-    await me();
+    expect(await me()).toEqual({ user: { id: "u1", email: "a@b.c" } });
 
     const paths = fetchMock.mock.calls.map((call) => (call as [string])[0]);
     expect(paths).toEqual([
@@ -31,6 +33,12 @@ describe("auth api", () => {
   it("me mengembalikan null saat tidak terautentikasi", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
     expect(await me()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("me menolak respons pengguna yang tidak valid", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse({ user: { id: "u1" } })));
+    await expect(me()).rejects.toThrow("respons pengguna tidak valid");
     vi.unstubAllGlobals();
   });
 });

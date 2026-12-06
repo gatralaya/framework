@@ -5,7 +5,7 @@ import { SiteNav, type MenuItem } from "../../../../components/nav";
 import { useCurrentUser, UserMenu } from "../../../../components/user-menu";
 
 type User = { id: string; email: string };
-type Initial = { env?: string; path?: string; user?: User | null; menu?: MenuItem[] };
+export type Initial = { env?: string; path?: string; user?: User | null; menu?: MenuItem[] };
 
 // App adalah dashboard di /app. Daftar menu datang dari registry modul (SSR);
 // SSR tidak menyertakan sesi, jadi status login dicek saat hidrasi.

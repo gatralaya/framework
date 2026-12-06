@@ -1,0 +1,144 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "../button";
+import { Modal } from "../modal";
+import { TextField } from "../text-field";
+import {
+  MarkdownComposer,
+  type MarkdownComposerLabels,
+} from "./MarkdownComposer";
+
+export type MarkdownComposerValue = {
+  content: string;
+  title?: string;
+};
+
+export type MarkdownComposerTitleField = {
+  id: string;
+  label: string;
+  placeholder: string;
+  value: string;
+  required?: boolean;
+  onChange: (value: string) => void;
+};
+
+type Props = {
+  id: string;
+  open: boolean;
+  title: string;
+  description?: ReactNode;
+  closeLabel: string;
+  titleField?: MarkdownComposerTitleField;
+  value: string;
+  onChange: (value: string) => void;
+  saveDisabled?: boolean;
+  labels: MarkdownComposerLabels;
+  onSave: (value: MarkdownComposerValue) => Promise<void>;
+  onClose: () => void;
+};
+
+export function MarkdownComposerModal({
+  id,
+  open,
+  title,
+  description,
+  closeLabel,
+  titleField,
+  value,
+  onChange,
+  saveDisabled = false,
+  labels,
+  onSave,
+  onClose,
+}: Props) {
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
+
+  useEffect(() => {
+    if (open) setSaveError("");
+  }, [open]);
+
+  const close = () => {
+    setSaveError("");
+    onClose();
+  };
+
+  const save = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setSaveError("");
+    try {
+      const saveValue: MarkdownComposerValue = { content: value };
+      if (titleField) saveValue.title = titleField.value;
+      await onSave(saveValue);
+      close();
+    } catch (error: unknown) {
+      setSaveError(
+        error instanceof Error ? error.message : labels.saveErrorFallback,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={open}
+      title={title}
+      size="wide"
+      description={description}
+      closeLabel={closeLabel}
+      closeDisabled={saving}
+      onClose={close}
+    >
+      <form onSubmit={save} className="flex min-h-full flex-col">
+        <div className="px-3 py-3 sm:px-4">
+          {titleField && (
+            <TextField
+              id={titleField.id}
+              label={titleField.label}
+              value={titleField.value}
+              onChange={(event) => titleField.onChange(event.target.value)}
+              placeholder={titleField.placeholder}
+              required={titleField.required}
+              disabled={saving}
+              className="mb-3"
+              controlClassName="h-9 text-sm shadow-none"
+            />
+          )}
+          <MarkdownComposer
+            key={`${id}-${open}`}
+            id={id}
+            value={value}
+            onChange={onChange}
+            labels={labels}
+            disabled={saving}
+          />
+          {saveError && (
+            <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+              {saveError}
+            </p>
+          )}
+        </div>
+        <footer className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:pb-2">
+          <Button
+            variant="bare"
+            disabled={saving}
+            onClick={close}
+            className="px-3 py-1.5 text-sm text-slate-500 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-50 dark:text-slate-400 dark:hover:text-white"
+          >
+            {labels.cancel}
+          </Button>
+          <Button
+            type="submit"
+            disabled={saving || saveDisabled}
+            className="px-3 py-1.5 text-sm"
+          >
+            {saving ? labels.saving : labels.save}
+          </Button>
+        </footer>
+      </form>
+    </Modal>
+  );
+}
+
+export type { MarkdownComposerLabels } from "./MarkdownComposer";

@@ -114,6 +114,10 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.task_not_found"))
 			return
 		}
+		if errors.Is(err, ErrEmptyTitle) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.empty_title"))
+			return
+		}
 		log.Printf("update task: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.task_update_failed"))
 		return

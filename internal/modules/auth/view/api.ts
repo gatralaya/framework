@@ -12,6 +12,31 @@ async function request(path: string, body?: unknown) {
 
 const BASE = "/api/auth";
 
+export type AuthUser = {
+  id: string;
+  email: string;
+};
+
+function isAuthUser(value: unknown): value is AuthUser {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "id" in value &&
+    typeof value.id === "string" &&
+    "email" in value &&
+    typeof value.email === "string"
+  );
+}
+
+function isMeResponse(value: unknown): value is { user: AuthUser } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "user" in value &&
+    isAuthUser(value.user)
+  );
+}
+
 export async function requestOTP(email: string): Promise<{ ok: boolean; dev_code?: string }> {
   return request(`${BASE}/otp/request`, { email });
 }
@@ -24,8 +49,12 @@ export async function logout() {
   await request(`${BASE}/logout`);
 }
 
-export async function me() {
+export async function me(): Promise<{ user: AuthUser } | null> {
   const res = await fetch(`${BASE}/me`, { credentials: "include" });
   if (!res.ok) return null;
-  return res.json();
+  const data: unknown = await res.json();
+  if (!isMeResponse(data)) {
+    throw new Error("respons pengguna tidak valid");
+  }
+  return data;
 }

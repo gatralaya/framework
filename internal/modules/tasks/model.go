@@ -6,6 +6,7 @@ type Task struct {
 	ID        string `json:"id"`
 	OwnerID   string `json:"-"`
 	Title     string `json:"title"`
+	Details   string `json:"details"`
 	Done      bool   `json:"done"`
 	CreatedAt string `json:"created_at"`
 	UpdatedAt string `json:"updated_at"`
@@ -18,8 +19,9 @@ type CreateRequest struct {
 
 // UpdateRequest adalah body pembaruan tugas.
 type UpdateRequest struct {
-	Title *string `json:"title"`
-	Done  *bool   `json:"done"`
+	Title   *string `json:"title"`
+	Details *string `json:"details"`
+	Done    *bool   `json:"done"`
 }
 
 // TaskResponse adalah respons tugas.

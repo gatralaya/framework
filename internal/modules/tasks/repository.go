@@ -4,6 +4,7 @@ package tasks
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 )
 
@@ -13,6 +14,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     id TEXT PRIMARY KEY,
     owner_id TEXT NOT NULL,
     title TEXT NOT NULL,
+    details TEXT NOT NULL DEFAULT '',
     done INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -33,7 +35,38 @@ func NewRepository(db *sql.DB) *Repository {
 
 // RunMigrations menerapkan skema tasks.
 func (r *Repository) RunMigrations() error {
-	_, err := r.db.Exec(Migrations)
+	if _, err := r.db.Exec(Migrations); err != nil {
+		return err
+	}
+
+	rows, err := r.db.Query(`PRAGMA table_info(tasks)`)
+	if err != nil {
+		return err
+	}
+	hasDetails := false
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var name, columnType string
+		var defaultValue sql.NullString
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		if name == "details" {
+			hasDetails = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+	if hasDetails {
+		return nil
+	}
+	_, err = r.db.Exec(`ALTER TABLE tasks ADD COLUMN details TEXT NOT NULL DEFAULT ''`)
 	return err
 }
 
@@ -49,7 +82,7 @@ func (r *Repository) CreateTask(id, ownerID, title, now string) error {
 // ListTasks mengembalikan semua tugas milik pengguna.
 func (r *Repository) ListTasks(ownerID string) ([]Task, error) {
 	rows, err := r.db.Query(
-		`SELECT id, owner_id, title, done, created_at, updated_at FROM tasks WHERE owner_id = ? ORDER BY created_at DESC`,
+		`SELECT id, owner_id, title, details, done, created_at, updated_at FROM tasks WHERE owner_id = ? ORDER BY created_at DESC`,
 		ownerID,
 	)
 	if err != nil {
@@ -61,7 +94,7 @@ func (r *Repository) ListTasks(ownerID string) ([]Task, error) {
 	for rows.Next() {
 		var t Task
 		var done int
-		if err := rows.Scan(&t.ID, &t.OwnerID, &t.Title, &done, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		if err := rows.Scan(&t.ID, &t.OwnerID, &t.Title, &t.Details, &done, &t.CreatedAt, &t.UpdatedAt); err != nil {
 			return nil, err
 		}
 		t.Done = done == 1
@@ -73,12 +106,12 @@ func (r *Repository) ListTasks(ownerID string) ([]Task, error) {
 // GetTaskByID mencari tugas berdasarkan id dan owner.
 func (r *Repository) GetTaskByID(id, ownerID string) (*Task, error) {
 	row := r.db.QueryRow(
-		`SELECT id, owner_id, title, done, created_at, updated_at FROM tasks WHERE id = ? AND owner_id = ?`,
+		`SELECT id, owner_id, title, details, done, created_at, updated_at FROM tasks WHERE id = ? AND owner_id = ?`,
 		id, ownerID,
 	)
 	var t Task
 	var done int
-	if err := row.Scan(&t.ID, &t.OwnerID, &t.Title, &done, &t.CreatedAt, &t.UpdatedAt); err != nil {
+	if err := row.Scan(&t.ID, &t.OwnerID, &t.Title, &t.Details, &done, &t.CreatedAt, &t.UpdatedAt); err != nil {
 		if err == sql.ErrNoRows {
 			return nil, nil
 		}
@@ -88,22 +121,30 @@ func (r *Repository) GetTaskByID(id, ownerID string) (*Task, error) {
 	return &t, nil
 }
 
-// UpdateTask memperbarui judul dan/atau status selesai.
-func (r *Repository) UpdateTask(id, ownerID, title string, done *bool, now string) error {
-	if done == nil {
-		_, err := r.db.Exec(
-			`UPDATE tasks SET title = ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
-			title, now, id, ownerID,
-		)
-		return err
+// UpdateTask memperbarui hanya field yang diberikan.
+func (r *Repository) UpdateTask(id, ownerID string, req UpdateRequest, now string) error {
+	sets := []string{"updated_at = ?"}
+	args := []any{now}
+	if req.Title != nil {
+		sets = append(sets, "title = ?")
+		args = append(args, *req.Title)
 	}
-	doneVal := 0
-	if *done {
-		doneVal = 1
+	if req.Details != nil {
+		sets = append(sets, "details = ?")
+		args = append(args, *req.Details)
 	}
+	if req.Done != nil {
+		sets = append(sets, "done = ?")
+		done := 0
+		if *req.Done {
+			done = 1
+		}
+		args = append(args, done)
+	}
+	args = append(args, id, ownerID)
 	_, err := r.db.Exec(
-		`UPDATE tasks SET title = ?, done = ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
-		title, doneVal, now, id, ownerID,
+		`UPDATE tasks SET `+strings.Join(sets, ", ")+` WHERE id = ? AND owner_id = ?`,
+		args...,
 	)
 	return err
 }

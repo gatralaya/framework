@@ -35,7 +35,7 @@ func TestTaskCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if task.Title != "Belajar Go" || task.Done || task.OwnerID != owner {
+	if task.Title != "Belajar Go" || task.Details != "" || task.Done || task.OwnerID != owner {
 		t.Fatalf("task awal salah: %+v", task)
 	}
 
@@ -48,12 +48,36 @@ func TestTaskCRUD(t *testing.T) {
 	}
 
 	// update judul + selesai
-	updated, err := service.UpdateTask(task.ID, owner, UpdateRequest{Title: strPtr("Belajar Go Dasar"), Done: boolPtr(true)})
+	details := "Baca bab pengantar dan kerjakan latihan."
+	updated, err := service.UpdateTask(task.ID, owner, UpdateRequest{
+		Title:   strPtr("Belajar Go Dasar"),
+		Details: &details,
+		Done:    boolPtr(true),
+	})
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if updated.Title != "Belajar Go Dasar" || !updated.Done {
+	if updated.Title != "Belajar Go Dasar" || updated.Details != details || !updated.Done {
 		t.Fatalf("update hasil salah: %+v", updated)
+	}
+
+	list, err = service.ListTasks(owner)
+	if err != nil || len(list) != 1 || list[0].Details != details {
+		t.Fatalf("detail tidak tersimpan: tasks=%+v err=%v", list, err)
+	}
+
+	emptyDetails := ""
+	updated, err = service.UpdateTask(task.ID, owner, UpdateRequest{Details: &emptyDetails})
+	if err != nil {
+		t.Fatalf("hapus detail: %v", err)
+	}
+	if updated.Details != "" || !updated.Done || updated.Title != "Belajar Go Dasar" {
+		t.Fatalf("detail terhapus atau field lain berubah: %+v", updated)
+	}
+
+	emptyTitle := "  "
+	if _, err := service.UpdateTask(task.ID, owner, UpdateRequest{Title: &emptyTitle}); !errorsIs(err, ErrEmptyTitle) {
+		t.Fatalf("harap ErrEmptyTitle untuk judul kosong, dapat %v", err)
 	}
 
 	// bukan milik owner → tidak ditemukan
@@ -79,6 +103,46 @@ func TestTaskCRUD(t *testing.T) {
 	// judul kosong ditolak
 	if _, err := service.CreateTask(owner, ""); !errorsIs(err, ErrEmptyTitle) {
 		t.Fatalf("harap ErrEmptyTitle, dapat %v", err)
+	}
+}
+
+func TestRunMigrationsAddsDetailsToExistingTasks(t *testing.T) {
+	dir := t.TempDir()
+	db, err := sql.Open("sqlite", filepath.Join(dir, "legacy.db"))
+	if err != nil {
+		t.Fatalf("buka db: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.Exec(`
+CREATE TABLE tasks (
+    id TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+INSERT INTO tasks (id, owner_id, title, created_at, updated_at)
+VALUES ('task-1', 'user-1', 'Tugas lama', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
+`)
+	if err != nil {
+		t.Fatalf("buat skema lama: %v", err)
+	}
+
+	repo := NewRepository(db)
+	if err := repo.RunMigrations(); err != nil {
+		t.Fatalf("migrasi skema lama: %v", err)
+	}
+	if err := repo.RunMigrations(); err != nil {
+		t.Fatalf("migrasi ulang skema lama: %v", err)
+	}
+	tasks, err := repo.ListTasks("user-1")
+	if err != nil {
+		t.Fatalf("baca tugas lama: %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].Details != "" || tasks[0].Title != "Tugas lama" {
+		t.Fatalf("tugas lama tidak terjaga: %+v", tasks)
 	}
 }
 

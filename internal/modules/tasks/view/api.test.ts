@@ -5,7 +5,7 @@ describe("tasks api", () => {
   it("listTasks memanggil GET /api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: () => Promise.resolve([{ id: "1", title: "t", done: false }]),
+      json: () => Promise.resolve({ tasks: [{ id: "1", title: "t", details: "", done: false }] }),
     });
     vi.stubGlobal("fetch", fetchMock);
     const data = await listTasks();
@@ -13,7 +13,7 @@ describe("tasks api", () => {
       "/api/tasks",
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
-    expect(data).toHaveLength(1);
+    expect(data.tasks).toHaveLength(1);
     vi.unstubAllGlobals();
   });
 
@@ -38,9 +38,13 @@ describe("tasks api", () => {
       json: () => Promise.resolve({}),
     });
     vi.stubGlobal("fetch", fetchMock);
-    await updateTask("a/b", { done: true });
+    await updateTask("a/b", { done: true, details: "Catatan tugas" });
     await deleteTask("a/b");
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe("/api/tasks/a%2Fb");
+    expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual({
+      done: true,
+      details: "Catatan tugas",
+    });
     expect((fetchMock.mock.calls[1] as [string])[0]).toBe("/api/tasks/a%2Fb");
     vi.unstubAllGlobals();
   });

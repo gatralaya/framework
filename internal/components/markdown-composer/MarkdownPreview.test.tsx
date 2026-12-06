@@ -1,0 +1,38 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { MarkdownPreview } from "./MarkdownPreview";
+
+describe("MarkdownPreview", () => {
+  it("renders Markdown and GitHub Flavored Markdown", () => {
+    render(
+      <MarkdownPreview
+        content={
+          "## Notes\n\n**Important**\n\n- First item\n\n| Field |\n| --- |\n| Value |\n\n~~old~~"
+        }
+        emptyLabel="Nothing to preview"
+      />,
+    );
+
+    expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
+    expect(screen.getByText("Important").tagName).toBe("STRONG");
+    expect(screen.getByRole("listitem").textContent).toBe("First item");
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.getByText("old").tagName).toBe("DEL");
+  });
+
+  it("does not render raw HTML from Markdown content", () => {
+    const { container } = render(
+      <MarkdownPreview
+        content={'<img src=x onerror="alert(1)">'}
+        emptyLabel="Nothing to preview"
+      />,
+    );
+
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("shows a placeholder for an empty preview", () => {
+    render(<MarkdownPreview content=" " emptyLabel="Nothing to preview" />);
+    expect(screen.getByText("Nothing to preview")).toBeTruthy();
+  });
+});
