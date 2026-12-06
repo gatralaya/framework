@@ -63,7 +63,7 @@
           </div>
           <main class="min-h-0 flex-1 overflow-y-auto px-6 py-10">
             <div class="mx-auto w-full max-w-xl">
-              <div class="animate-pulse">
+              <div role="status" aria-label="{{ .T "auth.form.loading" }}" aria-busy="true" class="animate-pulse">
                 <div class="mb-4 flex items-center justify-between">
                   <div class="h-7 w-28 rounded-none bg-slate-200 dark:bg-slate-800"></div>
                   <div class="h-8 w-16 rounded-none bg-slate-200 dark:bg-slate-800"></div>

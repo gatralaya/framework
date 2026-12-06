@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { logout, me, type AuthUser } from "./api";
 import { t } from "../../../modules/index/view/i18n";
 import { Button } from "../../../components/button";
@@ -37,79 +36,82 @@ export function LoginPage() {
 }
 
 type Props = {
+  user: AuthUser | null;
+  loading: boolean;
   /** Memberi tahu induk (tab /app) saat status login berubah. */
   onUserChange?: (user: AuthUser | null) => void;
   /** Sembunyikan tombol logout bila induk menyediakannya (mis. /app). */
   showLogout?: boolean;
 };
 
-export function AuthPage({ onUserChange, showLogout = true }: Props = {}) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const u = await me();
-        if (!cancelled) setUser(u?.user ?? null);
-      } catch {
-        // tamu: biarkan form tampil
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+export function AuthPage({ user, loading, onUserChange, showLogout = true }: Props) {
   const handleLogout = async () => {
     await logout();
-    setUser(null);
     onUserChange?.(null);
   };
 
   return (
     <div className="mx-auto w-full max-w-md">
-      <Card>
-        {user ? (
-          <div className="text-center">
-            <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
-              {user.email.charAt(0).toUpperCase()}
-            </span>
-            <h2 className="mt-4 text-xl font-semibold tracking-tight">
-              {t("auth.card.account_title")}
-            </h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              {t("auth.card.account_as")}{" "}
-              <strong className="font-medium text-slate-900 dark:text-slate-100">
-                {user.email}
-              </strong>
-            </p>
-            {showLogout && (
-              <Button onClick={handleLogout} className="mt-6 w-full py-2.5">
-                {t("auth.card.logout")}
-              </Button>
-            )}
+      {loading ? (
+        <Card
+          role="status"
+          aria-label={t("auth.form.loading")}
+          aria-busy="true"
+        >
+          <div className="mb-6 animate-pulse text-center">
+            <div className="mx-auto mb-2 h-6 w-24 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+            <div className="mx-auto h-4 w-48 rounded-none bg-slate-200 dark:bg-slate-800"></div>
           </div>
-        ) : (
-          <>
-            <div className="mb-6 text-center">
-              <h2 className="text-xl font-semibold tracking-tight">
-                {t("auth.card.login_title")}
-              </h2>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                {t("auth.card.login_sub")}
-              </p>
+          <div className="animate-pulse space-y-4">
+            <div>
+              <div className="mb-1.5 h-4 w-16 rounded-none bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-10 w-full rounded-none bg-slate-200 dark:bg-slate-800"></div>
             </div>
-            <LoginForm
-              onSuccess={async () => {
-                const u = (await me())?.user ?? null;
-                setUser(u);
-                onUserChange?.(u);
-              }}
-            />
-          </>
-        )}
-      </Card>
+            <div className="h-10 w-full rounded-none bg-slate-200 dark:bg-slate-800"></div>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          {user ? (
+            <div className="text-center">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
+                {user.email.charAt(0).toUpperCase()}
+              </span>
+              <h2 className="mt-4 text-xl font-semibold tracking-tight">
+                {t("auth.card.account_title")}
+              </h2>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+                {t("auth.card.account_as")}{" "}
+                <strong className="font-medium text-slate-900 dark:text-slate-100">
+                  {user.email}
+                </strong>
+              </p>
+              {showLogout && (
+                <Button onClick={handleLogout} className="mt-6 w-full py-2.5">
+                  {t("auth.card.logout")}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="mb-6 text-center">
+                <h2 className="text-xl font-semibold tracking-tight">
+                  {t("auth.card.login_title")}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                  {t("auth.card.login_sub")}
+                </p>
+              </div>
+              <LoginForm
+                onSuccess={async () => {
+                  const u = (await me())?.user ?? null;
+                  onUserChange?.(u);
+                }}
+              />
+            </>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

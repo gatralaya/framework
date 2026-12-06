@@ -18,7 +18,7 @@ function AuthRoot() {
       title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
       headerTrailing={<UserMenu user={user} loading={loading} />}
     >
-      <AuthPage onUserChange={setUser} />
+      <AuthPage user={user} loading={loading} onUserChange={setUser} />
     </SiteShell>
   );
 }

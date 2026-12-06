@@ -62,6 +62,39 @@ describe("App dashboard", () => {
     expect(await screen.findByText(t("app.dashboard.user", { email: "a@b.c" }))).toBeTruthy();
   });
 
+  it("menampilkan skeleton dashboard sampai status sesi tersedia", async () => {
+    let resolveResponse!: (value: {
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }) => void;
+    const pending = new Promise<{
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }>((resolve) => {
+      resolveResponse = resolve;
+    });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+
+    render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
+    const main = screen.getByRole("main");
+    expect(
+      within(main).getByRole("status", { name: t("auth.form.loading") }).getAttribute("aria-busy"),
+    ).toBe("true");
+    expect(within(main).queryByText(t("app.dashboard.guest"))).toBeNull();
+
+    resolveResponse({
+      ok: false,
+      status: 401,
+      json: async () => ({ error: "unauthorized" }),
+    });
+    expect(await within(main).findByText(t("app.dashboard.guest"))).toBeTruthy();
+    expect(
+      within(main).queryByRole("status", { name: t("auth.form.loading") }),
+    ).toBeNull();
+  });
+
   it("menjaga slot avatar di header kanan sampai sesi selesai dimuat", async () => {
     let resolveResponse!: (value: {
       ok: boolean;
@@ -95,6 +128,7 @@ describe("App dashboard", () => {
   it("kartu fitur = menu selain dashboard & halaman aktif", async () => {
     mockMe(401, { error: "unauthorized" });
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
+    await screen.findByText(t("app.dashboard.guest"));
     const cards = screen
       .getAllByRole("link")
       .filter((l) => (l.className ?? "").includes("h-14"));

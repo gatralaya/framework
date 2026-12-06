@@ -44,13 +44,23 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
 
 ## SSR skeleton vs UI hydrated
 
+- Setiap UI yang menunggu data wajib menampilkan skeleton berbentuk halaman atau
+  komponen aktual yang sedang dimuat. Bentuk skeleton harus mencerminkan
+  hierarki, elemen utama, ukuran, jarak, dan layout responsif UI final; jangan
+  menggantinya dengan spinner atau placeholder generik yang tidak mewakili UI.
+- Terapkan skeleton pada lingkup yang sedang menunggu data: skeleton komponen
+  untuk pemuatan data komponen, atau skeleton halaman bila seluruh halaman
+  belum dapat ditampilkan. Hentikan skeleton setelah data selesai dimuat dan
+  tampilkan UI atau pesan error yang sesuai.
 - Setiap perubahan UI/UX wajib memeriksa pasangannya di SSR skeleton
   (`view/pages/*.gohtml`) dan React setelah hydrasi. Jangan anggap skeleton
   di luar scope hanya karena file `.tsx` tidak berubah.
 - Konten, hierarki, urutan, visibilitas, dan geometri yang terlihat harus
-  konsisten pada kedua tahap; pertahankan geometri agar tidak terjadi layout shift.
-- Skeleton memakai `#app` dengan placeholder pulse (lihat `tasks/index.gohtml`)
-  dan memuat `<script type="module" src="/static/js/<nama>.js">`.
+  konsisten antara SSR, skeleton saat menunggu data, dan UI setelah hidrasi;
+  pertahankan geometri agar tidak terjadi layout shift.
+- Skeleton SSR memakai `#app` dengan placeholder pulse (lihat
+  `tasks/view/pages/index.gohtml`) dan memuat
+  `<script type="module" src="/static/js/<nama>.js">`.
 
 ## SQLite
 
