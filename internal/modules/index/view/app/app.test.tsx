@@ -62,6 +62,36 @@ describe("App dashboard", () => {
     expect(await screen.findByText(t("app.dashboard.user", { email: "a@b.c" }))).toBeTruthy();
   });
 
+  it("menjaga slot avatar di header kanan sampai sesi selesai dimuat", async () => {
+    let resolveResponse!: (value: {
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }) => void;
+    const pending = new Promise<{
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }>((resolve) => {
+      resolveResponse = resolve;
+    });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+
+    render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
+    const controls = screen.getByRole("complementary", { name: "Kontrol aplikasi" });
+    const skeleton = within(controls).getByRole("status", {
+      name: t("auth.form.loading"),
+    });
+    expect(skeleton.className).toContain("h-8 w-8");
+
+    resolveResponse({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { id: "u1", email: "a@b.c" } }),
+    });
+    expect(await within(controls).findByRole("button", { name: "a@b.c" })).toBeTruthy();
+  });
+
   it("kartu fitur = menu selain dashboard & halaman aktif", async () => {
     mockMe(401, { error: "unauthorized" });
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);

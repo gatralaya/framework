@@ -12,11 +12,11 @@ if (!rootEl) {
 // AuthRoot menyatukan state sesi header dan kartu auth, sehingga avatar
 // langsung muncul/hilang saat login atau logout tanpa reload.
 function AuthRoot() {
-  const [user, setUser] = useCurrentUser();
+  const [user, setUser, loading] = useCurrentUser();
   return (
     <SiteShell
       title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
-      headerTrailing={<UserMenu user={user} />}
+      headerTrailing={<UserMenu user={user} loading={loading} />}
     >
       <AuthPage onUserChange={setUser} />
     </SiteShell>

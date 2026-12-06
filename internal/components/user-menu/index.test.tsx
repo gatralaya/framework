@@ -39,10 +39,39 @@ describe("UserMenu", () => {
     expect(await screen.findByRole("button", { name: "a@b.c" })).toBeTruthy();
   });
 
+  it("SessionUserMenu menjaga slot avatar tetap saat sesi masih dimuat", async () => {
+    let resolveResponse!: (value: {
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }) => void;
+    const pending = new Promise<{
+      ok: boolean;
+      status: number;
+      json: () => Promise<unknown>;
+    }>((resolve) => {
+      resolveResponse = resolve;
+    });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
+
+    render(<SessionUserMenu />);
+    const skeleton = screen.getByRole("status", { name: t("auth.form.loading") });
+    expect(skeleton.className).toContain("h-8 w-8");
+
+    resolveResponse({
+      ok: true,
+      status: 200,
+      json: async () => ({ user: { id: "u1", email: "a@b.c" } }),
+    });
+    expect(await screen.findByRole("button", { name: "a@b.c" })).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("SessionUserMenu tetap kosong bila belum login", async () => {
     const fetchMock = mockMe({ error: "unauthorized" }, 401);
     const { container } = render(<SessionUserMenu />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(container.querySelector("button")).toBeNull();
   });
 });

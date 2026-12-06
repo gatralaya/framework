@@ -26,9 +26,13 @@ func smtpConfigured() bool {
 		os.Getenv("MAILER_SMTP_PASS") != ""
 }
 
+func developmentOTPEnabled() bool {
+	return os.Getenv("GATRA_DEV") == "1"
+}
+
 func sendOTPEmailSMTP(to, code, lang string) error {
 	if !smtpConfigured() {
-		if os.Getenv("APP_ENV") == "production" {
+		if !developmentOTPEnabled() {
 			return errors.New("SMTP email belum dikonfigurasi")
 		}
 		return nil

@@ -90,7 +90,7 @@ func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int
 		}
 		return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 	}
-	if !smtpConfigured() && os.Getenv("APP_ENV") != "production" {
+	if !smtpConfigured() && developmentOTPEnabled() {
 		return code, 0, nil
 	}
 	return "", 0, nil

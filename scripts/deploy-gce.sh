@@ -259,12 +259,21 @@ if seo is None:
     seo = {}
 if not isinstance(seo, dict):
     raise SystemExit("The seo value in data/config.json must be an object.")
+exclude = config.get("exclude", [])
+if exclude is None:
+    exclude = []
+if not isinstance(exclude, list) or any(not isinstance(item, str) for item in exclude):
+    raise SystemExit("The exclude value in data/config.json must be an array of strings.")
 seo_image = seo.get("image", "")
 if not isinstance(seo_image, str):
     raise SystemExit("The seo.image value in data/config.json must be a string.")
 with open(sys.argv[2], "w", encoding="utf-8") as target:
     json.dump(
-        {"brand": selected, "seo": {"image": seo_image} if seo_image else {}},
+        {
+            "exclude": exclude,
+            "brand": selected,
+            "seo": {"image": seo_image} if seo_image else {},
+        },
         target,
         ensure_ascii=False,
         indent=2,

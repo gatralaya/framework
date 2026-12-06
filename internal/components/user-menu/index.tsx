@@ -10,6 +10,7 @@ export type SessionUser = { id: string; email: string };
 // seed awal; hasil /api/auth/me tetap sumber kebenaran.
 export function useCurrentUser(initialUser: SessionUser | null = null) {
   const [user, setUser] = useState<SessionUser | null>(initialUser);
+  const [loading, setLoading] = useState(initialUser === null);
 
   useEffect(() => {
     let cancelled = false;
@@ -19,6 +20,8 @@ export function useCurrentUser(initialUser: SessionUser | null = null) {
         if (!cancelled) setUser(u);
       } catch {
         // jaringan gagal: tetap anggap tamu
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -26,18 +29,34 @@ export function useCurrentUser(initialUser: SessionUser | null = null) {
     };
   }, []);
 
-  return [user, setUser] as const;
+  return [user, setUser, loading] as const;
 }
 
 type UserMenuProps = {
   /** Sesi aktif; null menyembunyikan menu (tamu). */
   user: SessionUser | null;
+  /** Tampilkan placeholder sampai sesi selesai diperiksa. */
+  loading?: boolean;
 };
 
 // UserMenu adalah avatar + dropdown akun bersama untuk header /app, /auth,
 // dan /tasks. Logout cukup memanggil API lalu kembali ke /login.
-export function UserMenu({ user }: UserMenuProps) {
+export function UserMenu({ user, loading = false }: UserMenuProps) {
   const [open, setOpen] = useState(false);
+  if (loading) {
+    return (
+      <div
+        role="status"
+        aria-label={t("auth.form.loading")}
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center"
+      >
+        <span
+          aria-hidden="true"
+          className="h-8 w-8 animate-pulse rounded-full bg-slate-200 dark:bg-slate-800"
+        />
+      </div>
+    );
+  }
   if (!user) return null;
 
   const handleLogout = async () => {
@@ -85,6 +104,6 @@ export function UserMenu({ user }: UserMenuProps) {
 // SessionUserMenu mengambil sesi sendiri; dipakai header halaman mandiri
 // (/auth, /tasks) yang tidak punya state user di induknya.
 export function SessionUserMenu() {
-  const [user] = useCurrentUser();
-  return <UserMenu user={user} />;
+  const [user, , loading] = useCurrentUser();
+  return <UserMenu user={user} loading={loading} />;
 }

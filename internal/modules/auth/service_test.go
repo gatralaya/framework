@@ -26,6 +26,7 @@ func testDB(t *testing.T) *sql.DB {
 func stubOTPSender(t *testing.T, fail bool) map[string]string {
 	t.Helper()
 	t.Setenv("APP_ENV", "development")
+	t.Setenv("GATRA_DEV", "1")
 	t.Setenv("MAILER_ENABLED", "false")
 	t.Setenv("MAILER_PROVIDER", "log")
 	sent := make(map[string]string)
@@ -139,8 +140,9 @@ func TestOTPRejectsInvalidEmail(t *testing.T) {
 	}
 }
 
-func TestOTPRequiresSMTPInProduction(t *testing.T) {
-	t.Setenv("APP_ENV", "production")
+func TestOTPRequiresSMTPWithoutExplicitDevMode(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("GATRA_DEV", "")
 	t.Setenv("MAILER_ENABLED", "false")
 	t.Setenv("MAILER_PROVIDER", "log")
 	t.Setenv("MAILER_SMTP_HOST", "")

@@ -10,7 +10,7 @@ type Initial = { env?: string; path?: string; user?: User | null; menu?: MenuIte
 // App adalah dashboard di /app. Daftar menu datang dari registry modul (SSR);
 // SSR tidak menyertakan sesi, jadi status login dicek saat hidrasi.
 export function App({ initial }: { initial: Initial }) {
-  const [user] = useCurrentUser(initial?.user ?? null);
+  const [user, , loading] = useCurrentUser(initial?.user ?? null);
 
   const env = initial?.env ?? "development";
   const path = initial?.path ?? "/app";
@@ -32,7 +32,7 @@ export function App({ initial }: { initial: Initial }) {
           <span className="truncate">{env}</span>
         </span>
       }
-      mobileActions={<UserMenu user={user} />}
+      mobileActions={<UserMenu user={user} loading={loading} />}
     >
       <div className="mx-auto w-full max-w-md">
         <Card className="h-40">

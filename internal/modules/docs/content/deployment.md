@@ -67,9 +67,10 @@ rules on the VM.
 
 The service's database and `SESSION_SECRET` are kept outside the release under
 `/var/lib/gatraframework` and `/etc/gatraframework`. If local
-`data/config.json` exists, only `brand` and `seo.image` are copied to
+`data/config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
 `/opt/gatraframework/site-config.json`; other config and runtime data are not
-included in the release.
+included in the release. The `exclude` list controls which module links appear
+in the `/app` navigation.
 
 CSS and JavaScript asset versions are derived from build contents so browsers
 fetch updated assets after deployment.

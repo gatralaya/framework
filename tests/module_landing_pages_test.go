@@ -18,6 +18,7 @@ import (
 // mengalihkan tamu ke /login.
 func TestModuleLandingPages(t *testing.T) {
 	t.Setenv("APP_ENV", "development")
+	t.Setenv("GATRA_DEV", "1")
 	t.Setenv("MAILER_ENABLED", "false")
 	t.Setenv("MAILER_PROVIDER", "log")
 	a, err := framework.New(framework.Config{DatabaseURL: filepath.Join(t.TempDir(), "app.db")})
