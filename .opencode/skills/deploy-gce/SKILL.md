@@ -11,6 +11,7 @@ implementasi adalah:
 - `scripts/deploy-gce.sh` — build, upload (IAP), install, firewall, purge cache.
 - `scripts/install-gce-release.sh` — installer yang dijalankan di VM via `sudo`.
 - `.env.cloudflare.example` — template konfigurasi deploy.
+- `.env.cloudflare` — konfigurasi target deploy lokal; script membacanya langsung.
 - `internal/modules/docs/content/deployment.md` — dokumentasi pengguna.
 
 Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
@@ -78,8 +79,24 @@ Semua variabel di atas divalidasi script sebelum deploy.
 
 ## Prosedur aman (jalankan/diagnosa)
 
-1. **Baca konfigurasi**: pastikan `.env.cloudflare` ada/benar; konfirmasi tidak
-   ada secret yang akan ikut ter-commit (`.env.cloudflare` harus diabaikan git).
+1. **Baca dan validasi konfigurasi target sebelum bertanya**:
+   - Periksa `.env.cloudflare` untuk `GCP_PROJECT`, `GCP_ZONE`, `GCP_INSTANCE`,
+     `GATRA_PORT`, dan `GATRA_HOSTNAME`. Periksa `.env` juga hanya untuk
+     mengetahui apakah target deploy dicatat di sana atau ada nilai yang
+     bertentangan; `.env` tidak dibaca langsung oleh `scripts/deploy-gce.sh`.
+   - Jangan `source` file konfigurasi saat sekadar memeriksanya. Baca hanya
+     variabel target yang diperlukan; jangan mencetak atau mengungkap token,
+     secret, atau nilai konfigurasi sensitif.
+   - Nilai environment yang diekspor meng-override `.env.cloudflare`, sesuai
+     perilaku script deploy. Jika permintaan deploy langsung diberikan dan
+     project serta VM sudah ditentukan secara tunggal oleh konfigurasi, gunakan
+     target itu dan lanjutkan tanpa meminta pengguna mengulang atau mengonfirmasi
+     nilai yang sudah tersedia. Beri tahu target yang akan dipakai secara
+     ringkas sebelum menjalankan deploy.
+   - Tanyakan hanya jika project/VM tidak tersedia, konfigurasi saling
+     bertentangan, atau pengguna meminta target berbeda yang belum jelas.
+   - Pastikan `.env.cloudflare` diabaikan Git dan tidak ada secret yang ikut
+     ter-commit.
 2. **Quality gate wajib sebelum setiap deploy**:
    - Dari root repo, jalankan `make test`; perintah harus selesai dengan exit code 0.
    - Jika tes gagal, hentikan proses. Jangan jalankan deploy atau perintah lain
@@ -145,7 +162,9 @@ Jika user meminta mengubah mekanisme deploy:
 ## Larangan
 
 - Jangan mencetak/commit isi `.env.cloudflare`, token, atau `SESSION_SECRET`.
-- Jangan menjalankan deploy ke project/VM yang tidak dikonfirmasi user.
+- Jangan menebak project/VM jika konfigurasi target tidak ada atau ambigu.
+- Permintaan deploy langsung bersama target tunggal yang sudah dikonfigurasi
+  merupakan konfirmasi target tersebut; jangan meminta konfirmasi berulang.
 - Jangan melebarkan firewall ke `0.0.0.0/0`/`::/0` sebagai "fix cepat" tanpa
   instruksi eksplisit; default desain adalah Cloudflare-only.
 - Jangan menghapus data `/var/lib/gatraframework` atau env di VM.

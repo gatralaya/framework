@@ -40,6 +40,16 @@ func TestLandingHeaderDocumentationAfterQuickstart(t *testing.T) {
 	}
 }
 
+func TestLandingFeatureIconsAreCenteredAboveText(t *testing.T) {
+	html := renderLanding(t)
+	if got := strings.Count(html, `flex flex-col items-center text-center`); got != 9 {
+		t.Errorf("expected 9 centered feature card layouts, got %d", got)
+	}
+	if got := strings.Count(html, `mb-3 flex h-9 w-9`); got != 9 {
+		t.Errorf("expected 9 feature icons above card text, got %d", got)
+	}
+}
+
 func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{

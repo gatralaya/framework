@@ -1,8 +1,8 @@
 # Repository Custom Instructions
 
 > **Entry point:** this file tells GitHub Copilot where the repo's feature-build
-> procedure lives. It only *points to* authoritative documents — it does not
-> duplicate their instructions.
+> and deployment procedures live. It only *points to* authoritative documents
+> — it does not duplicate their instructions.
 
 ## Canonical source of truth
 
@@ -11,6 +11,8 @@
   (per-domain conventions). Those files are authoritative.
 - If this file conflicts with the skill, the `.opencode/skills/` version takes
   precedence. Update the source skill, never copy its rules here.
+- Deploying to GCE follows the **`deploy-gce` skill** at
+  `.opencode/skills/deploy-gce/SKILL.md`.
 
 ## When to apply
 
@@ -41,6 +43,19 @@ This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
 Do not write new feature procedures in this file. Keep them in the skill so all
 runtimes (OpenCode, Copilot, Codex, etc.) stay consistent.
+
+## Deploying to GCE
+
+For requests to deploy to GCE, prepare/review a production deploy, configure
+deployment settings, or change/debug deployment scripts:
+
+- Read and follow `.opencode/skills/deploy-gce/SKILL.md` before running deploy
+  commands or changing deployment behavior.
+- The deploy skill and its referenced scripts/configuration are authoritative;
+  do not infer deployment steps from these instructions.
+- Confirm the target GCP project and VM with the user before deploying.
+
+Do not duplicate the deployment procedure here; update the deploy skill instead.
 
 ## Mermaid diagrams
 

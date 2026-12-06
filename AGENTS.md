@@ -1,8 +1,9 @@
 # AGENTS.md
 
 > **Entry point:** this file points any agent runtime (Codex, Anti-Gravity,
-> GitHub Copilot, Cursor, etc.) to this repo's authoritative feature-build
-> procedure. It only *points to* documents — it does not duplicate them.
+> GitHub Copilot, Cursor, etc.) to this repo's authoritative feature-build and
+> deployment procedures. It only *points to* documents — it does not duplicate
+> them.
 
 ## The rule for building a feature
 
@@ -43,6 +44,7 @@ file** at the path above. Reference the closest existing module as your template
 | Feature procedure (read first) | `.opencode/skills/feature/SKILL.md` |
 | Conventions | `.opencode/skills/feature/CONVENTIONS.md` |
 | Feature-builder agent plan (OpenCode) | `.opencode/agents/feature-builder.md` |
+| GCE deploy procedure (read before deploy) | `.opencode/skills/deploy-gce/SKILL.md` |
 | Mermaid diagram authoring | `.opencode/skills/mermaid-diagrams/SKILL.md` |
 | GitHub Copilot entry point | `.github/copilot-instructions.md` |
 | Template module (full CRUD) | `internal/modules/tasks/` |
@@ -51,6 +53,25 @@ file** at the path above. Reference the closest existing module as your template
 
 Do not write new feature procedures in this file. Keep them in the skill so all
 runtimes stay consistent.
+
+## The rule for deploying to GCE
+
+For requests to deploy this app to GCE, prepare/review a production deploy, or
+modify/debug its deployment scripts, follow the `deploy-gce` skill:
+
+1. Read `.opencode/skills/deploy-gce/SKILL.md` before running deployment
+   commands or changing deploy behavior.
+2. Treat that skill and its referenced scripts/configuration as the source of
+   truth; do not re-derive deployment behavior from this file.
+3. Confirm the target GCP project and VM with the user before deploying.
+
+## How to "load" the deploy skill
+
+Open and follow `.opencode/skills/deploy-gce/SKILL.md`. It covers the GCE
+deployment workflow, prerequisites, safety checks, verification, and
+troubleshooting.
+
+Do not write a separate deployment procedure here; keep it in the skill.
 
 For Mermaid diagrams in `internal/modules/docs/content/` or changes to their
 renderer, follow `.opencode/skills/mermaid-diagrams/SKILL.md`.
