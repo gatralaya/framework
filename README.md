@@ -1,18 +1,26 @@
-# Gatra Framework
+<table align="center" border="0">
+  <tr>
+    <td align="center" bgcolor="#0f172a">
+      <img src="./static/favicon.svg" alt="Logo Gatra Framework" width="44" />
+    </td>
+    <td><h1>Gatra Framework</h1></td>
+  </tr>
+</table>
 
-Go + React/TypeScript fullstack framework dengan arsitektur modular monolith
-dan colocation per fitur.
+<p align="center"><strong>Dari ide ke aplikasi, tanpa jalan berliku.</strong></p>
 
-## Dokumentasi
+Gatra memberi Anda ruang untuk berfokus pada hal yang paling penting: membangun
+pengalaman digital yang benar-benar berguna bagi penggunanya.
 
-Dokumentasi di bawah menjadi sumber konten untuk halaman aplikasi `/docs`.
-Mulai dari [Pengenalan](internal/modules/docs/content/introduction.md) atau
-langsung ke [Quickstart](internal/modules/docs/content/quickstart.md).
+Mulai dari langkah pertama yang sederhana. Pengguna masuk cukup dengan email dan
+kode sekali pakai—tanpa kata sandi, tanpa formulir pendaftaran. Lebih sedikit
+hambatan untuk mulai, lebih banyak alasan untuk kembali.
 
-- [Struktur project](internal/modules/docs/content/project-structure.md)
-- [Modul](internal/modules/docs/content/modules.md)
-- [Frontend dan SSR](internal/modules/docs/content/frontend.md)
-- [Tes dan quality gate](internal/modules/docs/content/testing.md)
-- [Deploy GCE + Cloudflare](internal/modules/docs/content/deployment.md)
-- [Review arsitektur](internal/modules/docs/content/review.md)
-- [Pengembangan berbantuan agen](internal/modules/docs/content/agentic-development.md)
+## Produk yang tumbuh bersama ide Anda
+
+Mulai dari kebutuhan hari ini, lalu kembangkan saat waktunya tepat. Gatra
+membantu menjaga proses tetap terarah agar Anda bisa terus bergerak dari
+gagasan menuju sesuatu yang bisa digunakan.
+
+**Penasaran?** [Kenali Gatra](./internal/modules/docs/content/introduction.md)
+atau [mulai menjelajah](./internal/modules/docs/content/quickstart.md).
