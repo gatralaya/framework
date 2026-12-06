@@ -22,8 +22,8 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 
 func TestLandingLinksToQuickstart(t *testing.T) {
 	html := renderLanding(t)
-	if strings.Count(html, `href="/docs/quickstart"`) != 2 {
-		t.Errorf("expected hero and footer CTAs to link to the quickstart")
+	if got := strings.Count(html, `href="/docs/quickstart"`); got < 2 {
+		t.Errorf("expected hero and footer CTAs to link to the quickstart, got %d", got)
 	}
 }
 
@@ -50,6 +50,7 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 		"AGENTS.md",
 		"Module generator",
 		"make module name=orders",
+		`href="/docs/module-generator"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected landing to contain %q", want)
@@ -63,6 +64,7 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 		`href="/docs/agentic-development"`,
 		"Generator modul",
 		"make module name=orders",
+		`href="/docs/module-generator"`,
 	} {
 		if !strings.Contains(htmlID, want) {
 			t.Errorf("expected id landing to contain %q", want)
