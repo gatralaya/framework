@@ -34,20 +34,20 @@ The command fails if `internal/modules/<name>/` already exists.
 
 ```text
 internal/modules/<name>/
-  module.go              # init() auto-registration + Register()
+  module.go              # automatic registration with init() + Register()
   model.go               # entity and request types
   repository.go          # SQLite migrations and queries
   service.go             # business logic
   handler.go             # HTTP handlers (page + JSON API)
   routes.go              # route declarations
   pages.go               # embedded SSR page template parser
-  service_test.go        # starter unit test
-  package.json           # frontend build script
+  service_test.go        # initial unit tests
+  package.json           # skrip build frontend
   view/
-    api.ts               # typed API client
+    api.ts               # klien API bertipe
     App.tsx              # React page component
-    components/entry.tsx # hydration entrypoint
-    pages/index.gohtml   # SSR shell
+    components/entry.tsx # entrypoint hydration
+    pages/index.gohtml   # shell SSR
 ```
 
 The generated module follows the same conventions as the hand-written modules:

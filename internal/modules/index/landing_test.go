@@ -22,7 +22,7 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 
 func TestLandingLinksToQuickstart(t *testing.T) {
 	html := renderLanding(t)
-	if got := strings.Count(html, `href="/docs/quickstart"`); got < 2 {
+	if got := strings.Count(html, `href="/docs/en/quickstart"`); got < 2 {
 		t.Errorf("expected hero and footer CTAs to link to the quickstart, got %d", got)
 	}
 }
@@ -55,12 +55,12 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 	for _, want := range []string{
 		"Hot reload development",
 		"Ready for agentic development",
-		`href="/docs/agentic-development"`,
+		`href="/docs/en/agentic-development"`,
 		"feature-builder",
 		"AGENTS.md",
 		"Module generator",
 		"make module name=orders",
-		`href="/docs/module-generator"`,
+		`href="/docs/en/module-generator"`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected landing to contain %q", want)
@@ -71,10 +71,10 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 	for _, want := range []string{
 		"Hot reload development",
 		"Siap untuk agentic development",
-		`href="/docs/agentic-development"`,
+		`href="/docs/id/agentic-development"`,
 		"Generator modul",
 		"make module name=orders",
-		`href="/docs/module-generator"`,
+		`href="/docs/id/module-generator"`,
 	} {
 		if !strings.Contains(htmlID, want) {
 			t.Errorf("expected id landing to contain %q", want)
@@ -93,9 +93,9 @@ func TestLandingShowsBackgroundWorkModules(t *testing.T) {
 				"Job queue",
 				"Interval scheduler",
 				"Transactional email",
-				`href="/docs/job"`,
-				`href="/docs/scheduler"`,
-				`href="/docs/mailer"`,
+				`href="/docs/en/job"`,
+				`href="/docs/en/scheduler"`,
+				`href="/docs/en/mailer"`,
 			},
 		},
 		{
@@ -104,9 +104,9 @@ func TestLandingShowsBackgroundWorkModules(t *testing.T) {
 				"Antrean job",
 				"Penjadwal interval",
 				"Email transaksional",
-				`href="/docs/job"`,
-				`href="/docs/scheduler"`,
-				`href="/docs/mailer"`,
+				`href="/docs/id/job"`,
+				`href="/docs/id/scheduler"`,
+				`href="/docs/id/mailer"`,
 			},
 		},
 	}

@@ -51,7 +51,7 @@ func TestModuleLandingPages(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d, harap %d", w.Code, http.StatusOK)
 		}
-		if got := strings.Count(w.Body.String(), `href="/docs/quickstart" class="btn btn-primary`); got != 2 {
+		if got := strings.Count(w.Body.String(), `href="/docs/id/quickstart" class="btn btn-primary`); got != 2 {
 			t.Errorf("jumlah tombol CTA ke quickstart = %d, harap 2", got)
 		}
 		if got := strings.Count(w.Body.String(), `href="/app"`); got != 3 {

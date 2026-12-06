@@ -57,8 +57,15 @@ deployment settings, or change/debug deployment scripts:
 
 Do not duplicate the deployment procedure here; update the deploy skill instead.
 
+## Bilingual documentation
+
+When adding, editing, translating, or removing content in
+`internal/modules/docs/content/{id,en}/`, follow
+`.opencode/skills/docs-bilingual/SKILL.md`. Every page must have a matching
+same-slug page in both locales.
+
 ## Mermaid diagrams
 
-When adding or changing Mermaid diagrams in `internal/modules/docs/content/`,
-follow `.opencode/skills/mermaid-diagrams/SKILL.md`. That skill is also the
-source of truth for changes to the docs Mermaid renderer and styling.
+When adding or changing Mermaid diagrams in `internal/modules/docs/content/{id,en}/`,
+follow `.opencode/skills/mermaid-diagrams/SKILL.md` as well. That skill is also
+the source of truth for changes to the docs Mermaid renderer and styling.

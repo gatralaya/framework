@@ -18,5 +18,5 @@ Mulai dari kebutuhan hari ini, lalu kembangkan saat waktunya tepat. Gatra
 membantu menjaga proses tetap terarah agar Anda bisa terus bergerak dari
 gagasan menuju sesuatu yang bisa digunakan.
 
-**Penasaran?** [Kenali Gatra](./internal/modules/docs/content/introduction.md)
-atau [mulai menjelajah](./internal/modules/docs/content/quickstart.md).
+**Penasaran?** [Kenali Gatra](./internal/modules/docs/content/id/introduction.md)
+atau [mulai menjelajah](./internal/modules/docs/content/id/quickstart.md).

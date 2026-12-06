@@ -20,8 +20,12 @@ import (
 	"github.com/yuin/goldmark/text"
 )
 
-//go:embed content/*.md
+//go:embed content/*/*.md
 var contentFS embed.FS
+
+const defaultDocsLanguage = "id"
+
+var docsLanguages = [...]string{"id", "en"}
 
 type docMeta struct {
 	Title       string
@@ -37,11 +41,13 @@ type loadedDoc struct {
 	headings []DocHeading
 }
 
-var (
-	loadedSections []DocSection
-	loadedPages    map[string]DocPage
-	loadedOrder    []string
-)
+type docCatalog struct {
+	sections []DocSection
+	pages    map[string]DocPage
+	order    []string
+}
+
+var catalogs map[string]*docCatalog
 
 func init() {
 	if err := loadDocs(); err != nil {
@@ -51,105 +57,131 @@ func init() {
 
 func loadDocs() error {
 	md := newMarkdown()
-	entries, err := fs.ReadDir(contentFS, "content")
-	if err != nil {
-		return err
-	}
-
-	type docEntry struct {
-		doc  loadedDoc
-		meta docMeta
-	}
-
-	var entriesList []docEntry
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
-			continue
-		}
-		b, err := contentFS.ReadFile("content/" + e.Name())
+	catalogs = make(map[string]*docCatalog, len(docsLanguages))
+	for _, language := range docsLanguages {
+		contentDir := "content/" + language
+		entries, err := fs.ReadDir(contentFS, contentDir)
 		if err != nil {
 			return err
 		}
-		meta, body := parseFrontmatter(string(b))
-		meta.Slug = strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
-		if meta.Title == "" {
-			meta.Title = meta.Slug
-		}
-		if meta.Section == "" {
-			meta.Section = "Docs"
-		}
-		if meta.Order == 0 {
-			meta.Order = 100
+
+		type docEntry struct {
+			doc  loadedDoc
+			meta docMeta
 		}
 
-		var buf bytes.Buffer
-		source := []byte(body)
-		ctx := parser.NewContext()
-		if err := md.Convert(source, &buf, parser.WithContext(ctx)); err != nil {
-			return fmt.Errorf("convert %s: %w", e.Name(), err)
-		}
-		headings := extractHeadings(md, source)
-		entriesList = append(entriesList, docEntry{
-			meta: meta,
-			doc: loadedDoc{
-				meta:     meta,
-				html:     template.HTML(buf.String()),
-				headings: headings,
-			},
-		})
-	}
-
-	sort.Slice(entriesList, func(i, j int) bool {
-		if entriesList[i].meta.Section == entriesList[j].meta.Section {
-			if entriesList[i].meta.Order == entriesList[j].meta.Order {
-				return entriesList[i].meta.Title < entriesList[j].meta.Title
+		var entriesList []docEntry
+		for _, entry := range entries {
+			if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
+				continue
 			}
-			return entriesList[i].meta.Order < entriesList[j].meta.Order
-		}
-		return sectionRank(entriesList[i].meta.Section) < sectionRank(entriesList[j].meta.Section)
-	})
+			filePath := contentDir + "/" + entry.Name()
+			source, err := contentFS.ReadFile(filePath)
+			if err != nil {
+				return err
+			}
+			meta, body := parseFrontmatter(string(source))
+			meta.Slug = strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
+			if meta.Title == "" {
+				meta.Title = meta.Slug
+			}
+			if meta.Section == "" {
+				meta.Section = "Docs"
+			}
+			if meta.Order == 0 {
+				meta.Order = 100
+			}
 
-	loadedPages = map[string]DocPage{}
-	sectionIndex := map[string]int{}
-	for _, e := range entriesList {
-		meta := e.meta
-		page := DocPage{
-			Slug:        meta.Slug,
-			Title:       meta.Title,
-			Description: meta.Description,
-			Section:     meta.Section,
-			HTML:        e.doc.html,
-			Headings:    e.doc.headings,
+			var buf bytes.Buffer
+			markdownSource := []byte(body)
+			ctx := parser.NewContext()
+			if err := md.Convert(markdownSource, &buf, parser.WithContext(ctx)); err != nil {
+				return fmt.Errorf("convert %s: %w", filePath, err)
+			}
+			entriesList = append(entriesList, docEntry{
+				meta: meta,
+				doc: loadedDoc{
+					meta:     meta,
+					html:     template.HTML(buf.String()),
+					headings: extractHeadings(md, markdownSource),
+				},
+			})
 		}
-		loadedPages[meta.Slug] = page
-		loadedOrder = append(loadedOrder, meta.Slug)
 
-		idx, ok := sectionIndex[meta.Section]
-		if !ok {
-			sectionIndex[meta.Section] = len(loadedSections)
-			loadedSections = append(loadedSections, DocSection{Key: slugify(meta.Section), Title: meta.Section})
-			idx = sectionIndex[meta.Section]
-		}
-		loadedSections[idx].Items = append(loadedSections[idx].Items, DocItem{
-			Slug:        meta.Slug,
-			Title:       meta.Title,
-			Description: meta.Description,
-			Href:        "/docs/" + meta.Slug,
+		sort.Slice(entriesList, func(i, j int) bool {
+			if entriesList[i].meta.Section == entriesList[j].meta.Section {
+				if entriesList[i].meta.Order == entriesList[j].meta.Order {
+					return entriesList[i].meta.Title < entriesList[j].meta.Title
+				}
+				return entriesList[i].meta.Order < entriesList[j].meta.Order
+			}
+			return sectionRank(entriesList[i].meta.Section) < sectionRank(entriesList[j].meta.Section)
 		})
+
+		catalog := &docCatalog{pages: make(map[string]DocPage)}
+		sectionIndex := map[string]int{}
+		for _, entry := range entriesList {
+			meta := entry.meta
+			page := DocPage{
+				Slug:        meta.Slug,
+				Title:       meta.Title,
+				Description: meta.Description,
+				Section:     meta.Section,
+				HTML:        entry.doc.html,
+				Headings:    entry.doc.headings,
+			}
+			catalog.pages[meta.Slug] = page
+			catalog.order = append(catalog.order, meta.Slug)
+
+			idx, ok := sectionIndex[meta.Section]
+			if !ok {
+				sectionIndex[meta.Section] = len(catalog.sections)
+				catalog.sections = append(catalog.sections, DocSection{Key: slugify(meta.Section), Title: meta.Section})
+				idx = sectionIndex[meta.Section]
+			}
+			catalog.sections[idx].Items = append(catalog.sections[idx].Items, DocItem{
+				Slug:        meta.Slug,
+				Title:       meta.Title,
+				Description: meta.Description,
+				Href:        "/docs/" + language + "/" + meta.Slug,
+			})
+		}
+
+		for i, slug := range catalog.order {
+			page := catalog.pages[slug]
+			if i > 0 {
+				prev := catalog.pages[catalog.order[i-1]]
+				page.Prev = &DocItem{Slug: prev.Slug, Title: prev.Title, Description: prev.Description, Href: "/docs/" + language + "/" + prev.Slug}
+			}
+			if i+1 < len(catalog.order) {
+				next := catalog.pages[catalog.order[i+1]]
+				page.Next = &DocItem{Slug: next.Slug, Title: next.Title, Description: next.Description, Href: "/docs/" + language + "/" + next.Slug}
+			}
+			catalog.pages[slug] = page
+		}
+		catalogs[language] = catalog
 	}
 
-	// wire prev/next
-	for i, slug := range loadedOrder {
-		p := loadedPages[slug]
-		if i > 0 {
-			prev := loadedPages[loadedOrder[i-1]]
-			p.Prev = &DocItem{Slug: prev.Slug, Title: prev.Title, Description: prev.Description, Href: "/docs/" + prev.Slug}
+	return validateCatalogParity(catalogs)
+}
+
+func validateCatalogParity(all map[string]*docCatalog) error {
+	defaultCatalog := all[defaultDocsLanguage]
+	for _, language := range docsLanguages {
+		catalog := all[language]
+		if catalog == nil || len(catalog.pages) == 0 {
+			return fmt.Errorf("no documentation pages for language %q", language)
 		}
-		if i+1 < len(loadedOrder) {
-			next := loadedPages[loadedOrder[i+1]]
-			p.Next = &DocItem{Slug: next.Slug, Title: next.Title, Description: next.Description, Href: "/docs/" + next.Slug}
+		for slug := range defaultCatalog.pages {
+			if _, ok := catalog.pages[slug]; !ok {
+				return fmt.Errorf("missing %s translation for document %q", language, slug)
+			}
 		}
-		loadedPages[slug] = p
+		for slug := range catalog.pages {
+			if _, ok := defaultCatalog.pages[slug]; !ok {
+				return fmt.Errorf("document %q in %s has no Indonesian counterpart", slug, language)
+			}
+		}
 	}
 	return nil
 }
@@ -171,17 +203,17 @@ func newMarkdown() goldmark.Markdown {
 func sectionRank(s string) int {
 	// keep known sections in a friendly order; unknowns go last.
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "getting started":
+	case "getting started", "mulai", "mulai di sini", "memulai", "persiapan":
 		return 0
-	case "guides":
+	case "guides", "panduan":
 		return 1
-	case "job, scheduler, dan mailer":
+	case "job, scheduler, dan mailer", "jobs, scheduler, and mailer":
 		return 2
-	case "agentic development":
+	case "agentic development", "pengembangan agentic", "pengembangan berbasis agen", "pengembangan dengan agen":
 		return 3
-	case "review":
+	case "review", "tinjauan":
 		return 4
-	case "perbandingan":
+	case "perbandingan", "comparison":
 		return 5
 	default:
 		return 100
@@ -318,21 +350,35 @@ func slugify(s string) string {
 	return out
 }
 
-// Catalog mengembalikan daftar seksi navigasi.
-func Catalog() []DocSection { return loadedSections }
-
-// DefaultSlug mengembalikan slug halaman docs bawaan.
-func DefaultSlug() string {
-	if len(loadedOrder) > 0 {
-		return loadedOrder[0]
+// Catalog mengembalikan daftar seksi navigasi dalam bahasa yang diminta.
+func Catalog(language string) []DocSection {
+	if catalog := catalogs[language]; catalog != nil {
+		return catalog.sections
 	}
-	return "introduction"
+	return nil
 }
 
-// FindPage mencari halaman berdasarkan slug.
-func FindPage(slug string) (DocPage, bool) {
-	p, ok := loadedPages[slug]
+// DefaultSlug mengembalikan slug halaman docs bawaan untuk bahasa yang diminta.
+func DefaultSlug(language string) string {
+	if catalog := catalogs[language]; catalog != nil && len(catalog.order) > 0 {
+		return catalog.order[0]
+	}
+	return ""
+}
+
+// FindPage mencari halaman berdasarkan bahasa dan slug.
+func FindPage(language, slug string) (DocPage, bool) {
+	catalog := catalogs[language]
+	if catalog == nil {
+		return DocPage{}, false
+	}
+	p, ok := catalog.pages[slug]
 	return p, ok
+}
+
+func isDocsLanguage(language string) bool {
+	_, ok := catalogs[language]
+	return ok
 }
 
 // PageView mengubah DocPage ke bentuk JSON/SSR.

@@ -1,0 +1,68 @@
+---
+title: Modul
+description: Membuat, mendaftarkan, dan membangun modul fitur.
+section: Panduan
+order: 1
+---
+
+## Batas modul
+
+Modul adalah paket berorientasi fitur di bawah `internal/modules/<name>/`. Sebuah
+modul dapat memiliki model, repository, service, handler, route, UI React, dan
+template SSR opsional untuk halaman publik. Layar CRUD/manajemen yang memerlukan
+autentikasi adalah SPA yang didukung JSON API. Modul berjalan dalam proses yang
+sama dan berbagi runtime framework; modul bukan layanan independen.
+
+## Registrasi
+
+Setiap modul mendaftarkan dirinya sendiri saat inisialisasi:
+
+```go
+func init() {
+    framework.RegisterModule(Register)
+}
+```
+
+Tambahkan blank import untuk modul pada `cmd/gatra/main.go` agar fungsi `init`
+berjalan. Urutan import menentukan prioritas route.
+
+## Route
+
+Deklarasikan route di `routes.go` dan kembalikan `[]framework.Route`. Gunakan
+`framework.AccessPublic` untuk route publik dan `framework.AccessPrivate` untuk
+route yang membutuhkan session. Route masuk manajemen menyajikan shell SPA;
+route API mengembalikan JSON yang dilindungi. Route view/detail publik dapat
+merender SSR saat dibutuhkan crawlability atau SEO.
+
+## Pencarian build frontend
+
+Simpan kode React/TypeScript dan template halaman publik opsional pada direktori
+`view/` modul. Jika modul memiliki bundle frontend, tambahkan skrip `build`
+pada `package.json`-nya. `bun run build` pada root akan menemukan dan membangun
+modul tersebut secara otomatis.
+
+## Pekerjaan latar belakang
+
+Beberapa fitur membutuhkan pekerjaan di luar jalur request. Gatra menyediakan
+modul runtime opsional untuk antrean job persisten, penjadwalan interval, dan
+pengiriman email. Modul-modul itu tetap tidak aktif—tanpa goroutine atau
+koneksi jaringan—hingga diaktifkan. Lihat [Job](job), [Scheduler](scheduler),
+dan [Mailer](mailer) ketika fitur membutuhkan pekerjaan asynchronous atau
+terjadwal. Untuk contoh end-to-end dalam modul fitur, lihat
+[Contoh penggunaan di modul](module-usage).
+
+## Konvensi
+
+- Pertahankan kode khusus fitur di dalam modulnya; gunakan
+  `internal/framework/` untuk perilaku runtime lintas-fitur dan
+  `internal/components/` untuk UI bersama.
+- Letakkan teks yang dilihat pengguna pada `locales/id.json` dan
+  `locales/en.json`.
+- Bangun layar CRUD/manajemen autentikasi sebagai SPA yang didukung JSON API
+  terlindungi; gunakan SSR secara selektif untuk URL view/detail publik yang
+  membutuhkan crawlability atau SEO.
+- Tambahkan tes terfokus dan jalankan `make lint` serta `make test` sebelum merge.
+
+Lihat `internal/modules/tasks/` untuk contoh backend dan UI, serta
+`internal/modules/auth/` untuk route yang sadar session dan integrasi dengan
+`/app`.

@@ -21,32 +21,61 @@ func NewHandler() *Handler {
 
 // docsIndex meredirect ke halaman docs bawaan.
 func (h *Handler) docsIndex(w http.ResponseWriter, r *http.Request) {
-	http.Redirect(w, r, "/docs/"+DefaultSlug(), http.StatusFound)
+	language := framework.Resolve(r)
+	if !isDocsLanguage(language) {
+		language = defaultDocsLanguage
+	}
+	http.Redirect(w, r, docsPath(language, DefaultSlug(language)), http.StatusFound)
+}
+
+// docsLegacyPage mempertahankan URL lama dan mengalihkannya ke URL berbahasa.
+func (h *Handler) docsLegacyPage(w http.ResponseWriter, r *http.Request) {
+	language := framework.Resolve(r)
+	if !isDocsLanguage(language) {
+		language = defaultDocsLanguage
+	}
+	slug := r.PathValue("slug")
+	if _, ok := FindPage(language, slug); !ok {
+		http.NotFound(w, r)
+		return
+	}
+	http.Redirect(w, r, docsPath(language, slug), http.StatusFound)
 }
 
 // docsPage merender halaman dokumentasi (SSR shell + hidrasi React).
 func (h *Handler) docsPage(w http.ResponseWriter, r *http.Request) {
+	language := r.PathValue("lang")
+	if !isDocsLanguage(language) {
+		http.NotFound(w, r)
+		return
+	}
 	slug := r.PathValue("slug")
 	if slug == "" {
-		slug = DefaultSlug()
+		slug = DefaultSlug(language)
 	}
-	doc, ok := FindPage(slug)
+	doc, ok := FindPage(language, slug)
 	if !ok {
 		http.NotFound(w, r)
 		return
 	}
-	h.render(w, r, doc)
+	h.render(w, r, language, doc)
 }
 
-func (h *Handler) render(w http.ResponseWriter, r *http.Request, doc DocPage) {
-	lang := framework.Resolve(r)
+func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string, doc DocPage) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "gatra_lang",
+		Value:    language,
+		Path:     "/",
+		MaxAge:   31536000,
+		SameSite: http.SameSiteLaxMode,
+	})
 	view := PageView(doc)
 	initial := map[string]any{
-		"path":     "/docs/" + doc.Slug,
-		"lang":     lang,
+		"path":     docsPath(language, doc.Slug),
+		"lang":     language,
 		"menu":     framework.Menu(),
 		"brand":    framework.Brand(),
-		"sections": Catalog(),
+		"sections": Catalog(language),
 		"current":  view,
 	}
 	data, err := json.Marshal(initial)
@@ -55,22 +84,26 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, doc DocPage) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	title := doc.Title + " — " + framework.T(lang, "docs.brand")
+	title := doc.Title + " — " + framework.T(language, "docs.brand")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		Title       string
 		Description string
 		Sections    []DocSection
 		Current     DocPageView
+		Language    string
+		Slug        string
 		InitialData template.JS
 		framework.PageData
 	}{
 		Title:       title,
 		Description: doc.Description,
-		Sections:    Catalog(),
+		Sections:    Catalog(language),
 		Current:     view,
+		Language:    language,
+		Slug:        doc.Slug,
 		InitialData: template.JS(data),
-		PageData:    framework.PageData{Lang: lang},
+		PageData:    framework.PageData{Lang: language},
 	}
 	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {
 		log.Printf("render docs page: %v", err)
@@ -79,14 +112,37 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, doc DocPage) {
 
 // docsAPI mengembalikan data halaman docs sebagai JSON.
 func (h *Handler) docsAPI(w http.ResponseWriter, r *http.Request) {
-	slug := r.PathValue("slug")
-	doc, ok := FindPage(slug)
-	if !ok {
+	language := r.PathValue("lang")
+	h.docsAPIForLanguage(w, r, language)
+}
+
+// docsLegacyAPI mempertahankan endpoint API lama dengan bahasa pilihan pengguna.
+func (h *Handler) docsLegacyAPI(w http.ResponseWriter, r *http.Request) {
+	language := framework.Resolve(r)
+	if !isDocsLanguage(language) {
+		language = defaultDocsLanguage
+	}
+	h.docsAPIForLanguage(w, r, language)
+}
+
+func (h *Handler) docsAPIForLanguage(w http.ResponseWriter, r *http.Request, language string) {
+	if !isDocsLanguage(language) {
 		framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.docs_not_found"))
 		return
 	}
+	slug := r.PathValue("slug")
+	doc, ok := FindPage(language, slug)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(language, "err.docs_not_found"))
+		return
+	}
 	framework.JSON(w, http.StatusOK, map[string]any{
-		"sections": Catalog(),
+		"lang":     language,
+		"sections": Catalog(language),
 		"current":  PageView(doc),
 	})
+}
+
+func docsPath(language, slug string) string {
+	return "/docs/" + language + "/" + slug
 }

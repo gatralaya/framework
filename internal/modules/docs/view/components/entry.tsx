@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { DocsPage, type DocSection, type DocPage } from "../App";
 
 type Initial = {
+  lang: "id" | "en";
   sections: DocSection[];
   current: DocPage;
 };
@@ -16,4 +17,10 @@ if (!initial?.current || !initial?.sections) {
   throw new Error("data awal docs tidak tersedia");
 }
 
-createRoot(rootEl).render(<DocsPage sections={initial.sections} page={initial.current} />);
+createRoot(rootEl).render(
+  <DocsPage
+    lang={initial.lang}
+    sections={initial.sections}
+    page={initial.current}
+  />,
+);

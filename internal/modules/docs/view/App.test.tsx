@@ -51,12 +51,12 @@ afterEach(() => {
   cleanup();
   document.body.innerHTML = "";
   document.documentElement.classList.remove("dark");
-  window.history.replaceState(null, "", "/docs/introduction");
+  window.history.replaceState(null, "", "/docs/id/introduction");
 });
 
 describe("useActiveHeading", () => {
   it("tetap mengaktifkan heading dari hash walau halaman mentok di bawah", () => {
-    window.history.replaceState(null, "", "/docs/introduction#core-ideas");
+    window.history.replaceState(null, "", "/docs/id/introduction#core-ideas");
     // Halaman pendek: #core-ideas tidak bisa digulir sampai offset 128,
     // sehingga tanpa pin heading terakhir yang akan aktif.
     tops["what-is-gatra"] = 34;
@@ -70,7 +70,7 @@ describe("useActiveHeading", () => {
   });
 
   it("mengaktifkan heading pertama saat tanpa hash di posisi atas", () => {
-    window.history.replaceState(null, "", "/docs/introduction");
+    window.history.replaceState(null, "", "/docs/id/introduction");
     tops["what-is-gatra"] = 300;
     tops["core-ideas"] = 600;
     tops["whats-next"] = 900;
@@ -82,7 +82,7 @@ describe("useActiveHeading", () => {
   });
 
   it("activate mem-pin heading yang dipilih dari TOC", () => {
-    window.history.replaceState(null, "", "/docs/introduction");
+    window.history.replaceState(null, "", "/docs/id/introduction");
     setViewport(0, 800, 2000);
     const { result } = renderHook(() => useActiveHeading(headings));
 
@@ -92,7 +92,7 @@ describe("useActiveHeading", () => {
   });
 
   it("melepas pin setelah pengguna menggulir sendiri", () => {
-    window.history.replaceState(null, "", "/docs/introduction#core-ideas");
+    window.history.replaceState(null, "", "/docs/id/introduction#core-ideas");
     tops["what-is-gatra"] = 34;
     tops["core-ideas"] = 302;
     tops["whats-next"] = 514;
@@ -120,7 +120,9 @@ describe("Mermaid diagrams", () => {
       headings: [],
     };
 
-    const { container } = render(<DocsPage sections={[]} page={page} />);
+    const { container } = render(
+      <DocsPage lang="id" sections={[]} page={page} />,
+    );
     const diagram = container.querySelector<HTMLElement>(".docs-prose .mermaid");
     const reservedHeight = diagram?.style.minHeight ?? "";
 
@@ -158,6 +160,7 @@ describe("Mermaid diagrams", () => {
 
 describe("docs navigation", () => {
   it("updates the page and URL without a full reload", async () => {
+    const lang = "id" as const;
     const firstPage: DocPage = {
       slug: "first",
       title: "First page",
@@ -183,7 +186,7 @@ describe("docs navigation", () => {
             slug: "next",
             title: "Next page",
             description: "",
-            href: "/docs/next",
+            href: `/docs/${lang}/next`,
           },
         ],
       },
@@ -192,12 +195,32 @@ describe("docs navigation", () => {
       ok: true,
       json: async () => ({ current: nextPage }),
     });
+    const description = document.createElement("meta");
+    description.name = "description";
+    const canonical = document.createElement("link");
+    canonical.rel = "canonical";
+    const idAlternate = document.createElement("link");
+    idAlternate.rel = "alternate";
+    idAlternate.hreflang = "id";
+    const enAlternate = document.createElement("link");
+    enAlternate.rel = "alternate";
+    enAlternate.hreflang = "en";
+    const defaultAlternate = document.createElement("link");
+    defaultAlternate.rel = "alternate";
+    defaultAlternate.hreflang = "x-default";
+    document.head.append(
+      description,
+      canonical,
+      idAlternate,
+      enAlternate,
+      defaultAlternate,
+    );
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(window, "scrollTo").mockImplementation(() => {});
-    window.history.replaceState(null, "", "/docs/first");
+    window.history.replaceState(null, "", `/docs/${lang}/first`);
 
     const { container, getByRole } = render(
-      <DocsPage sections={sections} page={firstPage} />,
+      <DocsPage lang={lang} sections={sections} page={firstPage} />,
     );
 
     fireEvent.click(getByRole("link", { name: "Next page" }));
@@ -208,22 +231,27 @@ describe("docs navigation", () => {
       );
     });
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/docs/next",
+      `/api/docs/${lang}/next`,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
-    expect(window.location.pathname).toBe("/docs/next");
+    expect(window.location.pathname).toBe(`/docs/${lang}/next`);
     expect(container.querySelector('a[aria-current="page"]')?.textContent).toBe(
       "Next page",
     );
     expect(container.querySelector('a[href="#next-heading"]')?.textContent).toBe(
       "Next content",
     );
+    expect(description.content).toBe(nextPage.description);
+    expect(canonical.getAttribute("href")).toBe(`/docs/${lang}/next`);
+    expect(idAlternate.getAttribute("href")).toBe("/docs/id/next");
+    expect(enAlternate.getAttribute("href")).toBe("/docs/en/next");
+    expect(defaultAlternate.getAttribute("href")).toBe("/docs/id/next");
 
     fetchMock.mockResolvedValueOnce({
       ok: true,
       json: async () => ({ current: firstPage }),
     });
-    window.history.pushState(null, "", "/docs/first");
+    window.history.pushState(null, "", `/docs/${lang}/first`);
     act(() => window.dispatchEvent(new PopStateEvent("popstate")));
 
     await waitFor(() => {
@@ -231,6 +259,62 @@ describe("docs navigation", () => {
         "First page",
       );
     });
-    expect(window.location.pathname).toBe("/docs/first");
+    expect(window.location.pathname).toBe(`/docs/${lang}/first`);
+  });
+
+  it("loads an English page through the localized API route", async () => {
+    const firstPage: DocPage = {
+      slug: "first",
+      title: "First page",
+      description: "",
+      section: "Guide",
+      html: "<p>First content</p>",
+      headings: [],
+    };
+    const nextPage: DocPage = {
+      ...firstPage,
+      slug: "next",
+      title: "Next page",
+      html: "<p>Next content</p>",
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ current: nextPage }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/docs/en/first");
+
+    const { getByRole } = render(
+      <DocsPage
+        lang="en"
+        page={firstPage}
+        sections={[
+          {
+            key: "guide",
+            title: "Guide",
+            items: [
+              {
+                slug: "next",
+                title: "Next page",
+                description: "",
+                href: "/docs/en/next",
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    fireEvent.click(getByRole("link", { name: "Next page" }));
+
+    await waitFor(() => {
+      expect(getByRole("heading", { name: "Next page" })).toBeTruthy();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/docs/en/next",
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+    expect(window.location.pathname).toBe("/docs/en/next");
   });
 });

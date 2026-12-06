@@ -47,6 +47,8 @@ internal/modules/
 │   └── view/
 ├── docs/
 │   ├── content/
+│   │   ├── id/
+│   │   └── en/
 │   ├── handler.go
 │   └── view/
 ├── jobs/         # opsional: queue dan worker
@@ -260,14 +262,17 @@ bundle tersebut dipanggil oleh halaman.
 ## Dokumentasi sebagai modul
 
 Dokumentasi bukan situs terpisah. Modul `docs` memiliki konten Markdown di
-`internal/modules/docs/content/`, template halaman, dan UI React sendiri.
+`internal/modules/docs/content/id/` dan `internal/modules/docs/content/en/`,
+template halaman, dan UI React sendiri.
 Frontmatter menentukan judul, deskripsi, section, dan urutan; konten di-embed
 ke binary saat build lalu dirender dengan dukungan GFM dan syntax
 highlighting.
 
 Diagram Mermaid dirender di klien setelah hydration, sehingga diagram bukan
 bagian dari HTML awal. Navigasi, daftar isi, dan tautan prev/next dibangun dari
-katalog yang sama, dan endpoint `/api/docs/{slug}` tersedia untuk data halaman.
+katalog yang sama, dan endpoint kanonis `/api/docs/id/{slug}` tersedia untuk
+data halaman versi Indonesia (gunakan `/api/docs/en/{slug}` untuk bahasa
+Inggris). URL kompatibilitas lama `/api/docs/{slug}` tetap didukung.
 
 Konsekuensinya, memperbarui dokumentasi berarti membangun ulang binary, bukan
 mengedit konten di production. Sebaliknya, dokumentasi selalu sejalan dengan
@@ -322,7 +327,7 @@ mengunggah release melalui SSH-over-IAP, lalu memasang layanan systemd
 
 ```mermaid
 flowchart TB
-    Source["Source code"] --> Build["Build binary dan aset"]
+    Source["Kode sumber"] --> Build["Build binary dan aset"]
     Build --> Package["Paket release"]
     Package --> Upload["Upload lewat IAP"]
     Upload --> Install["Install dan restart systemd"]

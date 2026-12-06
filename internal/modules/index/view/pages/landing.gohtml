@@ -132,7 +132,7 @@
       </p>
 
       <div class="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
-        <a href="/docs/quickstart" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.hero.cta_primary" }}</a>
+        <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.hero.cta_primary" }}</a>
         {{if not .User}}
         <a href="/app" class="btn border border-slate-200 bg-white/70 px-7 py-3 text-base text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.hero.cta_secondary" }}</a>
         {{end}}
@@ -434,7 +434,7 @@
           {{ .T "landing.cta.desc" }}
         </p>
         <div class="relative mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
-          <a href="/docs/quickstart" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.cta.secondary" }}</a>
+          <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary px-7 py-3 text-base">{{ .T "landing.cta.secondary" }}</a>
           <a href="/app" class="btn border border-slate-300 bg-white/80 px-7 py-3 text-base text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900">{{ .T "landing.cta.app" }}</a>
         </div>
       </div>
@@ -476,7 +476,7 @@
           <h2 id="footer-resources" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.resources" }}</h2>
           <ul class="mt-4 space-y-3 text-sm">
             <li><a href="/docs" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.docs" }}</a></li>
-            <li><a href="/docs/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
+            <li><a href="/docs/{{ .Lang }}/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
             <li><a href="/health" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.health" }}</a></li>
           </ul>
         </nav>

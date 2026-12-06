@@ -1,24 +1,28 @@
 ---
 name: mermaid-diagrams
-description: Panduan menulis, mengubah, dan memvalidasi diagram Mermaid di dokumentasi Gatra. Gunakan saat mengerjakan diagram dalam internal/modules/docs/content/*.md atau renderer Mermaid.
+description: Panduan menulis, mengubah, dan memvalidasi diagram Mermaid pada pasangan dokumentasi Indonesia-Inggris Gatra atau renderer Mermaid.
 ---
 
 # Membuat Diagram Mermaid di Gatra
 
 Ikuti skill ini saat menambahkan atau mengubah diagram Mermaid di dokumentasi
-Gatra. Konten dokumentasi berada di `internal/modules/docs/content/`; renderer
-dan gaya diagram berada di `internal/modules/docs/view/App.tsx` serta
+Gatra. Ikuti juga `.opencode/skills/docs-bilingual/SKILL.md`: setiap diagram
+yang diubah harus tetap hadir pada kedua halaman locale dengan label yang
+diterjemahkan dan struktur yang setara. Konten dokumentasi berada di
+`internal/modules/docs/content/{id,en}/`; renderer dan gaya diagram berada di
+`internal/modules/docs/view/App.tsx` serta
 `static/css/app.css`.
 
 ## Alur kerja
 
 1. Pastikan diagram membantu menjelaskan hubungan, alur, atau urutan yang sulit
    dipahami dari prosa saja. Untuk perbandingan padat, gunakan tabel.
-2. Tulis diagram sebagai fenced code block `mermaid` di halaman Markdown yang
-   relevan.
-3. Rancang diagram agar ringkas dan terbaca pada lebar layar berbeda.
-4. Buka halaman dokumentasi untuk memeriksa hasil render pada tema terang dan
-   gelap.
+2. Ubah diagram pada pasangan file dengan slug yang sama di `content/id/` dan
+   `content/en/`. Terjemahkan label agar sesuai dengan bahasa halaman; pertahankan
+   node, alur, dan makna yang setara.
+3. Tulis diagram sebagai fenced code block `mermaid` di kedua halaman Markdown.
+4. Rancang diagram agar ringkas dan terbaca pada lebar layar berbeda.
+5. Buka kedua halaman untuk memeriksa hasil render pada tema terang dan gelap.
 
 ## Konvensi penulisan
 
@@ -70,12 +74,14 @@ flowchart TD
 
 Untuk perubahan konten:
 
-1. Jalankan `go test ./internal/modules/docs/...`.
-2. Buka halaman yang diubah. Pastikan loader berganti menjadi diagram, elemen
-   tidak bertumpuk, dan diagram tetap berada di tengah container.
-3. Uji tema terang dan gelap; pastikan teks, shape, border diagram, dan
+1. Pastikan halaman ID dan EN memiliki slug, struktur, serta makna diagram yang
+   berpasangan.
+2. Jalankan `go test ./internal/modules/docs/... -count=1`.
+3. Buka kedua halaman. Pastikan loader berganti menjadi diagram, elemen tidak
+   bertumpuk, dan diagram tetap berada di tengah container.
+4. Uji tema terang dan gelap; pastikan teks, shape, border diagram, dan
    background container tetap terbaca.
-4. Periksa console browser untuk kegagalan render.
+5. Periksa console browser untuk kegagalan render.
 
 Jika mengubah renderer atau CSS, jalankan tes frontend docs:
 

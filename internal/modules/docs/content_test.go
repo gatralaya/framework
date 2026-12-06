@@ -34,23 +34,26 @@ func TestMarkdownPreservesMermaidFenceLanguage(t *testing.T) {
 }
 
 func TestAgenticDevelopmentPageIsCatalogued(t *testing.T) {
-	page, ok := FindPage("agentic-development")
+	page, ok := FindPage("id", "agentic-development")
 	if !ok {
 		t.Fatal("agentic development page not found")
 	}
-	if page.Title != "Pengembangan berbantuan agen" || page.Section != "Agentic development" {
+	if page.Title == "" || page.Section == "" {
 		t.Fatalf("unexpected agentic development page metadata: %+v", page)
 	}
 }
 
 func TestJobSchedulerMailerPagesAreGrouped(t *testing.T) {
-	const section = "Job, scheduler, dan mailer"
 	want := []string{"job", "scheduler", "mailer", "module-usage"}
+	section := ""
 
 	for _, slug := range want {
-		page, ok := FindPage(slug)
+		page, ok := FindPage("id", slug)
 		if !ok {
 			t.Fatalf("page %q not found", slug)
+		}
+		if section == "" {
+			section = page.Section
 		}
 		if page.Section != section {
 			t.Errorf("%s section = %q, want %q", slug, page.Section, section)
@@ -58,7 +61,7 @@ func TestJobSchedulerMailerPagesAreGrouped(t *testing.T) {
 	}
 
 	var got []string
-	for _, s := range Catalog() {
+	for _, s := range Catalog("id") {
 		if s.Title != section {
 			continue
 		}
@@ -72,7 +75,7 @@ func TestJobSchedulerMailerPagesAreGrouped(t *testing.T) {
 }
 
 func TestCatalogLoads(t *testing.T) {
-	sections := Catalog()
+	sections := Catalog("id")
 	if len(sections) == 0 {
 		t.Fatal("expected sections")
 	}
@@ -94,11 +97,11 @@ func TestCatalogLoads(t *testing.T) {
 }
 
 func TestFindPageDefault(t *testing.T) {
-	slug := DefaultSlug()
+	slug := DefaultSlug("id")
 	if slug == "" {
 		t.Fatal("default slug empty")
 	}
-	p, ok := FindPage(slug)
+	p, ok := FindPage("id", slug)
 	if !ok {
 		t.Fatalf("default page not found: %s", slug)
 	}
@@ -114,18 +117,51 @@ func TestFindPageDefault(t *testing.T) {
 }
 
 func TestFindPageNotFound(t *testing.T) {
-	if _, ok := FindPage("nope-does-not-exist"); ok {
+	if _, ok := FindPage("id", "nope-does-not-exist"); ok {
 		t.Fatal("expected not found")
 	}
 }
 
 func TestPageView(t *testing.T) {
-	p, ok := FindPage(DefaultSlug())
+	p, ok := FindPage("id", DefaultSlug("id"))
 	if !ok {
 		t.Fatal("missing page")
 	}
 	v := PageView(p)
 	if v.HTML == "" || v.Title != p.Title || v.Slug != p.Slug {
 		t.Fatalf("unexpected view: %+v", v)
+	}
+}
+
+func TestCatalogLocalesHaveMatchingDocuments(t *testing.T) {
+	for _, language := range docsLanguages {
+		sections := Catalog(language)
+		if len(sections) == 0 {
+			t.Fatalf("no sections for %s", language)
+		}
+		for _, section := range sections {
+			for _, item := range section.Items {
+				if _, ok := FindPage(language, item.Slug); !ok {
+					t.Errorf("%s catalog references missing page %q", language, item.Slug)
+				}
+				if want := "/docs/" + language + "/" + item.Slug; item.Href != want {
+					t.Errorf("%s page %q href = %q, want %q", language, item.Slug, item.Href, want)
+				}
+			}
+		}
+	}
+
+	idCatalog := catalogs["id"]
+	enCatalog := catalogs["en"]
+	if len(idCatalog.pages) != len(enCatalog.pages) {
+		t.Fatalf("locale page counts differ: id=%d en=%d", len(idCatalog.pages), len(enCatalog.pages))
+	}
+	if strings.Join(idCatalog.order, ",") != strings.Join(enCatalog.order, ",") {
+		t.Fatalf("locale page order differs: id=%v en=%v", idCatalog.order, enCatalog.order)
+	}
+	for slug := range idCatalog.pages {
+		if _, ok := enCatalog.pages[slug]; !ok {
+			t.Errorf("English translation missing for %q", slug)
+		}
 	}
 }

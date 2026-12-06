@@ -73,5 +73,8 @@ troubleshooting.
 
 Do not write a separate deployment procedure here; keep it in the skill.
 
-For Mermaid diagrams in `internal/modules/docs/content/` or changes to their
-renderer, follow `.opencode/skills/mermaid-diagrams/SKILL.md`.
+For adding, editing, translating, or removing documentation in
+`internal/modules/docs/content/{id,en}/`, follow
+`.opencode/skills/docs-bilingual/SKILL.md`; every page must have a matching
+same-slug file in both locales. For Mermaid diagrams or renderer changes, also
+follow `.opencode/skills/mermaid-diagrams/SKILL.md`.

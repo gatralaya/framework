@@ -12,7 +12,8 @@ implementasi adalah:
 - `scripts/install-gce-release.sh` — installer yang dijalankan di VM via `sudo`.
 - `.env.cloudflare.example` — template konfigurasi deploy.
 - `.env.cloudflare` — konfigurasi target deploy lokal; script membacanya langsung.
-- `internal/modules/docs/content/deployment.md` — dokumentasi pengguna.
+- `internal/modules/docs/content/id/deployment.md` dan
+  `internal/modules/docs/content/en/deployment.md` — dokumentasi pengguna.
 
 Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 
@@ -155,7 +156,7 @@ Jika user meminta mengubah mekanisme deploy:
   dipertahankan installer, dan dokumentasikan di `deployment.md` + contoh env.
 - Pastikan `static/js/chunks` (termasuk mermaid core chunk) tetap ikut bundle
   (script sudah memverifikasi ini).
-- Update `internal/modules/docs/content/deployment.md` bila perilaku user-facing
+- Update kedua file deployment di folder locale bila perilaku user-facing
   berubah. Jalankan quality gate yang relevan (`make lint`, `make test`) jika
   kode Go/TS berubah.
 

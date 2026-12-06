@@ -10,7 +10,8 @@ proxied origin).
 Single source of truth: follow `.opencode/skills/deploy-gce/SKILL.md` in order.
 Read it first, then consult the scripts/docs it names as needed:
 `scripts/deploy-gce.sh`, `scripts/install-gce-release.sh`,
-`.env.cloudflare.example`, `internal/modules/docs/content/deployment.md`. Do not
+`.env.cloudflare.example`, and the locale-specific docs in
+`internal/modules/docs/content/{id,en}/deployment.md`. Do not
 guess deploy behavior; if this prompt and the skill disagree, the skill wins.
 
 ## Before you start
@@ -37,7 +38,7 @@ guess deploy behavior; if this prompt and the skill disagree, the skill wins.
    `SESSION_SECRET` and optional `JOBS_*`/`SCHEDULER_*`/`MAILER_*` env on the VM;
    never bundle or copy secrets into the release.
 5. **Code changes** — if you change deploy code/scripts, keep them idempotent and
-   fail-fast; update `internal/modules/docs/content/deployment.md` when
+   fail-fast; update both locale-specific deployment docs when
    user-facing behavior changes; run relevant quality gates (`make lint`,
    `make test`) for Go/TS changes and report results.
 6. **No false success** — do not claim a deploy succeeded without verification

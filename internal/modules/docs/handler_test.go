@@ -17,16 +17,30 @@ func TestDocsIndexRedirect(t *testing.T) {
 		t.Fatalf("status = %d, want %d", res.StatusCode, http.StatusFound)
 	}
 	loc := res.Header.Get("Location")
-	if !strings.HasPrefix(loc, "/docs/") {
-		t.Fatalf("location = %q", loc)
+	want := "/docs/id/" + DefaultSlug("id")
+	if loc != want {
+		t.Fatalf("location = %q, want %q", loc, want)
+	}
+}
+
+func TestDocsIndexRedirectsToPreferredLanguage(t *testing.T) {
+	h := NewHandler()
+	req := httptest.NewRequest(http.MethodGet, "/docs", nil)
+	req.AddCookie(&http.Cookie{Name: "gatra_lang", Value: "en"})
+	w := httptest.NewRecorder()
+
+	h.docsIndex(w, req)
+
+	if got, want := w.Header().Get("Location"), "/docs/en/"+DefaultSlug("en"); got != want {
+		t.Fatalf("redirect location = %q, want %q", got, want)
 	}
 }
 
 func TestDocsPageNotFound(t *testing.T) {
 	h := NewHandler()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /docs/{slug}", h.docsPage)
-	req := httptest.NewRequest(http.MethodGet, "/docs/does-not-exist", nil)
+	mux.HandleFunc("GET /docs/{lang}/{slug}", h.docsPage)
+	req := httptest.NewRequest(http.MethodGet, "/docs/id/does-not-exist", nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	if w.Result().StatusCode != http.StatusNotFound {
@@ -37,8 +51,9 @@ func TestDocsPageNotFound(t *testing.T) {
 func TestDocsPageOK(t *testing.T) {
 	h := NewHandler()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /docs/{slug}", h.docsPage)
-	req := httptest.NewRequest(http.MethodGet, "/docs/"+DefaultSlug(), nil)
+	mux.HandleFunc("GET /docs/{lang}/{slug}", h.docsPage)
+	slug := DefaultSlug("en")
+	req := httptest.NewRequest(http.MethodGet, "/docs/en/"+slug, nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	res := w.Result()
@@ -55,13 +70,25 @@ func TestDocsPageOK(t *testing.T) {
 	if !strings.Contains(body, `/static/js/docs.js`) {
 		t.Fatalf("missing docs bundle script")
 	}
+	if !strings.Contains(body, `<html lang="en">`) {
+		t.Fatalf("missing English document language")
+	}
+	if !strings.Contains(body, `hreflang="id" href="/docs/id/`+slug+`"`) {
+		t.Fatalf("missing Indonesian alternate URL")
+	}
+	if !strings.Contains(body, `hreflang="x-default" href="/docs/id/`+slug+`"`) {
+		t.Fatalf("missing default alternate URL")
+	}
+	if got := res.Header.Get("Set-Cookie"); !strings.Contains(got, "gatra_lang=en") {
+		t.Fatalf("language cookie = %q", got)
+	}
 }
 
 func TestDocsAPI(t *testing.T) {
 	h := NewHandler()
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/docs/{slug}", h.docsAPI)
-	req := httptest.NewRequest(http.MethodGet, "/api/docs/"+DefaultSlug(), nil)
+	mux.HandleFunc("GET /api/docs/{lang}/{slug}", h.docsAPI)
+	req := httptest.NewRequest(http.MethodGet, "/api/docs/en/"+DefaultSlug("en"), nil)
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 	if w.Result().StatusCode != http.StatusOK {
@@ -72,7 +99,52 @@ func TestDocsAPI(t *testing.T) {
 		t.Fatalf("content-type = %q", ct)
 	}
 	body := w.Body.String()
-	if !strings.Contains(body, `"current"`) || !strings.Contains(body, `"sections"`) {
+	if !strings.Contains(body, `"lang":"en"`) || !strings.Contains(body, `"current"`) || !strings.Contains(body, `"sections"`) {
 		t.Fatalf("unexpected body: %s", body[:120])
+	}
+}
+
+func TestLegacyDocsPageRedirectsToPreferredLocale(t *testing.T) {
+	h := NewHandler()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /docs/{slug}", h.docsLegacyPage)
+	req := httptest.NewRequest(http.MethodGet, "/docs/introduction", nil)
+	req.AddCookie(&http.Cookie{Name: "gatra_lang", Value: "en"})
+	w := httptest.NewRecorder()
+
+	mux.ServeHTTP(w, req)
+
+	if got, want := w.Header().Get("Location"), "/docs/en/introduction"; got != want {
+		t.Fatalf("redirect location = %q, want %q", got, want)
+	}
+}
+
+func TestLegacyDocsAPIReturnsPreferredLanguage(t *testing.T) {
+	h := NewHandler()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/docs/{slug}", h.docsLegacyAPI)
+	req := httptest.NewRequest(http.MethodGet, "/api/docs/introduction", nil)
+	req.AddCookie(&http.Cookie{Name: "gatra_lang", Value: "en"})
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if w.Result().StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Result().StatusCode)
+	}
+	if !strings.Contains(w.Body.String(), `"lang":"en"`) {
+		t.Fatalf("response does not use English: %s", w.Body.String())
+	}
+}
+
+func TestDocsPageRejectsUnsupportedLanguage(t *testing.T) {
+	h := NewHandler()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /docs/{lang}/{slug}", h.docsPage)
+	req := httptest.NewRequest(http.MethodGet, "/docs/fr/introduction", nil)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if w.Result().StatusCode != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", w.Result().StatusCode)
 	}
 }

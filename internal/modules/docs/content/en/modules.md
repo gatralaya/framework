@@ -8,7 +8,7 @@ order: 1
 ## Module boundaries
 
 Modules are feature-oriented packages under `internal/modules/<name>/`. A
-Module may own its model, repository, service, handlers, routes, React UI, and
+module may own its model, repository, service, handlers, routes, React UI, and
 optional SSR templates for public pages. Authenticated CRUD/manage screens are
 SPAs backed by JSON APIs. Modules run in the same process and share the
 framework runtime; they are not independent services.
@@ -48,7 +48,7 @@ runtime modules for a persistent job queue, interval scheduling, and email
 delivery. They stay inactive—without goroutines or network connections—until
 enabled. See [Job](job), [scheduler](scheduler), and [mailer](mailer) when a
 feature needs asynchronous or scheduled work. For an end-to-end example inside
-a feature module, see [Contoh penggunaan di modul](module-usage).
+a feature module, see [Module usage example](module-usage).
 
 ## Conventions
 

@@ -1,0 +1,66 @@
+---
+title: Struktur proyek
+description: Lokasi kode aplikasi, framework, dan fitur.
+section: Memulai
+order: 3
+---
+
+## Direktori tingkat atas
+
+```text
+.
+├── cmd/
+│   └── gatra/
+│       └── main.go
+├── internal/
+│   ├── components/
+│   ├── framework/
+│   └── modules/
+├── locales/
+│   ├── en.json
+│   └── id.json
+└── static/
+```
+
+`cmd/gatra/main.go` menyusun framework bersama modul yang di-import oleh
+aplikasi. `internal/framework/` berisi kode runtime bersama,
+`internal/components/` berisi primitif UI React/TypeScript yang dapat dipakai
+ulang, dan `internal/modules/` berisi modul fitur beserta view-nya. Hasilnya
+adalah satu proses Go dan satu binary yang dapat dideploy.
+
+## Tata letak modul fitur
+
+```text
+internal/modules/<name>/
+├── handler.go
+├── model.go
+├── module.go
+├── repository.go
+├── routes.go
+├── service.go
+├── package.json
+└── view/
+    ├── App.tsx
+    ├── api.ts
+    ├── components/
+    │   └── *.tsx
+    ├── entry.tsx
+    └── pages/
+        └── *.gohtml
+```
+
+Tidak semua modul membutuhkan setiap berkas. Konvensi ini menjaga kode backend,
+wrapper halaman SSR, dan UI interaktif tetap dekat dengan fitur yang
+diimplementasikan.
+
+## Alur request
+
+Permintaan API melewati handler modul menuju service dan repository, yang
+menggunakan database SQLite bersama. Permintaan halaman merender template HTML
+Go untuk respons awal; React melakukan hydration pada halaman untuk menambah
+interaksi sisi klien.
+
+Gunakan `internal/framework/` untuk perilaku runtime bersama dan
+`internal/components/` untuk primitif UI yang dipakai lintas modul. Pertahankan
+perilaku khusus fitur pada modul pemiliknya daripada menambahkan abstraksi
+bersama terlalu dini.

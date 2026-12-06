@@ -96,7 +96,11 @@ export function PageTitle({ children }: { children: ReactNode }) {
 
 // LangSwitch adalah pemilih bahasa ID/EN; menyimpan cookie lalu render ulang
 // sehingga SSR (judul, meta) ikut berganti.
-export function LangSwitch() {
+export function LangSwitch({
+  onSelect,
+}: {
+  onSelect?: (language: Lang) => void;
+} = {}) {
   const current = getLang();
   return (
     <div
@@ -110,7 +114,7 @@ export function LangSwitch() {
           variant="bare"
           lang={l}
           aria-pressed={current === l}
-          onClick={() => setLang(l)}
+          onClick={() => (onSelect ? onSelect(l) : setLang(l))}
           className={
             current === l
               ? "inline-flex h-full items-center justify-center px-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"

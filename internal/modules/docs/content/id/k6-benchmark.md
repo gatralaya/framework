@@ -49,8 +49,8 @@ Target yang diukur:
 | `GET /health` | JSON (`application/json`) | 200 | 15 B |
 | `GET /` | HTML landing (`text/html; charset=utf-8`) | 200 | 37.8 KB |
 | `GET /docs` | Redirect ke halaman default docs | 302 | 41 B |
-| `GET /docs/introduction` | HTML docs SSR (`text/html; charset=utf-8`) | 200 | 12.2 KB |
-| `GET /api/docs/introduction` | JSON docs API (`application/json`) | 200 | 6.6 KB |
+| `GET /docs/id/introduction` | HTML docs SSR (`text/html; charset=utf-8`) | 200 | 12.2 KB |
+| `GET /api/docs/id/introduction` | JSON docs API (`application/json`) | 200 | 6.6 KB |
 
 Jalankan satu endpoint per run. Skrip default menguji `/health`, memakai 20 VU
 selama 15 detik, dan tidak memberi jeda antar-request:
@@ -59,8 +59,8 @@ selama 15 detik, dan tidak memberi jeda antar-request:
 BASE_URL=http://127.0.0.1:13100 TARGET=/health k6 run scripts/k6/smoke.js
 ```
 
-Ganti `TARGET` dengan `/`, `/docs`, `/docs/introduction`, atau
-`/api/docs/introduction` untuk menguji endpoint lain. `VUS` dan `DURATION`
+Ganti `TARGET` dengan `/`, `/docs`, `/docs/id/introduction`, atau
+`/api/docs/id/introduction` untuk menguji endpoint lain. `VUS` dan `DURATION`
 bisa dioverride lewat environment, misalnya `VUS=50 DURATION=30s`. Skrip tidak
 memakai `sleep`, sehingga tidak membatasi laju request dari sisi klien.
 
@@ -68,7 +68,10 @@ memakai `sleep`, sehingga tidak membatasi laju request dari sisi klien.
 
 Benchmark dijalankan secara lokal pada 2026-12-06 (Linux, Intel Core i5-12600H
 16 CPU, `k6 v1.6.1`, binary Go 1.27.1 dari `go build ./cmd/gatra`,
-`APP_ENV=production`, SQLite DB sementara). Konfigurasi per run: **20 VU
+`APP_ENV=production`, SQLite DB sementara). Pengukuran ini historis; pada saat
+run, URL tanpa locale `/docs/introduction` dan `/api/docs/introduction`
+digunakan. URL tersebut tetap menjadi endpoint kompatibilitas dan redirect atau
+melayani dokumen sesuai locale default saat ini. Konfigurasi per run: **20 VU
 konstan, 15 detik, tanpa jeda**, satu endpoint per run. k6 dan server berjalan
 di mesin yang sama.
 
@@ -77,8 +80,8 @@ di mesin yang sama.
 | `GET /health` | 658,862 | 43,920 | 0.00% | 0.39ms | 0.92ms | 5.86ms |
 | `GET /` | 164,372 | 9,934 | 0.00% | 1.87ms | 3.54ms | 1.54s |
 | `GET /docs` | 550,585 | 36,704 | 0.00% | 0.47ms | 1.09ms | 8.10ms |
-| `GET /docs/introduction` | 290,350 | 17,608 | 0.00% | 1.01ms | 2.20ms | 1.49s |
-| `GET /api/docs/introduction` | 454,106 | 30,271 | 0.00% | 0.56ms | 1.41ms | 10.59ms |
+| `GET /docs/id/introduction` (historis: `/docs/introduction`) | 290,350 | 17,608 | 0.00% | 1.01ms | 2.20ms | 1.49s |
+| `GET /api/docs/id/introduction` (historis: `/api/docs/introduction`) | 454,106 | 30,271 | 0.00% | 0.56ms | 1.41ms | 10.59ms |
 
 ## Analisis dan tafsiran
 
@@ -89,10 +92,12 @@ di mesin yang sama.
 - `/docs` mencapai **36.704 req/s** dengan p95 **1,09 ms**, tetapi angka ini
   hanya mengukur respons redirect 302. Redirect tidak diikuti oleh skrip, jadi
   angka tersebut bukan throughput halaman docs yang dituju.
-- `/api/docs/introduction` mencapai **30.271 req/s** dengan p95 **1,41 ms**.
+- `/api/docs/id/introduction` mencapai **30.271 req/s** dengan p95 **1,41 ms**
+  pada pengukuran historis melalui `/api/docs/introduction`.
   Respons JSON lebih besar dari `/health`, dan throughput-nya lebih rendah,
   tetapi tetap lebih tinggi daripada halaman HTML.
-- Halaman HTML SSR lebih berat: `/docs/introduction` mencapai **17.608 req/s**
+- Halaman HTML SSR lebih berat: `/docs/id/introduction` mencapai **17.608 req/s**
+  pada pengukuran historis melalui `/docs/introduction`
   (p95 **2,20 ms**), sedangkan landing `/` mencapai **9.934 req/s**
   (p95 **3,54 ms**). Body landing yang lebih besar turut meningkatkan data yang
   harus dibuat dan dikirim per request.

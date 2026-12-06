@@ -7,7 +7,7 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { t } from "../../index/view/i18n";
+import { t, type Lang } from "../../index/view/i18n";
 import {
   LangSwitch,
   THEME_EVENT,
@@ -47,6 +47,7 @@ export type DocPage = {
 };
 
 type Props = {
+  lang: Lang;
   sections: DocSection[];
   page: DocPage;
 };
@@ -70,7 +71,7 @@ function handleDocLinkClick(
   const target = new URL(event.currentTarget.href);
   if (
     target.origin !== window.location.origin ||
-    !/^\/docs\/[^/]+$/.test(target.pathname)
+    !/^\/docs\/(?:id|en)\/[^/]+$/.test(target.pathname)
   ) {
     return;
   }
@@ -306,7 +307,7 @@ export function useActiveHeading(headings: DocHeading[]): {
   return { activeId, activate };
 }
 
-export function DocsPage({ sections, page }: Props) {
+export function DocsPage({ lang, sections, page }: Props) {
   const brand = readBrand();
   const [navOpen, setNavOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(page);
@@ -321,11 +322,15 @@ export function DocsPage({ sections, page }: Props) {
 
   const navigateTo = useCallback(async (href: string, pushHistory = true) => {
     const target = new URL(href, window.location.href);
-    const match = target.pathname.match(/^\/docs\/([^/]+)$/);
+    const match = target.pathname.match(/^\/docs\/(id|en)\/([^/]+)$/);
     if (target.origin !== window.location.origin || !match) return;
 
     setNavOpen(false);
-    if (target.pathname === `/docs/${currentPageRef.current.slug}`) return;
+    if (match[1] !== lang) {
+      window.location.assign(target.href);
+      return;
+    }
+    if (target.pathname === `/docs/${lang}/${currentPageRef.current.slug}`) return;
 
     navigationRef.current?.abort();
     const controller = new AbortController();
@@ -334,7 +339,7 @@ export function DocsPage({ sections, page }: Props) {
     setNavigationError(false);
 
     try {
-      const response = await fetch(`/api/docs/${match[1]}`, {
+      const response = await fetch(`/api/docs/${match[1]}/${match[2]}`, {
         signal: controller.signal,
       });
       if (!response.ok) {
@@ -355,6 +360,27 @@ export function DocsPage({ sections, page }: Props) {
         );
       }
       document.title = `${result.current.title} — ${t("docs.brand")}`;
+      document
+        .querySelector<HTMLMetaElement>('meta[name="description"]')
+        ?.setAttribute("content", result.current.description);
+      document
+        .querySelector<HTMLLinkElement>('link[rel="canonical"]')
+        ?.setAttribute("href", `/docs/${lang}/${result.current.slug}`);
+      for (const language of ["id", "en"] as const) {
+        document
+          .querySelector<HTMLLinkElement>(
+            `link[rel="alternate"][hreflang="${language}"]`,
+          )
+          ?.setAttribute(
+            "href",
+            `/docs/${language}/${result.current.slug}`,
+          );
+      }
+      document
+        .querySelector<HTMLLinkElement>(
+          'link[rel="alternate"][hreflang="x-default"]',
+        )
+        ?.setAttribute("href", `/docs/id/${result.current.slug}`);
       window.scrollTo(0, 0);
     } catch (error: unknown) {
       if (controller.signal.aborted) return;
@@ -364,7 +390,7 @@ export function DocsPage({ sections, page }: Props) {
         window.history.replaceState(
           null,
           "",
-          `/docs/${currentPageRef.current.slug}`,
+          `/docs/${lang}/${currentPageRef.current.slug}`,
         );
       }
     } finally {
@@ -373,7 +399,7 @@ export function DocsPage({ sections, page }: Props) {
         setIsNavigating(false);
       }
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -546,7 +572,15 @@ export function DocsPage({ sections, page }: Props) {
             {t("landing.cta.primary")}
           </a>
           <ThemeSwitch />
-          <LangSwitch />
+          <LangSwitch
+            onSelect={(nextLanguage) => {
+              if (nextLanguage !== lang) {
+                const translatedPath =
+                  `/docs/${nextLanguage}/${currentPageRef.current.slug}`;
+                window.location.assign(translatedPath);
+              }
+            }}
+          />
         </div>
       </header>
 
