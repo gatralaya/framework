@@ -49,6 +49,12 @@ flowchart TD
 
 - Renderer docs memuat Mermaid secara dinamis hanya untuk halaman yang memiliki
   diagram, lalu memilih tema `neutral` atau `dark` mengikuti tema aplikasi.
+- Tipografi diagram mengikuti teks prosa: renderer membaca `font-family` dan
+  `font-size` dari `document.body` lalu meneruskannya ke `themeVariables`.
+  Jangan menetapkan ukuran/font teks per diagram di konten. Teks diagram harus
+  sama besar dengan teks halaman (prosa memakai `1rem`), jadi selalu
+  bandingkan diagram dengan paragraf di sekitarnya, bukan dengan ukuran default
+  Mermaid.
 - Jangan menambahkan CDN, import Mermaid baru, SVG manual, loader sendiri, atau
   arahan tema `%%{init: ...}%%` di konten. Gunakan renderer yang sudah ada.
 - Jangan menetapkan warna, stroke, atau shadow pada node kecuali ada kebutuhan

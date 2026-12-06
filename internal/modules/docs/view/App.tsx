@@ -356,11 +356,17 @@ export function DocsPage({ sections, page }: Props) {
           const theme = document.documentElement.classList.contains("dark")
             ? "dark"
             : "neutral";
+          // Samakan tipografi diagram dengan teks prosa di halaman ini.
+          const proseStyle = window.getComputedStyle(document.body);
 
           mermaid.initialize({
             startOnLoad: false,
             securityLevel: "strict",
             theme,
+            themeVariables: {
+              fontFamily: proseStyle.fontFamily,
+              fontSize: proseStyle.fontSize,
+            },
             flowchart: {
               nodeSpacing: 28,
               rankSpacing: 32,
@@ -431,9 +437,6 @@ export function DocsPage({ sections, page }: Props) {
             ) : (
               <LogoIcon className="h-8 w-8 shrink-0" />
             )}
-            <span className="hidden text-sm font-semibold tracking-tight text-slate-900 sm:inline dark:text-white">
-              {brand?.name || t("docs.brand")}
-            </span>
           </a>
           <span className="hidden text-slate-300 sm:inline dark:text-slate-700">/</span>
           <a

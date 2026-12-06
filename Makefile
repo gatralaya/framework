@@ -22,5 +22,10 @@ tidy:
 	go mod tidy
 	bun install
 
+module:
+	@if [ -z "$(name)" ]; then echo "Usage: make module name=<snake_case_name>"; exit 1; fi
+	bun scripts/new-module.mjs $(name)
+	gofmt -w internal/modules/$(name) cmd/gatra/main.go
+
 run: build
 	./gatra

@@ -3,6 +3,7 @@ package index
 import (
 	"html/template"
 	"net/http"
+	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
 )
@@ -66,6 +67,7 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 		}
 		Brand   framework.BrandConfig
 		BaseURL string
+		Year    int
 	}{
 		Title:    seoTitle,
 		Desc:     seoDesc,
@@ -74,6 +76,7 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 		User:     user,
 		Brand:    brand,
 		BaseURL:  h.cfg.BaseURL,
+		Year:     time.Now().Year(),
 	}
 	if err := h.tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)

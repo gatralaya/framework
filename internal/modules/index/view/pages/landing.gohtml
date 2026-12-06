@@ -52,7 +52,7 @@
           </svg>
         {{end}}
       </a>
-      <nav class="hidden items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 sm:flex">
+      <nav class="hidden items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex">
         <a href="#fitur" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
           {{ .T "landing.nav.features" }}
@@ -61,12 +61,25 @@
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5 9-5Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 12 9 5 9-5" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 16 9 5 9-5" /></svg>
           {{ .T "landing.nav.structure" }}
         </a>
+        <a href="/docs" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+          {{ .T "landing.nav.docs" }}
+        </a>
         <a href="#mulai" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /><path stroke-linecap="round" stroke-linejoin="round" d="m13 6 6 6-6 6" /></svg>
           {{ .T "landing.nav.start" }}
         </a>
       </nav>
       <div class="flex items-center gap-3">
+        <!-- Tautan dokumentasi ringkas untuk layar kecil (navigasi penuh di md+). -->
+        <a
+          href="/docs"
+          aria-label="{{ .T "landing.nav.docs" }}"
+          title="{{ .T "landing.nav.docs" }}"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white md:hidden"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
+        </a>
         <!-- Toggle tema: ikon bulan (terang) / matahari (gelap), cookie gatra_theme. -->
         <button
           type="button"
@@ -137,48 +150,88 @@
         <p class="mt-4 text-slate-600 dark:text-slate-400">{{ .T "landing.features.subtitle" }}</p>
       </div>
 
-      <div class="mt-14 grid gap-6 md:grid-cols-3">
+      <div class="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <!-- Landing dirender server tanpa JS, jadi memakai primitif CSS yang
              sama dengan komponen React Card: .card + rounded-none. -->
-        <div class="card rounded-none">
-          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M2.25 12h19.5" /></svg>
-          </span>
-          <h3 class="mt-5 font-semibold">{{ .T "landing.features.f1_title" }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {{ .T "landing.features.f1_desc" | safe }}
-          </p>
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 text-white shadow-lg shadow-sky-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25M6.75 17.25 1.5 12l5.25-5.25M2.25 12h19.5" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ .T "landing.features.f1_title" }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {{ .T "landing.features.f1_desc" | safe }}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div class="card rounded-none">
-          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-violet-500/25">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg>
-          </span>
-          <h3 class="mt-5 font-semibold">{{ .T "landing.features.f2_title" }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {{ .T "landing.features.f2_desc" | safe }}
-          </p>
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-violet-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" /><path stroke-linecap="round" stroke-linejoin="round" d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ .T "landing.features.f2_title" }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {{ .T "landing.features.f2_desc" | safe }}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div class="card rounded-none">
-          <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/25">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 6.75-9v6h6l-6.75 9v-6h-6Z" /></svg>
-          </span>
-          <h3 class="mt-5 font-semibold">{{ .T "landing.features.f3_title" }}</h3>
-          <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {{ .T "landing.features.f3_desc" | safe }}
-          </p>
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m3.75 13.5 6.75-9v6h6l-6.75 9v-6h-6Z" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ .T "landing.features.f3_title" }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {{ .T "landing.features.f3_desc" | safe }}
+              </p>
+            </div>
+          </div>
         </div>
 
-        <div class="card rounded-none md:col-span-3">
-          <div class="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3 3.5 7.5 12 12l8.5-4.5L12 3Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m3.5 12 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5" /></svg>
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
             </span>
             <div class="min-w-0">
               <h3 class="font-semibold">{{ .T "landing.features.f4_title" }}</h3>
-              <p class="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
                 {{ .T "landing.features.f4_desc" | safe }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904 9 18.75l-.813-2.846a4.5 4.5 0 0 0-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 0 0 3.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 0 0 3.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 0 0-3.09 3.09ZM18.259 8.715 18 9.75l-.259-1.035a3.375 3.375 0 0 0-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 0 0 2.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 0 0 2.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 0 0-2.456 2.456ZM16.894 20.567 16.5 21.75l-.394-1.183a2.25 2.25 0 0 0-1.423-1.423L13.5 18.75l1.183-.394a2.25 2.25 0 0 0 1.423-1.423l.394-1.183.394 1.183a2.25 2.25 0 0 0 1.423 1.423l1.183.394-1.183.394a2.25 2.25 0 0 0-1.423 1.423Z" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ .T "landing.features.f5_title" }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {{ .T "landing.features.f5_desc" | safe }}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-none p-5">
+          <div class="flex items-start gap-4">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-sky-600 text-white shadow-lg shadow-cyan-500/25">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 7.5 3 11.25l3.75 3.75M17.25 7.5 21 11.25l-3.75 3.75M13.5 4.5 10.5 19.5" /></svg>
+            </span>
+            <div class="min-w-0">
+              <h3 class="font-semibold">{{ .T "landing.features.f6_title" }}</h3>
+              <p class="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                {{ .T "landing.features.f6_desc" | safe }}
               </p>
             </div>
           </div>
@@ -328,60 +381,69 @@
     </section>
   </main>
 
-  <footer class="border-t border-slate-200 dark:border-slate-800">
-    <div class="mx-auto grid max-w-6xl grid-cols-1 items-center gap-3 px-6 py-6 text-xs text-slate-500 dark:text-slate-400 sm:py-8 md:grid-cols-3 md:gap-4 lg:flex lg:justify-between">
-      <p class="flex min-h-8 items-center gap-2 justify-self-center md:justify-self-start">
-        {{if .Brand.Icon}}
-          <span aria-hidden="true" class="inline-block h-5 w-5 shrink-0" style="background-color:currentColor;-webkit-mask:url('{{.Brand.Icon}}') center / contain no-repeat;mask:url('{{.Brand.Icon}}') center / contain no-repeat;"></span>
-        {{else}}
-          <svg viewBox="0 0 800 700" class="h-5 w-5 shrink-0" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z" />
-          </svg>
-        {{end}}
-        <span class="font-medium text-slate-700 dark:text-slate-300">{{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}</span>
-      </p>
-      <p class="inline-flex min-h-8 flex-wrap items-center justify-center gap-x-4 gap-y-2 justify-self-center text-center font-mono text-xs">
-        <span class="inline-flex items-center gap-1.5" title="Go">
-          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M1.811 10.231c-.047 0-.058-.023-.035-.059l.246-.315c.023-.035.081-.058.128-.058h4.172c.046 0 .058.035.035.07l-.199.303c-.023.036-.082.07-.117.07zM.047 11.306c-.047 0-.059-.023-.035-.058l.245-.316c.023-.035.082-.058.129-.058h5.328c.047 0 .07.035.058.07l-.093.28c-.012.047-.058.07-.105.07zm2.828 1.075c-.047 0-.059-.035-.035-.07l.163-.292c.023-.035.07-.07.117-.07h2.337c.047 0 .07.035.07.082l-.023.28c0 .047-.047.082-.082.082zm12.129-2.36c-.736.187-1.239.327-1.963.514-.176.046-.187.058-.34-.117-.174-.199-.303-.327-.548-.444-.737-.362-1.45-.257-2.115.175-.795.514-1.204 1.274-1.192 2.22.011.935.654 1.706 1.577 1.835.795.105 1.46-.175 1.987-.77.105-.13.198-.27.315-.434H10.47c-.245 0-.304-.152-.222-.35.152-.362.432-.97.596-1.274a.315.315 0 01.292-.187h4.253c-.023.316-.023.631-.07.947a4.983 4.983 0 01-.958 2.29c-.841 1.11-1.94 1.8-3.33 1.986-1.145.152-2.209-.07-3.143-.77-.865-.655-1.356-1.52-1.484-2.595-.152-1.274.222-2.418.993-3.424.83-1.086 1.928-1.776 3.272-2.02 1.098-.2 2.15-.07 3.096.571.62.41 1.063.97 1.357 1.648.07.105.023.164-.117.2m3.868 6.461c-1.064-.024-2.034-.328-2.852-1.029a3.665 3.665 0 01-1.262-2.255c-.21-1.32.152-2.489.947-3.529.853-1.122 1.881-1.706 3.272-1.95 1.192-.21 2.314-.095 3.33.595.923.63 1.496 1.484 1.648 2.605.198 1.578-.257 2.863-1.344 3.962-.771.783-1.718 1.273-2.805 1.495-.315.06-.63.07-.934.106zm2.78-4.72c-.011-.153-.011-.27-.034-.387-.21-1.157-1.274-1.81-2.384-1.554-1.087.245-1.788.935-2.045 2.034-.21.912.234 1.835 1.075 2.21.643.28 1.285.244 1.905-.07.923-.48 1.425-1.228 1.484-2.233z"/></svg>
-          <span>Go</span>
-        </span>
-        <span class="inline-flex items-center gap-1.5" title="React">
-          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="12" cy="12" r="2.1" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(120 12 12)"/></svg>
-          <span>React</span>
-        </span>
-        <span class="inline-flex items-center gap-1.5" title="Tailwind CSS">
-          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.001 4.8c-3.2 0-5.2 1.6-6 4.8 1.2-1.6 2.6-2.2 4.2-1.8.913.228 1.565.89 2.288 1.624C13.666 10.618 15.027 12 18.001 12c3.2 0 5.2-1.6 6-4.8-1.2 1.6-2.6 2.2-4.2 1.8-.913-.228-1.565-.89-2.288-1.624C16.337 6.182 14.976 4.8 12.001 4.8zm-6 7.2c-3.2 0-5.2 1.6-6 4.8 1.2-1.6 2.6-2.2 4.2-1.8.913.228 1.565.89 2.288 1.624 1.177 1.194 2.538 2.576 5.512 2.576 3.2 0 5.2-1.6 6-4.8-1.2 1.6-2.6 2.2-4.2 1.8-.913-.228-1.565-.89-2.288-1.624C10.337 13.382 8.976 12 6.001 12z"/></svg>
-          <span>Tailwind</span>
-        </span>
-        <span class="inline-flex items-center gap-1.5" title="SQLite">
-          <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 12v5c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-5"/></svg>
-          <span>SQLite</span>
-        </span>
-      </p>
-      <nav class="flex min-h-8 flex-wrap items-center justify-center gap-x-5 gap-y-1 justify-self-center md:justify-self-end sm:gap-x-6 lg:flex-nowrap">
-        <a href="/docs" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span>{{ .T "landing.footer.docs" }}</span>
-        </a>
-        <a href="/app" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-          <span>{{ .T "landing.footer.app" }}</span>
-        </a>
-        {{if not .User}}
-        <a href="/login" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
-          <span>{{ .T "landing.footer.login" }}</span>
-        </a>
-        {{end}}
-        <a href="/health" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          <span>Health</span>
-        </a>
-        <a href="https://github.com/gatralaya/framework" target="_blank" rel="noreferrer noopener" class="inline-flex min-h-8 items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.59 2 12.253c0 4.515 2.865 8.342 6.839 9.693.5.095.682-.221.682-.492 0-.242-.009-.885-.014-1.737-2.782.62-3.369-1.37-3.369-1.37-.454-1.183-1.11-1.498-1.11-1.498-.908-.637.069-.624.069-.624 1.003.072 1.531 1.056 1.531 1.056.892 1.565 2.341 1.113 2.91.851.091-.662.35-1.113.636-1.369-2.22-.259-4.555-1.139-4.555-5.07 0-1.12.39-2.035 1.03-2.752-.103-.26-.447-1.303.098-2.716 0 0 .84-.275 2.75 1.051A9.38 9.38 0 0 1 12 7.96c.85.004 1.705.118 2.504.345 1.909-1.326 2.748-1.051 2.748-1.051.546 1.413.202 2.456.1 2.716.64.717 1.028 1.632 1.028 2.752 0 3.941-2.339 4.808-4.566 5.062.359.318.679.944.679 1.902 0 1.373-.012 2.48-.012 2.817 0 .273.18.591.688.491C19.138 20.592 22 16.766 22 12.253 22 6.59 17.523 2 12 2Z"/></svg>
-          <span>GitHub</span>
-        </a>
-      </nav>
+  <footer class="border-t border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/20">
+    <div class="mx-auto max-w-6xl px-6 py-14 sm:py-16">
+      <div class="grid grid-cols-1 gap-10 sm:grid-cols-3 lg:grid-cols-12 lg:gap-8">
+        <!-- Identitas brand + ringkasan -->
+        <div class="sm:col-span-3 lg:col-span-4">
+          <a href="/" aria-label="{{if .Brand.Name}}{{.Brand.Name}}{{else}}Gatra{{end}}" class="inline-flex items-center gap-2.5 text-slate-900 dark:text-white">
+            {{if .Brand.Icon}}
+              <span aria-hidden="true" class="inline-block h-6 w-6 shrink-0" style="background-color:currentColor;-webkit-mask:url('{{.Brand.Icon}}') center / contain no-repeat;mask:url('{{.Brand.Icon}}') center / contain no-repeat;"></span>
+            {{else}}
+              <svg viewBox="0 0 800 700" class="h-6 w-6 shrink-0" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z" />
+              </svg>
+            {{end}}
+            <span class="text-sm font-semibold tracking-tight">{{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}</span>
+          </a>
+          <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+            {{ .T "landing.footer.tagline" }}
+          </p>
+        </div>
+
+        <!-- Produk: navigasi di halaman ini -->
+        <nav aria-labelledby="footer-product" class="lg:col-span-2">
+          <h2 id="footer-product" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.product" }}</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            <li><a href="#fitur" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.features" }}</a></li>
+            <li><a href="#modul" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.structure" }}</a></li>
+            <li><a href="#mulai" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.quickstart" }}</a></li>
+          </ul>
+        </nav>
+
+        <!-- Sumber daya -->
+        <nav aria-labelledby="footer-resources" class="lg:col-span-3">
+          <h2 id="footer-resources" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.resources" }}</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            <li><a href="/docs" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.docs" }}</a></li>
+            <li><a href="/docs/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
+            <li><a href="/health" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.health" }}</a></li>
+          </ul>
+        </nav>
+
+        <!-- Akun & komunitas -->
+        <nav aria-labelledby="footer-account" class="lg:col-span-3">
+          <h2 id="footer-account" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.account" }}</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            <li><a href="/app" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.app" }}</a></li>
+            {{if not .User}}
+            <li><a href="/login" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.login" }}</a></li>
+            {{end}}
+            <li>
+              <a href="https://github.com/gatralaya/framework" target="_blank" rel="noreferrer noopener" class="inline-flex items-center gap-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                <span>{{ .T "landing.footer.github" }}</span>
+                <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+
+      <!-- Bar bawah: hak cipta + teknologi -->
+      <div class="mt-12 flex flex-col gap-4 border-t border-slate-200 pt-8 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
+        <p>© {{ .Year }} {{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}. {{ .T "landing.footer.rights" }}</p>
+        <p class="font-mono">{{ .T "landing.footer.built_with" }} {{ .T "landing.footer.stack" }}</p>
+      </div>
     </div>
   </footer>
   <script>
