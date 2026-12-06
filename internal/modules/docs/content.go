@@ -181,6 +181,8 @@ func sectionRank(s string) int {
 		return 3
 	case "review":
 		return 4
+	case "perbandingan":
+		return 5
 	default:
 		return 100
 	}
