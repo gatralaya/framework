@@ -2,30 +2,34 @@
 package auth
 
 import (
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
 	"log"
+	"math/big"
+	"net/mail"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
-	"golang.org/x/crypto/bcrypt"
 )
 
 // Service mengkoordinasikan repository dan kebijakan auth.
 type Service struct {
-	repo          *Repository
-	tokenTTL      time.Duration
-	bcryptCost    int
-	sessionCookie string
-	signingKey    []byte
+	repo       *Repository
+	tokenTTL   time.Duration
+	signingKey []byte
 }
 
-// NewService membuat service auth. Kunci penandatanganan JWT diambil dari
-// SESSION_SECRET; wajib sama untuk semua instance agar cookie valid lintas
-// instance (stateless, tanpa session store bersama).
+// NewService membuat service auth dengan kunci JWT dari konfigurasi sesi.
 func NewService(repo *Repository, secretOverride ...string) *Service {
 	secret := ""
 	if len(secretOverride) > 0 {
@@ -38,78 +42,141 @@ func NewService(repo *Repository, secretOverride ...string) *Service {
 		secret = "change-me-in-production"
 	}
 	return &Service{
-		repo:          repo,
-		tokenTTL:      24 * time.Hour,
-		bcryptCost:    bcrypt.DefaultCost,
-		sessionCookie: "gatra_session",
-		signingKey:    []byte(secret),
+		repo:       repo,
+		tokenTTL:   24 * time.Hour,
+		signingKey: []byte(secret),
 	}
 }
 
-// HashPassword menghasilkan hash bcrypt dari kata sandi.
-func (s *Service) HashPassword(password string) (string, error) {
-	hash, err := bcrypt.GenerateFromPassword([]byte(password), s.bcryptCost)
+var (
+	// ErrInvalidEmail menunjukkan alamat email tidak valid.
+	ErrInvalidEmail = errors.New("email tidak valid")
+	// ErrOTPTooFrequent menunjukkan permintaan kode masih dalam cooldown.
+	ErrOTPTooFrequent = errors.New("kode baru saja dikirim")
+	// ErrOTPExpired menunjukkan kode tidak ada atau sudah kedaluwarsa.
+	ErrOTPExpired = errors.New("kode kedaluwarsa atau belum diminta")
+	// ErrOTPInvalid menunjukkan kode yang dimasukkan salah.
+	ErrOTPInvalid = errors.New("kode salah")
+	// ErrOTPLocked menunjukkan jumlah percobaan kode sudah habis.
+	ErrOTPLocked = errors.New("terlalu banyak percobaan")
+	// ErrOTPSendFailed menunjukkan kode tidak dapat dikirim.
+	ErrOTPSendFailed = errors.New("gagal mengirim kode")
+)
+
+// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email.
+func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int, err error) {
+	email, err = normalizeEmail(email)
 	if err != nil {
-		return "", err
+		return "", 0, err
 	}
-	return string(hash), nil
+
+	code, err := newOTPCode()
+	if err != nil {
+		return "", 0, err
+	}
+	now := time.Now().UTC()
+	codeHash := s.hashOTP(code)
+	retryAfter, err = s.repo.CreateOTP(email, codeHash, now, now.Add(otpTTL()), otpResendCooldown())
+	if retryAfter > 0 {
+		return "", retryAfter, ErrOTPTooFrequent
+	}
+	if err != nil {
+		return "", 0, err
+	}
+
+	if err := sendOTPEmail(email, code, lang); err != nil {
+		if deleteErr := s.repo.DeleteOTP(email, codeHash); deleteErr != nil {
+			log.Printf("auth: remove undelivered OTP: %v", deleteErr)
+		}
+		return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
+	}
+	if !smtpConfigured() && os.Getenv("APP_ENV") != "production" {
+		return code, 0, nil
+	}
+	return "", 0, nil
 }
 
-// VerifyPassword membandingkan kata sandi dengan hash.
-func (s *Service) VerifyPassword(password, hash string) bool {
-	return bcrypt.CompareHashAndPassword([]byte(hash), []byte(password)) == nil
-}
-
-// Now mengembalikan waktu UTC dalam format RFC3339 (dapat di-override untuk tes).
-var Now = func() string { return time.Now().UTC().Format(time.RFC3339) }
-
-// RegisterUser mendaftarkan pengguna baru. Mengembalikan ErrEmailExists bila email terdaftar.
-func (s *Service) RegisterUser(email, password string) (*User, error) {
-	exists, err := s.emailExists(email)
+// VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
+func (s *Service) VerifyOTPAndLogin(email, code string) (*AuthResponse, error) {
+	email, err := normalizeEmail(email)
 	if err != nil {
 		return nil, err
 	}
-	if exists {
-		return nil, ErrEmailExists
+	code = strings.TrimSpace(code)
+	if len(code) != 6 || !digitsOnly(code) {
+		return nil, ErrOTPInvalid
 	}
 
-	hash, err := s.HashPassword(password)
+	storedHash, expiresAt, attempts, err := s.repo.GetOTP(email)
+	if isMissingOTP(err) {
+		return nil, ErrOTPExpired
+	}
 	if err != nil {
 		return nil, err
 	}
-
-	id := mustID()
-	now := Now()
-	if err := s.repo.CreateUser(id, email, hash, now); err != nil {
-		return nil, err
+	if time.Now().UTC().After(expiresAt) {
+		if err := s.repo.DeleteOTP(email, storedHash); err != nil {
+			return nil, err
+		}
+		return nil, ErrOTPExpired
 	}
-	return &User{ID: id, Email: email, CreatedAt: now}, nil
-}
+	if attempts >= otpMaxAttempts() {
+		if err := s.repo.DeleteOTP(email, storedHash); err != nil {
+			return nil, err
+		}
+		return nil, ErrOTPLocked
+	}
 
-// RegisterAndLogin mendaftarkan pengguna baru lalu langsung membuat sesi.
-func (s *Service) RegisterAndLogin(email, password string) (*AuthResponse, error) {
-	user, err := s.RegisterUser(email, password)
+	if !hmac.Equal([]byte(s.hashOTP(code)), []byte(storedHash)) {
+		attempts, err := s.repo.IncrementOTPAttempts(email, storedHash)
+		if isMissingOTP(err) {
+			return nil, ErrOTPExpired
+		}
+		if err != nil {
+			return nil, err
+		}
+		if attempts >= otpMaxAttempts() {
+			if err := s.repo.DeleteOTP(email, storedHash); err != nil {
+				return nil, err
+			}
+			return nil, ErrOTPLocked
+		}
+		return nil, ErrOTPInvalid
+	}
+
+	consumed, err := s.repo.ConsumeOTP(email, storedHash, time.Now().UTC())
 	if err != nil {
 		return nil, err
 	}
-	return s.createSession(user)
-}
+	if !consumed {
+		return nil, ErrOTPExpired
+	}
 
-// Authenticate memverifikasi kredensial dan membuat sesi. Mengembalikan user + token.
-func (s *Service) Authenticate(email, password string) (*AuthResponse, error) {
 	user, err := s.repo.GetUserByEmail(email)
 	if err != nil {
 		return nil, err
 	}
-	if user == nil || !s.VerifyPassword(password, user.Password) {
-		return nil, ErrInvalidCredentials
+	if user == nil {
+		id, err := mustID()
+		if err != nil {
+			return nil, err
+		}
+		user = &User{ID: id, Email: email, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
+		if err := s.repo.CreateUser(user.ID, user.Email, user.CreatedAt); err != nil {
+			createErr := err
+			user, err = s.repo.GetUserByEmail(email)
+			if err != nil {
+				return nil, err
+			}
+			if user == nil {
+				return nil, createErr
+			}
+		}
 	}
 	return s.createSession(user)
 }
 
 // createSession membuat JWT stateless berisi ID pengguna dan masa berlaku.
-// Tidak ada baris ditulis ke tabel sessions — cookie saja cukup untuk
-// memverifikasi identitas di request berikutnya (tanpa query database).
 func (s *Service) createSession(user *User) (*AuthResponse, error) {
 	now := time.Now().UTC()
 	claims := jwt.MapClaims{
@@ -122,13 +189,10 @@ func (s *Service) createSession(user *User) (*AuthResponse, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &AuthResponse{User: User{ID: user.ID, Email: user.Email, CreatedAt: user.CreatedAt}, Token: signed}, nil
+	return &AuthResponse{User: *user, Token: signed}, nil
 }
 
-// CurrentUserByToken memverifikasi JWT (tanda tangan + exp) dan mengembalikan
-// pengguna. Untuk user ID saja (dipakai framework.CurrentUser) gunakan
-// UserIDFromToken yang benar-benar nol query DB. Fungsi ini tetap menyediakan
-// data user lengkap untuk endpoint /api/auth/me.
+// CurrentUserByToken memverifikasi JWT dan mengembalikan pengguna lengkap.
 func (s *Service) CurrentUserByToken(token string) (*User, error) {
 	id, err := s.UserIDFromToken(token)
 	if err != nil || id == "" {
@@ -137,8 +201,7 @@ func (s *Service) CurrentUserByToken(token string) (*User, error) {
 	return s.getUserByID(id)
 }
 
-// UserIDFromToken memverifikasi JWT dan mengembalikan user ID tanpa menyentuh
-// database sama sekali — dipakai oleh framework.CurrentUser tiap request.
+// UserIDFromToken memverifikasi JWT dan mengembalikan ID pengguna tanpa query DB.
 func (s *Service) UserIDFromToken(token string) (string, error) {
 	if token == "" {
 		return "", nil
@@ -150,7 +213,7 @@ func (s *Service) UserIDFromToken(token string) (string, error) {
 		return s.signingKey, nil
 	})
 	if err != nil || !parsed.Valid {
-		return "", nil // token invalid/kedaluwarsa = tamu, bukan error
+		return "", nil
 	}
 	claims, ok := parsed.Claims.(jwt.MapClaims)
 	if !ok {
@@ -161,38 +224,80 @@ func (s *Service) UserIDFromToken(token string) (string, error) {
 }
 
 func (s *Service) getUserByID(id string) (*User, error) {
-	row := s.repo.db.QueryRow(`SELECT id, email, password_hash, created_at FROM users WHERE id = ?`, id)
+	row := s.repo.db.QueryRow(`SELECT id, email, created_at FROM users WHERE id = ?`, id)
 	u := &User{}
-	var pw string
-	if err := row.Scan(&u.ID, &u.Email, &pw, &u.CreatedAt); err != nil {
-		if err == sql.ErrNoRows {
+	if err := row.Scan(&u.ID, &u.Email, &u.CreatedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	u.Password = pw
 	return u, nil
 }
 
-var (
-	// ErrEmailExists dikembalikan saat email sudah terdaftar.
-	ErrEmailExists = errors.New("email sudah terdaftar")
-	// ErrInvalidCredentials dikembalikan saat email/kata sandi salah.
-	ErrInvalidCredentials = errors.New("email atau kata sandi salah")
-)
-
-func (s *Service) emailExists(email string) (bool, error) {
-	u, err := s.repo.GetUserByEmail(email)
-	if err != nil {
-		return false, err
-	}
-	return u != nil, nil
+func (s *Service) hashOTP(code string) string {
+	mac := hmac.New(sha256.New, s.signingKey)
+	_, _ = io.WriteString(mac, code)
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
-func mustID() string {
+func normalizeEmail(email string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if len(email) > 254 {
+		return "", ErrInvalidEmail
+	}
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || !strings.Contains(email, "@") {
+		return "", ErrInvalidEmail
+	}
+	return email, nil
+}
+
+func newOTPCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
+}
+
+func digitsOnly(value string) bool {
+	for _, digit := range value {
+		if digit < '0' || digit > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func otpTTL() time.Duration {
+	return durationEnv("OTP_TTL", 5*time.Minute)
+}
+
+func otpResendCooldown() time.Duration {
+	return durationEnv("OTP_RESEND_COOLDOWN", time.Minute)
+}
+
+func otpMaxAttempts() int {
+	value, err := strconv.Atoi(os.Getenv("OTP_MAX_ATTEMPTS"))
+	if err != nil || value < 1 || value > 10 {
+		return 5
+	}
+	return value
+}
+
+func durationEnv(key string, fallback time.Duration) time.Duration {
+	value, err := time.ParseDuration(os.Getenv(key))
+	if err != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func mustID() (string, error) {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
-		log.Printf("peringatan generate ID: %v", err)
+		return "", err
 	}
-	return base64.URLEncoding.EncodeToString(b)
+	return base64.RawURLEncoding.EncodeToString(b), nil
 }

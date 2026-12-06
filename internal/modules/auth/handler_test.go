@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -35,5 +36,64 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	}
 	if !strings.Contains(body, `/static/css/app.min.css?v=dev`) {
 		t.Fatal("login page does not version its stylesheet URL")
+	}
+}
+
+func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	handler := NewHandler(NewService(NewRepository(db), "handler-secret"))
+
+	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"new@example.com"}`))
+	request.Header.Set("Content-Type", "application/json")
+	requestRecorder := httptest.NewRecorder()
+	handler.requestOTP(requestRecorder, request)
+	if requestRecorder.Code != http.StatusOK {
+		t.Fatalf("request OTP status = %d, body = %s", requestRecorder.Code, requestRecorder.Body.String())
+	}
+	var response struct {
+		DevCode string `json:"dev_code"`
+	}
+	if err := json.Unmarshal(requestRecorder.Body.Bytes(), &response); err != nil {
+		t.Fatal(err)
+	}
+	code := sent["new@example.com"]
+	if response.DevCode != code || len(code) != 6 {
+		t.Fatalf("kode dev/email tidak sesuai: response=%q sent=%q", response.DevCode, code)
+	}
+
+	verify := httptest.NewRequest(http.MethodPost, "/api/auth/otp/verify", strings.NewReader(
+		`{"email":"new@example.com","code":"`+code+`"}`,
+	))
+	verify.Header.Set("Content-Type", "application/json")
+	verifyRecorder := httptest.NewRecorder()
+	handler.verifyOTP(verifyRecorder, verify)
+	if verifyRecorder.Code != http.StatusOK {
+		t.Fatalf("verify OTP status = %d, body = %s", verifyRecorder.Code, verifyRecorder.Body.String())
+	}
+	if cookie := verifyRecorder.Result().Cookies(); len(cookie) != 1 || cookie[0].Name != "gatra_session" {
+		t.Fatalf("cookie sesi tidak dibuat: %v", cookie)
+	}
+	if user, err := NewRepository(db).GetUserByEmail("new@example.com"); err != nil || user == nil {
+		t.Fatalf("akun baru tidak dibuat: user=%+v err=%v", user, err)
+	}
+}
+
+func TestOTPHandlersRejectInvalidEmailAndExpiredCode(t *testing.T) {
+	stubOTPSender(t, false)
+	handler := NewHandler(NewService(NewRepository(testDB(t)), "handler-secret"))
+
+	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"invalid"}`))
+	requestRecorder := httptest.NewRecorder()
+	handler.requestOTP(requestRecorder, request)
+	if requestRecorder.Code != http.StatusBadRequest {
+		t.Fatalf("email invalid status = %d, want %d", requestRecorder.Code, http.StatusBadRequest)
+	}
+
+	verify := httptest.NewRequest(http.MethodPost, "/api/auth/otp/verify", strings.NewReader(`{"email":"new@example.com","code":"123456"}`))
+	verifyRecorder := httptest.NewRecorder()
+	handler.verifyOTP(verifyRecorder, verify)
+	if verifyRecorder.Code != http.StatusUnauthorized {
+		t.Fatalf("kode tak diminta status = %d, want %d", verifyRecorder.Code, http.StatusUnauthorized)
 	}
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { login, logout, me, register } from "./api";
+import { logout, me, requestOTP, verifyOTP } from "./api";
 
 const okResponse = (body: unknown = {}) => ({
   ok: true,
@@ -11,18 +11,20 @@ describe("auth api", () => {
     const fetchMock = vi.fn().mockResolvedValue(okResponse({ user: { id: "u1" } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await register("a@b.c", "rahasia");
-    await login("a@b.c", "rahasia");
+    await requestOTP("a@b.c");
+    await verifyOTP("a@b.c", "123456");
     await logout();
     await me();
 
     const paths = fetchMock.mock.calls.map((call) => (call as [string])[0]);
     expect(paths).toEqual([
-      "/api/auth/register",
-      "/api/auth/login",
+      "/api/auth/otp/request",
+      "/api/auth/otp/verify",
       "/api/auth/logout",
       "/api/auth/me",
     ]);
+    expect(fetchMock.mock.calls.slice(0, 3).map((call) => (call as [string, RequestInit])[1].credentials))
+      .toEqual(["include", "include", "include"]);
     vi.unstubAllGlobals();
   });
 

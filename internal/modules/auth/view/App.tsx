@@ -28,7 +28,6 @@ export function LoginPage() {
             </p>
           </div>
           <LoginForm
-            allowRegister={false}
             onSuccess={() => window.location.replace("/app")}
           />
         </Card>

@@ -1,6 +1,7 @@
 package framework_test
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -8,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework"
-	"github.com/gatralaya/framework/internal/modules/auth"
+	_ "github.com/gatralaya/framework/internal/modules/auth"
 	_ "github.com/gatralaya/framework/internal/modules/index"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
 )
@@ -16,6 +17,9 @@ import (
 // TestModuleLandingPages memastikan login terbuka untuk tamu dan halaman privat
 // mengalihkan tamu ke /login.
 func TestModuleLandingPages(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("MAILER_ENABLED", "false")
+	t.Setenv("MAILER_PROVIDER", "log")
 	a, err := framework.New(framework.Config{DatabaseURL: filepath.Join(t.TempDir(), "app.db")})
 	if err != nil {
 		t.Fatalf("inisialisasi app: %v", err)
@@ -77,18 +81,37 @@ func TestModuleLandingPages(t *testing.T) {
 	}
 
 	t.Run("halaman terlindungi dapat dibuka saat sudah login", func(t *testing.T) {
-		svc := auth.NewService(auth.NewRepository(a.DB().DB))
-		if _, err := svc.RegisterUser("uji@example.com", "rahasia123"); err != nil {
-			t.Fatalf("register: %v", err)
+		requestOTP := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"uji@example.com"}`))
+		requestOTP.Header.Set("Content-Type", "application/json")
+		requestRecorder := httptest.NewRecorder()
+		a.Mux().ServeHTTP(requestRecorder, requestOTP)
+		if requestRecorder.Code != http.StatusOK {
+			t.Fatalf("request OTP status = %d, body = %s", requestRecorder.Code, requestRecorder.Body.String())
 		}
-		res, err := svc.Authenticate("uji@example.com", "rahasia123")
-		if err != nil {
-			t.Fatalf("authenticate: %v", err)
+		var requestBody struct {
+			DevCode string `json:"dev_code"`
+		}
+		if err := json.Unmarshal(requestRecorder.Body.Bytes(), &requestBody); err != nil {
+			t.Fatal(err)
+		}
+
+		verifyOTP := httptest.NewRequest(http.MethodPost, "/api/auth/otp/verify", strings.NewReader(
+			`{"email":"uji@example.com","code":"`+requestBody.DevCode+`"}`,
+		))
+		verifyOTP.Header.Set("Content-Type", "application/json")
+		verifyRecorder := httptest.NewRecorder()
+		a.Mux().ServeHTTP(verifyRecorder, verifyOTP)
+		if verifyRecorder.Code != http.StatusOK {
+			t.Fatalf("verify OTP status = %d, body = %s", verifyRecorder.Code, verifyRecorder.Body.String())
+		}
+		cookies := verifyRecorder.Result().Cookies()
+		if len(cookies) == 0 || cookies[0].Name != "gatra_session" {
+			t.Fatalf("cookie sesi tidak dibuat: %v", cookies)
 		}
 		for _, path := range []string{"/app", "/tasks", "/auth"} {
 			t.Run(path, func(t *testing.T) {
 				req := httptest.NewRequest(http.MethodGet, path, nil)
-				req.AddCookie(&http.Cookie{Name: "gatra_session", Value: res.Token})
+				req.AddCookie(cookies[0])
 				w := httptest.NewRecorder()
 				a.Mux().ServeHTTP(w, req)
 

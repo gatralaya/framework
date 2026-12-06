@@ -1,4 +1,4 @@
-// Package auth menyediakan autentikasi berbasis email dan kata sandi dengan sesi cookie.
+// Package auth menyediakan autentikasi tanpa kata sandi melalui OTP email dan sesi cookie.
 package auth
 
 import (

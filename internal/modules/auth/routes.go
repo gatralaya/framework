@@ -8,8 +8,8 @@ func routes(h *Handler) []framework.Route {
 	return []framework.Route{
 		{Method: "GET", Path: "/auth", Handler: h.authPage, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/login", Handler: h.loginPage, Access: framework.AccessPublic},
-		{Method: "POST", Path: "/api/auth/register", Handler: h.register, Access: framework.AccessPublic},
-		{Method: "POST", Path: "/api/auth/login", Handler: h.login, Access: framework.AccessPublic},
+		{Method: "POST", Path: "/api/auth/otp/request", Handler: h.requestOTP, Access: framework.AccessPublic},
+		{Method: "POST", Path: "/api/auth/otp/verify", Handler: h.verifyOTP, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/logout", Handler: h.logout, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/auth/me", Handler: h.me, Access: framework.AccessPrivate},
 	}

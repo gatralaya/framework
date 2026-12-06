@@ -5,10 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"html/template"
-	"io"
 	"log"
 	"net/http"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
@@ -71,53 +72,73 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
-	var req RegisterRequest
-	if err := decodeBody(r, &req); err != nil {
+	var req OTPRequest
+	if err := decodeBody(w, r, &req); err != nil {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
-	if req.Email == "" || req.Password == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.required_fields"))
-		return
-	}
 
-	res, err := h.service.RegisterAndLogin(req.Email, req.Password)
+	devCode, retryAfter, err := h.service.RequestOTP(req.Email, lang)
 	if err != nil {
-		if errors.Is(err, ErrEmailExists) {
-			framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.email_exists"))
+		if errors.Is(err, ErrInvalidEmail) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
 			return
 		}
-		log.Printf("register: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.register_failed"))
+		if errors.Is(err, ErrOTPTooFrequent) {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_too_frequent"))
+			return
+		}
+		if errors.Is(err, ErrOTPSendFailed) {
+			log.Printf("auth request OTP: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.otp_send_failed"))
+			return
+		}
+		log.Printf("auth request OTP: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.otp_send_failed"))
 		return
 	}
-	setSessionCookie(w, res.Token)
-	framework.JSON(w, http.StatusCreated, map[string]any{"user": res.User})
+	response := map[string]any{"ok": true}
+	if devCode != "" {
+		response["dev_code"] = devCode
+	}
+	framework.JSON(w, http.StatusOK, response)
 }
 
-func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
-	var req LoginRequest
-	if err := decodeBody(r, &req); err != nil {
+	var req OTPVerifyRequest
+	if err := decodeBody(w, r, &req); err != nil {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
+	if strings.TrimSpace(req.Email) == "" || strings.TrimSpace(req.Code) == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.required_otp_fields"))
+		return
+	}
 
-	res, err := h.service.Authenticate(req.Email, req.Password)
+	res, err := h.service.VerifyOTPAndLogin(req.Email, req.Code)
 	if err != nil {
-		if errors.Is(err, ErrInvalidCredentials) {
-			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.invalid_credentials"))
-			return
+		switch {
+		case errors.Is(err, ErrInvalidEmail):
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
+		case errors.Is(err, ErrOTPExpired):
+			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_expired"))
+		case errors.Is(err, ErrOTPLocked):
+			framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_locked"))
+		case errors.Is(err, ErrOTPInvalid):
+			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_invalid"))
+		default:
+			log.Printf("auth verify OTP: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.login_failed"))
 		}
-		log.Printf("login: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.login_failed"))
 		return
 	}
 
 	setSessionCookie(w, res.Token)
-	framework.JSON(w, http.StatusOK, res)
+	framework.JSON(w, http.StatusOK, map[string]any{"user": res.User})
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -147,12 +168,9 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
 }
 
-func decodeBody(r *http.Request, v any) error {
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		return err
-	}
-	return json.Unmarshal(body, v)
+func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	return json.NewDecoder(r.Body).Decode(v)
 }
 
 func sessionToken(r *http.Request) string {

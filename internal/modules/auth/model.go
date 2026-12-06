@@ -1,27 +1,25 @@
-// Package auth menyediakan autentikasi berbasis email dan kata sandi dengan sesi cookie.
+// Package auth menyediakan autentikasi tanpa kata sandi melalui OTP email.
 package auth
 
 // User merekam akun pengguna.
 type User struct {
 	ID        string `json:"id"`
 	Email     string `json:"email"`
-	Password  string `json:"-"` // never serialized
 	CreatedAt string `json:"created_at"`
 }
 
-// RegisterRequest adalah body pendaftaran.
-type RegisterRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+// OTPRequest adalah body permintaan kode masuk.
+type OTPRequest struct {
+	Email string `json:"email"`
 }
 
-// LoginRequest adalah body masuk.
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
+// OTPVerifyRequest adalah body verifikasi kode masuk.
+type OTPVerifyRequest struct {
+	Email string `json:"email"`
+	Code  string `json:"code"`
 }
 
-// AuthResponse adalah respons auth yang umum.
+// AuthResponse adalah respons setelah sesi berhasil dibuat.
 type AuthResponse struct {
 	User  User   `json:"user"`
 	Token string `json:"token"`
