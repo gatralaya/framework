@@ -5,18 +5,25 @@ section: Guides
 order: 3
 ---
 
-## Server-rendered page shell
+## SPA management pages
 
-Module pages use Go HTML templates under `view/pages/`. A page wrapper provides
-metadata, stylesheet and script references, and initial data for React. The
-server-rendered HTML is returned before the client bundle starts.
+Authenticated CRUD/manage pages are client-rendered SPAs. Their document shell
+boots React; list, form, filtering, pagination, and mutations use the module's
+JSON API without full-page navigation. Data and permissions remain server-owned:
+authorize every API request and do not serialize private records into the HTML.
+Support direct loads and refreshes on manage URLs; keep shareable state in the
+URL when appropriate.
 
-## React hydration
+Use shared UI primitives from `internal/components/` when they fit the feature.
+Show accessible loading, error, and empty states while API data is fetched.
 
-The module entrypoint mounts the React application into the page's mount point.
-Keep the SSR skeleton geometry aligned with the hydrated UI to avoid layout
-shift during startup. Use shared UI primitives from `internal/components/`
-when they fit the feature.
+## Public server-rendered pages
+
+Use Go HTML templates under `view/pages/` selectively for public view/detail
+URLs that need crawlability, link previews, or SEO metadata. SSR should include
+the public page's meaningful content and metadata, not only an empty React mount
+point or loading skeleton. Never put private data in rendered HTML. If React
+enhances SSR content, keep its first render consistent with the server output.
 
 ## Bundling
 

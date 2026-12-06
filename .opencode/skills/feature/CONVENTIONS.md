@@ -9,8 +9,12 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   service, handler, routes, module, pages, service_test.
 - Modul backend + sesi: `internal/modules/auth/` — integrasi `framework.CurrentUser`,
   cookie sesi, halaman login SSR.
-- Frontend mandiri (bundle sendiri): `internal/modules/tasks/view/` —
-  `App.tsx`, `api.ts`, `components/entry.tsx`, `pages/index.gohtml`.
+- Frontend manage mandiri (SPA, bundle sendiri): `internal/modules/tasks/view/` —
+  `App.tsx`, `api.ts`, `components/entry.tsx`; shell dokumen menjadi entry point
+  dan data CRUD diambil melalui API.
+- Halaman publik SSR: tambahkan template di `view/pages/` hanya jika modul
+  menyediakan view/detail publik yang butuh URL tersendiri, crawlability, atau
+  metadata SEO.
 - Frontend di dalam workspace `/app`: `internal/modules/auth/view/App.tsx` dan
   `internal/modules/index/view/app/app.tsx` (cara halaman di-embed ke `AppShell` sebagai tab).
 
@@ -42,25 +46,36 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   `err.invalid_body`). Key error modul memakai `err.<nama>_*`.
 - Key teks UI memakai awalan nama modul (mis. `tasks.header`, `tasks.empty`).
 
-## SSR skeleton vs UI hydrated
+## SPA manage vs SSR publik
 
-- Setiap UI yang menunggu data wajib menampilkan skeleton berbentuk halaman atau
-  komponen aktual yang sedang dimuat. Bentuk skeleton harus mencerminkan
-  hierarki, elemen utama, ukuran, jarak, dan layout responsif UI final; jangan
-  menggantinya dengan spinner atau placeholder generik yang tidak mewakili UI.
-- Terapkan skeleton pada lingkup yang sedang menunggu data: skeleton komponen
-  untuk pemuatan data komponen, atau skeleton halaman bila seluruh halaman
-  belum dapat ditampilkan. Hentikan skeleton setelah data selesai dimuat dan
-  tampilkan UI atau pesan error yang sesuai.
-- Setiap perubahan UI/UX wajib memeriksa pasangannya di SSR skeleton
-  (`view/pages/*.gohtml`) dan React setelah hydrasi. Jangan anggap skeleton
-  di luar scope hanya karena file `.tsx` tidak berubah.
-- Konten, hierarki, urutan, visibilitas, dan geometri yang terlihat harus
-  konsisten antara SSR, skeleton saat menunggu data, dan UI setelah hidrasi;
-  pertahankan geometri agar tidak terjadi layout shift.
-- Skeleton SSR memakai `#app` dengan placeholder pulse (lihat
-  `tasks/view/pages/index.gohtml`) dan memuat
-  `<script type="module" src="/static/js/<nama>.js">`.
+- **Manage CRUD adalah SPA privat.** Entry HTML hanya menjadi shell/bootstrap;
+  UI list, detail privat, form, filter, pagination, create, update, dan delete
+  dirender serta dinavigasikan di client tanpa full-page reload. Jangan merender
+  data CRUD privat di HTML/SSR.
+- **Gunakan SSR secara selektif** untuk view/detail yang memang publik dan
+  perlu crawlability, preview saat dibagikan, atau metadata SEO. Render konten
+  utama dan metadata penting di server; data sensitif tidak boleh ikut ke HTML.
+  Jangan menambah SSR hanya demi membuat React bisa mount.
+- API adalah sumber data otoritatif. Validasi input, kepemilikan resource, dan
+  otorisasi dilakukan server-side pada setiap operasi; proteksi UI/client-side
+  tidak dianggap sebagai kontrol akses.
+- Halaman SPA yang menunggu API menampilkan loading state pada lingkup yang
+  tepat, lalu state data/error/empty. Loading state harus accessible (mis.
+  `role="status"` dan `aria-busy="true"`) dan tidak menutupi error atau empty state.
+- Untuk menghindari layout shift dalam SPA, pertahankan ukuran/layout komponen
+  saat loading dan saat data tampil. Kesesuaian geometri SSR diwajibkan hanya
+  untuk konten SSR yang benar-benar dihidrasi, bukan untuk shell SPA.
+- Route SPA harus mendukung direct load dan refresh; state yang patut dibagikan
+  (mis. pencarian, filter, halaman, atau tab) disimpan di URL bila sesuai.
+  Gunakan navigasi client-side untuk perpindahan internal dan pertahankan
+  perilaku back/forward browser.
+- Shell manage tidak menampilkan data pengguna sebelum sesi diverifikasi.
+  Route manage yang gagal autentikasi mengarahkan ke login; seluruh API tetap
+  mengembalikan respons unauthorized yang sesuai.
+- Untuk halaman publik yang dihidrasi, pastikan markup SSR dan hasil React
+  konsisten agar konten tidak bergeser atau berubah setelah JavaScript berjalan.
+- Untuk SEO, markup SSR memuat konten utama dan metadata, bukan hanya
+  placeholder `#app` yang menunggu bundle client.
 
 ## SQLite
 
@@ -73,8 +88,9 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
 ## Tes & quality gate
 
 - Setiap perubahan perilaku → tes regresi pada suite terdekat: Go untuk
-  backend/SSR, Vitest untuk UI/api. Jangan memaksa `service_test.go` atau tes TS
-  pada modul yang tak punya perilaku di lapisan itu.
+  backend/API dan SSR publik bila ada, Vitest untuk UI/API client. Jangan
+  memaksa `service_test.go` atau tes TS pada modul yang tak punya perilaku di
+  lapisan itu.
 - Tes harus ditulis DAN dijalankan (exit 0) sebelum menyatakan selesai.
 - Major change (lintas modul, data persisten, auth/otorisasi, alur inti) → wajib
   tes integrasi + E2E; unit test saja tidak cukup. Data terisolasi, bukan produksi.

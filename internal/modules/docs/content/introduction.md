@@ -17,17 +17,19 @@ logical boundaries in the codebase; they are not separately deployed services.
 
 ## Why colocation?
 
-A feature module owns its routes, handlers, data access, SSR page wrappers, and
-React UI. Keeping these pieces together makes a feature easier to locate and
-change without scattering its implementation across global technical layers.
+A feature module owns its routes, handlers, data access, React UI, and optional
+SSR templates for public pages. Authenticated CRUD/manage screens are SPAs
+backed by JSON APIs; public view/detail pages may use SSR when crawlability or
+SEO is needed. Keeping these pieces together makes a feature easier to locate
+and change without scattering its implementation across global technical layers.
 Cross-cutting runtime code belongs in `internal/framework/`, while reusable UI
 primitives belong in `internal/components/`.
 
 ## Architecture at a glance
 
 ```text
-Browser → Go handler → service → repository → SQLite
-       ↘ .gohtml (initial HTML) → React hydration
+Browser → SPA manage → JSON API → Go handler → service → repository → SQLite
+Public detail → .gohtml SSR → browser
 
 cmd/gatra → framework + registered modules → one process / one binary
 ```

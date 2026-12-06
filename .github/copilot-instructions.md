@@ -28,7 +28,7 @@ This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
 1. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
 2. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant
-   conventions (Go, React/TS, i18n, SSR skeleton, SQLite, tests, quality gate).
+   conventions (Go, React/TS, i18n, SPA manage vs public SSR, SQLite, tests, quality gate).
 3. If the task is large enough to delegate, use the agent described in
    `.opencode/agents/feature-builder.md` as your operating plan — its rules are
    verbatim from the skill.

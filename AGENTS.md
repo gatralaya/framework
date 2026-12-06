@@ -13,7 +13,7 @@ extend** something in the Gatra Framework, follow the `feature` skill:
 1. `.opencode/skills/feature/SKILL.md` — step-by-step procedure (must read first,
    follow in order).
 2. `.opencode/skills/feature/CONVENTIONS.md` — per-domain conventions (Go,
-   React/TS, i18n id/en, SSR skeleton vs hydrated UI, SQLite, tests, quality gate).
+   React/TS, i18n id/en, SPA manage vs public SSR, SQLite, tests, quality gate).
 
 Those two files are the single source of truth. Do not re-derive the procedure
 from memory or from `AGENTS.md`.
@@ -32,8 +32,8 @@ file** at the path above. Reference the closest existing module as your template
    import in `cmd/gatra/main.go` (import order sets route priority).
 3. **No hardcoded user-facing text** — all wording via `locales/id.json` and
    `locales/en.json`.
-4. **SSR skeleton must match the hydrated UI** — keep geometry identical to avoid
-   layout shift.
+4. **Manage CRUD is a SPA; public detail may use SSR** — SSR markup must match
+   hydrated output only on pages that actually use SSR.
 5. **Tests written AND passing** (exit 0) before reporting done.
 6. **Quality gate** — `make lint` and `make test`.
 

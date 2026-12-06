@@ -8,9 +8,10 @@ order: 1
 ## Module boundaries
 
 Modules are feature-oriented packages under `internal/modules/<name>/`. A
-module may own its model, repository, service, handlers, routes, SSR templates,
-and React UI. Modules run in the same process and share the framework runtime;
-they are not independent services.
+Module may own its model, repository, service, handlers, routes, React UI, and
+optional SSR templates for public pages. Authenticated CRUD/manage screens are
+SPAs backed by JSON APIs. Modules run in the same process and share the
+framework runtime; they are not independent services.
 
 ## Registration
 
@@ -29,12 +30,14 @@ runs. Import order determines route priority.
 
 Declare routes in `routes.go` and return `[]framework.Route`. Use
 `framework.AccessPublic` for public routes and `framework.AccessPrivate` for
-routes that require a session. Page routes commonly render an SSR shell; API
-routes return JSON.
+routes that require a session. Manage entry routes serve the SPA shell; API
+routes return protected JSON. Public view/detail routes may render SSR when
+crawlability or SEO is needed.
 
 ## Frontend build discovery
 
-Keep React/TypeScript code and page wrappers in the module's `view/` directory.
+Keep React/TypeScript code and optional public-page templates in the module's
+`view/` directory.
 If the module has a frontend bundle, add a `build` script to its `package.json`.
 The root `bun run build` discovers and builds those modules automatically.
 
@@ -52,7 +55,8 @@ a feature module, see [Contoh penggunaan di modul](module-usage).
 - Keep feature-specific code in its module; use `internal/framework/` for
   cross-cutting runtime behavior and `internal/components/` for shared UI.
 - Put user-facing text in both `locales/id.json` and `locales/en.json`.
-- Keep the server-rendered skeleton aligned with the hydrated layout.
+- Build authenticated CRUD/manage screens as SPAs backed by protected JSON APIs;
+  use SSR selectively for public view/detail URLs that need crawlability or SEO.
 - Add focused tests and run `make lint` and `make test` before merging.
 
 See `internal/modules/tasks/` for a backend and UI example, and

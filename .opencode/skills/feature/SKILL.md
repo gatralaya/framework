@@ -20,8 +20,10 @@ dengan dokumen lain, skill ini yang menang.
    ada. Pakai komponen bersama (`Card`, `Button`, `Avatar`) dan utilitas `app`.
 4. **Bahasa konten = id + en.** Semua teks lewat i18n (`locales/id.json` +
    `locales/en.json`), jangan hardcode string di Go/React.
-5. **SSR skeleton = hydrated UI.** Setiap halaman punya wrapper SEO
-   (`view/pages/*.gohtml`) yang diisi React; keduanya harus selaras.
+5. **Manage CRUD = SPA; public detail = SSR bila perlu.** UI manage yang
+   terautentikasi berjalan sebagai SPA dan memakai JSON API. Gunakan SSR hanya
+   untuk halaman view/detail publik yang memang membutuhkan URL publik,
+   crawlability, atau metadata SEO.
 
 ## Langkah 1 — Rencanakan modul
 
@@ -29,7 +31,13 @@ Tentukan:
 
 - **Nama modul** (snake_case, tunggal, deskriptif): dipakai untuk folder, package
   Go, prefix rute, prefix key i18n, dan nama bundle JS.
-- **Route CRUD**: `GET/POST/PATCH/DELETE` + route halaman SSR.
+- **Route API**: `GET/POST/PATCH/DELETE` untuk data CRUD; semua operasi dan
+  otorisasi tetap divalidasi di server.
+- **Route manage**: halaman privat yang menjadi entry point SPA; navigasi,
+  state, dan interaksi CRUD dikelola di client tanpa full-page reload.
+- **Route publik (opsional)**: URL view/detail yang bisa diakses publik dan
+  membutuhkan SEO/crawlability. Halaman ini dirender SSR; jangan SSR halaman
+  manage privat hanya untuk mengisi UI React.
 - **Level akses**: `framework.AccessPublic` (tanpa login) vs `framework.AccessPrivate`
   (butuh sesi).
 - **Data/skema tabel** di SQLite.
@@ -56,7 +64,7 @@ internal/modules/<nama>/
     ├── App.tsx          # komponen utama halaman
     ├── api.ts           # client fetch ke rute modul
     ├── api.test.ts      # test vitest client (bila ada)
-    ├── pages/<nama>.gohtml   # wrapper SEO SSR
+    ├── pages/                # hanya jika ada halaman publik SSR
     └── components/
         ├── <Nama>Form.tsx / <Nama>List.tsx dst.  # sub-komponen UI
         └── entry.tsx     # entrypoint hydrasi React
@@ -140,14 +148,18 @@ func (r *Repository) RunMigrations() error {
 
 ### 3d. handler.go
 - `type Handler struct{ service *Service; page *template.Template }`.
-- `NewHandler(service)` memanggil `parsePage()`.
+- `NewHandler(service)` memanggil `parsePage()` hanya jika modul punya halaman
+  publik SSR.
 - Gunakan helper `app`:
   - `framework.CurrentUser(r)` → `(userID string, ok bool)`.
   - `framework.Resolve(r)` → bahasa (`"id"`/`"en"`).
   - `framework.T(lang, key)` / `framework.JSON(w, status, v)` / `framework.ErrorJSON(w, status, msg)`.
-- Halaman SSR: cek login, marshal `{"path": ..., "lang": ...}` ke `InitialData`,
-  lalu `h.page.ExecuteTemplate(w, "<file>.gohtml", page)` dengan struct
-  `{ InitialData template.JS; framework.PageData }`.
+- Halaman manage: kirim dokumen entry SPA tanpa merender data CRUD atau konten
+  pengguna di server. Pastikan route privat mengarahkan pengguna tanpa sesi ke
+  login; browser mengambil data melalui JSON API yang dilindungi sesi.
+- Halaman publik SSR: render konten, title, dan metadata relevan di server.
+  Sertakan hanya data publik; jangan memasukkan data privat ke HTML atau
+  `InitialData`.
 - Salah: gunakan `framework.ErrorJSON` dengan key i18n `err.*`.
 
 ### 3e. routes.go
@@ -158,14 +170,21 @@ import "github.com/gatralaya/framework/internal/framework"
 
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
-		{Method: "GET", Path: "/<nama>", Handler: h.list, Access: framework.AccessPrivate},
-		{Method: "POST", Path: "/<nama>", Handler: h.create, Access: framework.AccessPrivate},
-		{Method: "PATCH", Path: "/<nama>/{id}", Handler: h.update, Access: framework.AccessPrivate},
-		{Method: "DELETE", Path: "/<nama>/{id}", Handler: h.delete, Access: framework.AccessPrivate},
-		{Method: "GET", Path: "/<nama>/page", Handler: h.<nama>Page, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/<nama>", Handler: h.managePage, Access: framework.AccessPublic},
+		{Method: "GET", Path: "/api/<nama>", Handler: h.list, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/<nama>", Handler: h.create, Access: framework.AccessPrivate},
+		{Method: "PATCH", Path: "/api/<nama>/{id}", Handler: h.update, Access: framework.AccessPrivate},
+		{Method: "DELETE", Path: "/api/<nama>/{id}", Handler: h.delete, Access: framework.AccessPrivate},
+		// Tambahkan route GET publik SSR bila ada detail publik yang perlu URL sendiri.
+		// {Method: "GET", Path: "/<nama>/{slug}", Handler: h.publicDetail, Access: framework.AccessPublic},
 	}
 }
 ```
+- Route entry manage boleh `AccessPublic` hanya jika handler sendiri memeriksa
+  sesi dan redirect ke login (seperti pola `tasks`); jika router dapat
+  mengembalikan redirect HTML untuk route privat, gunakan proteksi router.
+  Jangan mengandalkan proteksi route client-side. API selalu memeriksa sesi dan
+  hak akses pada setiap request.
 - Path parameter memakai sintaks Go 1.22 `{id}`; baca dengan `r.PathValue("id")`.
 
 ### 3f. module.go
@@ -189,7 +208,7 @@ func Register(a *framework.App) {
 }
 ```
 
-### 3g. pages.go
+### 3g. pages.go (opsional, hanya untuk SSR publik)
 ```go
 package <nama>
 
@@ -220,7 +239,7 @@ func parsePage() *template.Template {
 ```
 > Bundle otomatis ter-deteksi oleh `scripts/modules.mjs` → ikut `bun run build`.
 > Nama file output `static/js/<nama>.js` harus sama dengan yang dipanggil
-> `<script>` di `view/pages/*.gohtml`.
+> shell manage atau halaman publik SSR bila membutuhkan JavaScript enhancement.
 
 ### 4b. view/api.ts
 ```ts
@@ -235,11 +254,11 @@ async function request(path: string, opts: RequestInit = {}) {
   return data;
 }
 
-export async function list<Nama>() { return request("/<nama>", { method: "GET" }); }
+export async function list<Nama>() { return request("/api/<nama>", { method: "GET" }); }
 export async function create<Nama>(body: CreateRequest) {
-  return request("/<nama>", { method: "POST", body: JSON.stringify(body) });
+  return request("/api/<nama>", { method: "POST", body: JSON.stringify(body) });
 }
-// ... update (PATCH /<nama>/{id}), delete (DELETE /<nama>/{id})
+// ... update (PATCH /api/<nama>/{id}), delete (DELETE /api/<nama>/{id})
 ```
 > Selalu sertakan `credentials: "include"` (sesi cookie). `encodeURIComponent(id)`
 > untuk id di path.
@@ -259,11 +278,18 @@ createRoot(rootEl).render(
   </SiteShell>
 );
 ```
-> Gunakan `SiteShell` (dari module khusus `index`: `internal/modules/index/view/shell.tsx`) untuk halaman mandiri (login, tasks).
+> Gunakan `SiteShell` (dari module khusus `index`: `internal/modules/index/view/shell.tsx`) untuk halaman manage mandiri (login, tasks).
 > Bila halaman akan ditampilkan di dalam `/app` (workspace), komponen `<Nama>Page` harus menerima
 > prop opsional (mis. `showHeader`, `onUserChange`) dan di-embed dari
 > `internal/modules/index/view/app/app.tsx` — lihat bagaimana `TasksPage` dan `AuthPage` dipakai.
 > Catatan: `internal/modules/index/` adalah module khusus (halaman web inti `/`, `/app`, template SSR root, runtime view) — bukan pola modul CRUD biasa.
+
+> Untuk CRUD, komponen manage adalah SPA: seluruh interaksi (list, filter,
+> pagination, form, create/update/delete) menggunakan state client dan JSON API,
+> tanpa navigasi dokumen penuh. Gunakan URL browser untuk state navigasi yang
+> perlu dibagikan/di-refresh (mis. filter dan halaman), dan dukung direct load
+> atau refresh pada route manage. Data otoritatif, validasi, dan otorisasi tetap
+> berada di server.
 
 ### 4d. view/App.tsx
 - `export function <Nama>Page({ showHeader = true }: Props = {})`.
@@ -272,28 +298,34 @@ createRoot(rootEl).render(
   (`internal/components/button`), `Avatar`.
 - Gunakan `t("<prefix>.key")` untuk semua teks.
 
-### 4e. view/pages/<nama>.gohtml (wrapper SEO)
+### 4e. `view/pages/*.gohtml` (opsional, halaman publik SSR saja)
+
+File template ini hanya dibuat untuk view/detail publik yang membutuhkan
+crawlability atau SEO. Halaman manage privat tidak memerlukan wrapper SEO atau
+SSR skeleton; sajikan entry SPA, lalu tampilkan loading, error, empty, dan
+loaded states di React. Pastikan state loading dapat diakses (mis.
+`role="status"` dan `aria-busy="true"`) dan bentuknya sesuai dengan UI yang
+sedang dimuat.
+
+Contoh template detail SSR publik (konten utama dirender di server; React
+enhancement opsional):
 ```html
 <!DOCTYPE html>
 <html lang="{{ .Lang }}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{{ .T "<prefix>.page.title" }}</title>
-  <meta name="description" content="{{ .T "<prefix>.page.meta" }}" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <title>{{ .Item.Title }} | {{ .T "<prefix>.page.title" }}</title>
+  <meta name="description" content="{{ .Item.Summary }}" />
   <link rel="stylesheet" href="/static/css/framework.min.css" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" />
-  <script id="initial-data" type="application/json">{{ .InitialData }}</script>
-  <script>
-    const rawData = document.getElementById('initial-data').textContent;
-    window.__INITIAL_DATA__ = JSON.parse(rawData);
-  </script>
 </head>
 <body>
-  <div id="app"><div class="flex min-h-screen items-center justify-center px-6"><div class="h-72 w-full max-w-md animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div></div></div>
-  <script type="module" src="/static/js/<nama>.js"></script>
+  <main>
+    <article>
+      <h1>{{ .Item.Title }}</h1>
+      <div>{{ .Item.Content }}</div>
+    </article>
+  </main>
 </body>
 </html>
 ```
@@ -346,7 +378,8 @@ make test   # go test ./... + vitest run
 ```
 
 Verifikasi hasil akhir:
-- Modul jalan: `make dev` lalu buka rute halaman.
+- Modul jalan: `make dev`; uji direct load/refresh dan navigasi SPA pada route
+  manage serta akses publik dan metadata SSR pada route detail (bila ada).
 - Bundle frontend ter-build: `bun run build` menghasilkan `static/js/<nama>.js`.
 - Seluruh tes lulus (exit 0), bukan sekadar ditulis.
 
@@ -359,4 +392,4 @@ Verifikasi hasil akhir:
 - [ ] Tes Go + Vitest ditulis dan lulus
 - [ ] `bun run tsc --noEmit` lulus
 - [ ] `make lint` dan `make test` lulus
-- [ ] Rute halaman + bundle berfungsi lewat `make dev`
+- [ ] Route manage berjalan sebagai SPA, termasuk direct load/refresh; route detail publik dirender SSR hanya bila dibutuhkan
