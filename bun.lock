@@ -40,6 +40,9 @@
     "internal/modules/tasks": {
       "name": "@gatra/tasks",
     },
+    "internal/modules/workspaces": {
+      "name": "@gatra/workspaces",
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -165,6 +168,8 @@
     "@gatra/docs": ["@gatra/docs@workspace:internal/modules/docs"],
 
     "@gatra/tasks": ["@gatra/tasks@workspace:internal/modules/tasks"],
+
+    "@gatra/workspaces": ["@gatra/workspaces@workspace:internal/modules/workspaces"],
 
     "@humanfs/core": ["@humanfs/core@0.19.2", "", { "dependencies": { "@humanfs/types": "^0.15.0" } }, "sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA=="],
 

@@ -232,7 +232,7 @@ export function TaskBoard({
                 </Button>
               </form>
             )}
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               {columnItems.map((item, index) => (
                 <TaskCard
                   key={item.id}

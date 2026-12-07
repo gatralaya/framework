@@ -384,7 +384,7 @@ describe("TaskBoard", () => {
     );
   });
 
-  it("menampilkan avatar assignee hanya pada kartu yang ditugaskan", () => {
+  it("menampilkan avatar assignee atau placeholder pada kartu", () => {
     const assigned: TaskItem = {
       ...task,
       id: "task-assigned",
@@ -426,8 +426,10 @@ describe("TaskBoard", () => {
       .closest("article");
     expect(within(assignedCard as HTMLElement).getByRole("img")).toBeTruthy();
     expect(
-      within(unassignedCard as HTMLElement).queryByRole("img"),
-    ).toBeNull();
+      within(unassignedCard as HTMLElement).getByRole("img", {
+        name: t("tasks.assignment.none"),
+      }),
+    ).toBeTruthy();
 
     const assignedAvatar = within(assignedCard as HTMLElement).getByRole("img");
     const assignedTitle = within(assignedCard as HTMLElement).getByRole(
@@ -435,7 +437,7 @@ describe("TaskBoard", () => {
       { name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }) },
     );
     expect(
-      assignedAvatar.compareDocumentPosition(assignedTitle) &
+      assignedTitle.compareDocumentPosition(assignedAvatar) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });

@@ -210,9 +210,14 @@ describe("TasksPage", () => {
         .getAllByRole("article")
         .map(
           (article) =>
-            article.querySelector('[aria-haspopup="dialog"]')?.textContent,
+            article
+              .querySelector('[aria-haspopup="dialog"]')
+              ?.getAttribute("aria-label"),
         );
-    expect(cardTitles()).toEqual(["Kedua", "Pertama"]);
+    expect(cardTitles()).toEqual([
+      t("tasks.details_toggle", { title: "Kedua" }),
+      t("tasks.details_toggle", { title: "Pertama" }),
+    ]);
 
     await act(async () => {
       resolveUpdate({
@@ -220,7 +225,10 @@ describe("TasksPage", () => {
         json: async () => ({ task: { ...second, position: 0 } }),
       });
     });
-    expect(cardTitles()).toEqual(["Kedua", "Pertama"]);
+    expect(cardTitles()).toEqual([
+      t("tasks.details_toggle", { title: "Kedua" }),
+      t("tasks.details_toggle", { title: "Pertama" }),
+    ]);
   });
 
   it.each(["board", "list"] as const)(

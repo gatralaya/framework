@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { t, getLang } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { CloseButton } from "../../../../components/close-button";
@@ -45,29 +45,72 @@ type Props = {
   ) => void;
 };
 
-function formatCreatedAt(value: string) {
-  return new Intl.DateTimeFormat(getLang(), {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(value));
+function formatRelativeTime(value: string, now: number) {
+  const differenceInSeconds = (new Date(value).getTime() - now) / 1000;
+  const absoluteDifference = Math.abs(differenceInSeconds);
+  const relativeTime = new Intl.RelativeTimeFormat(getLang(), {
+    numeric: "auto",
+  });
+
+  if (absoluteDifference < 45) return relativeTime.format(0, "second");
+
+  const units: {
+    unit: Intl.RelativeTimeFormatUnit;
+    seconds: number;
+    threshold: number;
+  }[] = [
+    { unit: "minute", seconds: 60, threshold: 45 * 60 },
+    { unit: "hour", seconds: 60 * 60, threshold: 22 * 60 * 60 },
+    { unit: "day", seconds: 24 * 60 * 60, threshold: 26 * 24 * 60 * 60 },
+    { unit: "month", seconds: 30 * 24 * 60 * 60, threshold: 320 * 24 * 60 * 60 },
+    { unit: "year", seconds: 365 * 24 * 60 * 60, threshold: Infinity },
+  ];
+  const { unit, seconds } =
+    units.find(({ threshold }) => absoluteDifference < threshold) ??
+    units[units.length - 1]!;
+
+  return relativeTime.format(
+    Math.round(differenceInSeconds / seconds),
+    unit,
+  );
 }
 
 function AssigneeAvatar({
   email,
   size = 20,
 }: {
-  email: string;
+  email?: string;
   size?: number;
 }) {
+  const label = email ?? t("tasks.assignment.none");
+
   return (
     <span
       role="img"
-      aria-label={email}
-      title={email}
+      aria-label={label}
+      title={label}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
-      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 font-bold text-white"
+      className={`flex shrink-0 items-center justify-center rounded-full font-bold ${
+        email
+          ? "bg-gradient-to-br from-sky-500 to-indigo-600 text-white"
+          : "bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
+      }`}
     >
-      {email.charAt(0).toUpperCase()}
+      {email ? (
+        email.charAt(0).toUpperCase()
+      ) : (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 16 16"
+          className="h-3.5 w-3.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.4"
+        >
+          <circle cx="8" cy="5" r="2.5" />
+          <path d="M3.5 13c.3-2.2 2.1-3.5 4.5-3.5s4.2 1.3 4.5 3.5" />
+        </svg>
+      )}
     </span>
   );
 }
@@ -101,10 +144,16 @@ export function TaskCard({
   onDropTask,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [detailsDraft, setDetailsDraft] = useState(item.details);
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const openDetails = () => {
     setTitleDraft(item.title);
@@ -157,7 +206,7 @@ export function TaskCard({
       dateTime={item.created_at}
       className="inline-block w-fit max-w-max shrink-0 whitespace-nowrap text-[11px] leading-4 text-slate-400 dark:text-slate-500"
     >
-      {formatCreatedAt(item.created_at)}
+      {formatRelativeTime(item.created_at, now)}
     </time>
   );
 
@@ -172,18 +221,16 @@ export function TaskCard({
       }`}
     >
       {item.title}
-      {variant === "board" && (
-        <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
-          <span aria-hidden="true"> · </span>
-          {timestamp}
-        </span>
-      )}
+      <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
+        <span aria-hidden="true"> · </span>
+        {timestamp}
+      </span>
     </button>
   );
 
-  const assigneeAvatar = item.assignee ? (
-    <AssigneeAvatar email={item.assignee.email} />
-  ) : null;
+  const assigneeAvatar = (
+    <AssigneeAvatar email={item.assignee?.email} />
+  );
 
   return (
     <>
@@ -203,23 +250,17 @@ export function TaskCard({
         className={
           variant === "list"
             ? "grid gap-x-2 gap-y-1 px-2.5 py-1.5 sm:px-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
-            : `border border-slate-100 bg-white p-2 dark:border-slate-800/70 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`
+            : `rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`
         }
       >
         <div className="min-w-0">
           {variant === "list" ? (
             <div className="flex min-w-0 items-baseline gap-2">
-              {assigneeAvatar && (
-                <span className="shrink-0 self-center">{assigneeAvatar}</span>
-              )}
+              <span className="shrink-0 self-center">{assigneeAvatar}</span>
               {titleButton}
-              {timestamp}
             </div>
           ) : (
             <div className="flex min-w-0 items-start gap-2">
-              {assigneeAvatar && (
-                <span className="mt-0.5 shrink-0">{assigneeAvatar}</span>
-              )}
               <div className="min-w-0 flex-1">
                 {titleButton}
               </div>
@@ -230,11 +271,14 @@ export function TaskCard({
           className={`flex items-center gap-2 ${
             variant === "list"
               ? "justify-between"
-              : "mt-1.5 justify-between"
+              : "mt-2 justify-between"
           }`}
         >
           {statusMenu}
           <div className="flex shrink-0 items-center">
+            {variant === "board" && (
+              <span className="mr-1">{assigneeAvatar}</span>
+            )}
             <Button
               variant="bare"
               disabled={busy || !canMoveUp}
@@ -288,69 +332,60 @@ export function TaskCard({
         id={`task-details-${item.id}`}
         open={isEditing}
         title={t("tasks.edit_task")}
-        leading={
-          item.assignee ? (
-            <AssigneeAvatar email={item.assignee.email} size={32} />
-          ) : undefined
-        }
         description={
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
               <time
                 dateTime={item.created_at}
-                className="text-slate-500 dark:text-slate-400"
+                className="text-slate-500 dark:text-slate-400 md:whitespace-nowrap"
               >
-                {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
+                {t("tasks.created_at", {
+                  date: formatRelativeTime(item.created_at, now),
+                })}
               </time>
               {onAssign && members.length > 0 ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <div className="inline-flex min-w-0 items-center gap-1.5">
-                    <span className="shrink-0 text-slate-500 dark:text-slate-400">
-                      {t("tasks.assignment.label")}
-                    </span>
-                    <Dropdown
-                      id={`task-assignee-${item.id}`}
-                      ariaLabel={t("tasks.assignment.change")}
-                      value={item.assignee?.id ?? ""}
-                      options={[
-                        { value: "", label: t("tasks.assignment.none") },
-                        ...members.map((member) => ({
-                          value: member.id,
-                          label: member.email,
-                        })),
-                      ]}
-                      disabled={busy || assigning}
-                      onChange={(value) => void changeAssignee(value)}
-                      triggerClassName="max-w-56"
-                      renderTrigger={(option) => (
-                        <span className="truncate">
-                          {option?.label ?? t("tasks.assignment.none")}
-                        </span>
-                      )}
-                    />
-                  </div>
-                </>
+                <div className="inline-flex min-w-0 items-center gap-1.5">
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  <Dropdown
+                    id={`task-assignee-${item.id}`}
+                    ariaLabel={t("tasks.assignment.change", {
+                      assignee:
+                        item.assignee?.email ?? t("tasks.assignment.none"),
+                    })}
+                    value={item.assignee?.id ?? ""}
+                    options={[
+                      { value: "", label: t("tasks.assignment.none") },
+                      ...members.map((member) => ({
+                        value: member.id,
+                        label: member.email,
+                      })),
+                    ]}
+                    disabled={busy || assigning}
+                    onChange={(value) => void changeAssignee(value)}
+                    triggerClassName="!gap-1 !p-1 !text-[11px]"
+                    renderTrigger={(option) => (
+                      <AssigneeAvatar
+                        email={option?.value ? option.label : undefined}
+                      />
+                    )}
+                  />
+                </div>
               ) : (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {item.assignee
-                      ? `${t("tasks.assignment.label")}: ${item.assignee.email}`
-                      : t("tasks.assignment.unassigned")}
-                  </span>
-                </>
+                <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  {item.assignee
+                    ? `${t("tasks.assignment.label")}: ${item.assignee.email}`
+                    : t("tasks.assignment.unassigned")}
+                </span>
               )}
               {item.assignee && item.assigned_by && item.assigned_at && (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    {t("tasks.assignment.assigned_by", {
-                      email: item.assigned_by.email,
-                      date: formatCreatedAt(item.assigned_at),
-                    })}
-                  </span>
-                </>
+                <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  {t("tasks.assignment.assigned_by", {
+                    email: item.assigned_by.email,
+                    date: formatRelativeTime(item.assigned_at, now),
+                  })}
+                </span>
               )}
             </div>
             {assignError && (

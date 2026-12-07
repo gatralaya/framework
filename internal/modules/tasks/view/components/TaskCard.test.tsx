@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -7,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../../../modules/index/view/i18n";
+import { getLang, t } from "../../../../modules/index/view/i18n";
 import { TaskCard } from "./TaskCard";
 import type { TaskItem, WorkspaceMember } from "../types";
 
@@ -120,6 +121,46 @@ async function openDetails() {
 }
 
 describe("TaskCard assignment", () => {
+  it("menampilkan waktu relatif untuk metadata di modal", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-01T11:00:00Z"));
+
+    try {
+      renderCard({
+        ...baseTask,
+        assignee: { id: "user-1", email: "member@example.com" },
+        assigned_by: { id: "user-2", email: "owner@example.com" },
+        assigned_at: "2026-12-01T10:00:00Z",
+      });
+      fireEvent.click(
+        screen.getByRole("button", {
+          name: t("tasks.details_toggle", { title: baseTask.title }),
+        }),
+      );
+      const dialog = screen.getByRole("dialog", { name: t("tasks.edit_task") });
+      const relativeDate = new Intl.RelativeTimeFormat(getLang(), {
+        numeric: "auto",
+      }).format(-1, "hour");
+
+      expect(
+        within(dialog).getByText(
+          t("tasks.created_at", { date: relativeDate }),
+        ),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(
+          t("tasks.assignment.assigned_by", {
+            email: "owner@example.com",
+            date: relativeDate,
+          }),
+        ),
+      ).toBeTruthy();
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
   it("menampilkan assignee, pemberi assignment, dan waktu pada detail", async () => {
     renderCard({
       ...baseTask,
@@ -131,17 +172,39 @@ describe("TaskCard assignment", () => {
 
     expect(
       within(dialog).getByRole("button", {
-        name: t("tasks.assignment.change"),
-      }).textContent,
-    ).toContain("member@example.com");
-    expect(
-      within(dialog).getByRole("img", { name: "member@example.com" }),
+        name: t("tasks.assignment.change", {
+          assignee: "member@example.com",
+        }),
+      }),
     ).toBeTruthy();
+    expect(
+      within(
+        within(dialog).getByRole("button", {
+          name: t("tasks.assignment.change", {
+            assignee: "member@example.com",
+          }),
+        }),
+      ).getByRole("img", { name: "member@example.com" }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getAllByRole("img", { name: "member@example.com" }),
+    ).toHaveLength(1);
     expect(within(dialog).getByText(/owner@example\.com/)).toBeTruthy();
-    expect(within(dialog).getAllByText("·")).toHaveLength(2);
+    const separators = within(dialog).getAllByText("·");
+    const assignmentButton = within(dialog).getByRole("button", {
+      name: t("tasks.assignment.change", {
+        assignee: "member@example.com",
+      }),
+    });
+    const assignedBy = within(dialog).getByText(/owner@example\.com/);
+    expect(separators).toHaveLength(2);
+    expect(separators[0]?.parentElement?.contains(assignmentButton)).toBe(true);
+    expect(separators[1]?.parentElement?.contains(assignedBy)).toBe(true);
     expect(
       within(dialog).getByRole("button", {
-        name: t("tasks.assignment.change"),
+        name: t("tasks.assignment.change", {
+          assignee: "member@example.com",
+        }),
       }),
     ).toBeTruthy();
   });
@@ -159,9 +222,10 @@ describe("TaskCard assignment", () => {
     const onAssign = renderCard(baseTask);
     let dialog = await openDetails();
     const dropdown = within(dialog).getByRole("button", {
-      name: t("tasks.assignment.change"),
+      name: t("tasks.assignment.change", {
+        assignee: t("tasks.assignment.none"),
+      }),
     });
-    expect(dropdown.textContent).toContain(t("tasks.assignment.none"));
 
     fireEvent.click(dropdown);
     fireEvent.click(
@@ -184,7 +248,9 @@ describe("TaskCard assignment", () => {
     dialog = await openDetails();
     fireEvent.click(
       within(dialog).getByRole("button", {
-        name: t("tasks.assignment.change"),
+        name: t("tasks.assignment.change", {
+          assignee: "member@example.com",
+        }),
       }),
     );
     fireEvent.click(
@@ -213,7 +279,9 @@ describe("TaskCard assignment", () => {
     );
     const dialog = await openDetails();
     const dropdown = within(dialog).getByRole("button", {
-      name: t("tasks.assignment.change"),
+      name: t("tasks.assignment.change", {
+        assignee: "member@example.com",
+      }),
     });
     fireEvent.click(dropdown);
     fireEvent.click(
@@ -224,12 +292,36 @@ describe("TaskCard assignment", () => {
       "textContent",
       "assign gagal",
     );
-    expect(dropdown.textContent).toContain("member@example.com");
+    expect(
+      within(dropdown).getByRole("img", { name: "member@example.com" }),
+    ).toBeTruthy();
     expect(within(dialog).getByText(/owner@example\.com/)).toBeTruthy();
   });
 });
 
 describe("TaskCard kanban header", () => {
+  it("menampilkan waktu relatif dan memperbaruinya saat berlalu satu menit", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(baseTask.created_at));
+
+    try {
+      renderCard(baseTask);
+      const timestamp = screen.getByRole("button", {
+        name: t("tasks.details_toggle", { title: baseTask.title }),
+      }).querySelector("time");
+      const relativeTime = new Intl.RelativeTimeFormat(getLang(), {
+        numeric: "auto",
+      });
+
+      expect(timestamp?.textContent).toBe(relativeTime.format(0, "second"));
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(timestamp?.textContent).toBe(relativeTime.format(-1, "minute"));
+    } finally {
+      cleanup();
+      vi.useRealTimers();
+    }
+  });
+
   it("menampilkan judul dan tanggal inline dengan separator yang dapat membungkus", () => {
     renderCard(baseTask);
     const title = screen.getByRole("button", {

@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getLang, t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/index/view/i18n";
 import { TaskList } from "./TaskList";
 import type { TaskGroup, TaskItem } from "../types";
 
@@ -63,7 +63,7 @@ afterEach(() => {
 describe("TaskList", () => {
   it("menampilkan timestamp lalu membuka modal untuk mengedit detail tugas", async () => {
     const onUpdateTask = vi.fn().mockResolvedValue(undefined);
-    const { container } = render(
+    render(
       <TaskList
         items={[task]}
         busy={false}
@@ -82,21 +82,13 @@ describe("TaskList", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    const time = container.querySelector("time");
+    const title = screen.getByRole("button", {
+      name: t("tasks.details_toggle", { title: task.title }),
+    });
+    const time = title.querySelector("time");
     expect(time?.getAttribute("dateTime")).toBe(task.created_at);
-    expect(
-      screen
-        .getByRole("button", {
-          name: t("tasks.details_toggle", { title: task.title }),
-        })
-        .nextElementSibling?.tagName,
-    ).toBe("TIME");
-    expect(time?.textContent).toContain(
-      new Intl.DateTimeFormat(getLang(), {
-        dateStyle: "short",
-        timeStyle: "short",
-      }).format(new Date(task.created_at)),
-    );
+    expect(time?.textContent).toBeTruthy();
+    expect(title.textContent).toContain("·");
     expect(screen.getByRole("heading", { name: t("tasks.edit_task") })).toBeTruthy();
     fireEvent.change(screen.getByLabelText(t("tasks.details_label")), {
       target: { value: "Bahas prioritas dan susun jadwal." },
@@ -505,7 +497,7 @@ describe("TaskList", () => {
     }
   });
 
-  it("menampilkan avatar assignee pada baris list dan menyembunyikannya saat kosong", () => {
+  it("menampilkan avatar assignee atau placeholder pada baris list", () => {
     const assigned: TaskItem = {
       ...task,
       id: "task-assigned",
@@ -545,7 +537,10 @@ describe("TaskList", () => {
       })
       .closest("article");
     expect(within(assignedRow as HTMLElement).getByRole("img")).toBeTruthy();
-    expect(within(unassignedRow as HTMLElement).queryByRole("img")).toBeNull();
+    const placeholder = within(unassignedRow as HTMLElement).getByRole("img", {
+      name: t("tasks.assignment.none"),
+    });
+    expect(placeholder.querySelector("svg")).toBeTruthy();
 
     const assignedAvatar = within(assignedRow as HTMLElement).getByRole("img");
     const assignedTitle = within(assignedRow as HTMLElement).getByRole(
