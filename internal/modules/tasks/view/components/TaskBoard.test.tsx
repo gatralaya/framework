@@ -198,7 +198,7 @@ describe("TaskBoard", () => {
     expect(
       card
         ?.querySelector('[aria-haspopup="dialog"]')
-        ?.nextElementSibling?.tagName,
+        ?.querySelector("time")?.tagName,
     ).toBe("TIME");
     expect(card?.querySelector("time")?.getAttribute("datetime")).toBe(
       task.created_at,

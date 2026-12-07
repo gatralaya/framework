@@ -59,12 +59,14 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/en/mailer"`,
 		`href="/docs/en/tasks-module"`,
 		`href="/docs/en/workspaces-module"`,
+		`href="https://github.com/gatralaya/framework#lisensi"`,
 		"Module generator",
 		"Job queue",
 		"Interval scheduler",
 		"Transactional email",
 		"Tasks management",
 		"Workspace",
+		"License",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected English landing footer to contain %q", want)
@@ -81,12 +83,14 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/id/mailer"`,
 		`href="/docs/id/tasks-module"`,
 		`href="/docs/id/workspaces-module"`,
+		`href="https://github.com/gatralaya/framework#lisensi"`,
 		"Generator modul",
 		"Antrean job",
 		"Penjadwal interval",
 		"Email transaksional",
 		"Manajemen tugas",
 		"Workspace",
+		"Lisensi",
 	} {
 		if !strings.Contains(htmlID, want) {
 			t.Errorf("expected Indonesian landing footer to contain %q", want)

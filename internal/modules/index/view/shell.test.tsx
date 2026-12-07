@@ -1,12 +1,97 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { ThemeSwitch } from "./shell";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AppShell, ThemeSwitch } from "./shell";
 import { t } from "./i18n";
+
+const showModalDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  "showModal",
+);
+const closeDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  "close",
+);
+
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    },
+  });
+});
 
 afterEach(() => {
   cleanup();
+  if (showModalDescriptor) {
+    Object.defineProperty(HTMLDialogElement.prototype, "showModal", showModalDescriptor);
+  } else {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  }
+  if (closeDescriptor) {
+    Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+  } else {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  }
   document.documentElement.classList.remove("dark");
   document.cookie = "gatra_theme=;path=/;max-age=0";
+});
+
+describe("AppShell mobile navigation", () => {
+  it("opens a native dialog from the hamburger and closes after navigation", async () => {
+    const onNavigate = vi.fn();
+    render(
+      <AppShell
+        title="Tasks"
+        nav={
+          <nav aria-label="Navigasi aplikasi">
+            <a
+              href="/tasks"
+              onClick={(event) => {
+                event.preventDefault();
+                onNavigate();
+              }}
+            >
+              Tasks
+            </a>
+          </nav>
+        }
+        rightHeader={null}
+      >
+        <p>Task content</p>
+      </AppShell>,
+    );
+
+    const trigger = screen.getByRole("button", { name: t("app.nav.open") });
+    fireEvent.click(trigger);
+    const dialog = await screen.findByRole("dialog", {
+      name: t("app.nav.title"),
+    });
+
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.click(within(dialog).getByRole("link", { name: "Tasks" }));
+
+    expect(onNavigate).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect((dialog as HTMLDialogElement).open).toBe(false),
+    );
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
 });
 
 describe("ThemeSwitch", () => {

@@ -82,7 +82,7 @@ function ToolbarIcon({ action }: { action: MarkdownComposerAction }) {
 }
 
 function toolbarButtonClass() {
-  return "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100";
+  return "inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-sm text-slate-500 transition hover:bg-slate-200 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100 sm:h-7 sm:w-7";
 }
 
 function wrapSelection(
@@ -300,11 +300,11 @@ export function MarkdownComposer({
         {labels.contentLabel}
       </label>
       <div className="overflow-hidden border border-slate-300 bg-white transition-colors focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500/30 dark:border-slate-700 dark:bg-slate-950/20">
-        <div className="flex min-w-0 items-center border-b border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/50">
+        <div className="flex min-w-0 flex-col border-b border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/50 sm:flex-row sm:items-center">
           <div
             role="tablist"
             aria-label={labels.tabsLabel}
-            className="flex shrink-0 items-center"
+            className="flex w-full shrink-0 items-center sm:w-auto"
           >
             <button
               type="button"
@@ -316,7 +316,7 @@ export function MarkdownComposer({
               onClick={() => setPreviewing(false)}
               onKeyDown={handleTabKeyDown}
               disabled={disabled}
-              className={`border-r border-slate-300 px-2.5 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 ${
+              className={`flex-1 border-r border-slate-300 px-3 py-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 sm:flex-none sm:px-2.5 sm:py-1.5 ${
                 previewing
                   ? "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                   : "bg-white font-medium text-slate-900 dark:bg-slate-900 dark:text-slate-100"
@@ -334,7 +334,7 @@ export function MarkdownComposer({
               onClick={() => setPreviewing(true)}
               onKeyDown={handleTabKeyDown}
               disabled={disabled}
-              className={`border-r border-slate-300 px-2.5 py-1.5 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 ${
+              className={`flex-1 border-r border-slate-300 px-3 py-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 sm:flex-none sm:px-2.5 sm:py-1.5 ${
                 previewing
                   ? "bg-white font-medium text-slate-900 dark:bg-slate-900 dark:text-slate-100"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -347,7 +347,7 @@ export function MarkdownComposer({
             <div
               role="toolbar"
               aria-label={labels.toolbarLabel}
-              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1.5 py-0.5"
+              className="flex min-w-0 flex-wrap items-center gap-1 border-t border-slate-300 px-1.5 py-1 dark:border-slate-700 sm:flex-1 sm:flex-nowrap sm:overflow-x-auto sm:border-t-0 sm:py-0"
             >
               {TOOLBAR_GROUPS.map((group, groupIndex) => (
                 <div
@@ -357,7 +357,7 @@ export function MarkdownComposer({
                   {groupIndex > 0 && (
                     <span
                       aria-hidden="true"
-                      className="mx-1 h-5 w-px bg-slate-300 dark:bg-slate-700"
+                      className="mx-1 hidden h-5 w-px bg-slate-300 dark:bg-slate-700 sm:block"
                     />
                   )}
                   {group.map((action) => {
@@ -404,10 +404,10 @@ export function MarkdownComposer({
             onSelect={(event) => rememberSelection(event.currentTarget)}
             onBlur={(event) => rememberSelection(event.currentTarget)}
             placeholder={labels.placeholder}
-            rows={8}
+            rows={6}
             disabled={disabled}
             textareaRef={textareaRef}
-            controlClassName="min-h-48 max-h-[45vh] resize-y rounded-none border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent"
+            controlClassName="min-h-36 max-h-[40dvh] resize-y rounded-none border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent sm:min-h-48 sm:max-h-[45vh]"
           />
         </div>
         <div

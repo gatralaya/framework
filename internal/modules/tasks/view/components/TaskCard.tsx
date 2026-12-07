@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import { t, getLang } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { CloseButton } from "../../../../components/close-button";
+import { Dropdown } from "../../../../components/dropdown";
 import {
   MarkdownComposerModal,
   type MarkdownComposerValue,
@@ -151,6 +152,15 @@ export function TaskCard({
     />
   );
 
+  const timestamp = (
+    <time
+      dateTime={item.created_at}
+      className="inline-block w-fit max-w-max shrink-0 whitespace-nowrap text-[11px] leading-4 text-slate-400 dark:text-slate-500"
+    >
+      {formatCreatedAt(item.created_at)}
+    </time>
+  );
+
   const titleButton = (
     <button
       type="button"
@@ -158,22 +168,17 @@ export function TaskCard({
       aria-label={t("tasks.details_toggle", { title: item.title })}
       aria-haspopup="dialog"
       className={`min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 ${
-        variant === "list" ? "flex-1" : "w-full"
+        variant === "list" ? "flex-1" : "inline-block max-w-full"
       }`}
     >
       {item.title}
+      {variant === "board" && (
+        <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
+          <span aria-hidden="true"> · </span>
+          {timestamp}
+        </span>
+      )}
     </button>
-  );
-
-  const timestamp = (
-    <time
-      dateTime={item.created_at}
-      className={`shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500 ${
-        variant === "board" ? "mt-0.5" : ""
-      }`}
-    >
-      {formatCreatedAt(item.created_at)}
-    </time>
   );
 
   const assigneeAvatar = item.assignee ? (
@@ -204,7 +209,6 @@ export function TaskCard({
         <div className="min-w-0">
           {variant === "list" ? (
             <div className="flex min-w-0 items-baseline gap-2">
-              {statusMenu}
               {assigneeAvatar && (
                 <span className="shrink-0 self-center">{assigneeAvatar}</span>
               )}
@@ -216,9 +220,8 @@ export function TaskCard({
               {assigneeAvatar && (
                 <span className="mt-0.5 shrink-0">{assigneeAvatar}</span>
               )}
-              <div className="flex min-w-0 flex-1 flex-col items-start gap-0">
+              <div className="min-w-0 flex-1">
                 {titleButton}
-                {timestamp}
               </div>
             </div>
           )}
@@ -226,11 +229,11 @@ export function TaskCard({
         <div
           className={`flex items-center gap-2 ${
             variant === "list"
-              ? "justify-end"
+              ? "justify-between"
               : "mt-1.5 justify-between"
           }`}
         >
-          {variant !== "list" && statusMenu}
+          {statusMenu}
           <div className="flex shrink-0 items-center">
             <Button
               variant="bare"
@@ -291,49 +294,70 @@ export function TaskCard({
           ) : undefined
         }
         description={
-          <div className="space-y-2">
-            <time dateTime={item.created_at}>
-              {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
-            </time>
-            <div className="space-y-1">
-              <p>
-                {item.assignee
-                  ? `${t("tasks.assignment.label")}: ${item.assignee.email}`
-                  : t("tasks.assignment.unassigned")}
-              </p>
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+              <time
+                dateTime={item.created_at}
+                className="text-slate-500 dark:text-slate-400"
+              >
+                {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
+              </time>
+              {onAssign && members.length > 0 ? (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <div className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="shrink-0 text-slate-500 dark:text-slate-400">
+                      {t("tasks.assignment.label")}
+                    </span>
+                    <Dropdown
+                      id={`task-assignee-${item.id}`}
+                      ariaLabel={t("tasks.assignment.change")}
+                      value={item.assignee?.id ?? ""}
+                      options={[
+                        { value: "", label: t("tasks.assignment.none") },
+                        ...members.map((member) => ({
+                          value: member.id,
+                          label: member.email,
+                        })),
+                      ]}
+                      disabled={busy || assigning}
+                      onChange={(value) => void changeAssignee(value)}
+                      triggerClassName="max-w-56"
+                      renderTrigger={(option) => (
+                        <span className="truncate">
+                          {option?.label ?? t("tasks.assignment.none")}
+                        </span>
+                      )}
+                    />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {item.assignee
+                      ? `${t("tasks.assignment.label")}: ${item.assignee.email}`
+                      : t("tasks.assignment.unassigned")}
+                  </span>
+                </>
+              )}
               {item.assignee && item.assigned_by && item.assigned_at && (
-                <p>
-                  {t("tasks.assignment.assigned_by", {
-                    email: item.assigned_by.email,
-                    date: formatCreatedAt(item.assigned_at),
-                  })}
-                </p>
-              )}
-              {onAssign && members.length > 0 && (
-                <label className="flex flex-col gap-1">
-                  <span>{t("tasks.assignment.change")}</span>
-                  <select
-                    value={item.assignee?.id ?? ""}
-                    disabled={busy || assigning}
-                    onChange={(event) => void changeAssignee(event.target.value)}
-                    aria-label={t("tasks.assignment.change")}
-                    className="h-8 max-w-64 border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                  >
-                    <option value="">{t("tasks.assignment.none")}</option>
-                    {members.map((member) => (
-                      <option key={member.id} value={member.id}>
-                        {member.email}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {assignError && (
-                <p role="alert" className="text-red-600 dark:text-red-400">
-                  {assignError}
-                </p>
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="text-slate-500 dark:text-slate-400">
+                    {t("tasks.assignment.assigned_by", {
+                      email: item.assigned_by.email,
+                      date: formatCreatedAt(item.assigned_at),
+                    })}
+                  </span>
+                </>
               )}
             </div>
+            {assignError && (
+              <p role="alert" className="text-red-600 dark:text-red-400">
+                {assignError}
+              </p>
+            )}
           </div>
         }
         closeLabel={t("tasks.details_close", { title: item.title })}

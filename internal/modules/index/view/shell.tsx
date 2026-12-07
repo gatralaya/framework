@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { getLang, setLang, t, type Lang } from "./i18n";
 import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
+import { Modal } from "../../../components/modal";
 import { SiteNav, type MenuItem } from "../../../components/nav";
 
 export type Brand = { name?: string; icon?: string };
@@ -217,13 +218,37 @@ export function AppShell({
   mainClassName = "px-6 py-10",
   children,
 }: AppShellProps) {
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   return (
     <div className="relative h-dvh overflow-hidden bg-slate-50 dark:bg-slate-950">
       <div className="relative flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
-        {/* Bar atas mobile: logo + kontrol utilitas. */}
-        <header className={`${HEADER} gap-2 px-5 md:hidden`}>
-          <BrandMark />
-          {navHeader}
+        {/* Bar atas mobile: logo, hamburger menu, dan kontrol utilitas. */}
+        <header className={`${HEADER} justify-between gap-2 px-3 md:hidden`}>
+          <div className="flex min-w-0 items-center gap-2">
+            <BrandMark />
+            <Button
+              variant="bare"
+              type="button"
+              aria-label={t("app.nav.open")}
+              aria-haspopup="dialog"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen(true)}
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+              >
+                <path d="M4 6h16M4 12h16M4 18h16" />
+              </svg>
+            </Button>
+          </div>
           <div className="flex shrink-0 items-center gap-2">
             {rightHeader}
             {mobileActions}
@@ -233,7 +258,7 @@ export function AppShell({
         </header>
 
         {/* Kolom kiri: logo + navigasi utama. */}
-        <aside className={`flex min-h-0 flex-col border-b md:border-b-0 md:border-r ${COLUMN}`}>
+        <aside className={`hidden min-h-0 flex-col border-b md:flex md:border-b-0 md:border-r ${COLUMN}`}>
           <div className={`${HEADER} hidden gap-2 px-5 md:flex`}>
             <BrandMark />
             {navHeader}
@@ -266,6 +291,27 @@ export function AppShell({
           </div>
         </aside>
       </div>
+      <Modal
+        open={mobileNavOpen}
+        title={t("app.nav.title")}
+        closeLabel={t("app.nav.close")}
+        onClose={() => setMobileNavOpen(false)}
+      >
+        <div
+        onClick={(event) => {
+          if (event.target instanceof Element && event.target.closest("a")) {
+            setMobileNavOpen(false);
+          }
+        }}
+        >
+        {navHeader && (
+          <div className="border-b border-slate-200 px-3 py-3 dark:border-slate-800">
+            {navHeader}
+          </div>
+        )}
+        {nav}
+        </div>
+      </Modal>
     </div>
   );
 }

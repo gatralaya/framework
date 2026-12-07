@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type MouseEvent } from "react";
+import { useId, useState, type ComponentType, type MouseEvent } from "react";
 import { t } from "../../modules/index/view/i18n";
 import { AuthIcon, DashboardIcon, LinkIcon, TasksIcon } from "../icons";
 
@@ -90,10 +90,10 @@ const ACTIVE =
 const IDLE =
   "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white";
 
-// NAV_WRAP adalah kelas default untuk bar navigasi sisi (sidebar / topbar
-// mobile): horizontal + scroll saat sempit, vertikal penuh saat lebar.
+// NAV_WRAP adalah kelas default untuk navigasi vertikal di sidebar dan dialog
+// navigasi mobile.
 export const NAV_WRAP =
-  "flex gap-1 overflow-x-auto p-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto md:p-4";
+  "flex flex-col gap-1 overflow-y-auto p-3 md:min-h-0 md:flex-1 md:p-4";
 
 // SiteNav adalah navigasi fitur bersama; item dapat berupa tautan atau grup
 // disclosure dengan submenu.
@@ -106,6 +106,7 @@ export function SiteNav({
   className = NAV_WRAP,
 }: SiteNavProps) {
   const list = items ?? menuFromInitial() ?? fallbackMenu;
+  const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (
@@ -146,7 +147,7 @@ export function SiteNav({
             );
           }
           const isExpanded = expanded[item.key] ?? active;
-          const submenuID = `nav-${item.key}-submenu`;
+          const submenuID = `${navID}-nav-${item.key}-submenu`;
           return (
             <div key={item.key} className="flex shrink-0 flex-col">
               <button

@@ -81,6 +81,23 @@ describe("SiteNav", () => {
     ).toContain("bg-slate-300");
   });
 
+  it("menghasilkan id submenu unik untuk setiap instance navigasi", () => {
+    render(
+      <>
+        <SiteNav items={TASK_ITEMS} path="/tasks?view=list" />
+        <SiteNav items={TASK_ITEMS} path="/tasks?view=list" />
+      </>,
+    );
+    const submenuButtons = screen.getAllByRole("button", {
+      name: t("tasks.menu.collapse"),
+    });
+    const submenuIDs = submenuButtons.map((button) =>
+      button.getAttribute("aria-controls"),
+    );
+
+    expect(new Set(submenuIDs).size).toBe(2);
+  });
+
   it("mengirim navigasi submenu ke host SPA", () => {
     const onNavigate = vi.fn();
     render(<SiteNav items={TASK_ITEMS} path="/app" onNavigate={onNavigate} />);

@@ -393,6 +393,9 @@ describe("TaskList", () => {
       articles[0]?.querySelectorAll("button") ?? [],
     );
     expect(firstItemButtons[0]?.getAttribute("aria-label")).toBe(
+      t("tasks.details_toggle", { title: task.title }),
+    );
+    expect(firstItemButtons[1]?.getAttribute("aria-label")).toBe(
       t("tasks.move_status", { title: task.title }),
     );
     expect(firstItemButtons.at(-1)?.getAttribute("aria-label")).toBe(
