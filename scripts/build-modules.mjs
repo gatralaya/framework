@@ -1,6 +1,15 @@
 // Build bundle frontend semua modul hasil discovery (bukan daftar hardcode).
 import { spawn } from "node:child_process";
+import { rm } from "node:fs/promises";
+import { resolve } from "node:path";
 import { discoverModules } from "./modules.mjs";
+
+// Hash chunk berubah setiap build; bersihkan dulu agar chunk lama tidak
+// menumpuk dan ikut terpaket saat deploy.
+await rm(resolve(process.cwd(), "static/js/chunks"), {
+  recursive: true,
+  force: true,
+});
 
 const runBuild = (dir) =>
   new Promise((done) => {

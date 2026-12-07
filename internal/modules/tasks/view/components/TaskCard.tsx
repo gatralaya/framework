@@ -51,13 +51,20 @@ function formatCreatedAt(value: string) {
   }).format(new Date(value));
 }
 
-function AssigneeAvatar({ email }: { email: string }) {
+function AssigneeAvatar({
+  email,
+  size = 20,
+}: {
+  email: string;
+  size?: number;
+}) {
   return (
     <span
       role="img"
       aria-label={email}
       title={email}
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[10px] font-bold text-white"
+      style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
+      className="flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 font-bold text-white"
     >
       {email.charAt(0).toUpperCase()}
     </span>
@@ -144,6 +151,35 @@ export function TaskCard({
     />
   );
 
+  const titleButton = (
+    <button
+      type="button"
+      onClick={openDetails}
+      aria-label={t("tasks.details_toggle", { title: item.title })}
+      aria-haspopup="dialog"
+      className={`min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 ${
+        variant === "list" ? "flex-1" : "w-full"
+      }`}
+    >
+      {item.title}
+    </button>
+  );
+
+  const timestamp = (
+    <time
+      dateTime={item.created_at}
+      className={`shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500 ${
+        variant === "board" ? "mt-0.5" : ""
+      }`}
+    >
+      {formatCreatedAt(item.created_at)}
+    </time>
+  );
+
+  const assigneeAvatar = item.assignee ? (
+    <AssigneeAvatar email={item.assignee.email} />
+  ) : null;
+
   return (
     <>
       <article
@@ -166,50 +202,26 @@ export function TaskCard({
         }
       >
         <div className="min-w-0">
-          <div
-            className={`flex min-w-0 ${
-              variant === "list"
-                ? "items-baseline gap-2"
-                : "flex-col items-start gap-0"
-            }`}
-          >
-            {variant === "list" && statusMenu}
-            <button
-              type="button"
-              onClick={openDetails}
-              aria-label={t("tasks.details_toggle", { title: item.title })}
-              aria-haspopup="dialog"
-              className={`min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 ${
-                variant === "list" ? "flex-1" : "w-full"
-              }`}
-            >
-              {item.title}
-            </button>
-            <time
-              dateTime={item.created_at}
-              className={`shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500 ${
-                variant === "board" ? "mt-0.5" : ""
-              }`}
-            >
-              {formatCreatedAt(item.created_at)}
-            </time>
-            {item.assignee && (
-              <span className={variant === "board" ? "mt-1" : ""}>
-                <AssigneeAvatar email={item.assignee.email} />
-              </span>
-            )}
-          </div>
-          {item.details ? (
-            <p
-              className={`break-words whitespace-pre-wrap text-xs leading-4 text-slate-500 dark:text-slate-400 ${
-                variant === "list"
-                  ? "mt-1 line-clamp-1"
-                  : "mt-0.5 line-clamp-2"
-              }`}
-            >
-              {item.details}
-            </p>
-          ) : null}
+          {variant === "list" ? (
+            <div className="flex min-w-0 items-baseline gap-2">
+              {statusMenu}
+              {assigneeAvatar && (
+                <span className="shrink-0 self-center">{assigneeAvatar}</span>
+              )}
+              {titleButton}
+              {timestamp}
+            </div>
+          ) : (
+            <div className="flex min-w-0 items-start gap-2">
+              {assigneeAvatar && (
+                <span className="mt-0.5 shrink-0">{assigneeAvatar}</span>
+              )}
+              <div className="flex min-w-0 flex-1 flex-col items-start gap-0">
+                {titleButton}
+                {timestamp}
+              </div>
+            </div>
+          )}
         </div>
         <div
           className={`flex items-center gap-2 ${
@@ -273,6 +285,11 @@ export function TaskCard({
         id={`task-details-${item.id}`}
         open={isEditing}
         title={t("tasks.edit_task")}
+        leading={
+          item.assignee ? (
+            <AssigneeAvatar email={item.assignee.email} size={32} />
+          ) : undefined
+        }
         description={
           <div className="space-y-2">
             <time dateTime={item.created_at}>

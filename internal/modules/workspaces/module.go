@@ -15,7 +15,7 @@ func Register(a *framework.App) {
 	}
 
 	service := NewService(repo)
-	handler := NewHandler(service)
+	handler := NewHandler(service, a.Config().BaseURL)
 
 	framework.RegisterMenu(framework.MenuItem{
 		Key:      "workspaces",

@@ -1,9 +1,12 @@
 package auth
 
 import (
+	"bytes"
 	"database/sql"
 	"errors"
+	"log"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +33,7 @@ func testDB(t *testing.T) *sql.DB {
 func stubOTPSender(t *testing.T, fail bool) map[string]string {
 	t.Helper()
 	t.Setenv("APP_ENV", "development")
-	t.Setenv("GATRA_DEV", "1")
+	t.Setenv("GATRA_DEV", "")
 	t.Setenv("MAILER_ENABLED", "false")
 	t.Setenv("MAILER_PROVIDER", "log")
 	sent := make(map[string]string)
@@ -56,7 +59,7 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", devCode, retryAfter, err)
 	}
 	code := sent["joni@example.com"]
-	if len(code) != 6 || code != devCode {
+	if len(code) != 6 || devCode != "" {
 		t.Fatalf("OTP yang dikirim tidak valid: sent=%q dev=%q", code, devCode)
 	}
 
@@ -212,6 +215,40 @@ func TestOTPRequiresSMTPWithoutExplicitDevMode(t *testing.T) {
 	devCode, _, err := service.RequestOTP("production@example.com", "id")
 	if !errors.Is(err, ErrOTPSendFailed) || devCode != "" {
 		t.Fatalf("request tanpa SMTP di production: code=%q err=%v", devCode, err)
+	}
+}
+
+func TestDevelopmentOTPLogsCodeWithoutSendingEmail(t *testing.T) {
+	t.Setenv("GATRA_DEV", "1")
+	t.Setenv("MAILER_ENABLED", "true")
+	t.Setenv("MAILER_PROVIDER", "smtp")
+	t.Setenv("MAILER_SMTP_HOST", "smtp.example.com")
+	t.Setenv("MAILER_SMTP_USER", "mailer@example.com")
+	t.Setenv("MAILER_SMTP_PASS", "password")
+
+	sent := false
+	previousSender := sendOTPEmail
+	sendOTPEmail = func(string, string, string) error {
+		sent = true
+		return errors.New("should not send email in development")
+	}
+	t.Cleanup(func() { sendOTPEmail = previousSender })
+
+	var output bytes.Buffer
+	previousOutput := log.Writer()
+	log.SetOutput(&output)
+	t.Cleanup(func() { log.SetOutput(previousOutput) })
+
+	service := NewService(NewRepository(testDB(t)), "test-secret")
+	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
+	if err != nil || retryAfter != 0 {
+		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
+	}
+	if sent {
+		t.Fatal("OTP email sender dipanggil saat development")
+	}
+	if len(code) != 6 || !strings.Contains(output.String(), "dev@example.com: "+code) {
+		t.Fatalf("OTP tidak tercetak di log: code=%q log=%q", code, output.String())
 	}
 }
 

@@ -5,6 +5,13 @@ import { Card } from "../../../components/card";
 import { LogoIcon } from "../../../components/icons";
 import { LoginForm } from "./components/LoginForm";
 
+function loginDestination() {
+  if (typeof window === "undefined") return "/app";
+  const next = new URLSearchParams(window.location.search).get("next") ?? "";
+  if (!next.startsWith("/") || next.startsWith("//")) return "/app";
+  return next;
+}
+
 export function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-6 py-10 dark:bg-slate-950">
@@ -27,7 +34,7 @@ export function LoginPage() {
             </p>
           </div>
           <LoginForm
-            onSuccess={() => window.location.replace("/app")}
+            onSuccess={() => window.location.replace(loginDestination())}
           />
         </Card>
       </div>

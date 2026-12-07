@@ -428,5 +428,39 @@ describe("TaskBoard", () => {
     expect(
       within(unassignedCard as HTMLElement).queryByRole("img"),
     ).toBeNull();
+
+    const assignedAvatar = within(assignedCard as HTMLElement).getByRole("img");
+    const assignedTitle = within(assignedCard as HTMLElement).getByRole(
+      "button",
+      { name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }) },
+    );
+    expect(
+      assignedAvatar.compareDocumentPosition(assignedTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("tidak menampilkan ringkasan detail pada kartu kanban", () => {
+    const details = "Bahas prioritas dan susun jadwal.";
+    render(
+      <TaskBoard
+        items={[{ ...task, details }]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const card = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: task.title }),
+      })
+      .closest("article");
+    expect(within(card as HTMLElement).queryByText(details)).toBeNull();
   });
 });

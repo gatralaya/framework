@@ -11,6 +11,8 @@ type ModalProps = {
   open: boolean;
   title: string;
   size?: "default" | "wide";
+  /** Elemen penanda di kiri judul dan deskripsi (mis. avatar). */
+  leading?: ReactNode;
   description?: ReactNode;
   closeLabel: string;
   closeDisabled?: boolean;
@@ -22,6 +24,7 @@ export function Modal({
   open,
   title,
   size = "default",
+  leading,
   description,
   closeLabel,
   closeDisabled = false,
@@ -85,15 +88,18 @@ export function Modal({
         <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-800 sm:px-5 sm:py-4">
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 id={titleId} className="break-words text-base font-semibold">
-                {title}
-              </h2>
-              {description && (
-                <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {description}
-                </div>
-              )}
+            <div className="flex min-w-0 items-start gap-3">
+              {leading && <div className="shrink-0 pt-0.5">{leading}</div>}
+              <div className="min-w-0">
+                <h2 id={titleId} className="break-words text-base font-semibold">
+                  {title}
+                </h2>
+                {description && (
+                  <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {description}
+                  </div>
+                )}
+              </div>
             </div>
             <CloseButton
               aria-label={closeLabel}

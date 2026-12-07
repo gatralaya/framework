@@ -3,33 +3,43 @@ import { t } from "../../index/view/i18n";
 import { PageTitle, SiteShell } from "../../index/view/shell";
 import { Button } from "../../../components/button";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import { InvitationAcceptance } from "./components/InvitationAcceptance";
 import { WorkspaceManagementPage } from "./components/WorkspaceManagementPage";
 import { createWorkspace, listWorkspaces } from "./api";
 import type { Workspace } from "./types";
 
 const WORKSPACE_PARAM = "workspace";
 const VIEW_PARAM = "view";
+const INVITATION_PARAM = "invitation";
+const TOKEN_PARAM = "token";
 
 type WorkspaceView = "list" | "manage";
 type WorkspaceRoute = {
   workspace: string;
   view: WorkspaceView;
+  invitation: string;
+  token: string;
   path: string;
 };
 
-function readWorkspaceRoute(): WorkspaceRoute {
-  if (typeof window === "undefined") {
-    return { workspace: "", view: "list", path: "/workspaces" };
-  }
-  const params = new URLSearchParams(window.location.search);
+function routeFromParams(params: URLSearchParams): WorkspaceRoute {
   const workspace = params.get(WORKSPACE_PARAM) ?? "";
+  const invitation = params.get(INVITATION_PARAM) ?? "";
+  const token = params.get(TOKEN_PARAM) ?? "";
   const view =
     params.get(VIEW_PARAM) === "manage" && workspace ? "manage" : "list";
-  return {
-    workspace,
-    view,
-    path: workspacePath(workspace, view),
-  };
+  const path =
+    invitation && token
+      ? invitationPath(invitation, token)
+      : workspacePath(workspace, view);
+  return { workspace, view, invitation, token, path };
+}
+
+function readWorkspaceRoute(): WorkspaceRoute {
+  if (typeof window === "undefined") {
+    return routeFromParams(new URLSearchParams());
+  }
+  return routeFromParams(new URLSearchParams(window.location.search));
 }
 
 function workspacePath(workspaceID: string, view: WorkspaceView = "list") {
@@ -38,6 +48,13 @@ function workspacePath(workspaceID: string, view: WorkspaceView = "list") {
   if (workspaceID && view === "manage") params.set(VIEW_PARAM, view);
   const query = params.toString();
   return query ? `/workspaces?${query}` : "/workspaces";
+}
+
+function invitationPath(invitationID: string, token: string) {
+  const params = new URLSearchParams();
+  params.set(INVITATION_PARAM, invitationID);
+  params.set(TOKEN_PARAM, token);
+  return `/workspaces?${params.toString()}`;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -288,16 +305,11 @@ export function WorkspacesApp() {
       window.location.assign(target.href);
       return;
     }
-    const workspace = target.searchParams.get(WORKSPACE_PARAM) ?? "";
-    const view =
-      target.searchParams.get(VIEW_PARAM) === "manage" && workspace
-        ? "manage"
-        : "list";
-    const path = workspacePath(workspace, view);
-    if (`${window.location.pathname}${window.location.search}` !== path) {
-      window.history.pushState(null, "", path);
+    const next = routeFromParams(target.searchParams);
+    if (`${window.location.pathname}${window.location.search}` !== next.path) {
+      window.history.pushState(null, "", next.path);
     }
-    setRoute({ workspace, view, path });
+    setRoute(next);
   };
 
   const changeWorkspace = (workspaceID: string) => {
@@ -321,14 +333,23 @@ export function WorkspacesApp() {
       mainClassName="px-4 py-4 sm:px-5 sm:py-5 lg:px-6"
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
-      <WorkspacesPage
-        showHeader={false}
-        workspaceID={route.workspace}
-        view={route.view}
-        onWorkspaceChange={changeWorkspace}
-        onManage={manageWorkspace}
-        onBackToList={backToList}
-      />
+      {route.invitation && route.token ? (
+        <InvitationAcceptance
+          invitationID={route.invitation}
+          token={route.token}
+          onAccepted={(workspace) => changeWorkspace(workspace.id)}
+          onBack={() => backToList(null)}
+        />
+      ) : (
+        <WorkspacesPage
+          showHeader={false}
+          workspaceID={route.workspace}
+          view={route.view}
+          onWorkspaceChange={changeWorkspace}
+          onManage={manageWorkspace}
+          onBackToList={backToList}
+        />
+      )}
     </SiteShell>
   );
 }

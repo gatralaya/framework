@@ -2,7 +2,7 @@
   "name": "@gatra/docs",
   "private": true,
   "scripts": {
-    "build": "esbuild view/components/entry.tsx --bundle --splitting --outdir=../../../static/js --entry-names=docs --chunk-names=chunks/docs-[name]-[hash] --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\""
+    "build": "bun ../../../scripts/clean-assets.mjs docs && esbuild view/components/entry.tsx --bundle --splitting --outdir=../../../static/js --entry-names=docs --chunk-names=chunks/docs-[name]-[hash] --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\" && bun ../../../scripts/prune-docs-chunks.mjs"
   },
   "dependencies": {
     "mermaid": "^12.4.1"

@@ -14,6 +14,7 @@ import (
 
 func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	sent := stubOTPSender(t, false)
+	t.Setenv("GATRA_DEV", "1")
 	cfg := framework.Default()
 	cfg.DatabaseURL = filepath.Join(t.TempDir(), "onboarding.db")
 	cfg.SessionSecret = "onboarding-test-secret"
@@ -49,8 +50,8 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err := json.NewDecoder(requestResponse.Body).Decode(&otpResponse); err != nil {
 		t.Fatal(err)
 	}
-	if otpResponse.DevCode == "" || otpResponse.DevCode != sent["e2e@example.com"] {
-		t.Fatalf("OTP response code = %q; sent code = %q", otpResponse.DevCode, sent["e2e@example.com"])
+	if len(otpResponse.DevCode) != 6 || sent["e2e@example.com"] != "" {
+		t.Fatalf("OTP development code = %q; sent code = %q", otpResponse.DevCode, sent["e2e@example.com"])
 	}
 
 	verifyResponse, err := http.Post(

@@ -129,10 +129,22 @@ describe("TaskCard assignment", () => {
         `${t("tasks.assignment.label")}: member@example.com`,
       ),
     ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("img", { name: "member@example.com" }),
+    ).toBeTruthy();
     expect(within(dialog).getByText(/owner@example\.com/)).toBeTruthy();
     expect(
       within(dialog).getByLabelText(t("tasks.assignment.change")),
     ).toHaveProperty("value", "user-1");
+  });
+
+  it("tidak menampilkan avatar di modal edit saat tanpa assignment", async () => {
+    renderCard(baseTask);
+    const dialog = await openDetails();
+
+    expect(
+      within(dialog).queryByRole("img", { name: "member@example.com" }),
+    ).toBeNull();
   });
 
   it("mengubah dan menghapus assignee lewat kontrol aksesibel", async () => {

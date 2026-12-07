@@ -117,6 +117,27 @@ describe("TaskList", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("tidak menampilkan ringkasan detail pada item daftar", () => {
+    const details = "Bahas prioritas dan susun jadwal.";
+    const { container } = render(
+      <TaskList
+        items={[{ ...task, details }]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const item = container.querySelector("article");
+    expect(item).toBeTruthy();
+    expect(within(item as HTMLElement).getByText(task.title)).toBeTruthy();
+    expect(within(item as HTMLElement).queryByText(details)).toBeNull();
+  });
+
   it("menampilkan pratinjau Markdown dari draft tanpa menghapus teks saat kembali mengedit", async () => {
     render(
       <TaskList
@@ -522,5 +543,15 @@ describe("TaskList", () => {
       .closest("article");
     expect(within(assignedRow as HTMLElement).getByRole("img")).toBeTruthy();
     expect(within(unassignedRow as HTMLElement).queryByRole("img")).toBeNull();
+
+    const assignedAvatar = within(assignedRow as HTMLElement).getByRole("img");
+    const assignedTitle = within(assignedRow as HTMLElement).getByRole(
+      "button",
+      { name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }) },
+    );
+    expect(
+      assignedAvatar.compareDocumentPosition(assignedTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 });

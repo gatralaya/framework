@@ -64,7 +64,7 @@ var (
 	ErrOTPSendFailed = errors.New("gagal mengirim kode")
 )
 
-// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email.
+// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau log development.
 func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int, err error) {
 	email, err = normalizeEmail(email)
 	if err != nil {
@@ -85,14 +85,16 @@ func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int
 		return "", 0, err
 	}
 
+	if developmentOTPEnabled() {
+		log.Printf("auth: development OTP for %s: %s", email, code)
+		return code, 0, nil
+	}
+
 	if err := sendOTPEmail(email, code, lang); err != nil {
 		if deleteErr := s.repo.DeleteOTP(email, codeHash); deleteErr != nil {
 			log.Printf("auth: remove undelivered OTP: %v", deleteErr)
 		}
 		return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
-	}
-	if !smtpConfigured() && developmentOTPEnabled() {
-		return code, 0, nil
 	}
 	return "", 0, nil
 }

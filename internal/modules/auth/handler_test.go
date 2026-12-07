@@ -60,6 +60,7 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 
 func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
 	sent := stubOTPSender(t, false)
+	t.Setenv("GATRA_DEV", "1")
 	db := testDB(t)
 	handler := NewHandler(NewService(NewRepository(db), "handler-secret"))
 
@@ -76,9 +77,9 @@ func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
 	if err := json.Unmarshal(requestRecorder.Body.Bytes(), &response); err != nil {
 		t.Fatal(err)
 	}
-	code := sent["new@example.com"]
-	if response.DevCode != code || len(code) != 6 {
-		t.Fatalf("kode dev/email tidak sesuai: response=%q sent=%q", response.DevCode, code)
+	code := response.DevCode
+	if len(code) != 6 || sent["new@example.com"] != "" {
+		t.Fatalf("kode development tidak sesuai: response=%q sent=%q", code, sent["new@example.com"])
 	}
 
 	verify := httptest.NewRequest(http.MethodPost, "/api/auth/otp/verify", strings.NewReader(

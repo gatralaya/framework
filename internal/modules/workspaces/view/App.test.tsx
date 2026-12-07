@@ -161,4 +161,88 @@ describe("WorkspacesPage", () => {
     ).toBeTruthy();
     expect(window.location.search).not.toContain("view=manage");
   });
+
+  it("menerima undangan dari tautan email lalu membuka workspace", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/workspaces?invitation=inv-1&token=tok-1",
+    );
+    const workspace = {
+      id: "ws-team",
+      name: "Tim Produk",
+      type: "shared",
+      role: "member",
+      created_at: "2026-12-02T00:00:00Z",
+      updated_at: "2026-12-02T00:00:00Z",
+    };
+    const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ user: { id: "member-1", email: "member@example.com" } }),
+        });
+      }
+      if (path.startsWith("/api/workspace-invitations/inv-1?")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            invitation: {
+              id: "inv-1",
+              workspace_id: "ws-team",
+              workspace_name: "Tim Produk",
+              email: "member@example.com",
+              status: "pending",
+              expires_at: "2026-12-09T00:00:00Z",
+              invited_by: { id: "owner-1", email: "owner@example.com" },
+            },
+          }),
+        });
+      }
+      if (
+        path === "/api/workspace-invitations/inv-1/accept" &&
+        init?.method === "POST"
+      ) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ workspace }),
+        });
+      }
+      if (path === "/api/workspaces") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ workspaces: [workspace] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ members: [], invitations: [] }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<WorkspacesApp />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: t("workspaces.invitation.heading", { workspace: "Tim Produk" }),
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("workspaces.invitation.accept") }),
+    );
+
+    expect(
+      await screen.findByRole("heading", {
+        name: t("workspaces.invitation.accepted"),
+      }),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("workspaces.invitation.open") }),
+    );
+
+    await waitFor(() =>
+      expect(window.location.search).toContain("workspace=ws-team"),
+    );
+  });
 });

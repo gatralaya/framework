@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 
 	"github.com/gatralaya/framework/internal/framework"
 )
@@ -16,17 +17,22 @@ import (
 type Handler struct {
 	service *Service
 	page    *template.Template
+	baseURL string
 }
 
 // NewHandler membuat handler workspace.
-func NewHandler(service *Service) *Handler {
-	return &Handler{service: service, page: parsePage()}
+func NewHandler(service *Service, baseURL string) *Handler {
+	return &Handler{service: service, page: parsePage(), baseURL: baseURL}
 }
 
 // workspacesPage menampilkan wrapper halaman workspace; UI diisi React lewat workspaces.js.
 func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := framework.CurrentUser(r); !ok {
-		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		loginURL := "/login"
+		if next := r.URL.RequestURI(); next != "" && next != "/workspaces" {
+			loginURL += "?next=" + url.QueryEscape(next)
+		}
+		http.Redirect(w, r, loginURL, http.StatusSeeOther)
 		return
 	}
 	lang := framework.Resolve(r)
@@ -169,6 +175,11 @@ func (h *Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	if err := h.sendInvitation(r.Context(), framework.Resolve(r), invitation); err != nil {
+		log.Printf("workspaces: kirim email undangan: %v", err)
+		framework.ErrorJSON(w, http.StatusBadGateway, framework.T(framework.Resolve(r), "err.invitation_email_failed"))
+		return
+	}
 	framework.JSON(w, http.StatusCreated, map[string]any{"invitation": invitation})
 }
 
@@ -211,6 +222,11 @@ func (h *Handler) resendInvitation(w http.ResponseWriter, r *http.Request) {
 	invitation, err := h.service.ResendWorkspaceInvitation(userID, r.PathValue("id"), r.PathValue("invitation_id"))
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
+		return
+	}
+	if err := h.sendInvitation(r.Context(), framework.Resolve(r), invitation); err != nil {
+		log.Printf("workspaces: kirim ulang email undangan: %v", err)
+		framework.ErrorJSON(w, http.StatusBadGateway, framework.T(framework.Resolve(r), "err.invitation_email_failed"))
 		return
 	}
 	framework.JSON(w, http.StatusOK, map[string]any{"invitation": invitation})

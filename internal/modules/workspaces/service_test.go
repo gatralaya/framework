@@ -1,6 +1,7 @@
 package workspaces
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -11,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/modules/mailer"
 	_ "modernc.org/sqlite"
 )
 
@@ -319,7 +321,19 @@ func TestWorkspaceHandlersEnforceMembership(t *testing.T) {
 		UserRef{ID: "member", Email: "member@example.com"},
 		UserRef{ID: "outsider", Email: "outsider@example.com"},
 	)
-	handler := NewHandler(service)
+	handler := NewHandler(service, "http://localhost:3000")
+
+	if err := framework.Load("../../../locales"); err != nil {
+		t.Fatalf("muat locale: %v", err)
+	}
+
+	var sentEmails []mailer.Email
+	oldSendInvitationEmail := sendInvitationEmail
+	sendInvitationEmail = func(_ context.Context, msg mailer.Email) error {
+		sentEmails = append(sentEmails, msg)
+		return nil
+	}
+	t.Cleanup(func() { sendInvitationEmail = oldSendInvitationEmail })
 
 	current := "owner"
 	oldCurrentUser := framework.CurrentUser
@@ -370,6 +384,16 @@ func TestWorkspaceHandlersEnforceMembership(t *testing.T) {
 	}
 	if inviteBody.Invitation.Token == "" {
 		t.Fatal("token undangan tidak dikembalikan")
+	}
+	if len(sentEmails) != 1 {
+		t.Fatalf("email undangan terkirim = %d; want 1", len(sentEmails))
+	}
+	if sentEmails[0].To != "member@example.com" {
+		t.Fatalf("email undangan dikirim ke %q", sentEmails[0].To)
+	}
+	if !strings.Contains(sentEmails[0].Text, "/workspaces?invitation=") ||
+		!strings.Contains(sentEmails[0].Text, inviteBody.Invitation.Token) {
+		t.Fatalf("email undangan tidak memuat tautan: %q", sentEmails[0].Text)
 	}
 	tooSoon := runWorkspaceRequest(t, handler.inviteMember, http.MethodPost, "/api/workspaces/"+sharedID+"/invitations", `{"email":"member@example.com"}`, map[string]string{"id": sharedID})
 	if tooSoon.Code != http.StatusTooManyRequests {
