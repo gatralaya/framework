@@ -26,6 +26,122 @@ func testDB(t *testing.T) *sql.DB {
 	return db
 }
 
+func TestLegacyStatusMigrationPreservesTasksAndSeedsGroups(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "app.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("buka db: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	_, err = db.Exec(`
+		CREATE TABLE tasks (
+			id TEXT PRIMARY KEY,
+			owner_id TEXT NOT NULL,
+			title TEXT NOT NULL,
+			details TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'done')),
+			position INTEGER NOT NULL DEFAULT 0,
+			completed_at TEXT,
+			archived_at TEXT,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)
+	`)
+	if err != nil {
+		t.Fatalf("buat skema lama: %v", err)
+	}
+	_, err = db.Exec(`
+		INSERT INTO tasks (
+			id, owner_id, title, details, status, position, completed_at, archived_at, created_at, updated_at
+		) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+	`, "task-1", "owner-1", "Task lama", "", "todo", 0, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
+	if err != nil {
+		t.Fatalf("isi task lama: %v", err)
+	}
+
+	repo := NewRepository(db)
+	if err := repo.RunMigrations(); err != nil {
+		t.Fatalf("migrasi: %v", err)
+	}
+
+	tasks, err := repo.ListTasks("owner-1")
+	if err != nil {
+		t.Fatalf("list task: %v", err)
+	}
+	if len(tasks) != 1 || tasks[0].ID != "task-1" {
+		t.Fatalf("task lama hilang setelah migrasi: %+v", tasks)
+	}
+	groups, err := repo.ListTaskGroups("owner-1")
+	if err != nil {
+		t.Fatalf("list groups: %v", err)
+	}
+	if len(groups) != 3 {
+		t.Fatalf("grup bawaan = %d; want 3", len(groups))
+	}
+	if groups[0].ID != "todo" || groups[1].ID != "in_progress" || groups[2].ID != "done" {
+		t.Fatalf("urutan grup salah: %+v", groups)
+	}
+}
+
+func TestTaskGroupCRUD(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	owner := "owner-1"
+
+	groups, err := service.ListTaskGroups(owner)
+	if err != nil {
+		t.Fatalf("list groups: %v", err)
+	}
+	if len(groups) != 3 || !groups[2].IsDone || !groups[0].IsDefault {
+		t.Fatalf("default groups wrong: %+v", groups)
+	}
+
+	review, err := service.CreateTaskGroup(owner, "Review")
+	if err != nil {
+		t.Fatalf("create group: %v", err)
+	}
+	if review.Name != "Review" || review.Position != 3 {
+		t.Fatalf("created group wrong: %+v", review)
+	}
+	if _, err := service.CreateTaskGroup(owner, " review "); !errorsIs(err, ErrDuplicateTaskGroupName) {
+		t.Fatalf("duplicate name error = %v", err)
+	}
+
+	name := "In Review"
+	updated, err := service.UpdateTaskGroup(review.ID, owner, UpdateTaskGroupRequest{Name: &name})
+	if err != nil {
+		t.Fatalf("rename group: %v", err)
+	}
+	if updated.Name != name {
+		t.Fatalf("renamed group = %+v", updated)
+	}
+	task, err := service.CreateTaskInStatus(owner, "Review me", TaskStatus(review.ID))
+	if err != nil {
+		t.Fatalf("create task in custom group: %v", err)
+	}
+	if task.Status != TaskStatus(review.ID) {
+		t.Fatalf("task custom status = %q", task.Status)
+	}
+	if err := service.DeleteTaskGroup(review.ID, owner); !errorsIs(err, ErrTaskGroupNotEmpty) {
+		t.Fatalf("delete non-empty group error = %v", err)
+	}
+	if err := service.DeleteTask(task.ID, owner); err != nil {
+		t.Fatalf("delete task before group: %v", err)
+	}
+	if err := service.DeleteTaskGroup("todo", owner); !errorsIs(err, ErrTaskGroupDefault) {
+		t.Fatalf("delete default error = %v", err)
+	}
+	if err := service.DeleteTaskGroup(review.ID, owner); err != nil {
+		t.Fatalf("delete empty group: %v", err)
+	}
+
+	if _, err := service.CreateTaskGroup(owner, ""); !errorsIs(err, ErrEmptyTaskGroupName) {
+		t.Fatalf("empty name error = %v", err)
+	}
+}
+
 func TestTaskCRUD(t *testing.T) {
 	db := testDB(t)
 	service := NewService(NewRepository(db))

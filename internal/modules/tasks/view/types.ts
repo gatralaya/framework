@@ -1,4 +1,4 @@
-export type TaskStatus = "todo" | "in_progress" | "done";
+export type TaskStatus = string;
 
 export type ArchiveSettings = {
   archive_after_days: number;
@@ -20,8 +20,14 @@ export const TASK_STATUS_DOT: Record<TaskStatus, string> = {
   done: "bg-emerald-500",
 };
 
+export type UserRef = {
+  id: string;
+  email: string;
+};
+
 export type TaskItem = {
   id: string;
+  workspace_id?: string;
   title: string;
   details: string;
   status: TaskStatus;
@@ -30,4 +36,38 @@ export type TaskItem = {
   archived_at?: string | null;
   created_at: string;
   updated_at: string;
+  created_by?: UserRef | null;
+  assignee?: UserRef | null;
+  assigned_by?: UserRef | null;
+  assigned_at?: string | null;
+};
+
+export type TaskGroup = {
+  id: string;
+  workspace_id?: string;
+  name: string;
+  position: number;
+  is_done: boolean;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkspaceType = "personal" | "shared";
+export type WorkspaceRole = "owner" | "member";
+
+export type Workspace = {
+  id: string;
+  name: string;
+  type: WorkspaceType;
+  role: WorkspaceRole;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkspaceMember = {
+  id: string;
+  email: string;
+  role: WorkspaceRole;
+  joined_at: string;
 };

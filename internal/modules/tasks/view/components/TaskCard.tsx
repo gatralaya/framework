@@ -6,12 +6,20 @@ import {
   MarkdownComposerModal,
   type MarkdownComposerValue,
 } from "../../../../components/markdown-composer";
-import { type TaskItem, type TaskStatus } from "../types";
+import {
+  TASK_STATUSES,
+  type TaskGroup,
+  type TaskItem,
+  type TaskStatus,
+  type WorkspaceMember,
+} from "../types";
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
 
 type Props = {
   item: TaskItem;
+  groups?: TaskGroup[];
+  members?: WorkspaceMember[];
   busy: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
@@ -28,6 +36,7 @@ type Props = {
     item: TaskItem,
     updates: { title: string; details: string },
   ) => Promise<void>;
+  onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
   onDropTask?: (
     sourceID: string,
     status: TaskStatus,
@@ -42,8 +51,31 @@ function formatCreatedAt(value: string) {
   }).format(new Date(value));
 }
 
+function AssigneeAvatar({ email }: { email: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={email}
+      title={email}
+      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[10px] font-bold text-white"
+    >
+      {email.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
 export function TaskCard({
   item,
+  groups = TASK_STATUSES.map((id, position) => ({
+    id,
+    name: id,
+    position,
+    is_done: id === "done",
+    is_default: true,
+    created_at: "",
+    updated_at: "",
+  })),
+  members = [],
   busy,
   canMoveUp,
   canMoveDown,
@@ -57,11 +89,14 @@ export function TaskCard({
   onArchive,
   onRemove,
   onUpdateTask,
+  onAssign,
   onDropTask,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [detailsDraft, setDetailsDraft] = useState(item.details);
+  const [assigning, setAssigning] = useState(false);
+  const [assignError, setAssignError] = useState("");
 
   const openDetails = () => {
     setTitleDraft(item.title);
@@ -73,6 +108,21 @@ export function TaskCard({
     const trimmedTitle = title?.trim();
     if (!trimmedTitle) throw new Error(t("err.empty_title"));
     return onUpdateTask(item, { title: trimmedTitle, details: content });
+  };
+
+  const changeAssignee = async (value: string) => {
+    if (!onAssign) return;
+    setAssigning(true);
+    setAssignError("");
+    try {
+      await onAssign(item, value === "" ? null : value);
+    } catch (err: unknown) {
+      setAssignError(
+        err instanceof Error ? err.message : t("tasks.assignment.assign_failed"),
+      );
+    } finally {
+      setAssigning(false);
+    }
   };
 
   const handleDrop = (event: DragEvent<HTMLElement>) => {
@@ -88,6 +138,7 @@ export function TaskCard({
       taskID={item.id}
       taskTitle={item.title}
       status={item.status}
+      groups={groups}
       disabled={busy}
       onChange={(status) => onStatusChange(item, status)}
     />
@@ -115,23 +166,38 @@ export function TaskCard({
         }
       >
         <div className="min-w-0">
-          <div className="flex min-w-0 items-baseline gap-2">
+          <div
+            className={`flex min-w-0 ${
+              variant === "list"
+                ? "items-baseline gap-2"
+                : "flex-col items-start gap-0"
+            }`}
+          >
             {variant === "list" && statusMenu}
             <button
               type="button"
               onClick={openDetails}
               aria-label={t("tasks.details_toggle", { title: item.title })}
               aria-haspopup="dialog"
-              className="min-w-0 flex-1 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100"
+              className={`min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 ${
+                variant === "list" ? "flex-1" : "w-full"
+              }`}
             >
               {item.title}
             </button>
             <time
               dateTime={item.created_at}
-              className="shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500"
+              className={`shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500 ${
+                variant === "board" ? "mt-0.5" : ""
+              }`}
             >
               {formatCreatedAt(item.created_at)}
             </time>
+            {item.assignee && (
+              <span className={variant === "board" ? "mt-1" : ""}>
+                <AssigneeAvatar email={item.assignee.email} />
+              </span>
+            )}
           </div>
           {item.details ? (
             <p
@@ -208,9 +274,50 @@ export function TaskCard({
         open={isEditing}
         title={t("tasks.edit_task")}
         description={
-          <time dateTime={item.created_at}>
-            {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
-          </time>
+          <div className="space-y-2">
+            <time dateTime={item.created_at}>
+              {t("tasks.created_at", { date: formatCreatedAt(item.created_at) })}
+            </time>
+            <div className="space-y-1">
+              <p>
+                {item.assignee
+                  ? `${t("tasks.assignment.label")}: ${item.assignee.email}`
+                  : t("tasks.assignment.unassigned")}
+              </p>
+              {item.assignee && item.assigned_by && item.assigned_at && (
+                <p>
+                  {t("tasks.assignment.assigned_by", {
+                    email: item.assigned_by.email,
+                    date: formatCreatedAt(item.assigned_at),
+                  })}
+                </p>
+              )}
+              {onAssign && members.length > 0 && (
+                <label className="flex flex-col gap-1">
+                  <span>{t("tasks.assignment.change")}</span>
+                  <select
+                    value={item.assignee?.id ?? ""}
+                    disabled={busy || assigning}
+                    onChange={(event) => void changeAssignee(event.target.value)}
+                    aria-label={t("tasks.assignment.change")}
+                    className="h-8 max-w-64 border border-slate-300 bg-white px-2 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">{t("tasks.assignment.none")}</option>
+                    {members.map((member) => (
+                      <option key={member.id} value={member.id}>
+                        {member.email}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {assignError && (
+                <p role="alert" className="text-red-600 dark:text-red-400">
+                  {assignError}
+                </p>
+              )}
+            </div>
+          </div>
         }
         closeLabel={t("tasks.details_close", { title: item.title })}
         titleField={{

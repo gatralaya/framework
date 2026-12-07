@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLang, t } from "../../../../modules/index/view/i18n";
 import { TaskList } from "./TaskList";
-import type { TaskItem } from "../types";
+import type { TaskGroup, TaskItem } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
@@ -84,6 +84,13 @@ describe("TaskList", () => {
     const dialog = await screen.findByRole("dialog");
     const time = container.querySelector("time");
     expect(time?.getAttribute("dateTime")).toBe(task.created_at);
+    expect(
+      screen
+        .getByRole("button", {
+          name: t("tasks.details_toggle", { title: task.title }),
+        })
+        .nextElementSibling?.tagName,
+    ).toBe("TIME");
     expect(time?.textContent).toContain(
       new Intl.DateTimeFormat(getLang(), {
         dateStyle: "short",
@@ -238,7 +245,7 @@ describe("TaskList", () => {
     expect(onArchive).toHaveBeenCalledWith(doneTask.id);
   });
 
-  it("menempatkan kontrol kolaps di kanan tombol tambah", () => {
+  it("menempatkan kontrol urut dan kolaps setelah tombol tambah", () => {
     render(
       <TaskList
         items={[]}
@@ -261,8 +268,82 @@ describe("TaskList", () => {
       t("tasks.add_to_status", { status: t("tasks.status.todo") }),
     );
     expect(buttons[1]?.getAttribute("aria-label")).toBe(
+      t("tasks.groups.move_up"),
+    );
+    expect(buttons[2]?.getAttribute("aria-label")).toBe(
+      t("tasks.groups.move_down"),
+    );
+    expect(buttons[3]?.getAttribute("aria-label")).toBe(
       t("tasks.collapse_status", { status: t("tasks.status.todo") }),
     );
+  });
+
+  it("memindahkan grup ke atas dan bawah dari List", () => {
+    const groups: TaskGroup[] = [
+      {
+        id: "todo",
+        name: "To do",
+        position: 0,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "review",
+        name: "Review",
+        position: 1,
+        is_done: false,
+        is_default: false,
+        created_at: "",
+        updated_at: "",
+      },
+    ];
+    const onMoveGroup = vi.fn();
+    render(
+      <TaskList
+        items={[]}
+        groups={groups}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onMoveGroup={onMoveGroup}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const todoSection = screen
+      .getByRole("heading", { name: t("tasks.status.todo") })
+      .closest("section")!;
+    const reviewSection = screen
+      .getByRole("heading", { name: "Review" })
+      .closest("section")!;
+    expect(
+      within(todoSection).getByRole("button", {
+        name: t("tasks.groups.move_up"),
+      }),
+    ).toHaveProperty("disabled", true);
+    expect(
+      within(reviewSection).getByRole("button", {
+        name: t("tasks.groups.move_down"),
+      }),
+    ).toHaveProperty("disabled", true);
+
+    fireEvent.click(
+      within(todoSection).getByRole("button", {
+        name: t("tasks.groups.move_down"),
+      }),
+    );
+    fireEvent.click(
+      within(reviewSection).getByRole("button", {
+        name: t("tasks.groups.move_up"),
+      }),
+    );
+    expect(onMoveGroup).toHaveBeenNthCalledWith(1, "todo", 1);
+    expect(onMoveGroup).toHaveBeenNthCalledWith(2, "review", 0);
   });
 
   it("menyediakan perubahan status dan pengurutan yang dapat dioperasikan dengan keyboard", () => {
@@ -398,5 +479,48 @@ describe("TaskList", () => {
         Reflect.deleteProperty(HTMLElement.prototype, "animate");
       }
     }
+  });
+
+  it("menampilkan avatar assignee pada baris list dan menyembunyikannya saat kosong", () => {
+    const assigned: TaskItem = {
+      ...task,
+      id: "task-assigned",
+      title: "Sudah ditugaskan",
+      assignee: { id: "user-1", email: "member@example.com" },
+    };
+    const unassigned: TaskItem = {
+      ...task,
+      id: "task-unassigned",
+      title: "Belum ditugaskan",
+      position: 1,
+    };
+    render(
+      <TaskList
+        items={[assigned, unassigned]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(
+      screen.getByRole("img", { name: "member@example.com" }),
+    ).toBeTruthy();
+    const assignedRow = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }),
+      })
+      .closest("article");
+    const unassignedRow = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: "Belum ditugaskan" }),
+      })
+      .closest("article");
+    expect(within(assignedRow as HTMLElement).getByRole("img")).toBeTruthy();
+    expect(within(unassignedRow as HTMLElement).queryByRole("img")).toBeNull();
   });
 });

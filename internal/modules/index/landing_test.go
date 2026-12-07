@@ -3,6 +3,7 @@ package index
 import (
 	"bytes"
 	"html/template"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -20,10 +21,108 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	}
 }
 
+func TestAppLayoutIncludesFavicon(t *testing.T) {
+	tmpl, err := parseTemplates(template.FuncMap{
+		"safe":  func(s string) template.HTML { return template.HTML(s) },
+		"upper": strings.ToUpper,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	if err := framework.RenderLayout(recorder, tmpl, framework.Page{
+		Title:       "App",
+		PageData:    framework.PageData{Lang: "en"},
+		InitialData: framework.InitialData{},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
+		t.Fatal("app layout is missing favicon")
+	}
+}
+
 func TestLandingLinksToQuickstart(t *testing.T) {
 	html := renderLanding(t)
 	if got := strings.Count(html, `href="/docs/en/quickstart"`); got < 2 {
 		t.Errorf("expected hero and footer CTAs to link to the quickstart, got %d", got)
+	}
+}
+
+func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
+	html := renderLandingWithLocales(t, "en")
+	for _, want := range []string{
+		`href="/docs/en/agentic-development"`,
+		`href="/docs/en/module-generator"`,
+		`href="/docs/en/job"`,
+		`href="/docs/en/scheduler"`,
+		`href="/docs/en/mailer"`,
+		`href="/docs/en/tasks-module"`,
+		`href="/docs/en/workspaces-module"`,
+		"Module generator",
+		"Job queue",
+		"Interval scheduler",
+		"Transactional email",
+		"Tasks management",
+		"Workspace",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("expected English landing footer to contain %q", want)
+		}
+	}
+	assertFooterHasNoDuplicateLinks(t, html)
+
+	htmlID := renderLandingWithLocales(t, "id")
+	for _, want := range []string{
+		`href="/docs/id/agentic-development"`,
+		`href="/docs/id/module-generator"`,
+		`href="/docs/id/job"`,
+		`href="/docs/id/scheduler"`,
+		`href="/docs/id/mailer"`,
+		`href="/docs/id/tasks-module"`,
+		`href="/docs/id/workspaces-module"`,
+		"Generator modul",
+		"Antrean job",
+		"Penjadwal interval",
+		"Email transaksional",
+		"Manajemen tugas",
+		"Workspace",
+	} {
+		if !strings.Contains(htmlID, want) {
+			t.Errorf("expected Indonesian landing footer to contain %q", want)
+		}
+	}
+	assertFooterHasNoDuplicateLinks(t, htmlID)
+}
+
+func assertFooterHasNoDuplicateLinks(t *testing.T, html string) {
+	t.Helper()
+	footerStart := strings.Index(html, "<footer")
+	footerEnd := strings.Index(html, "</footer>")
+	if footerStart == -1 || footerEnd == -1 {
+		t.Fatal("expected landing to render a footer")
+	}
+	footer := html[footerStart:footerEnd]
+
+	seen := make(map[string]bool)
+	for _, part := range strings.Split(footer, "<a ") {
+		if len(part) == 0 {
+			continue
+		}
+		start := strings.Index(part, `href="`)
+		if start == -1 {
+			continue
+		}
+		start += len(`href="`)
+		end := strings.Index(part[start:], `"`)
+		if end == -1 {
+			continue
+		}
+		href := part[start : start+end]
+		if seen[href] {
+			t.Errorf("expected footer to have no duplicate links, found duplicate %q", href)
+		}
+		seen[href] = true
 	}
 }
 
@@ -42,11 +141,11 @@ func TestLandingHeaderDocumentationAfterQuickstart(t *testing.T) {
 
 func TestLandingFeatureIconsAreCenteredAboveText(t *testing.T) {
 	html := renderLanding(t)
-	if got := strings.Count(html, `flex flex-col items-center text-center`); got != 9 {
-		t.Errorf("expected 9 centered feature card layouts, got %d", got)
+	if got := strings.Count(html, `flex flex-col items-center text-center`); got != 6 {
+		t.Errorf("expected 6 centered feature card layouts, got %d", got)
 	}
-	if got := strings.Count(html, `mb-3 flex h-9 w-9`); got != 9 {
-		t.Errorf("expected 9 feature icons above card text, got %d", got)
+	if got := strings.Count(html, `mb-3 flex h-9 w-9`); got != 6 {
+		t.Errorf("expected 6 feature icons above card text, got %d", got)
 	}
 }
 
@@ -118,8 +217,8 @@ func TestLandingShowsBackgroundWorkModules(t *testing.T) {
 				t.Errorf("%s landing missing %q", tc.lang, want)
 			}
 		}
-		if got := strings.Count(html, `class="card rounded-none p-4"`); got != 9 {
-			t.Errorf("%s landing expected 9 equal feature cards, got %d", tc.lang, got)
+		if got := strings.Count(html, `class="card rounded-none p-4"`); got != 6 {
+			t.Errorf("%s landing expected 6 equal feature cards, got %d", tc.lang, got)
 		}
 	}
 }

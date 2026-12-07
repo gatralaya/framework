@@ -20,3 +20,20 @@ gagasan menuju sesuatu yang bisa digunakan.
 
 **Penasaran?** [Kenali Gatra](./internal/modules/docs/content/id/introduction.md)
 atau [mulai menjelajah](./internal/modules/docs/content/id/quickstart.md).
+
+## Lisensi
+
+Gatra Framework menggunakan dual-license:
+
+- [GNU Affero General Public License v3](./LICENSE) untuk penggunaan komunitas,
+  riset, proyek open-source, dan penggunaan internal yang mematuhi kewajiban
+  source-code copyleft.
+- [Lisensi komersial](./COMMERCIAL-LICENSE.md) bagi white-label, closed-source
+  SaaS, enterprise, OEM, dan penggunaan yang tidak ingin terikat oleh
+  kewajiban AGPLv3.
+
+Kontribusi wajib mengikuti [Contributor License Agreement](./CLA.md). Kontribusi
+tanpa persetujuan CLA yang berlaku tidak dapat digabungkan ke repositori.
+
+Untuk lisensi komersial, dukungan enterprise, atau integrasi khusus, hubungi
+[yanu@gatralaya.com](mailto:yanu@gatralaya.com).

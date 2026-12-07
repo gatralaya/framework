@@ -1,12 +1,16 @@
 import { useLayoutEffect, useRef } from "react";
-import type { TaskItem } from "./types";
+import type { TaskGroup, TaskItem } from "./types";
 
-export function useTaskReorderAnimation(items: TaskItem[]) {
+export function useTaskReorderAnimation(
+  items: TaskItem[],
+  groups: TaskGroup[] = [],
+) {
   const containerRef = useRef<HTMLDivElement>(null);
   const previousRects = useRef(new Map<string, DOMRect>());
-  const orderKey = JSON.stringify(
-    items.map(({ id, status, position }) => [id, status, position]),
-  );
+  const orderKey = JSON.stringify({
+    items: items.map(({ id, status, position }) => [id, status, position]),
+    groups: groups.map(({ id, position }) => [id, position]),
+  });
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -18,14 +22,18 @@ export function useTaskReorderAnimation(items: TaskItem[]) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     for (const element of container.querySelectorAll<HTMLElement>(
-      "[data-task-id]",
+      "[data-task-id], [data-task-group-id]",
     )) {
-      const taskID = element.dataset.taskId;
-      if (!taskID) continue;
+      const key = element.dataset.taskId
+        ? `task:${element.dataset.taskId}`
+        : element.dataset.taskGroupId
+          ? `group:${element.dataset.taskGroupId}`
+          : null;
+      if (!key) continue;
 
       const rect = element.getBoundingClientRect();
-      nextRects.set(taskID, rect);
-      const previous = previousRects.current.get(taskID);
+      nextRects.set(key, rect);
+      const previous = previousRects.current.get(key);
       if (
         !previous ||
         prefersReducedMotion ||

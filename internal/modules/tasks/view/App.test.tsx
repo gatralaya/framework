@@ -1,4 +1,12 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../index/view/i18n";
 import { TasksPage, TasksApp } from "./App";
@@ -6,6 +14,7 @@ import { TasksPage, TasksApp } from "./App";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
   delete (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__;
 });
 
@@ -214,6 +223,100 @@ describe("TasksPage", () => {
     expect(cardTitles()).toEqual(["Kedua", "Pertama"]);
   });
 
+  it.each(["board", "list"] as const)(
+    "mengurutkan ulang grup di tampilan %s setelah API mengonfirmasi posisi baru",
+    async (view) => {
+      const groups = [
+        {
+          id: "todo",
+          name: "To do",
+          position: 0,
+          is_done: false,
+          is_default: true,
+          created_at: "",
+          updated_at: "",
+        },
+        {
+          id: "in_progress",
+          name: "In progress",
+          position: 1,
+          is_done: false,
+          is_default: true,
+          created_at: "",
+          updated_at: "",
+        },
+        {
+          id: "done",
+          name: "Done",
+          position: 2,
+          is_done: true,
+          is_default: true,
+          created_at: "",
+          updated_at: "",
+        },
+      ];
+      const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+        if (path === "/api/tasks" && init?.method === "GET") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ tasks: [], groups }),
+          });
+        }
+        if (path === "/api/tasks/groups/todo" && init?.method === "PATCH") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              group: { ...groups[0], position: 1 },
+            }),
+          });
+        }
+        return Promise.resolve({ ok: true, json: async () => ({}) });
+      });
+      vi.stubGlobal("fetch", fetchMock);
+
+      render(<TasksPage view={view} />);
+      await screen.findByRole("heading", {
+        name: t("tasks.status.todo"),
+      });
+      const readOrder = () =>
+        screen
+          .getAllByRole("heading", { level: 3 })
+          .map((heading) => heading.textContent);
+      expect(readOrder()).toEqual([
+        t("tasks.status.todo"),
+        t("tasks.status.in_progress"),
+        t("tasks.status.done"),
+      ]);
+
+      fireEvent.click(
+        within(
+          screen.getByRole("region", { name: t("tasks.status.todo") }),
+        ).getByRole("button", {
+          name: t(
+            view === "board"
+              ? "tasks.groups.move_right"
+              : "tasks.groups.move_down",
+          ),
+        }),
+      );
+
+      await waitFor(() =>
+        expect(readOrder()).toEqual([
+          t("tasks.status.in_progress"),
+          t("tasks.status.todo"),
+          t("tasks.status.done"),
+        ]),
+      );
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/tasks/groups/todo",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ position: 1 }),
+        }),
+      );
+    },
+  );
+
   it("memperbarui tab dan URL setelah submenu/tab dipilih serta mendukung back/forward", async () => {
     window.history.replaceState(null, "", "/tasks?view=board");
     const initialData = {
@@ -291,6 +394,181 @@ describe("TasksPage", () => {
     delete (window as unknown as { __INITIAL_DATA__?: typeof initialData }).__INITIAL_DATA__;
   });
 
+  const personalWorkspace = {
+    id: "personal-1",
+    name: "Pribadi",
+    type: "personal" as const,
+    role: "owner" as const,
+    created_at: "",
+    updated_at: "",
+  };
+  const sharedWorkspace = {
+    id: "shared-1",
+    name: "Tim Produk",
+    type: "shared" as const,
+    role: "owner" as const,
+    created_at: "",
+    updated_at: "",
+  };
+
+  function workspaceFetchMock(
+    workspaces: Array<typeof personalWorkspace | typeof sharedWorkspace>,
+  ) {
+    return vi.fn((path: string) => {
+      if (path === "/api/workspaces") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ workspaces }),
+        });
+      }
+      if (path === "/api/auth/me") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            user: { id: "user-1", email: "owner@example.com" },
+          }),
+        });
+      }
+      if (path.startsWith("/api/workspaces/") && path.endsWith("/members")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ members: [] }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ tasks: [], groups: [] }),
+      });
+    });
+  }
+
+  it("memuat workspace dari URL dan memakai workspace_id pada API", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/tasks?workspace=shared-1&view=board",
+    );
+    const fetchMock = workspaceFetchMock([personalWorkspace, sharedWorkspace]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<TasksApp />);
+    const pill = (
+      await screen.findAllByRole("button", { name: sharedWorkspace.name })
+    )[0]!;
+
+    await waitFor(() => expect(pill.getAttribute("aria-current")).toBe("true"));
+    expect(
+      fetchMock.mock.calls.some(
+        ([path]) => path === "/api/tasks?workspace_id=shared-1",
+      ),
+    ).toBe(true);
+    expect(
+      fetchMock.mock.calls.some(
+        ([path]) => path === "/api/workspaces/shared-1/members",
+      ),
+    ).toBe(true);
+  });
+
+  it("memilih workspace personal sebagai default saat URL tanpa workspace", async () => {
+    window.history.replaceState(null, "", "/tasks?view=board");
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+
+    render(<TasksApp />);
+    const pill = (
+      await screen.findAllByRole("button", {
+        name: t("tasks.workspace.personal"),
+      })
+    )[0]!;
+
+    await waitFor(() => expect(pill.getAttribute("aria-current")).toBe("true"));
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=personal-1&view=board",
+      ),
+    );
+  });
+
+  it("memakai workspace terakhir sebagai default saat URL tanpa workspace", async () => {
+    window.localStorage.setItem("tasks.workspace", "shared-1");
+    window.history.replaceState(null, "", "/tasks?view=board");
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+
+    render(<TasksApp />);
+    const pill = (
+      await screen.findAllByRole("button", { name: sharedWorkspace.name })
+    )[0]!;
+
+    await waitFor(() => expect(pill.getAttribute("aria-current")).toBe("true"));
+    await waitFor(() =>
+      expect(window.location.search).toBe("?workspace=shared-1&view=board"),
+    );
+  });
+
+  it("menampilkan peringatan dan fallback saat workspace URL tidak dapat diakses", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/tasks?workspace=secret&view=board",
+    );
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace]));
+
+    render(<TasksApp />);
+
+    expect(
+      await screen.findByText(t("tasks.workspace.access_denied")),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=personal-1&view=board",
+      ),
+    );
+  });
+
+  it("mendukung ganti workspace lewat picker dan tombol back/forward", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/tasks?workspace=personal-1&view=board",
+    );
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+
+    render(<TasksApp />);
+    const personalPill = (
+      await screen.findAllByRole("button", {
+        name: t("tasks.workspace.personal"),
+      })
+    )[0]!;
+    await waitFor(() =>
+      expect(personalPill.getAttribute("aria-current")).toBe("true"),
+    );
+
+    fireEvent.click(
+      screen.getAllByRole("button", { name: sharedWorkspace.name })[0]!,
+    );
+    expect(window.location.search).toBe("?workspace=shared-1&view=board");
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("button", { name: sharedWorkspace.name })
+          .every((button) => button.getAttribute("aria-current") === "true"),
+      ).toBe(true),
+    );
+
+    window.history.replaceState(
+      null,
+      "",
+      "/tasks?workspace=personal-1&view=board",
+    );
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole("button", { name: t("tasks.workspace.personal") })
+          .every((button) => button.getAttribute("aria-current") === "true"),
+      ).toBe(true),
+    );
+  });
+
   it("menggunakan dropdown avatar bersama di header Tasks", async () => {
     window.history.replaceState(null, "", "/tasks?view=board");
     vi.stubGlobal(
@@ -348,5 +626,6 @@ describe("TasksPage", () => {
     const main = document.querySelector("main");
     expect(main?.className).toContain("tasks-scroll");
     expect(main?.className).toContain("overflow-y-auto");
+    expect(main?.className).toContain("overflow-x-auto");
   });
 });

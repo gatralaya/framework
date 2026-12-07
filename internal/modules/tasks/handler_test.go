@@ -26,6 +26,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	notOwned := runTaskHandler(t, handler.archive, http.MethodPost, otherUserTask.ID, "")
 	if notOwned.Code != http.StatusNotFound {
 		t.Fatalf("archive task milik pengguna lain = %d, want 404", notOwned.Code)
@@ -134,4 +135,21 @@ func runTaskHandler(t *testing.T, handler http.HandlerFunc, method, id, body str
 	recorder := httptest.NewRecorder()
 	handler.ServeHTTP(recorder, request)
 	return recorder
+}
+
+func TestTasksPageIncludesFavicon(t *testing.T) {
+	previousCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
+
+	handler := NewHandler(nil)
+	recorder := httptest.NewRecorder()
+	handler.tasksPage(recorder, httptest.NewRequest(http.MethodGet, "/tasks", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
+		t.Fatal("tasks page is missing favicon")
+	}
 }

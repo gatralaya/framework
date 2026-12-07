@@ -207,14 +207,16 @@ func sectionRank(s string) int {
 		return 0
 	case "guides", "panduan":
 		return 1
-	case "job, scheduler, dan mailer", "jobs, scheduler, and mailer":
+	case "fitur", "features":
 		return 2
-	case "agentic development", "pengembangan agentic", "pengembangan berbasis agen", "pengembangan dengan agen":
+	case "job, scheduler, dan mailer", "jobs, scheduler, and mailer":
 		return 3
-	case "review", "tinjauan":
+	case "agentic development", "pengembangan agentic", "pengembangan berbasis agen", "pengembangan dengan agen":
 		return 4
-	case "perbandingan", "comparison":
+	case "review", "tinjauan":
 		return 5
+	case "perbandingan", "comparison":
+		return 6
 	default:
 		return 100
 	}

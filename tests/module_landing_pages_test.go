@@ -54,8 +54,8 @@ func TestModuleLandingPages(t *testing.T) {
 		if got := strings.Count(w.Body.String(), `href="/docs/id/quickstart" class="btn btn-primary`); got != 2 {
 			t.Errorf("jumlah tombol CTA ke quickstart = %d, harap 2", got)
 		}
-		if got := strings.Count(w.Body.String(), `href="/app"`); got != 3 {
-			t.Errorf("jumlah tautan ke aplikasi = %d, harap 3", got)
+		if got := strings.Count(w.Body.String(), `href="/app"`); got != 2 {
+			t.Errorf("jumlah tautan CTA ke aplikasi = %d, harap 2", got)
 		}
 		if strings.Contains(w.Body.String(), `href="/auth"`) {
 			t.Error("landing masih memiliki tautan langsung ke halaman auth")

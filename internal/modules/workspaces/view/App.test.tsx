@@ -1,0 +1,164 @@
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { t } from "../../index/view/i18n";
+import { WorkspacesApp, WorkspacesPage } from "./App";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
+});
+
+describe("WorkspacesPage", () => {
+  it("menampilkan daftar workspace dan personal terkunci", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          workspaces: [
+            {
+              id: "ws-personal",
+              name: "Pribadi",
+              type: "personal",
+              role: "owner",
+              created_at: "2026-12-01T00:00:00Z",
+              updated_at: "2026-12-01T00:00:00Z",
+            },
+            {
+              id: "ws-team",
+              name: "Tim Produk",
+              type: "shared",
+              role: "owner",
+              created_at: "2026-12-02T00:00:00Z",
+              updated_at: "2026-12-02T00:00:00Z",
+            },
+          ],
+        }),
+      }),
+    );
+
+    const onManage = vi.fn();
+    render(<WorkspacesPage onManage={onManage} />);
+
+    expect(await screen.findByText("Tim Produk")).toBeTruthy();
+    expect(screen.getByText(t("workspaces.personal_locked"))).toBeTruthy();
+    expect(
+      screen.getAllByRole("link", { name: t("workspaces.open_tasks") }).length,
+    ).toBe(2);
+    fireEvent.click(screen.getByRole("button", { name: t("workspaces.manage") }));
+    expect(onManage).toHaveBeenCalledWith("ws-team");
+  });
+
+  it("membuat workspace lalu memilihnya", async () => {
+    const created = {
+      id: "ws-new",
+      name: "Rapat",
+      type: "shared",
+      role: "owner",
+      created_at: "2026-12-07T00:00:00Z",
+      updated_at: "2026-12-07T00:00:00Z",
+    };
+    const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+      if (path === "/api/workspaces" && init?.method === "POST") {
+        return Promise.resolve({ ok: true, json: async () => ({ workspace: created }) });
+      }
+      return Promise.resolve({ ok: true, json: async () => ({ workspaces: [created] }) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const onWorkspaceChange = vi.fn();
+
+    render(<WorkspacesPage showHeader={false} onWorkspaceChange={onWorkspaceChange} />);
+    await screen.findByText("Rapat");
+
+    fireEvent.change(
+      screen.getByRole("textbox", { name: t("workspaces.name_placeholder") }),
+      { target: { value: "Rapat" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("workspaces.create") }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/workspaces",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ name: "Rapat" }),
+        }),
+      ),
+    );
+    expect(onWorkspaceChange).toHaveBeenCalledWith("ws-new");
+  });
+
+  it("membuka pengelolaan sebagai halaman SPA dan kembali ke daftar", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/workspaces?workspace=ws-team&view=manage",
+    );
+    const workspace = {
+      id: "ws-team",
+      name: "Tim Produk",
+      type: "shared",
+      role: "owner",
+      created_at: "2026-12-02T00:00:00Z",
+      updated_at: "2026-12-02T00:00:00Z",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ user: { id: "owner-1", email: "owner@example.com" } }),
+          });
+        }
+        if (path === "/api/workspaces") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ workspaces: [workspace] }),
+          });
+        }
+        if (path === "/api/workspaces/ws-team/members") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              members: [
+                {
+                  id: "owner-1",
+                  email: "owner@example.com",
+                  role: "owner",
+                  joined_at: "2026-12-02T00:00:00Z",
+                },
+              ],
+            }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ invitations: [] }),
+        });
+      }),
+    );
+
+    render(<WorkspacesApp />);
+
+    expect(
+      await screen.findByRole("heading", {
+        name: t("tasks.workspace.manage_title", { workspace: workspace.name }),
+      }),
+    ).toBeTruthy();
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+    expect(window.location.search).toContain("view=manage");
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: new RegExp(t("workspaces.back")),
+      }),
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: t("workspaces.list") }),
+    ).toBeTruthy();
+    expect(window.location.search).not.toContain("view=manage");
+  });
+});

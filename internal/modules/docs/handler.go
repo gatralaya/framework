@@ -93,6 +93,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string
 		Current     DocPageView
 		Language    string
 		Slug        string
+		Brand       framework.BrandConfig
 		InitialData template.JS
 		framework.PageData
 	}{
@@ -102,6 +103,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string
 		Current:     view,
 		Language:    language,
 		Slug:        doc.Slug,
+		Brand:       framework.Brand(),
 		InitialData: template.JS(data),
 		PageData:    framework.PageData{Lang: language},
 	}

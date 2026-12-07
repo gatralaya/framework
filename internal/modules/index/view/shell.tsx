@@ -17,6 +17,8 @@ type AppShellProps = {
   title: ReactNode;
   /** Navigasi utama di panel kiri (mis. <SiteNav/>). */
   nav: ReactNode;
+  /** Slot di atas navigasi kiri (mis. konteks/workspace aktif). */
+  navHeader?: ReactNode;
   /** Kontrol ringkas (env badge). */
   rightHeader: ReactNode;
   /** Aksi tambahan (logout). */
@@ -157,6 +159,8 @@ type SiteShellProps = {
   menu?: MenuItem[];
   /** Path aktif, termasuk query yang menentukan submenu terpilih. */
   navPath?: string;
+  /** Slot di atas navigasi kiri (mis. konteks/workspace aktif). */
+  navHeader?: ReactNode;
   /** Navigasi client-side untuk host SPA. */
   onNavigate?: (href: string) => void;
   /** Item menu yang dinonaktifkan untuk pengguna saat ini. */
@@ -179,6 +183,7 @@ export function SiteShell({
   title,
   menu,
   navPath,
+  navHeader,
   onNavigate,
   navDisabled,
   contentClassName = "max-w-xl",
@@ -190,6 +195,7 @@ export function SiteShell({
     <AppShell
       title={title}
       nav={<SiteNav items={menu} path={navPath} disabled={navDisabled} onNavigate={onNavigate} />}
+      navHeader={navHeader}
       rightHeader={headerActions}
       mobileActions={headerTrailing}
       mainClassName={mainClassName}
@@ -205,6 +211,7 @@ export function SiteShell({
 export function AppShell({
   title,
   nav,
+  navHeader,
   rightHeader,
   mobileActions,
   mainClassName = "px-6 py-10",
@@ -214,9 +221,10 @@ export function AppShell({
     <div className="relative h-dvh overflow-hidden bg-slate-50 dark:bg-slate-950">
       <div className="relative flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
         {/* Bar atas mobile: logo + kontrol utilitas. */}
-        <header className={`${HEADER} justify-between px-5 md:hidden`}>
+        <header className={`${HEADER} gap-2 px-5 md:hidden`}>
           <BrandMark />
-          <div className="flex items-center gap-2">
+          {navHeader}
+          <div className="flex shrink-0 items-center gap-2">
             {rightHeader}
             {mobileActions}
             <ThemeSwitch />
@@ -226,7 +234,10 @@ export function AppShell({
 
         {/* Kolom kiri: logo + navigasi utama. */}
         <aside className={`flex min-h-0 flex-col border-b md:border-b-0 md:border-r ${COLUMN}`}>
-          <div className={`${HEADER} hidden px-5 md:flex`}><BrandMark /></div>
+          <div className={`${HEADER} hidden gap-2 px-5 md:flex`}>
+            <BrandMark />
+            {navHeader}
+          </div>
           {nav}
         </aside>
 

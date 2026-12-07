@@ -1,0 +1,149 @@
+---
+title: Modul Tasks
+description: Papan Kanban, daftar, arsip, grup status, assignment, dan retensi arsip per workspace.
+section: Fitur
+order: 2
+---
+
+## Ringkasan
+
+`tasks` adalah modul bawaan di `internal/modules/tasks/` yang menyediakan
+pengelolaan tugas. Modul ini memiliki halaman mandiri di `/tasks`, menu **Tugas**
+di `/app` dengan submenu Kanban, Daftar, dan Arsip, serta API JSON di
+`/api/tasks`.
+
+Setiap tugas berada dalam satu workspace. Modul tasks bergantung pada
+[modul Workspaces](workspaces-module) untuk batas data, peran, dan daftar anggota
+yang dapat ditugaskan.
+
+## Tampilan
+
+Halaman `/tasks` adalah SPA yang memilih tampilan lewat query string `view`:
+
+- **Kanban** (`view=board`, bawaan): setiap grup status menjadi kolom. Tugas dapat
+  dibuat di kolom tertentu, dipindahkan antar-grup, dan diurutkan ulang.
+- **Daftar** (`view=list`): tugas dikelompokkan menurut grup status dengan aksi
+  yang sama seperti papan.
+- **Arsip** (`view=archive`): tugas selesai yang sudah diarsipkan. Di sini tugas
+  dapat dipulihkan atau dihapus permanen.
+
+Tab tampilan mendukung navigasi panah kiri/kanan serta atribut `role="tab"` dan
+`aria-selected`. Pada tampilan arsip, kontrol retensi ditampilkan sebaris dengan
+tab di ujung kanan.
+
+## Workspace aktif
+
+- Halaman membaca workspace aktif dari `?workspace=<id>`.
+- Bila parameter tidak ada, halaman memakai workspace terakhir yang dipilih
+  (disimpan di `localStorage`) atau workspace personal.
+- Bila workspace yang diminta tidak dapat diakses, halaman menampilkan
+  peringatan lalu beralih ke workspace personal.
+- Pil workspace di header aplikasi menampilkan semua workspace yang dapat
+  diakses dan memindahkan workspace aktif langsung dari header.
+- Pembuatan dan pengelolaan workspace tetap berada di `/workspaces`, bukan di
+  halaman tugas.
+
+## Data tugas
+
+| Field | Keterangan |
+| --- | --- |
+| `title` | Wajib; di-trim sebelum disimpan. |
+| `details` | Opsional. |
+| `status` | ID grup status pada workspace tersebut. |
+| `position` | Urutan tugas di dalam grup. |
+| `assignee` | Maksimal satu anggota workspace; nullable. |
+| `assigned_by` | Anggota yang terakhir menetapkan assignee; diambil dari sesi. |
+| `assigned_at` | Waktu assignment terakhir. |
+| `created_by` | Pembuat tugas; tidak berubah saat assignment berubah. |
+| `completed_at` | Diisi saat tugas masuk grup `done` dan dikosongkan saat keluar. |
+| `archived_at` | Diisi saat tugas diarsipkan; `NULL` untuk tugas aktif. |
+
+`owner_id` lama dipertahankan untuk kompatibilitas migrasi, tetapi otorisasi
+selalu memakai keanggotaan workspace.
+
+## Grup status
+
+- Setiap workspace memiliki grup bawaan `todo`, `in_progress`, dan `done`.
+- Grup `done` menandai tugas selesai dan menjadi syarat arsip manual.
+- Grup kustom dapat dibuat, diganti nama, diurutkan ulang, dan dihapus.
+- Nama grup wajib, maksimal 40 karakter, dan tidak boleh duplikat tanpa peduli
+  huruf besar/kecil.
+- Satu workspace maksimal memiliki 12 grup.
+- Grup bawaan tidak dapat dihapus, dan grup hanya dapat dihapus bila kosong.
+- Hanya owner workspace yang dapat mengelola grup.
+
+## Assignment
+
+- Assignee harus anggota aktif workspace yang sama.
+- Mengosongkan `assignee_id` juga mengosongkan `assigned_by_id` dan
+  `assigned_at`.
+- Menetapkan assignee baru selalu mencatat pemberi dari sesi, bukan dari body
+  request.
+- Anggota yang dikeluarkan dari workspace otomatis dilepas dari assignment.
+
+## Arsip
+
+- Arsip manual hanya berlaku untuk tugas pada grup `done`.
+- Retensi arsip disimpan per workspace pada `task_settings.archive_after_days`,
+  dengan nilai bawaan 7 hari dan minimal 1 hari.
+- Hanya owner workspace yang dapat mengubah retensi.
+- Tugas `done` yang melewati retensi diarsipkan otomatis oleh pekerjaan latar
+  belakang.
+- Memulihkan tugas menghapus `archived_at`. Menghapus tugas dari arsip
+  menghapusnya permanen.
+
+## Izin
+
+- **Owner** dapat mengelola grup, mengubah retensi arsip, dan menghapus tugas
+  siapa pun.
+- **Member** dapat membaca semua tugas workspace, membuat tugas, memperbarui
+  judul/detail/status/posisi/assignment, mengarsipkan atau memulihkan tugas, dan
+  menghapus tugas yang ia buat sendiri.
+- Pengguna tanpa keanggotaan workspace tidak dapat melihat atau mengubah tugas
+  di dalamnya.
+
+## API
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| `GET` | `/api/tasks` | Daftar tugas pada workspace aktif. |
+| `POST` | `/api/tasks` | Membuat tugas. |
+| `PATCH` | `/api/tasks/{id}` | Memperbarui tugas. |
+| `DELETE` | `/api/tasks/{id}` | Menghapus tugas. |
+| `POST` | `/api/tasks/{id}/archive` | Mengarsipkan tugas `done`. |
+| `POST` | `/api/tasks/{id}/restore` | Memulihkan tugas terarsip. |
+| `GET` | `/api/tasks/archived` | Daftar tugas terarsip. |
+| `GET` | `/api/tasks/settings` | Membaca retensi arsip workspace. |
+| `PATCH` | `/api/tasks/settings` | Mengubah retensi arsip (owner). |
+| `GET` | `/api/tasks/groups` | Daftar grup status. |
+| `POST` | `/api/tasks/groups` | Membuat grup status (owner). |
+| `PATCH` | `/api/tasks/groups/{id}` | Mengganti nama atau urutan grup (owner). |
+| `DELETE` | `/api/tasks/groups/{id}` | Menghapus grup kosong (owner). |
+
+Rute halaman `/tasks` memakai `AccessPublic` agar pengunjung tanpa sesi dapat
+dialihkan ke `/login`; seluruh endpoint API memerlukan sesi.
+
+## Data
+
+| Tabel | Kolom utama | Fungsi |
+| --- | --- | --- |
+| `tasks` | `id`, `owner_id`, `workspace_id`, `created_by_id`, `title`, `details`, `status`, `position`, `assignee_id`, `assigned_by_id`, `assigned_at`, `completed_at`, `archived_at`, `created_at`, `updated_at` | Tugas per workspace. |
+| `task_groups` | `workspace_id`, `id`, `owner_id`, `name`, `position`, `is_done`, `is_default`, `created_at`, `updated_at` | Grup status milik workspace. |
+| `task_settings` | `workspace_id`, `archive_after_days`, `updated_at` | Retensi arsip per workspace. |
+
+Saat migrasi berjalan, skema workspace diterapkan lebih dulu, lalu tugas dan grup
+lama per pengguna dipindahkan ke workspace personal pemiliknya dengan ID yang
+tetap stabil.
+
+## Pekerjaan latar belakang
+
+Pekerjaan rumah tangga arsip berjalan lewat job `tasks.maintenance`, yang
+dijadwalkan setiap 24 jam sebagai `tasks.daily_maintenance`. Job ini mengarsipkan
+tugas `done` yang melewati retensi workspace dan membersihkan antrean job lama.
+Pola registrasinya sama dengan yang dijelaskan di
+[Contoh penggunaan di modul](module-usage).
+
+## Terkait
+
+- [Modul Workspaces](workspaces-module) — batas data dan anggota workspace.
+- [Modul](modules) — struktur, registrasi, dan konvensi modul.

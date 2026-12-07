@@ -16,6 +16,7 @@ import (
 	_ "github.com/gatralaya/framework/internal/modules/mailer"
 	_ "github.com/gatralaya/framework/internal/modules/scheduler"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
+	_ "github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
 func main() {

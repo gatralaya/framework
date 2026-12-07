@@ -73,6 +73,9 @@ func TestDocsPageOK(t *testing.T) {
 	if !strings.Contains(body, `<html lang="en">`) {
 		t.Fatalf("missing English document language")
 	}
+	if !strings.Contains(body, `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
+		t.Fatalf("missing favicon")
+	}
 	if !strings.Contains(body, `hreflang="id" href="/docs/id/`+slug+`"`) {
 		t.Fatalf("missing Indonesian alternate URL")
 	}

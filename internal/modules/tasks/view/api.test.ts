@@ -1,13 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   archiveTask,
+  createTaskGroup,
   createTask,
+  createWorkspace,
   deleteTask,
+  deleteTaskGroup,
   getArchiveSettings,
   listArchivedTasks,
   listTasks,
+  listWorkspaceMembers,
+  listWorkspaces,
   restoreTask,
   updateArchiveSettings,
+  updateTaskGroup,
   updateTask,
 } from "./api";
 
@@ -139,6 +145,40 @@ describe("tasks api", () => {
     vi.unstubAllGlobals();
   });
 
+  it("CRUD grup memakai endpoint /api/tasks/groups", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          group: {
+            id: "group-1",
+            name: "Review",
+            position: 3,
+            is_done: false,
+            is_default: false,
+          },
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createTaskGroup("Review");
+    await updateTaskGroup("group-1", { name: "In Review", position: 2 });
+    await deleteTaskGroup("group-1");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/tasks/groups",
+      "/api/tasks/groups/group-1",
+      "/api/tasks/groups/group-1",
+    ]);
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].method).toBe("POST");
+    expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({
+      name: "In Review",
+      position: 2,
+    });
+    expect((fetchMock.mock.calls[2] as [string, RequestInit])[1].method).toBe("DELETE");
+    vi.unstubAllGlobals();
+  });
+
   it("melempar error saat respons tidak ok", async () => {
     vi.stubGlobal(
       "fetch",
@@ -148,6 +188,80 @@ describe("tasks api", () => {
       }),
     );
     await expect(listTasks()).rejects.toThrow("wajib login");
+    vi.unstubAllGlobals();
+  });
+
+  it("mengirim workspace_id pada list dan create task serta assignee", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          tasks: [],
+          groups: [],
+          workspace: { id: "ws-1", name: "Tim", type: "shared", role: "owner" },
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listTasks("ws 1");
+    await createTask("Tugas", "todo", "", "ws-1", "user-1");
+    await createTask("Tanpa assignee", "todo", "", "ws-1", null);
+    await updateTask("task/1", { assignee_id: null, workspace_id: "ws-1" });
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/tasks?workspace_id=ws%201",
+      "/api/tasks",
+      "/api/tasks",
+      "/api/tasks/task%2F1",
+    ]);
+    expect(
+      JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
+    ).toEqual({
+      title: "Tugas",
+      status: "todo",
+      details: "",
+      workspace_id: "ws-1",
+      assignee_id: "user-1",
+    });
+    expect(
+      JSON.parse((fetchMock.mock.calls[2]?.[1] as RequestInit).body as string),
+    ).toEqual({
+      title: "Tanpa assignee",
+      status: "todo",
+      details: "",
+      workspace_id: "ws-1",
+      assignee_id: null,
+    });
+    expect(
+      JSON.parse((fetchMock.mock.calls[3]?.[1] as RequestInit).body as string),
+    ).toEqual({ assignee_id: null, workspace_id: "ws-1" });
+    vi.unstubAllGlobals();
+  });
+
+  it("memakai endpoint workspace dan anggota", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          workspaces: [],
+          members: [],
+          workspace: { id: "ws-1", name: "Tim", type: "shared", role: "owner" },
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listWorkspaces();
+    await createWorkspace("Tim");
+    await listWorkspaceMembers("ws-1");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      "/api/workspaces",
+      "/api/workspaces",
+      "/api/workspaces/ws-1/members",
+    ]);
+    expect(
+      JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
+    ).toEqual({ name: "Tim" });
     vi.unstubAllGlobals();
   });
 });

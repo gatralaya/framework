@@ -1,7 +1,12 @@
-// Package tasks menyediakan CRUD tugas milik pengguna.
+// Package tasks menyediakan tugas dan grup status.
 package tasks
 
-// TaskStatus adalah status workflow tugas.
+import (
+	"bytes"
+	"encoding/json"
+)
+
+// TaskStatus adalah status workflow tugas (ID grup).
 type TaskStatus string
 
 const (
@@ -13,46 +18,106 @@ const (
 
 // Valid melaporkan apakah status termasuk workflow yang didukung.
 func (s TaskStatus) Valid() bool {
-	switch s {
-	case TaskStatusTodo, TaskStatusInProgress, TaskStatusDone:
-		return true
-	default:
-		return false
+	return s != "" && len(s) <= 128
+}
+
+// UserRef adalah identitas minimum pengguna pada response.
+type UserRef struct {
+	ID    string `json:"id"`
+	Email string `json:"email"`
+}
+
+// NullableString membedakan field JSON yang tidak dikirim dari nilai null.
+type NullableString struct {
+	Set   bool
+	Value *string
+}
+
+// UnmarshalJSON mencatat keberadaan field dan nilainya.
+func (n *NullableString) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		n.Value = nil
+		return nil
 	}
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Value = &value
+	return nil
 }
 
-// Task merekat satu tugas.
+// Task merekam satu tugas dalam workspace.
 type Task struct {
-	ID          string     `json:"id"`
-	OwnerID     string     `json:"-"`
-	Title       string     `json:"title"`
-	Details     string     `json:"details"`
-	Status      TaskStatus `json:"status"`
-	Position    int64      `json:"position"`
-	CompletedAt *string    `json:"completed_at,omitempty"`
-	ArchivedAt  *string    `json:"archived_at,omitempty"`
-	CreatedAt   string     `json:"created_at"`
-	UpdatedAt   string     `json:"updated_at"`
+	ID           string     `json:"id"`
+	OwnerID      string     `json:"-"`
+	WorkspaceID  string     `json:"workspace_id"`
+	CreatedByID  string     `json:"-"`
+	Title        string     `json:"title"`
+	Details      string     `json:"details"`
+	Status       TaskStatus `json:"status"`
+	Position     int64      `json:"position"`
+	AssigneeID   *string    `json:"-"`
+	AssignedByID *string    `json:"-"`
+	AssignedAt   *string    `json:"assigned_at"`
+	CompletedAt  *string    `json:"completed_at,omitempty"`
+	ArchivedAt   *string    `json:"archived_at,omitempty"`
+	CreatedAt    string     `json:"created_at"`
+	UpdatedAt    string     `json:"updated_at"`
+
+	CreatedBy  *UserRef `json:"created_by,omitempty"`
+	Assignee   *UserRef `json:"assignee"`
+	AssignedBy *UserRef `json:"assigned_by"`
 }
 
-// ArchiveSettings menyimpan retensi arsip milik pengguna.
+// ArchiveSettings menyimpan retensi arsip milik workspace.
 type ArchiveSettings struct {
 	ArchiveAfterDays int `json:"archive_after_days"`
 }
 
+// TaskGroup adalah grup workflow milik satu workspace.
+type TaskGroup struct {
+	ID          string `json:"id"`
+	WorkspaceID string `json:"workspace_id"`
+	OwnerID     string `json:"-"`
+	Name        string `json:"name"`
+	Position    int64  `json:"position"`
+	IsDone      bool   `json:"is_done"`
+	IsDefault   bool   `json:"is_default"`
+	CreatedAt   string `json:"created_at"`
+	UpdatedAt   string `json:"updated_at"`
+}
+
+// CreateTaskGroupRequest adalah body pembuatan grup tugas.
+type CreateTaskGroupRequest struct {
+	Name        string `json:"name"`
+	WorkspaceID string `json:"workspace_id"`
+}
+
+// UpdateTaskGroupRequest adalah body pembaruan grup tugas.
+type UpdateTaskGroupRequest struct {
+	Name     *string `json:"name"`
+	Position *int64  `json:"position"`
+}
+
 // CreateRequest adalah body pembuatan tugas.
 type CreateRequest struct {
-	Title   string      `json:"title"`
-	Details string      `json:"details,omitempty"`
-	Status  *TaskStatus `json:"status,omitempty"`
+	Title       string      `json:"title"`
+	Details     string      `json:"details,omitempty"`
+	Status      *TaskStatus `json:"status,omitempty"`
+	WorkspaceID string      `json:"workspace_id"`
+	AssigneeID  *string     `json:"assignee_id"`
 }
 
 // UpdateRequest adalah body pembaruan tugas.
 type UpdateRequest struct {
-	Title    *string     `json:"title"`
-	Details  *string     `json:"details"`
-	Status   *TaskStatus `json:"status"`
-	Position *int64      `json:"position"`
+	Title       *string        `json:"title"`
+	Details     *string        `json:"details"`
+	Status      *TaskStatus    `json:"status"`
+	Position    *int64         `json:"position"`
+	WorkspaceID *string        `json:"workspace_id"`
+	AssigneeID  NullableString `json:"assignee_id"`
 }
 
 // TaskResponse adalah respons tugas.

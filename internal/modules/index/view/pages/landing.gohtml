@@ -237,47 +237,6 @@
           </div>
         </div>
 
-        <div class="card rounded-none p-4">
-          <div class="flex flex-col items-center text-center">
-            <span class="mb-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-rose-500 to-pink-600 text-white shadow-lg shadow-rose-500/25">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5M3.75 17.25h10.5" /></svg>
-            </span>
-            <div class="min-w-0">
-              <h3 class="font-semibold">{{ .T "landing.features.f7_title" }}</h3>
-              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {{ .T "landing.features.f7_desc" | safe }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card rounded-none p-4">
-          <div class="flex flex-col items-center text-center">
-            <span class="mb-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-fuchsia-500 to-violet-600 text-white shadow-lg shadow-fuchsia-500/25">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
-            </span>
-            <div class="min-w-0">
-              <h3 class="font-semibold">{{ .T "landing.features.f8_title" }}</h3>
-              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {{ .T "landing.features.f8_desc" | safe }}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div class="card rounded-none p-4">
-          <div class="flex flex-col items-center text-center">
-            <span class="mb-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600 text-white shadow-lg shadow-cyan-500/25">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" /></svg>
-            </span>
-            <div class="min-w-0">
-              <h3 class="font-semibold">{{ .T "landing.features.f9_title" }}</h3>
-              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {{ .T "landing.features.f9_desc" | safe }}
-              </p>
-            </div>
-          </div>
-        </div>
       </div>
     </section>
 
@@ -461,42 +420,47 @@
           </p>
         </div>
 
-        <!-- Produk: navigasi di halaman ini -->
-        <nav aria-labelledby="footer-product" class="lg:col-span-2">
-          <h2 id="footer-product" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.product" }}</h2>
-          <ul class="mt-4 space-y-3 text-sm">
-            <li><a href="#fitur" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.features" }}</a></li>
-            <li><a href="#modul" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.structure" }}</a></li>
-            <li><a href="#mulai" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.quickstart" }}</a></li>
-          </ul>
-        </nav>
+        <div class="grid grid-cols-1 gap-10 sm:col-span-3 sm:grid-cols-3 sm:gap-8 lg:col-span-8">
+          <!-- Produk: fitur yang tersedia -->
+          <nav aria-labelledby="footer-product">
+            <h2 id="footer-product" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.product" }}</h2>
+            <ul class="mt-4 space-y-3 text-sm">
+              <li><a href="/docs/{{ .Lang }}/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/module-generator" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.module_generator" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/job" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.job" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/scheduler" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.scheduler" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/mailer" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.mailer" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/tasks-module" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.tasks" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/workspaces-module" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.workspace" }}</a></li>
+            </ul>
+          </nav>
 
-        <!-- Sumber daya -->
-        <nav aria-labelledby="footer-resources" class="lg:col-span-3">
-          <h2 id="footer-resources" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.resources" }}</h2>
-          <ul class="mt-4 space-y-3 text-sm">
-            <li><a href="/docs" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.docs" }}</a></li>
-            <li><a href="/docs/{{ .Lang }}/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
-            <li><a href="/health" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.health" }}</a></li>
-          </ul>
-        </nav>
+          <!-- Sumber daya -->
+          <nav aria-labelledby="footer-resources">
+            <h2 id="footer-resources" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.resources" }}</h2>
+            <ul class="mt-4 space-y-3 text-sm">
+              <li><a href="/docs" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.docs" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/quickstart" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.quickstart" }}</a></li>
+              <li><a href="/health" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.health" }}</a></li>
+            </ul>
+          </nav>
 
-        <!-- Akun & komunitas -->
-        <nav aria-labelledby="footer-account" class="lg:col-span-3">
-          <h2 id="footer-account" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.account" }}</h2>
-          <ul class="mt-4 space-y-3 text-sm">
-            <li><a href="/app" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.app" }}</a></li>
-            {{if not .User}}
-            <li><a href="/login" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.login" }}</a></li>
-            {{end}}
-            <li>
-              <a href="https://github.com/gatralaya/framework" target="_blank" rel="noreferrer noopener" class="inline-flex items-center gap-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-                <span>{{ .T "landing.footer.github" }}</span>
-                <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
-              </a>
-            </li>
-          </ul>
-        </nav>
+          <!-- Akun & komunitas -->
+          <nav aria-labelledby="footer-account">
+            <h2 id="footer-account" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.account" }}</h2>
+            <ul class="mt-4 space-y-3 text-sm">
+              {{if not .User}}
+              <li><a href="/login" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.login" }}</a></li>
+              {{end}}
+              <li>
+                <a href="https://github.com/gatralaya/framework" target="_blank" rel="noreferrer noopener" class="inline-flex items-center gap-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+                  <span>{{ .T "landing.footer.github" }}</span>
+                  <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
       </div>
 
       <!-- Bar bawah: hak cipta + teknologi -->

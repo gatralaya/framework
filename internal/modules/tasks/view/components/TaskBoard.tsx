@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useState, type CSSProperties, type DragEvent } from "react";
 import { t } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { TaskCard } from "./TaskCard";
@@ -8,12 +8,16 @@ import {
   TASK_STATUSES,
   TASK_STATUS_ACCENT,
   TASK_STATUS_DOT,
+  type TaskGroup,
   type TaskItem,
   type TaskStatus,
+  type WorkspaceMember,
 } from "../types";
 
 type Props = {
   items: TaskItem[];
+  groups?: TaskGroup[];
+  members?: WorkspaceMember[];
   busy: boolean;
   onAddTask: (title: string, status: TaskStatus, details: string) => Promise<boolean>;
   onStatusChange: (item: TaskItem, status: TaskStatus) => void;
@@ -25,10 +29,25 @@ type Props = {
     item: TaskItem,
     updates: { title: string; details: string },
   ) => Promise<void>;
+  onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
+  onRenameGroup?: (id: string, name: string) => Promise<boolean>;
+  onMoveGroup?: (id: string, position: number) => void;
+  onDeleteGroup?: (id: string) => void;
 };
+
+const TASK_GROUP_DRAG_TYPE = "application/x-gatra-task-group";
 
 export function TaskBoard({
   items,
+  groups = TASK_STATUSES.map((id, position) => ({
+    id,
+    name: id,
+    position,
+    is_done: id === "done",
+    is_default: true,
+    created_at: "",
+    updated_at: "",
+  })),
   busy,
   onAddTask,
   onStatusChange,
@@ -37,9 +56,17 @@ export function TaskBoard({
   onDropTask,
   onRemove,
   onUpdateTask,
+  members = [],
+  onAssign,
+  onRenameGroup = async () => false,
+  onMoveGroup = () => {},
+  onDeleteGroup = () => {},
 }: Props) {
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
-  const containerRef = useTaskReorderAnimation(items);
+  const [editingGroup, setEditingGroup] = useState<string | null>(null);
+  const [editingName, setEditingName] = useState("");
+  const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
+  const containerRef = useTaskReorderAnimation(items, groups);
 
   const dropToEnd = (event: DragEvent<HTMLElement>, status: TaskStatus) => {
     event.preventDefault();
@@ -50,47 +77,168 @@ export function TaskBoard({
   };
 
   return (
-    <div
-      role="region"
-      aria-label={t("tasks.board")}
-      tabIndex={0}
-      ref={containerRef}
-      className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2 xl:grid xl:grid-cols-3 xl:overflow-visible"
-    >
-      {TASK_STATUSES.map((status) => {
+    <div>
+      <div
+        role="region"
+        aria-label={t("tasks.board")}
+        tabIndex={0}
+        ref={containerRef}
+        className="grid grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,1fr))] gap-3 pb-2"
+        style={{ "--group-count": groups.length } as CSSProperties}
+      >
+      {groups.map((group) => {
+        const status = group.id;
         const columnItems = items
           .filter((item) => item.status === status)
           .sort((a, b) => a.position - b.position);
         return (
           <section
             key={status}
-            aria-label={t(`tasks.status.${status}`)}
+            data-task-group-id={group.id}
+            aria-label={
+              group.is_default
+                ? t(`tasks.status.${status}`)
+                : group.name
+            }
             onDragOver={(event) => {
               event.preventDefault();
               event.dataTransfer.dropEffect = "move";
+              if (event.dataTransfer.types.includes(TASK_GROUP_DRAG_TYPE)) {
+                setDropTargetGroup(group.id);
+              }
             }}
-            onDrop={(event) => dropToEnd(event, status)}
-            className={`w-[calc(100%-2rem)] max-w-[22rem] shrink-0 snap-start border border-t border-slate-200 p-2.5 dark:border-slate-800 xl:w-auto xl:max-w-none ${TASK_STATUS_ACCENT[status]}`}
+            onDrop={(event) => {
+              const draggedGroupID =
+                event.dataTransfer.getData(TASK_GROUP_DRAG_TYPE);
+              if (draggedGroupID) {
+                event.preventDefault();
+                event.stopPropagation();
+                setDropTargetGroup(null);
+                if (draggedGroupID !== group.id) {
+                  onMoveGroup(draggedGroupID, group.position);
+                }
+                return;
+              }
+              dropToEnd(event, status);
+            }}
+            className={`min-w-0 border border-t border-slate-200 p-2.5 dark:border-slate-800 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""} ${TASK_STATUS_ACCENT[status] ?? "border-t-slate-400"}`}
           >
             <header className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+              <div
+                draggable={!busy}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(TASK_GROUP_DRAG_TYPE, group.id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragEnd={() => setDropTargetGroup(null)}
+                title={t("tasks.groups.drag")}
+                className="flex min-w-0 cursor-grab items-center gap-2 active:cursor-grabbing"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 12 12"
+                  className="h-3 w-3 shrink-0 fill-slate-400"
+                >
+                  <circle cx="3" cy="2" r="1" />
+                  <circle cx="9" cy="2" r="1" />
+                  <circle cx="3" cy="6" r="1" />
+                  <circle cx="9" cy="6" r="1" />
+                  <circle cx="3" cy="10" r="1" />
+                  <circle cx="9" cy="10" r="1" />
+                </svg>
                 <span
                   aria-hidden="true"
-                  className={`h-2 w-2 shrink-0 rounded-full ${TASK_STATUS_DOT[status]}`}
+                  className={`h-2 w-2 shrink-0 rounded-full ${TASK_STATUS_DOT[status] ?? "bg-slate-400"}`}
                 />
                 <h3 className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  {t(`tasks.status.${status}`)}
+                  {group.is_default
+                    ? t(`tasks.status.${status}`)
+                    : group.name}
                 </h3>
               </div>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
-                {columnItems.length}
-              </span>
+              <div className="flex shrink-0 items-center gap-1">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  {columnItems.length}
+                </span>
+                <Button
+                  variant="bare"
+                  disabled={busy || group.position === 0}
+                  onClick={() => onMoveGroup(group.id, group.position - 1)}
+                  className="px-1.5 py-1 text-xs"
+                  aria-label={t("tasks.groups.move_left")}
+                >
+                  ←
+                </Button>
+                <Button
+                  variant="bare"
+                  disabled={busy || group.position === groups.length - 1}
+                  onClick={() => onMoveGroup(group.id, group.position + 1)}
+                  className="px-1.5 py-1 text-xs"
+                  aria-label={t("tasks.groups.move_right")}
+                >
+                  →
+                </Button>
+                {!group.is_default && editingGroup !== group.id && (
+                  <>
+                    <Button
+                      variant="bare"
+                      disabled={busy}
+                      onClick={() => {
+                        setEditingGroup(group.id);
+                        setEditingName(group.name);
+                      }}
+                      className="px-1.5 py-1 text-xs"
+                      aria-label={t("tasks.groups.rename")}
+                    >
+                      ✎
+                    </Button>
+                    <Button
+                      variant="bare"
+                      disabled={busy}
+                      onClick={() => {
+                        if (window.confirm(t("tasks.groups.delete_confirm"))) {
+                          onDeleteGroup(group.id);
+                        }
+                      }}
+                      className="px-1.5 py-1 text-xs text-red-600"
+                      aria-label={t("tasks.groups.delete")}
+                    >
+                      ×
+                    </Button>
+                  </>
+                )}
+              </div>
             </header>
+            {editingGroup === group.id && (
+              <form
+                className="mb-2 flex gap-1"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void onRenameGroup(group.id, editingName).then((ok) => {
+                    if (ok) setEditingGroup(null);
+                  });
+                }}
+              >
+                <input
+                  autoFocus
+                  value={editingName}
+                  onChange={(event) => setEditingName(event.target.value)}
+                  maxLength={40}
+                  aria-label={t("tasks.groups.name")}
+                  className="min-w-0 flex-1 border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
+                />
+                <Button type="submit" variant="bare" disabled={busy || !editingName.trim()}>
+                  ✓
+                </Button>
+              </form>
+            )}
             <div className="space-y-1.5">
               {columnItems.map((item, index) => (
                 <TaskCard
                   key={item.id}
                   item={item}
+                  groups={groups}
+                  members={members}
                   busy={busy}
                   canMoveUp={index > 0}
                   canMoveDown={index < columnItems.length - 1}
@@ -104,6 +252,7 @@ export function TaskBoard({
                   onDropTask={onDropTask}
                   onRemove={onRemove}
                   onUpdateTask={onUpdateTask}
+                  onAssign={onAssign}
                 />
               ))}
             </div>
@@ -129,6 +278,7 @@ export function TaskBoard({
           </section>
         );
       })}
+      </div>
     </div>
   );
 }

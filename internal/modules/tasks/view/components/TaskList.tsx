@@ -7,45 +7,60 @@ import { useTaskReorderAnimation } from "../useTaskReorderAnimation";
 import {
   TASK_STATUSES,
   TASK_STATUS_DOT,
+  type TaskGroup,
   type TaskItem,
   type TaskStatus,
+  type WorkspaceMember,
 } from "../types";
 
 type Props = {
   items: TaskItem[];
+  groups?: TaskGroup[];
+  members?: WorkspaceMember[];
   busy: boolean;
   onAddTask: (title: string, status: TaskStatus, details: string) => Promise<boolean>;
   onStatusChange: (item: TaskItem, status: TaskStatus) => void;
   onMove: (item: TaskItem, position: number) => void;
   onArchive: (id: string) => void;
+  onMoveGroup?: (id: string, position: number) => void;
   onRemove: (id: string) => void;
   onUpdateTask: (
     item: TaskItem,
     updates: { title: string; details: string },
   ) => Promise<void>;
+  onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
 };
 
 export function TaskList({
   items,
+  groups = TASK_STATUSES.map((id, position) => ({
+    id,
+    name: id,
+    position,
+    is_done: id === "done",
+    is_default: true,
+    created_at: "",
+    updated_at: "",
+  })),
   busy,
   onAddTask,
   onStatusChange,
   onMove,
   onArchive,
+  onMoveGroup = () => {},
   onRemove,
   onUpdateTask,
+  members = [],
+  onAssign,
 }: Props) {
-  const [collapsed, setCollapsed] = useState<Record<TaskStatus, boolean>>({
-    todo: false,
-    in_progress: false,
-    done: false,
-  });
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
-  const containerRef = useTaskReorderAnimation(items);
+  const containerRef = useTaskReorderAnimation(items, groups);
 
   return (
     <div ref={containerRef} className="space-y-2.5">
-      {TASK_STATUSES.map((status) => {
+      {groups.map((group) => {
+        const status = group.id;
         const groupItems = items
           .filter((item) => item.status === status)
           .sort((a, b) => a.position - b.position);
@@ -54,6 +69,7 @@ export function TaskList({
         return (
           <section
             key={status}
+            data-task-group-id={group.id}
             aria-labelledby={`${groupID}-heading`}
             className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
           >
@@ -65,9 +81,11 @@ export function TaskList({
                 >
                   <span
                     aria-hidden="true"
-                    className={`mr-2 inline-block h-2 w-2 rounded-full ${TASK_STATUS_DOT[status]}`}
+                    className={`mr-2 inline-block h-2 w-2 rounded-full ${TASK_STATUS_DOT[status] ?? "bg-slate-400"}`}
                   />
-                  {t(`tasks.status.${status}`)}
+                  {group.is_default
+                    ? t(`tasks.status.${status}`)
+                    : group.name}
                 </h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   {groupItems.length}
@@ -88,6 +106,24 @@ export function TaskList({
                   className="border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
                 >
                   + {t("tasks.add")}
+                </Button>
+                <Button
+                  variant="bare"
+                  disabled={busy || group.position === 0}
+                  onClick={() => onMoveGroup(group.id, group.position - 1)}
+                  className="px-1.5 py-1 text-xs"
+                  aria-label={t("tasks.groups.move_up")}
+                >
+                  ↑
+                </Button>
+                <Button
+                  variant="bare"
+                  disabled={busy || group.position === groups.length - 1}
+                  onClick={() => onMoveGroup(group.id, group.position + 1)}
+                  className="px-1.5 py-1 text-xs"
+                  aria-label={t("tasks.groups.move_down")}
+                >
+                  ↓
                 </Button>
                 <button
                   type="button"
@@ -133,6 +169,8 @@ export function TaskList({
                     >
                       <TaskCard
                         item={item}
+                        groups={groups}
+                        members={members}
                         busy={busy}
                         canMoveUp={index > 0}
                         canMoveDown={index < groupItems.length - 1}
@@ -145,6 +183,7 @@ export function TaskList({
                         onArchive={onArchive}
                         onRemove={onRemove}
                         onUpdateTask={onUpdateTask}
+                        onAssign={onAssign}
                       />
                     </div>
                   ))}

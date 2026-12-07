@@ -1,4 +1,4 @@
-.PHONY: dev build test lint tidy run
+.PHONY: dev build test lint tidy run deploy
 
 dev:
 	GATRA_DEV=1 air
@@ -29,3 +29,6 @@ module:
 
 run: build
 	./gatra
+
+deploy: test
+	./scripts/deploy-gce.sh

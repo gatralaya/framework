@@ -6,7 +6,26 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/gatralaya/framework/internal/framework"
 )
+
+func TestAuthenticatedAuthPageIncludesFavicon(t *testing.T) {
+	previousCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
+
+	handler := NewHandler(nil)
+	recorder := httptest.NewRecorder()
+	handler.authPage(recorder, httptest.NewRequest(http.MethodGet, "/auth", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
+		t.Fatal("authenticated auth page is missing favicon")
+	}
+}
 
 func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	handler := NewHandler(nil)

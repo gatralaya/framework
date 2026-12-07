@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/index/view/i18n";
 import { TaskBoard } from "./TaskBoard";
-import type { TaskItem } from "../types";
+import type { TaskGroup, TaskItem } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
@@ -28,6 +28,14 @@ const showModalDescriptor = Object.getOwnPropertyDescriptor(
 const closeDescriptor = Object.getOwnPropertyDescriptor(
   HTMLDialogElement.prototype,
   "close",
+);
+const animateDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  "animate",
+);
+const rectDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  "getBoundingClientRect",
 );
 
 beforeEach(() => {
@@ -58,9 +66,55 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   }
+  if (animateDescriptor) {
+    Object.defineProperty(HTMLElement.prototype, "animate", animateDescriptor);
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  }
+  if (rectDescriptor) {
+    Object.defineProperty(
+      HTMLElement.prototype,
+      "getBoundingClientRect",
+      rectDescriptor,
+    );
+  } else {
+    Reflect.deleteProperty(HTMLElement.prototype, "getBoundingClientRect");
+  }
 });
 
 describe("TaskBoard", () => {
+  it("mempertahankan lebar minimum kolom dan scroll saat grup bertambah", () => {
+    const groups: TaskGroup[] = Array.from({ length: 8 }, (_, position) => ({
+      id: `group-${position}`,
+      name: `Group ${position + 1}`,
+      position,
+      is_done: false,
+      is_default: false,
+      created_at: "",
+      updated_at: "",
+    }));
+    render(
+      <TaskBoard
+        items={[]}
+        groups={groups}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const board = screen.getByRole("region", { name: t("tasks.board") });
+    expect(board.className).toContain("minmax(18rem,1fr)");
+    expect(board.className).not.toContain("overflow-x-auto");
+    expect(board.className).not.toContain("xl:grid-flow-row");
+    expect(board.querySelectorAll("[data-task-group-id]")).toHaveLength(8);
+  });
+
   it("membuka modal Markdown saat tombol tambah kolom ditekan", async () => {
     const onAddTask = vi.fn().mockResolvedValue(true);
     render(
@@ -141,6 +195,11 @@ describe("TaskBoard", () => {
         name: t("tasks.details_toggle", { title: task.title }),
       })
       .closest("article");
+    expect(
+      card
+        ?.querySelector('[aria-haspopup="dialog"]')
+        ?.nextElementSibling?.tagName,
+    ).toBe("TIME");
     expect(card?.querySelector("time")?.getAttribute("datetime")).toBe(
       task.created_at,
     );
@@ -152,5 +211,222 @@ describe("TaskBoard", () => {
     fireEvent.drop(inProgressColumn, { dataTransfer });
 
     expect(onDropTask).toHaveBeenCalledWith("task-1", "in_progress", 0);
+  });
+
+  it("mengurutkan grup bawaan dan grup kustom dengan drag-and-drop", () => {
+    const groups: TaskGroup[] = [
+      {
+        id: "todo",
+        name: "To do",
+        position: 0,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "in_progress",
+        name: "In progress",
+        position: 1,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "done",
+        name: "Done",
+        position: 2,
+        is_done: true,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "review",
+        name: "Review",
+        position: 3,
+        is_done: false,
+        is_default: false,
+        created_at: "",
+        updated_at: "",
+      },
+    ];
+    const dataTransfer = {
+      data: new Map<string, string>(),
+      types: [] as string[],
+      setData(type: string, value: string) {
+        this.data.set(type, value);
+        this.types = [...this.data.keys()];
+      },
+      getData(type: string) {
+        return this.data.get(type) ?? "";
+      },
+      effectAllowed: "all",
+      dropEffect: "none",
+    };
+    const onMoveGroup = vi.fn();
+    render(
+      <TaskBoard
+        items={[]}
+        groups={groups}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+        onMoveGroup={onMoveGroup}
+      />,
+    );
+
+    const todoHeader = screen.getByRole("heading", {
+      name: t("tasks.status.todo"),
+    }).parentElement!;
+    const reviewHeader = screen.getByRole("heading", { name: "Review" })
+      .parentElement!;
+    fireEvent.dragStart(todoHeader, { dataTransfer });
+    fireEvent.drop(
+      screen.getByRole("region", { name: "Review" }),
+      { dataTransfer },
+    );
+    expect(onMoveGroup).toHaveBeenLastCalledWith("todo", 3);
+
+    fireEvent.dragStart(reviewHeader, { dataTransfer });
+    fireEvent.drop(
+      screen.getByRole("region", { name: t("tasks.status.done") }),
+      { dataTransfer },
+    );
+    expect(onMoveGroup).toHaveBeenLastCalledWith("review", 2);
+  });
+
+  it("menganimasikan kolom setelah urutan grup diperbarui", () => {
+    const groups: TaskGroup[] = [
+      {
+        id: "todo",
+        name: "To do",
+        position: 0,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "in_progress",
+        name: "In progress",
+        position: 1,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "done",
+        name: "Done",
+        position: 2,
+        is_done: true,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+    ];
+    const animate = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "animate", {
+      configurable: true,
+      value: animate,
+    });
+    Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
+      configurable: true,
+      value(this: HTMLElement) {
+        const siblings = Array.from(this.parentElement?.children ?? []);
+        const left = siblings.indexOf(this) * 100;
+        return {
+          left,
+          top: 0,
+          right: left + 100,
+          bottom: 100,
+          width: 100,
+          height: 100,
+          x: left,
+          y: 0,
+          toJSON: () => ({}),
+        } as DOMRect;
+      },
+    });
+    const props = {
+      items: [],
+      busy: false,
+      onAddTask: vi.fn().mockResolvedValue(true),
+      onStatusChange: vi.fn(),
+      onMove: vi.fn(),
+      onArchive: vi.fn(),
+      onDropTask: vi.fn(),
+      onRemove: vi.fn(),
+      onUpdateTask: vi.fn().mockResolvedValue(undefined),
+    };
+    const { rerender } = render(<TaskBoard {...props} groups={groups} />);
+    animate.mockClear();
+    const reorderedGroups = [...groups]
+      .reverse()
+      .map((group, position) => ({ ...group, position }));
+
+    rerender(<TaskBoard {...props} groups={reorderedGroups} />);
+
+    expect(animate).toHaveBeenCalledTimes(2);
+    expect(animate).toHaveBeenCalledWith(
+      [
+        { transform: "translate(-200px, 0px)" },
+        { transform: "translate(0, 0)" },
+      ],
+      { duration: 220, easing: "cubic-bezier(0.2, 0, 0, 1)" },
+    );
+  });
+
+  it("menampilkan avatar assignee hanya pada kartu yang ditugaskan", () => {
+    const assigned: TaskItem = {
+      ...task,
+      id: "task-assigned",
+      title: "Sudah ditugaskan",
+      assignee: { id: "user-1", email: "member@example.com" },
+    };
+    const unassigned: TaskItem = {
+      ...task,
+      id: "task-unassigned",
+      title: "Belum ditugaskan",
+      position: 1,
+    };
+    render(
+      <TaskBoard
+        items={[assigned, unassigned]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const avatar = screen.getByRole("img", { name: "member@example.com" });
+    expect(avatar.getAttribute("title")).toBe("member@example.com");
+
+    const assignedCard = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }),
+      })
+      .closest("article");
+    const unassignedCard = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: "Belum ditugaskan" }),
+      })
+      .closest("article");
+    expect(within(assignedCard as HTMLElement).getByRole("img")).toBeTruthy();
+    expect(
+      within(unassignedCard as HTMLElement).queryByRole("img"),
+    ).toBeNull();
   });
 });
