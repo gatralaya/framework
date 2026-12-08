@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	_ "modernc.org/sqlite"
 )
 
@@ -17,6 +18,10 @@ func testDB(t *testing.T) *sql.DB {
 	db, err := sql.Open("sqlite", path)
 	if err != nil {
 		t.Fatalf("buka db: %v", err)
+	}
+	store := collectionstore.New(db)
+	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
+		t.Fatalf("buat koleksi users: %v", err)
 	}
 	repo := NewRepository(db)
 	if err := repo.RunMigrations(); err != nil {

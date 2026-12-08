@@ -18,8 +18,13 @@ async function request(path: string, opts: RequestInit = {}) {
   return data;
 }
 
-const BASE = "/api/tasks";
-const WORKSPACES = "/api/workspaces";
+function baseURL(username: string) {
+  return `/${username}/api/tasks`;
+}
+
+function workspacesURL(username: string) {
+  return `/${username}/api/workspaces`;
+}
 
 type TaskResponse = { task: TaskItem };
 type TaskListResponse = {
@@ -39,60 +44,85 @@ function scoped(base: string, workspaceID?: string) {
   return `${base}?workspace_id=${encodeURIComponent(workspaceID)}`;
 }
 
-export async function listTasks(workspaceID?: string): Promise<TaskListResponse> {
-  return request(scoped(BASE, workspaceID), { method: "GET" }) as Promise<TaskListResponse>;
+export async function listTasks(
+  username: string,
+  workspaceID?: string,
+): Promise<TaskListResponse> {
+  return request(scoped(baseURL(username), workspaceID), {
+    method: "GET",
+  }) as Promise<TaskListResponse>;
 }
 
-export async function listTaskGroups(workspaceID?: string): Promise<TaskGroupListResponse> {
-  return request(scoped(`${BASE}/groups`, workspaceID), {
+export async function listTaskGroups(
+  username: string,
+  workspaceID?: string,
+): Promise<TaskGroupListResponse> {
+  return request(scoped(`${baseURL(username)}/groups`, workspaceID), {
     method: "GET",
   }) as Promise<TaskGroupListResponse>;
 }
 
 export async function createTaskGroup(
+  username: string,
   name: string,
   workspaceID?: string,
 ): Promise<TaskGroupResponse> {
-  return request(`${BASE}/groups`, {
+  return request(`${baseURL(username)}/groups`, {
     method: "POST",
     body: JSON.stringify({ name, workspace_id: workspaceID }),
   }) as Promise<TaskGroupResponse>;
 }
 
 export async function updateTaskGroup(
+  username: string,
   id: string,
   body: { name?: string; position?: number },
   workspaceID?: string,
 ): Promise<TaskGroupResponse> {
-  return request(scoped(`${BASE}/groups/${encodeURIComponent(id)}`, workspaceID), {
-    method: "PATCH",
-    body: JSON.stringify(body),
-  }) as Promise<TaskGroupResponse>;
+  return request(
+    scoped(`${baseURL(username)}/groups/${encodeURIComponent(id)}`, workspaceID),
+    {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    },
+  ) as Promise<TaskGroupResponse>;
 }
 
-export async function deleteTaskGroup(id: string, workspaceID?: string) {
-  return request(scoped(`${BASE}/groups/${encodeURIComponent(id)}`, workspaceID), {
-    method: "DELETE",
-  });
+export async function deleteTaskGroup(
+  username: string,
+  id: string,
+  workspaceID?: string,
+) {
+  return request(
+    scoped(`${baseURL(username)}/groups/${encodeURIComponent(id)}`, workspaceID),
+    { method: "DELETE" },
+  );
 }
 
-export async function listArchivedTasks(workspaceID?: string): Promise<TaskListResponse> {
-  return request(scoped(`${BASE}/archived`, workspaceID), {
+export async function listArchivedTasks(
+  username: string,
+  workspaceID?: string,
+): Promise<TaskListResponse> {
+  return request(scoped(`${baseURL(username)}/archived`, workspaceID), {
     method: "GET",
   }) as Promise<TaskListResponse>;
 }
 
-export async function getArchiveSettings(workspaceID?: string): Promise<ArchiveSettingsResponse> {
-  return request(scoped(`${BASE}/settings`, workspaceID), {
+export async function getArchiveSettings(
+  username: string,
+  workspaceID?: string,
+): Promise<ArchiveSettingsResponse> {
+  return request(scoped(`${baseURL(username)}/settings`, workspaceID), {
     method: "GET",
   }) as Promise<ArchiveSettingsResponse>;
 }
 
 export async function updateArchiveSettings(
+  username: string,
   archiveAfterDays: number,
   workspaceID?: string,
 ): Promise<ArchiveSettingsResponse> {
-  return request(`${BASE}/settings`, {
+  return request(`${baseURL(username)}/settings`, {
     method: "PATCH",
     body: JSON.stringify({
       archive_after_days: archiveAfterDays,
@@ -101,26 +131,27 @@ export async function updateArchiveSettings(
   }) as Promise<ArchiveSettingsResponse>;
 }
 
-export async function archiveTask(id: string): Promise<TaskResponse> {
-  return request(`${BASE}/${encodeURIComponent(id)}/archive`, {
+export async function archiveTask(username: string, id: string): Promise<TaskResponse> {
+  return request(`${baseURL(username)}/${encodeURIComponent(id)}/archive`, {
     method: "POST",
   }) as Promise<TaskResponse>;
 }
 
-export async function restoreTask(id: string): Promise<TaskResponse> {
-  return request(`${BASE}/${encodeURIComponent(id)}/restore`, {
+export async function restoreTask(username: string, id: string): Promise<TaskResponse> {
+  return request(`${baseURL(username)}/${encodeURIComponent(id)}/restore`, {
     method: "POST",
   }) as Promise<TaskResponse>;
 }
 
 export async function createTask(
+  username: string,
   title: string,
   status: TaskStatus = "todo",
   details = "",
   workspaceID?: string,
   assigneeID?: string | null,
 ): Promise<TaskResponse> {
-  return request(BASE, {
+  return request(baseURL(username), {
     method: "POST",
     body: JSON.stringify({
       title,
@@ -133,6 +164,7 @@ export async function createTask(
 }
 
 export async function updateTask(
+  username: string,
   id: string,
   body: {
     title?: string;
@@ -143,31 +175,40 @@ export async function updateTask(
     assignee_id?: string | null;
   },
 ): Promise<TaskResponse> {
-  return request(`${BASE}/${encodeURIComponent(id)}`, {
+  return request(`${baseURL(username)}/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(body),
   }) as Promise<TaskResponse>;
 }
 
-export async function deleteTask(id: string) {
-  return request(`${BASE}/${encodeURIComponent(id)}`, { method: "DELETE" });
+export async function deleteTask(username: string, id: string) {
+  return request(`${baseURL(username)}/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
 }
 
-export async function listWorkspaces(): Promise<WorkspaceListResponse> {
-  return request(WORKSPACES, { method: "GET" }) as Promise<WorkspaceListResponse>;
+export async function listWorkspaces(
+  username: string,
+): Promise<WorkspaceListResponse> {
+  return request(workspacesURL(username), { method: "GET" }) as Promise<WorkspaceListResponse>;
 }
 
-export async function createWorkspace(name: string): Promise<WorkspaceResponse> {
-  return request(WORKSPACES, {
+export async function createWorkspace(
+  username: string,
+  name: string,
+): Promise<WorkspaceResponse> {
+  return request(workspacesURL(username), {
     method: "POST",
     body: JSON.stringify({ name }),
   }) as Promise<WorkspaceResponse>;
 }
 
 export async function listWorkspaceMembers(
+  username: string,
   workspaceID: string,
 ): Promise<WorkspaceMemberListResponse> {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/members`, {
-    method: "GET",
-  }) as Promise<WorkspaceMemberListResponse>;
+  return request(
+    `${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/members`,
+    { method: "GET" },
+  ) as Promise<WorkspaceMemberListResponse>;
 }

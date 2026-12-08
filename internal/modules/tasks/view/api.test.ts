@@ -17,8 +17,10 @@ import {
   updateTask,
 } from "./api";
 
+const USERNAME = "test@example.com";
+
 describe("tasks api", () => {
-  it("listTasks memanggil GET /api/tasks", async () => {
+  it("listTasks memanggil GET /{username}/api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -35,9 +37,9 @@ describe("tasks api", () => {
         }),
     });
     vi.stubGlobal("fetch", fetchMock);
-    const data = await listTasks();
+    const data = await listTasks(USERNAME);
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/tasks",
+      `/${USERNAME}/api/tasks`,
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     expect(data.tasks).toHaveLength(1);
@@ -58,19 +60,19 @@ describe("tasks api", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const archived = await listArchivedTasks();
-    const settings = await getArchiveSettings();
+    const archived = await listArchivedTasks(USERNAME);
+    const settings = await getArchiveSettings(USERNAME);
 
     expect(archived.tasks).toEqual([]);
     expect(settings.settings.archive_after_days).toBe(7);
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
-      "/api/tasks/archived",
+      `/${USERNAME}/api/tasks/archived`,
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     expect(fetchMock).toHaveBeenNthCalledWith(
       2,
-      "/api/tasks/settings",
+      `/${USERNAME}/api/tasks/settings`,
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     vi.unstubAllGlobals();
@@ -83,14 +85,14 @@ describe("tasks api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await updateArchiveSettings(14);
-    await archiveTask("task/1");
-    await restoreTask("task/1");
+    await updateArchiveSettings(USERNAME, 14);
+    await archiveTask(USERNAME, "task/1");
+    await restoreTask(USERNAME, "task/1");
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      "/api/tasks/settings",
-      "/api/tasks/task%2F1/archive",
-      "/api/tasks/task%2F1/restore",
+      `/${USERNAME}/api/tasks/settings`,
+      `/${USERNAME}/api/tasks/task%2F1/archive`,
+      `/${USERNAME}/api/tasks/task%2F1/restore`,
     ]);
     expect(JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string)).toEqual({
       archive_after_days: 14,
@@ -100,7 +102,7 @@ describe("tasks api", () => {
     vi.unstubAllGlobals();
   });
 
-  it("createTask mengirim body JSON ke /api/tasks", async () => {
+  it("createTask mengirim body JSON ke /{username}/api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -115,9 +117,9 @@ describe("tasks api", () => {
         }),
     });
     vi.stubGlobal("fetch", fetchMock);
-    await createTask("baru", "in_progress", "**Detail**");
+    await createTask(USERNAME, "baru", "in_progress", "**Detail**");
     const call = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(call[0]).toBe("/api/tasks");
+    expect(call[0]).toBe(`/${USERNAME}/api/tasks`);
     const [, init] = call;
     expect(init.method).toBe("POST");
     expect(JSON.parse(init.body as string)).toEqual({
@@ -128,24 +130,28 @@ describe("tasks api", () => {
     vi.unstubAllGlobals();
   });
 
-  it("updateTask dan deleteTask memakai /api/tasks/{id}", async () => {
+  it("updateTask dan deleteTask memakai /{username}/api/tasks/{id}", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () => Promise.resolve({}),
     });
     vi.stubGlobal("fetch", fetchMock);
-    await updateTask("a/b", { status: "done", details: "Catatan tugas" });
-    await deleteTask("a/b");
-    expect((fetchMock.mock.calls[0] as [string])[0]).toBe("/api/tasks/a%2Fb");
+    await updateTask(USERNAME, "a/b", { status: "done", details: "Catatan tugas" });
+    await deleteTask(USERNAME, "a/b");
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe(
+      `/${USERNAME}/api/tasks/a%2Fb`,
+    );
     expect(JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string)).toEqual({
       status: "done",
       details: "Catatan tugas",
     });
-    expect((fetchMock.mock.calls[1] as [string])[0]).toBe("/api/tasks/a%2Fb");
+    expect((fetchMock.mock.calls[1] as [string])[0]).toBe(
+      `/${USERNAME}/api/tasks/a%2Fb`,
+    );
     vi.unstubAllGlobals();
   });
 
-  it("CRUD grup memakai endpoint /api/tasks/groups", async () => {
+  it("CRUD grup memakai endpoint /{username}/api/tasks/groups", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       json: () =>
@@ -161,14 +167,14 @@ describe("tasks api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await createTaskGroup("Review");
-    await updateTaskGroup("group-1", { name: "In Review", position: 2 });
-    await deleteTaskGroup("group-1");
+    await createTaskGroup(USERNAME, "Review");
+    await updateTaskGroup(USERNAME, "group-1", { name: "In Review", position: 2 });
+    await deleteTaskGroup(USERNAME, "group-1");
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      "/api/tasks/groups",
-      "/api/tasks/groups/group-1",
-      "/api/tasks/groups/group-1",
+      `/${USERNAME}/api/tasks/groups`,
+      `/${USERNAME}/api/tasks/groups/group-1`,
+      `/${USERNAME}/api/tasks/groups/group-1`,
     ]);
     expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].method).toBe("POST");
     expect(JSON.parse((fetchMock.mock.calls[1] as [string, RequestInit])[1].body as string)).toEqual({
@@ -187,7 +193,7 @@ describe("tasks api", () => {
         json: () => Promise.resolve({ error: "wajib login" }),
       }),
     );
-    await expect(listTasks()).rejects.toThrow("wajib login");
+    await expect(listTasks(USERNAME)).rejects.toThrow("wajib login");
     vi.unstubAllGlobals();
   });
 
@@ -203,16 +209,16 @@ describe("tasks api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await listTasks("ws 1");
-    await createTask("Tugas", "todo", "", "ws-1", "user-1");
-    await createTask("Tanpa assignee", "todo", "", "ws-1", null);
-    await updateTask("task/1", { assignee_id: null, workspace_id: "ws-1" });
+    await listTasks(USERNAME, "ws 1");
+    await createTask(USERNAME, "Tugas", "todo", "", "ws-1", "user-1");
+    await createTask(USERNAME, "Tanpa assignee", "todo", "", "ws-1", null);
+    await updateTask(USERNAME, "task/1", { assignee_id: null, workspace_id: "ws-1" });
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      "/api/tasks?workspace_id=ws%201",
-      "/api/tasks",
-      "/api/tasks",
-      "/api/tasks/task%2F1",
+      `/${USERNAME}/api/tasks?workspace_id=ws%201`,
+      `/${USERNAME}/api/tasks`,
+      `/${USERNAME}/api/tasks`,
+      `/${USERNAME}/api/tasks/task%2F1`,
     ]);
     expect(
       JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
@@ -250,14 +256,14 @@ describe("tasks api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await listWorkspaces();
-    await createWorkspace("Tim");
-    await listWorkspaceMembers("ws-1");
+    await listWorkspaces(USERNAME);
+    await createWorkspace(USERNAME, "Tim");
+    await listWorkspaceMembers(USERNAME, "ws-1");
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      "/api/workspaces",
-      "/api/workspaces",
-      "/api/workspaces/ws-1/members",
+      `/${USERNAME}/api/workspaces`,
+      `/${USERNAME}/api/workspaces`,
+      `/${USERNAME}/api/workspaces/ws-1/members`,
     ]);
     expect(
       JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),

@@ -4,9 +4,11 @@ package tasks
 import (
 	"context"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 	"github.com/gatralaya/framework/internal/modules/scheduler"
 )
@@ -17,13 +19,37 @@ func init() {
 
 // Register memasang rute tasks dan menjalankan migrasi.
 func Register(a *framework.App) {
-	repo := NewRepository(a.DB().DB)
-	if err := repo.RunMigrations(); err != nil {
-		panic("tasks migrations: " + err.Error())
-	}
+	controlService := NewService(NewRepository(a.DB().DB))
+	service := controlService
+	handler := NewHandler(controlService, a.TenantDatabases())
 
-	service := NewService(repo)
-	handler := NewHandler(service)
+	// Resolve {username} dari path URL ke ID pengguna via email.
+	store := collectionstore.New(a.DB().DB)
+	handler.lookupUser = func(email string) (string, bool) {
+		result, err := store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{{
+				Field: "email_norm",
+				Op:    collectionstore.OpEqual,
+				Value: strings.ToLower(strings.TrimSpace(email)),
+			}},
+			Limit: 1,
+		})
+		if err != nil || len(result.Documents) == 0 {
+			return "", false
+		}
+		return result.Documents[0].ID, true
+	}
+	handler.lookupEmail = func(userID string) (string, bool) {
+		record, err := store.Get(context.Background(), collectionstore.UsersCollection, userID)
+		if err != nil {
+			return "", false
+		}
+		email, _ := record.Metadata["email"].(string)
+		if email == "" {
+			return "", false
+		}
+		return email, true
+	}
 
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
 	framework.RegisterMenu(framework.MenuItem{
@@ -40,8 +66,8 @@ func Register(a *framework.App) {
 		},
 	})
 
-	a.RegisterMount(framework.Group{
-		Prefix: "",
+	a.RegisterUserMount(framework.Group{
+		Prefix: "/{username}",
 		Routes: routes(handler),
 	})
 

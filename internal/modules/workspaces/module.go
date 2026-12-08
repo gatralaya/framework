@@ -9,13 +9,9 @@ func init() {
 
 // Register memasang rute workspace dan menjalankan migrasi.
 func Register(a *framework.App) {
-	repo := NewRepository(a.DB().DB)
-	if err := repo.RunMigrations(); err != nil {
-		panic("workspaces migrations: " + err.Error())
-	}
-
-	service := NewService(repo)
-	handler := NewHandler(service, a.Config().BaseURL)
+	controlRepo := NewRepository(a.DB().DB).WithUserDB(a.DB().DB)
+	controlService := NewService(controlRepo)
+	handler := NewHandler(controlService, a.Config().BaseURL, a.TenantDatabases()).WithControlDB(a.DB().DB)
 
 	framework.RegisterMenu(framework.MenuItem{
 		Key:      "workspaces",
@@ -26,6 +22,10 @@ func Register(a *framework.App) {
 
 	a.RegisterMount(framework.Group{
 		Prefix: "",
+		Routes: routes(handler),
+	})
+	a.RegisterUserMount(framework.Group{
+		Prefix: "/{username}",
 		Routes: routes(handler),
 	})
 }

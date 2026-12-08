@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import { useEffect } from "react";
 import { AuthPage, LoginPage } from "../App";
 import { PageTitle, SiteShell } from "../../../../modules/index/view/shell";
 import { t } from "../../../../modules/index/view/i18n";
@@ -13,9 +14,20 @@ if (!rootEl) {
 // langsung muncul/hilang saat login atau logout tanpa reload.
 function AuthRoot() {
   const [user, setUser, loading] = useCurrentUser();
+  useEffect(() => {
+    if (!user) return;
+    if (window.location.pathname === "/auth") {
+      window.history.replaceState(
+        null,
+        "",
+        `/${user.email}/auth${window.location.search}${window.location.hash}`,
+      );
+    }
+  }, [user]);
   return (
     <SiteShell
       title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
+      username={user?.email}
       headerTrailing={<UserMenu user={user} loading={loading} />}
     >
       <AuthPage user={user} loading={loading} onUserChange={setUser} />

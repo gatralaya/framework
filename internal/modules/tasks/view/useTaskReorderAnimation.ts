@@ -7,9 +7,11 @@ export function useTaskReorderAnimation(
 ) {
   const containerRef = useRef<HTMLDivElement>(null);
   const previousRects = useRef(new Map<string, DOMRect>());
+  const safeItems = items ?? [];
+  const safeGroups = groups ?? [];
   const orderKey = JSON.stringify({
-    items: items.map(({ id, status, position }) => [id, status, position]),
-    groups: groups.map(({ id, position }) => [id, position]),
+    items: safeItems.map(({ id, status, position }) => [id, status, position]),
+    groups: safeGroups.map(({ id, position }) => [id, position]),
   });
 
   useLayoutEffect(() => {

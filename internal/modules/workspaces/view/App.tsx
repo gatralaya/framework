@@ -13,6 +13,13 @@ const VIEW_PARAM = "view";
 const INVITATION_PARAM = "invitation";
 const TOKEN_PARAM = "token";
 
+// isUserNamespace mengenali path /{username}/...
+function isUserNamespace(path: string): boolean {
+  if (!path.startsWith("/")) return false;
+  const first = path.split("/")[2] ?? "";
+  return first.includes("@") || first.includes("%40");
+}
+
 type WorkspaceView = "list" | "manage";
 type WorkspaceRoute = {
   workspace: string;
@@ -39,7 +46,11 @@ function readWorkspaceRoute(): WorkspaceRoute {
   if (typeof window === "undefined") {
     return routeFromParams(new URLSearchParams());
   }
-  return routeFromParams(new URLSearchParams(window.location.search));
+  const route = routeFromParams(new URLSearchParams(window.location.search));
+  if (isUserNamespace(window.location.pathname)) {
+    route.path = `${window.location.pathname}${window.location.search}`;
+  }
+  return route;
 }
 
 function workspacePath(workspaceID: string, view: WorkspaceView = "list") {
@@ -63,6 +74,7 @@ function errorMessage(error: unknown, fallback: string) {
 
 type Props = {
   showHeader?: boolean;
+  username?: string;
   workspaceID?: string;
   view?: WorkspaceView;
   onWorkspaceChange?: (workspaceID: string) => void;
@@ -72,6 +84,7 @@ type Props = {
 
 export function WorkspacesPage({
   showHeader = true,
+  username = "",
   workspaceID = "",
   view = "list",
   onWorkspaceChange = () => {},
@@ -95,10 +108,14 @@ export function WorkspacesPage({
   }, [workspaceID]);
 
   const load = async () => {
+    if (!username) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      const data = await listWorkspaces();
+      const data = await listWorkspaces(username);
       const list = data.workspaces ?? [];
       setWorkspaces(list);
       if (list.length > 0 && !list.some((item) => item.id === selectedID)) {
@@ -117,8 +134,8 @@ export function WorkspacesPage({
 
   useEffect(() => {
     void load();
-    // Daftar dimuat ulang saat halaman dibuka.
-  }, []);
+    // Daftar dimuat ulang saat halaman dibuka atau namespace pengguna berubah.
+  }, [username]);
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -127,7 +144,7 @@ export function WorkspacesPage({
     setError("");
     setBusy(true);
     try {
-      const data = await createWorkspace(trimmed);
+      const data = await createWorkspace(username, trimmed);
       setWorkspaces((current) => [...current, data.workspace]);
       setName("");
       onWorkspaceChange(data.workspace.id);
@@ -144,6 +161,7 @@ export function WorkspacesPage({
       <div className="w-full" aria-busy={loading}>
         {selected?.type === "shared" ? (
           <WorkspaceManagementPage
+            username={username}
             workspace={selected}
             onBack={(workspaceID) =>
               onBackToList(workspaceID === null ? null : workspaceID ?? selected.id)
@@ -263,7 +281,11 @@ export function WorkspacesPage({
                       </Button>
                     )}
                     <a
-                      href={`/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}`}
+                      href={
+                        username
+                          ? `/${username}/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
+                          : `/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
+                      }
                       className="border border-slate-300 px-2 py-0.5 text-xs leading-5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
                     >
                       {t("workspaces.open_tasks")}
@@ -284,6 +306,16 @@ export function WorkspacesApp() {
   const [user, , userLoading] = useCurrentUser();
 
   useEffect(() => {
+    if (user && window.location.pathname === "/workspaces") {
+      window.history.replaceState(
+        null,
+        "",
+        `/${user.email}${window.location.pathname}${window.location.search}${window.location.hash}`,
+      );
+    }
+  }, [user]);
+
+  useEffect(() => {
     const normalize = () => {
       const next = readWorkspaceRoute();
       setRoute(next);
@@ -301,14 +333,20 @@ export function WorkspacesApp() {
 
   const navigate = (href: string) => {
     const target = new URL(href, window.location.href);
-    if (target.pathname !== "/workspaces") {
+    const dynamicWorkspace = `/${user?.email ?? ""}/workspaces`;
+    if (target.pathname !== "/workspaces" && target.pathname !== dynamicWorkspace) {
       window.location.assign(target.href);
       return;
     }
     const next = routeFromParams(target.searchParams);
-    if (`${window.location.pathname}${window.location.search}` !== next.path) {
-      window.history.pushState(null, "", next.path);
+    const base = isUserNamespace(target.pathname)
+      ? target.pathname
+      : dynamicWorkspace;
+    const canonical = `${base}${target.search}`;
+    if (`${window.location.pathname}${window.location.search}` !== canonical) {
+      window.history.pushState(null, "", canonical);
     }
+    next.path = canonical;
     setRoute(next);
   };
 
@@ -328,6 +366,7 @@ export function WorkspacesApp() {
     <SiteShell
       title={<PageTitle>{t("app.menu.workspaces")}</PageTitle>}
       navPath={route.path}
+      username={user?.email}
       onNavigate={navigate}
       contentClassName="max-w-3xl"
       mainClassName="px-4 py-4 sm:px-5 sm:py-5 lg:px-6"
@@ -335,6 +374,7 @@ export function WorkspacesApp() {
     >
       {route.invitation && route.token ? (
         <InvitationAcceptance
+          username={user?.email ?? ""}
           invitationID={route.invitation}
           token={route.token}
           onAccepted={(workspace) => changeWorkspace(workspace.id)}
@@ -343,6 +383,7 @@ export function WorkspacesApp() {
       ) : (
         <WorkspacesPage
           showHeader={false}
+          username={user?.email}
           workspaceID={route.workspace}
           view={route.view}
           onWorkspaceChange={changeWorkspace}

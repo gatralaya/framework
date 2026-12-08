@@ -20,7 +20,9 @@ import (
 type App struct {
 	cfg          Config
 	db           *DB
+	tenants      *TenantDatabaseResolver
 	mux          *http.ServeMux
+	userMux      *http.ServeMux
 	server       *http.Server
 	shutdownOnce sync.Once
 	shutdownMu   sync.Mutex
@@ -38,9 +40,13 @@ func New(cfg Config) (*App, error) {
 	a := &App{
 		cfg:          cfg,
 		db:           db,
+		tenants:      NewTenantDatabaseResolver(cfg.DatabaseURL, cfg.UserDatabaseDir),
 		mux:          http.NewServeMux(),
+		userMux:      http.NewServeMux(),
 		shutdownDone: make(chan struct{}),
 	}
+
+	a.mountUserNamespace()
 
 	a.server = &http.Server{
 		Addr:              ":" + cfg.Port,
@@ -66,6 +72,11 @@ func (a *App) DB() *DB {
 	return a.db
 }
 
+// TenantDatabases mengembalikan resolver database SQLite per user.
+func (a *App) TenantDatabases() *TenantDatabaseResolver {
+	return a.tenants
+}
+
 // Config mengembalikan konfigurasi aplikasi.
 func (a *App) Config() Config {
 	return a.cfg
@@ -79,6 +90,31 @@ func (a *App) Mux() *http.ServeMux {
 // RegisterMount meletakkan rute modul pada mux.
 func (a *App) RegisterMount(g Group) {
 	g.Mount(a.mux)
+}
+
+// RegisterUserMount meletakkan rute modul pada mux ruang nama pengguna.
+// Path rute tetap memakai awalan /{username}; dispatcher di mux utama
+// meneruskan seluruh permintaan /{username}/... ke mux ini.
+func (a *App) RegisterUserMount(g Group) {
+	g.Mount(a.userMux)
+}
+
+// mountUserNamespace memasang satu dispatcher per method untuk path
+// /{username}/... . Memakai satu pola catch-all menghindari konflik ServeMux
+// antara rute publik (/static/, /docs/, /api/) dan rute dengan wildcard
+// pada segmen pertama.
+func (a *App) mountUserNamespace() {
+	for _, method := range []string{
+		http.MethodGet,
+		http.MethodPost,
+		http.MethodPatch,
+		http.MethodDelete,
+	} {
+		m := method
+		a.mux.HandleFunc(m+" /{username}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+			a.userMux.ServeHTTP(w, r)
+		})
+	}
 }
 
 // Start menjalankan server dengan shutdown graceful.
@@ -174,6 +210,11 @@ func (a *App) beginShutdownWithTimeout(serverCtx, moduleBase context.Context, mo
 			}
 		}
 		if serverStopped && modulesStopped && a.db != nil {
+			if a.tenants != nil {
+				if err := a.tenants.Close(context.Background()); err != nil && shutdownErr == nil {
+					shutdownErr = fmt.Errorf("close tenant databases: %w", err)
+				}
+			}
 			if err := a.db.Close(); err != nil && shutdownErr == nil {
 				shutdownErr = fmt.Errorf("close database: %w", err)
 			}

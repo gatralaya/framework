@@ -2,14 +2,15 @@ package auth
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"log"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	_ "modernc.org/sqlite"
 )
@@ -89,10 +90,11 @@ func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
 	repo := NewRepository(db)
-	if _, err := db.Exec(
-		`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`,
-		"existing-user", "existing@example.com", time.Now().UTC().Format(time.RFC3339),
-	); err != nil {
+	store := collectionstore.New(db)
+	if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+		ID: "existing-user", Payload: []byte("existing@example.com"), ContentType: "text/plain",
+		Metadata: map[string]any{"email": "existing@example.com", "email_norm": "existing@example.com"},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	service := NewService(repo, "test-secret")
@@ -218,7 +220,13 @@ func TestOTPRequiresSMTPWithoutExplicitDevMode(t *testing.T) {
 	}
 }
 
-func TestDevelopmentOTPLogsCodeWithoutSendingEmail(t *testing.T) {
+func TestNormalizeSMTPPasswordRemovesAppPasswordSpaces(t *testing.T) {
+	if got := normalizeSMTPPassword("ippl wcne\tdewx rsoe"); got != "ipplwcnedewxrsoe" {
+		t.Fatalf("password normalized = %q", got)
+	}
+}
+
+func TestDevelopmentOTPWithSMTPSendsEmail(t *testing.T) {
 	t.Setenv("GATRA_DEV", "1")
 	t.Setenv("MAILER_ENABLED", "true")
 	t.Setenv("MAILER_PROVIDER", "smtp")
@@ -230,7 +238,7 @@ func TestDevelopmentOTPLogsCodeWithoutSendingEmail(t *testing.T) {
 	previousSender := sendOTPEmail
 	sendOTPEmail = func(string, string, string) error {
 		sent = true
-		return errors.New("should not send email in development")
+		return nil
 	}
 	t.Cleanup(func() { sendOTPEmail = previousSender })
 
@@ -244,15 +252,42 @@ func TestDevelopmentOTPLogsCodeWithoutSendingEmail(t *testing.T) {
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
 	}
-	if sent {
-		t.Fatal("OTP email sender dipanggil saat development")
+	if !sent {
+		t.Fatal("OTP email sender tidak dipanggil meski SMTP dikonfigurasi")
 	}
-	if len(code) != 6 || !strings.Contains(output.String(), "dev@example.com: "+code) {
-		t.Fatalf("OTP tidak tercetak di log: code=%q log=%q", code, output.String())
+	if len(code) != 6 {
+		t.Fatalf("development code harus tetap dikembalikan saat SMTP aktif: %q", code)
 	}
 }
 
-func TestLegacyPasswordColumnIsRemovedDuringMigration(t *testing.T) {
+func TestDevelopmentOTPEmailFailureFallsBackToDevCode(t *testing.T) {
+	t.Setenv("GATRA_DEV", "1")
+	t.Setenv("MAILER_ENABLED", "true")
+	t.Setenv("MAILER_PROVIDER", "smtp")
+	t.Setenv("MAILER_SMTP_HOST", "smtp.example.com")
+	t.Setenv("MAILER_SMTP_USER", "mailer@example.com")
+	t.Setenv("MAILER_SMTP_PASS", "password")
+
+	previousSender := sendOTPEmail
+	sendOTPEmail = func(string, string, string) error {
+		return errors.New("550 daily sending limit exceeded")
+	}
+	t.Cleanup(func() { sendOTPEmail = previousSender })
+
+	service := NewService(NewRepository(testDB(t)), "test-secret")
+	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
+	if err != nil || retryAfter != 0 {
+		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
+	}
+	if len(code) != 6 {
+		t.Fatalf("dev code harus tetap dikembalikan saat SMTP gagal: %q", code)
+	}
+	if _, err := service.VerifyOTPAndLogin("dev@example.com", code, "id"); err != nil {
+		t.Fatalf("dev code harus tetap valid setelah email gagal: %v", err)
+	}
+}
+
+func TestLegacyTablesAreReplacedWithoutDataMigration(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "legacy.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -281,15 +316,11 @@ func TestLegacyPasswordColumnIsRemovedDuringMigration(t *testing.T) {
 		t.Fatalf("migrasi legacy: %v", err)
 	}
 	user, err := repo.GetUserByEmail("LEGACY@example.com")
-	if err != nil || user == nil || user.ID != "legacy-user" {
-		t.Fatalf("user lama tidak dipertahankan: user=%+v err=%v", user, err)
+	if err != nil {
+		t.Fatalf("lookup collection users: %v", err)
 	}
-	var sessionUserID string
-	if err := db.QueryRow(`SELECT user_id FROM sessions WHERE id = 'legacy-session'`).Scan(&sessionUserID); err != nil || sessionUserID != user.ID {
-		t.Fatalf("sesi lama tidak dipertahankan: user_id=%q err=%v", sessionUserID, err)
-	}
-	if _, err := db.Exec(`INSERT INTO sessions (id, user_id) VALUES ('orphan-session', 'missing-user')`); err == nil {
-		t.Fatal("foreign key sesi tidak lagi mengacu ke tabel users")
+	if user != nil {
+		t.Fatal("data legacy seharusnya tidak dipertahankan")
 	}
 	rows, err := db.Query(`PRAGMA table_info(users)`)
 	if err != nil {
@@ -324,6 +355,7 @@ func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
 	res, err := signer.VerifyOTPAndLogin("jwt@example.com", sent["jwt@example.com"], "id")
 	if err != nil {
 		t.Fatal(err)
@@ -334,5 +366,32 @@ func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 	}
 	if id, err := NewService(NewRepository(db), "different-secret").UserIDFromToken(res.Token); err != nil || id != "" {
 		t.Fatalf("token dengan secret berbeda diterima: %q, %v", id, err)
+	}
+}
+
+func TestDeletedAccountInvalidatesExistingCookie(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	service := NewService(NewRepository(db), "shared-secret")
+	code, _, err := service.RequestOTP("deleted@example.com", "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code == "" {
+		code = sent["deleted@example.com"]
+	}
+	res, err := service.VerifyOTPAndLogin("deleted@example.com", code, "id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.repo.DeleteUser(res.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	user, err := service.CurrentUserByToken(res.Token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user != nil {
+		t.Fatal("cookie JWT milik akun yang sudah dihapus masih diterima")
 	}
 }

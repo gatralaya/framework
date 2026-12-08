@@ -48,6 +48,36 @@ export function currentPath(): string {
   return "/";
 }
 
+// menuWithUsername mengganti semua link menu sidebar menjadi ruang nama
+// pengguna. Docs tetap publik dan tidak memakai prefix /{username}.
+export function menuWithUsername(
+  items: MenuItem[] | undefined,
+  username: string | null | undefined,
+): MenuItem[] | undefined {
+  if (!items || !username) return items;
+  const prefix = `/${username}`;
+  const withPrefix = (item: MenuItem): MenuItem => {
+    if (item.key === "docs") return item;
+    if (item.key === "dashboard") {
+      return {
+        ...item,
+        href: `${prefix}/app`,
+        children: item.children?.map(withPrefix),
+      };
+    }
+    const alreadyNamespaced =
+      item.href === prefix || item.href.startsWith(`${prefix}/`);
+    const href =
+      item.href === "/" || alreadyNamespaced ? item.href : `${prefix}${item.href}`;
+    return {
+      ...item,
+      href,
+      children: item.children?.map(withPrefix),
+    };
+  };
+  return items.map(withPrefix);
+}
+
 // isActive melaporkan apakah item menu menunjuk halaman yang sedang dibuka.
 // "/" (landing) hanya cocok persis agar tidak bentrok dengan semua path.
 export function isActive(item: MenuItem, path: string): boolean {
@@ -79,6 +109,8 @@ type SiteNavProps = {
   onNavigate?: (href: string) => void;
   /** Label aksesibilitas nav. */
   ariaLabel?: string;
+  /** Email pengguna untuk ruang nama /{username}. */
+  username?: string;
   /** Kelas pembungkus tambahan (mengatur arah/scroll), mis. sidebar vs topbar. */
   className?: string;
 };
@@ -104,8 +136,11 @@ export function SiteNav({
   onNavigate,
   ariaLabel = "Navigasi aplikasi",
   className = NAV_WRAP,
+  username,
 }: SiteNavProps) {
-  const list = items ?? menuFromInitial() ?? fallbackMenu;
+  const list =
+    menuWithUsername(items ?? menuFromInitial() ?? fallbackMenu, username) ??
+    fallbackMenu;
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => {

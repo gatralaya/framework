@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 
@@ -50,16 +51,27 @@ func TestProcessDueEnqueuesOnceAndPersistsLastRun(t *testing.T) {
 	m := &module{app: app, db: db.DB}
 	m.processDue(context.Background())
 
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE name='test.job'`).Scan(&count); err != nil {
+	result, err := collectionstore.New(db.DB).Search(context.Background(), collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "name", Op: collectionstore.OpEqual, Value: "test.job"}},
+		Limit:   100,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	count := len(result.Documents)
 	if count != 1 {
 		t.Fatalf("job count = %d, want 1", count)
 	}
 
-	var dedupeKey string
-	if err := db.QueryRow(`SELECT dedupe_key FROM jobs WHERE name='test.job'`).Scan(&dedupeKey); err != nil {
+	jobResult, err := collectionstore.New(db.DB).Search(context.Background(), collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "name", Op: collectionstore.OpEqual, Value: "test.job"}},
+		Limit:   1,
+	})
+	if err != nil || len(jobResult.Documents) != 1 {
+		t.Fatal(err)
+	}
+	dedupeKey, _ := jobResult.Documents[0].Metadata["dedupe_key"].(string)
+	if dedupeKey == "" {
 		t.Fatal(err)
 	}
 	if dedupeKey == "" {
@@ -67,18 +79,23 @@ func TestProcessDueEnqueuesOnceAndPersistsLastRun(t *testing.T) {
 	}
 
 	m.processDue(context.Background())
-	if err := db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE name='test.job'`).Scan(&count); err != nil {
+	secondResult, err := collectionstore.New(db.DB).Search(context.Background(), collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "name", Op: collectionstore.OpEqual, Value: "test.job"}},
+		Limit:   100,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 {
+	if len(secondResult.Documents) != 1 {
 		t.Fatalf("job count after second tick = %d, want 1", count)
 	}
 
-	var lastRun string
-	if err := db.QueryRow(`SELECT last_run_at FROM schedules WHERE name='test.schedule'`).Scan(&lastRun); err != nil {
+	record, err := collectionstore.New(db.DB).Get(context.Background(), collectionstore.SchedulesCollection, "test.schedule")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if lastRun == "" {
+	lastRunTime, _ := record.Metadata["last_run_at"].(time.Time)
+	if lastRunTime.IsZero() {
 		t.Fatal("last_run_at tidak tersimpan")
 	}
 }
@@ -119,10 +136,14 @@ func TestProcessDueUsesEveryInsteadOfLockTTL(t *testing.T) {
 	time.Sleep(20 * time.Millisecond)
 	m.processDue(context.Background())
 
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM jobs WHERE name='test.short.job'`).Scan(&count); err != nil {
+	shortResult, err := collectionstore.New(db.DB).Search(context.Background(), collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "name", Op: collectionstore.OpEqual, Value: "test.short.job"}},
+		Limit:   100,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
+	count := len(shortResult.Documents)
 	if count != 2 {
 		t.Fatalf("job count = %d, want 2 for interval shorter than former lock TTL", count)
 	}
@@ -154,7 +175,17 @@ func TestCorruptLastRunRecoversAsNeverRun(t *testing.T) {
 	if _, err := app.DB().Exec(Migrations); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := app.DB().Exec(`INSERT INTO schedules(name,last_run_at) VALUES ('corrupt','not-a-time')`); err != nil {
+	store := collectionstore.New(app.DB().DB)
+	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[3]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Insert(context.Background(), collectionstore.SchedulesCollection, collectionstore.Document{
+		ID: "corrupt", Payload: []byte("corrupt"), ContentType: "text/plain",
+		Metadata: map[string]any{"last_run_at": time.Now().UTC()},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.DB().Exec(`UPDATE schedules SET meta_last_run_at='not-a-time' WHERE id='corrupt'`); err != nil {
 		t.Fatal(err)
 	}
 	m := &module{app: app, db: app.DB().DB}

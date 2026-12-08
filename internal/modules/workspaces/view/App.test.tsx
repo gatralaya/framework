@@ -39,7 +39,7 @@ describe("WorkspacesPage", () => {
     );
 
     const onManage = vi.fn();
-    render(<WorkspacesPage onManage={onManage} />);
+    render(<WorkspacesPage username="owner@example.com" onManage={onManage} />);
 
     expect(await screen.findByText("Tim Produk")).toBeTruthy();
     expect(screen.getByText(t("workspaces.personal_locked"))).toBeTruthy();
@@ -60,7 +60,7 @@ describe("WorkspacesPage", () => {
       updated_at: "2026-12-07T00:00:00Z",
     };
     const fetchMock = vi.fn((path: string, init?: RequestInit) => {
-      if (path === "/api/workspaces" && init?.method === "POST") {
+      if (path === "/owner@example.com/api/workspaces" && init?.method === "POST") {
         return Promise.resolve({ ok: true, json: async () => ({ workspace: created }) });
       }
       return Promise.resolve({ ok: true, json: async () => ({ workspaces: [created] }) });
@@ -68,7 +68,13 @@ describe("WorkspacesPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     const onWorkspaceChange = vi.fn();
 
-    render(<WorkspacesPage showHeader={false} onWorkspaceChange={onWorkspaceChange} />);
+    render(
+      <WorkspacesPage
+        username="owner@example.com"
+        showHeader={false}
+        onWorkspaceChange={onWorkspaceChange}
+      />,
+    );
     await screen.findByText("Rapat");
 
     fireEvent.change(
@@ -79,7 +85,7 @@ describe("WorkspacesPage", () => {
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/workspaces",
+        "/owner@example.com/api/workspaces",
         expect.objectContaining({
           method: "POST",
           body: JSON.stringify({ name: "Rapat" }),
@@ -112,13 +118,13 @@ describe("WorkspacesPage", () => {
             json: async () => ({ user: { id: "owner-1", email: "owner@example.com" } }),
           });
         }
-        if (path === "/api/workspaces") {
+        if (path === "/owner@example.com/api/workspaces") {
           return Promise.resolve({
             ok: true,
             json: async () => ({ workspaces: [workspace] }),
           });
         }
-        if (path === "/api/workspaces/ws-team/members") {
+        if (path === "/owner@example.com/api/workspaces/ws-team/members") {
           return Promise.resolve({
             ok: true,
             json: async () => ({
@@ -183,7 +189,7 @@ describe("WorkspacesPage", () => {
           json: async () => ({ user: { id: "member-1", email: "member@example.com" } }),
         });
       }
-      if (path.startsWith("/api/workspace-invitations/inv-1?")) {
+      if (path.startsWith("/member@example.com/api/workspace-invitations/inv-1?")) {
         return Promise.resolve({
           ok: true,
           json: async () => ({
@@ -200,7 +206,7 @@ describe("WorkspacesPage", () => {
         });
       }
       if (
-        path === "/api/workspace-invitations/inv-1/accept" &&
+        path === "/member@example.com/api/workspace-invitations/inv-1/accept" &&
         init?.method === "POST"
       ) {
         return Promise.resolve({
@@ -208,7 +214,7 @@ describe("WorkspacesPage", () => {
           json: async () => ({ workspace }),
         });
       }
-      if (path === "/api/workspaces") {
+      if (path === "/member@example.com/api/workspaces") {
         return Promise.resolve({
           ok: true,
           json: async () => ({ workspaces: [workspace] }),

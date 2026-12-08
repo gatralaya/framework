@@ -44,13 +44,13 @@ afterEach(() => {
 
 function workspaceFetchMock() {
   return vi.fn((path: string, init?: RequestInit) => {
-    if (path === "/api/workspaces/ws-1/members") {
+    if (path === "/owner@example.com/api/workspaces/ws-1/members") {
       return Promise.resolve({
         ok: true,
         json: async () => ({ members }),
       });
     }
-    if (path === "/api/workspaces/ws-1/invitations" && init?.method === "GET") {
+    if (path === "/owner@example.com/api/workspaces/ws-1/invitations" && init?.method === "GET") {
       return Promise.resolve({
         ok: true,
         json: async () => ({
@@ -68,7 +68,7 @@ function workspaceFetchMock() {
       });
     }
     if (
-      path === "/api/workspaces/ws-1/invitations" &&
+      path === "/owner@example.com/api/workspaces/ws-1/invitations" &&
       init?.method === "POST"
     ) {
       return Promise.resolve({
@@ -92,7 +92,7 @@ function workspaceFetchMock() {
 async function openManagementPage(workspace: Workspace) {
   const onBack = vi.fn();
   const { container } = render(
-    <WorkspaceManagementPage workspace={workspace} onBack={onBack} />,
+    <WorkspaceManagementPage username="owner@example.com" workspace={workspace} onBack={onBack} />,
   );
   await screen.findByRole("heading", {
     name: t("tasks.workspace.manage_title", { workspace: workspace.name }),
@@ -147,7 +147,7 @@ describe("WorkspaceManagementPage", () => {
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/workspaces/ws-1/invitations",
+        "/owner@example.com/api/workspaces/ws-1/invitations",
         expect.objectContaining({
           method: "POST",
           body: JSON.stringify({ email: "baru@example.com" }),
@@ -220,7 +220,7 @@ describe("WorkspaceManagementPage", () => {
     expect(
       fetchMock.mock.calls.some(
         ([path, init]) =>
-          path === "/api/workspaces/ws-1/invitations" &&
+          path === "/owner@example.com/api/workspaces/ws-1/invitations" &&
           (init as RequestInit | undefined)?.method === "GET",
       ),
     ).toBe(false);
@@ -230,13 +230,13 @@ describe("WorkspaceManagementPage", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((path: string, init?: RequestInit) => {
-        if (path === "/api/workspaces/ws-1/members") {
+        if (path === "/owner@example.com/api/workspaces/ws-1/members") {
           return Promise.resolve({
             ok: true,
             json: async () => ({ members }),
           });
         }
-        if (path === "/api/workspaces/ws-1/invitations" && init?.method === "GET") {
+        if (path === "/owner@example.com/api/workspaces/ws-1/invitations" && init?.method === "GET") {
           return Promise.resolve({
             ok: true,
             json: async () => ({ invitations: [] }),

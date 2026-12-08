@@ -4,6 +4,7 @@ package scheduler
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 
@@ -38,6 +40,7 @@ func RegisterSchedule(schedule Schedule) {
 type module struct {
 	app      *framework.App
 	db       *sql.DB
+	store    *collectionstore.Store
 	cancel   context.CancelFunc
 	wg       sync.WaitGroup
 	stopOnce sync.Once
@@ -55,7 +58,8 @@ func (m *module) Name() string { return "scheduler" }
 func (m *module) Register(app *framework.App) error {
 	m.app = app
 	m.db = app.DB().DB
-	if _, err := m.db.Exec(Migrations); err != nil {
+	m.store = collectionstore.New(m.db)
+	if err := NewRepository(m.db).RunMigrations(); err != nil {
 		return err
 	}
 	return nil
@@ -157,6 +161,7 @@ func (m *module) processDue(ctx context.Context) {
 
 func (m *module) processDuePartition(ctx context.Context, workerID, workerCount int) {
 	now := time.Now().UTC()
+	_, _ = collectionstore.New(m.db).EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[2])
 	// Startup checks the jobs module state; this config gate also protects direct processDue calls.
 	jobsEnabled := m.app != nil && m.app.Config().JobsEnabled
 	schedulesMu.RLock()
@@ -242,30 +247,42 @@ func invokePayload(schedule Schedule) (payload []byte, ok bool) {
 }
 
 func (m *module) lastRun(ctx context.Context, name string) (time.Time, bool, error) {
-	var value string
-	err := m.db.QueryRowContext(ctx,
-		`SELECT last_run_at FROM schedules WHERE name=?`,
-		name,
-	).Scan(&value)
-	if err == sql.ErrNoRows {
+	if m.store == nil {
+		m.store = collectionstore.New(m.db)
+	}
+	_, _ = m.store.EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[3])
+	record, err := m.store.Get(ctx, collectionstore.SchedulesCollection, name)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return time.Time{}, false, nil
+	}
+	if errors.Is(err, collectionstore.ErrFieldType) {
 		return time.Time{}, false, nil
 	}
 	if err != nil {
 		return time.Time{}, false, err
 	}
-	lastRun, err := time.Parse(time.RFC3339Nano, value)
-	if err != nil {
-		log.Printf("module=scheduler schedule=%s action=parse_last_run recovering=true error=%v", name, err)
+	lastRun, _ := record.Metadata["last_run_at"].(time.Time)
+	if lastRun.IsZero() {
+		log.Printf("module=scheduler schedule=%s action=parse_last_run recovering=true", name)
 		return time.Time{}, false, nil
 	}
 	return lastRun, true, nil
 }
 
 func (m *module) recordRun(ctx context.Context, name string, at time.Time) error {
-	_, err := m.db.ExecContext(ctx,
-		`INSERT INTO schedules(name,last_run_at) VALUES (?,?)
-		 ON CONFLICT(name) DO UPDATE SET last_run_at=excluded.last_run_at`,
-		name, at.UTC().Format("2006-01-02T15:04:05.000000000Z07:00"),
-	)
+	if m.store == nil {
+		m.store = collectionstore.New(m.db)
+	}
+	_, _ = m.store.EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[3])
+	_, err := m.store.Get(ctx, collectionstore.SchedulesCollection, name)
+	metadata := map[string]any{"last_run_at": at.UTC()}
+	if err == nil {
+		return m.store.Update(ctx, collectionstore.SchedulesCollection, name, collectionstore.DocumentPatch{Metadata: metadata})
+	}
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		_, err = m.store.Insert(ctx, collectionstore.SchedulesCollection, collectionstore.Document{
+			ID: name, Payload: []byte(name), ContentType: "text/plain", Metadata: metadata,
+		})
+	}
 	return err
 }

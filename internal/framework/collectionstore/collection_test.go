@@ -1,0 +1,254 @@
+// Package collectionstore — tes POC document store berbasis SQLite.
+package collectionstore
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	_ "modernc.org/sqlite"
+)
+
+func testStore(t *testing.T) *Store {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "collection.db"))
+	if err != nil {
+		t.Fatalf("buka SQLite: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	return New(db)
+}
+
+func customerSpec() CollectionSpec {
+	return CollectionSpec{
+		Name: "customer-records",
+		Fields: []Field{
+			{Key: "external_id", Type: FieldText, Required: true, Indexed: true},
+			{Key: "score", Type: FieldNumber, Indexed: true},
+			{Key: "active", Type: FieldBoolean},
+			{Key: "updated_on", Type: FieldDatetime, Indexed: true},
+		},
+		Indexes: []IndexSpec{{Fields: []string{"external_id", "score"}, Unique: true}},
+	}
+}
+
+func TestCreateSchemaInsertGetSearchAndUpdate(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := customerSpec()
+
+	collection, err := store.CreateCollection(ctx, spec)
+	if err != nil {
+		t.Fatalf("CreateCollection: %v", err)
+	}
+	if collection.Name != spec.Name || len(collection.Fields) != 4 {
+		t.Fatalf("koleksi = %+v", collection)
+	}
+
+	_, err = store.CreateCollection(ctx, spec)
+	if !errors.Is(err, ErrCollectionExists) {
+		t.Fatalf("duplikasi collection error = %v", err)
+	}
+
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	id, err := store.Insert(ctx, spec.Name, Document{
+		Payload:     []byte(`{"name":"Alya"}`),
+		ContentType: "application/json",
+		Metadata: map[string]any{
+			"external_id": "cust-42",
+			"score":       8.5,
+			"active":      true,
+			"updated_on":  now,
+		},
+	})
+	if err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+
+	got, err := store.Get(ctx, spec.Name, id)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.ContentType != "application/json" || string(got.Payload) != `{"name":"Alya"}` {
+		t.Fatalf("record salah: %+v", got)
+	}
+	if got.Metadata["external_id"] != "cust-42" || got.Metadata["score"] != 8.5 || got.Metadata["active"] != true {
+		t.Fatalf("metadata salah: %+v", got.Metadata)
+	}
+
+	result, err := store.Search(ctx, spec.Name, SearchOptions{
+		Filters: []Filter{{Field: "score", Op: OpGreaterEq, Value: 8.0}},
+		SortBy:  "updated_on",
+		Desc:    true,
+		Limit:   10,
+	})
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(result.Documents) != 1 || result.Documents[0].ID != id {
+		t.Fatalf("hasil search = %+v", result)
+	}
+
+	title := "application/octet-stream"
+	if err := store.Update(ctx, spec.Name, id, DocumentPatch{
+		ContentType: &title,
+		Metadata:    map[string]any{"score": 9.25, "active": nil},
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	got, err = store.Get(ctx, spec.Name, id)
+	if err != nil {
+		t.Fatalf("Get sesudah update: %v", err)
+	}
+	if got.ContentType != title || got.Metadata["score"] != 9.25 || got.Metadata["active"] != nil {
+		t.Fatalf("hasil update = %+v", got)
+	}
+}
+
+func TestEnsureSchemaAndFieldOperations(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := customerSpec()
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatalf("Ensure pertama: %v", err)
+	}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatalf("Ensure idempotent: %v", err)
+	}
+
+	drift := spec
+	drift.Fields = append([]Field(nil), spec.Fields...)
+	drift.Fields[1].Indexed = false
+	if _, err := store.EnsureCollection(ctx, drift); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("schema drift error = %v", err)
+	}
+
+	if err := store.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText}); err != nil {
+		t.Fatalf("AddField: %v", err)
+	}
+	if err := store.RenameField(ctx, spec.Name, "region", "territory"); err != nil {
+		t.Fatalf("RenameField: %v", err)
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatalf("CollectionSchema: %v", err)
+	}
+	found := false
+	for _, field := range schema.Fields {
+		if field.Key == "territory" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("field hasil rename tidak ada: %+v", schema.Fields)
+	}
+	if err := store.DropField(ctx, spec.Name, "territory"); err != nil {
+		t.Fatalf("DropField: %v", err)
+	}
+}
+
+func TestValidationBatchDeleteAndTransactionRollback(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{
+		Name: "jobs",
+		Fields: []Field{
+			{Key: "status", Type: FieldText, Required: true, Indexed: true},
+			{Key: "attempts", Type: FieldInteger, Indexed: true},
+		},
+	}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatalf("CreateCollection: %v", err)
+	}
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload:     []byte("job"),
+		ContentType: "text/plain",
+		Metadata:    map[string]any{"status": "queued", "attempts": int64(0)},
+	}); err != nil {
+		t.Fatalf("Insert: %v", err)
+	}
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload:     []byte("job"),
+		ContentType: "text/plain",
+		Metadata:    map[string]any{"status": "queued", "attempts": int64(1)},
+	}); err != nil {
+		t.Fatalf("Insert kedua: %v", err)
+	}
+
+	err := store.WithTransaction(ctx, func(tx *Tx) error {
+		ids := []string{}
+		result, err := tx.Search(ctx, spec.Name, SearchOptions{Limit: 10})
+		if err != nil {
+			return err
+		}
+		for _, record := range result.Documents {
+			ids = append(ids, record.ID)
+		}
+		if len(ids) != 2 {
+			t.Fatalf("batch dalam transaksi = %d", len(ids))
+		}
+		if err := tx.Delete(ctx, spec.Name, ids[0]); err != nil {
+			return err
+		}
+		return errors.New("rollback sengaja")
+	})
+	if err == nil {
+		t.Fatal("transaksi seharusnya mengembalikan error")
+	}
+	result, err := store.Search(ctx, spec.Name, SearchOptions{Limit: 10})
+	if err != nil {
+		t.Fatalf("Search sesudah rollback: %v", err)
+	}
+	if len(result.Documents) != 2 {
+		t.Fatalf("rollback gagal, dokumen tersisa = %d", len(result.Documents))
+	}
+
+	deleted, err := store.DeleteMany(ctx, spec.Name, []Filter{{Field: "status", Op: OpEqual, Value: "queued"}})
+	if err != nil {
+		t.Fatalf("DeleteMany: %v", err)
+	}
+	if deleted != 2 {
+		t.Fatalf("DeleteMany = %d", deleted)
+	}
+
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload: []byte("x"), ContentType: "text/plain",
+		Metadata: map[string]any{"attempts": int64(1)},
+	}); !errors.Is(err, ErrRequiredField) {
+		t.Fatalf("required validation error = %v", err)
+	}
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload: make([]byte, MaxPayloadSize+1), ContentType: "application/octet-stream",
+		Metadata: map[string]any{"status": "queued"},
+	}); !errors.Is(err, ErrPayloadLarge) {
+		t.Fatalf("payload validation error = %v", err)
+	}
+}
+
+func TestGlobalCollectionSpecs(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+
+	specs := GlobalCollectionSpecs()
+	if len(specs) != 4 {
+		t.Fatalf("jumlah koleksi global = %d", len(specs))
+	}
+	names := map[string]bool{}
+	for _, spec := range specs {
+		names[spec.Name] = true
+		if _, err := store.EnsureCollection(ctx, spec); err != nil {
+			t.Fatalf("Ensure %s: %v", spec.Name, err)
+		}
+	}
+	for _, name := range []string{UsersCollection, OTPCollection, JobsCollection, SchedulesCollection} {
+		if !names[name] {
+			t.Fatalf("koleksi global %s tidak terdefinisi", name)
+		}
+		if _, err := store.CollectionSchema(ctx, name); err != nil {
+			t.Fatalf("schema %s: %v", name, err)
+		}
+	}
+}

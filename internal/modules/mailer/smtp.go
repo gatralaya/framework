@@ -10,6 +10,7 @@ import (
 	"net/smtp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gatralaya/framework/internal/framework"
 )
@@ -31,6 +32,10 @@ func (m *smtpMailer) Send(ctx context.Context, msg Email) error {
 	from, err := mail.ParseAddress(m.cfg.MailerFrom)
 	if err != nil {
 		return fmt.Errorf("MAILER_FROM harus berupa alamat email yang valid: %w", err)
+	}
+	headerFrom := m.cfg.MailerFrom
+	if strings.EqualFold(m.cfg.MailerSMTPHost, "smtp.gmail.com") {
+		headerFrom = (&mail.Address{Name: from.Name, Address: m.cfg.MailerSMTPUser}).String()
 	}
 	if hasHeaderInjection(msg.To) {
 		return fmt.Errorf("alamat penerima mengandung karakter header tidak valid")
@@ -89,12 +94,22 @@ func (m *smtpMailer) Send(ctx context.Context, msg Email) error {
 		}
 	}
 	if m.cfg.MailerSMTPUser != "" {
-		auth := smtp.PlainAuth("", m.cfg.MailerSMTPUser, m.cfg.MailerSMTPPass, m.cfg.MailerSMTPHost)
+		password := strings.Map(func(r rune) rune {
+			if unicode.IsSpace(r) {
+				return -1
+			}
+			return r
+		}, m.cfg.MailerSMTPPass)
+		auth := smtp.PlainAuth("", m.cfg.MailerSMTPUser, password, m.cfg.MailerSMTPHost)
 		if err := client.Auth(auth); err != nil {
 			return err
 		}
 	}
-	if err := client.Mail(from.Address); err != nil {
+	envelopeFrom := from.Address
+	if strings.EqualFold(m.cfg.MailerSMTPHost, "smtp.gmail.com") {
+		envelopeFrom = m.cfg.MailerSMTPUser
+	}
+	if err := client.Mail(envelopeFrom); err != nil {
 		return err
 	}
 	if err := client.Rcpt(msg.To); err != nil {
@@ -108,7 +123,7 @@ func (m *smtpMailer) Send(ctx context.Context, msg Email) error {
 	contentType := "text/plain; charset=UTF-8"
 	messageID := fmt.Sprintf("<%d@%s>", time.Now().UnixNano(), m.cfg.MailerSMTPHost)
 	body := fmt.Sprintf("From: %s\r\nTo: %s\r\nSubject: %s\r\nDate: %s\r\nMessage-ID: %s\r\nMIME-Version: 1.0\r\n",
-		m.cfg.MailerFrom, msg.To, msg.Subject, time.Now().UTC().Format(time.RFC1123Z), messageID)
+		headerFrom, msg.To, msg.Subject, time.Now().UTC().Format(time.RFC1123Z), messageID)
 	if strings.TrimSpace(msg.HTML) != "" {
 		contentType = "multipart/alternative; boundary=\"" + boundary + "\""
 		body += "Content-Type: " + contentType + "\r\n\r\n" +

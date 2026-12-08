@@ -164,6 +164,8 @@ type SiteShellProps = {
   navHeader?: ReactNode;
   /** Navigasi client-side untuk host SPA. */
   onNavigate?: (href: string) => void;
+  /** Email pengguna untuk ruang nama link navigasi. */
+  username?: string;
   /** Item menu yang dinonaktifkan untuk pengguna saat ini. */
   navDisabled?: (item: MenuItem) => boolean;
   /** Lebar konten utama; default cocok untuk formulir. */
@@ -186,6 +188,7 @@ export function SiteShell({
   navPath,
   navHeader,
   onNavigate,
+  username,
   navDisabled,
   contentClassName = "max-w-xl",
   mainClassName,
@@ -195,7 +198,15 @@ export function SiteShell({
   return (
     <AppShell
       title={title}
-      nav={<SiteNav items={menu} path={navPath} disabled={navDisabled} onNavigate={onNavigate} />}
+      nav={
+        <SiteNav
+          items={menu}
+          path={navPath}
+          disabled={navDisabled}
+          onNavigate={onNavigate}
+          username={username}
+        />
+      }
       navHeader={navHeader}
       rightHeader={headerActions}
       mobileActions={headerTrailing}

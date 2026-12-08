@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -65,6 +66,7 @@ func Private(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, ok := CurrentUser(r)
 		if !ok {
+			ExpireSessionCookie(w)
 			ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}
@@ -87,4 +89,18 @@ func JSON(w http.ResponseWriter, status int, v any) {
 // ErrorJSON menulisi respons kesalahan JSON.
 func ErrorJSON(w http.ResponseWriter, status int, message string) {
 	JSON(w, status, map[string]string{"error": message})
+}
+
+// ExpireSessionCookie menghapus cookie sesi yang sudah tidak valid.
+func ExpireSessionCookie(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     "gatra_session",
+		Value:    "",
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		Secure:   os.Getenv("APP_ENV") == "production",
+		MaxAge:   -1,
+		Expires:  time.Now().Add(-time.Hour),
+	})
 }

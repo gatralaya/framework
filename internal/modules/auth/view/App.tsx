@@ -5,10 +5,10 @@ import { Card } from "../../../components/card";
 import { LogoIcon } from "../../../components/icons";
 import { LoginForm } from "./components/LoginForm";
 
-function loginDestination() {
+function loginDestination(email: string) {
   if (typeof window === "undefined") return "/app";
   const next = new URLSearchParams(window.location.search).get("next") ?? "";
-  if (!next.startsWith("/") || next.startsWith("//")) return "/app";
+  if (!next.startsWith("/") || next.startsWith("//")) return `/${email}/app`;
   return next;
 }
 
@@ -16,16 +16,9 @@ export function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center bg-slate-50 px-6 py-10 dark:bg-slate-950">
       <div className="w-full max-w-md">
-        <a
-          href="/"
-          className="btn mb-3 flex h-10 w-full items-center justify-center gap-2 rounded-none"
-        >
-          <span aria-hidden="true">←</span>
-          <span>{t("auth.login.back")}</span>
-        </a>
+        <LogoIcon className="mx-auto mb-6 h-8 w-8 text-slate-900 dark:text-white" />
         <Card className="min-h-[327px]">
           <div className="mb-6 text-center">
-            <LogoIcon className="mx-auto mb-3 h-8 w-8 text-slate-900 dark:text-white" />
             <h1 className="text-xl font-semibold tracking-tight">
               {t("auth.card.login_title")}
             </h1>
@@ -34,9 +27,16 @@ export function LoginPage() {
             </p>
           </div>
           <LoginForm
-            onSuccess={() => window.location.replace(loginDestination())}
+            onSuccess={(email) => window.location.replace(loginDestination(email))}
           />
         </Card>
+        <a
+          href="/"
+          className="btn mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-none"
+        >
+          <span aria-hidden="true">←</span>
+          <span>{t("auth.login.back")}</span>
+        </a>
       </div>
     </main>
   );

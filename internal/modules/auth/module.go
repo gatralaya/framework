@@ -19,16 +19,17 @@ func Register(a *framework.App) {
 	}
 
 	service := NewService(repo, a.Config().SessionSecret)
+	service.SetTenantDatabaseResolver(a.TenantDatabases())
 	handler := NewHandler(service)
 
-	// Hubungkan framework.CurrentUser ke verifikasi JWT stateless: nol query database
-	// per request. Cookie ditandatangani & berisi user ID + exp.
+	// Hubungkan framework.CurrentUser ke verifikasi JWT plus keberadaan akun.
+	// Cookie dengan signature/exp valid tetapi akun sudah dihapus tetap dianggap invalid.
 	framework.CurrentUser = func(r *http.Request) (string, bool) {
-		id, err := service.UserIDFromToken(cookieToken(r))
-		if err != nil || id == "" {
+		user, err := service.CurrentUserByToken(cookieToken(r))
+		if err != nil || user == nil || user.ID == "" {
 			return "", false
 		}
-		return id, true
+		return user.ID, true
 	}
 
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
@@ -41,6 +42,10 @@ func Register(a *framework.App) {
 
 	a.RegisterMount(framework.Group{
 		Prefix: "",
+		Routes: routes(handler),
+	})
+	a.RegisterUserMount(framework.Group{
+		Prefix: "/{username}",
 		Routes: routes(handler),
 	})
 }

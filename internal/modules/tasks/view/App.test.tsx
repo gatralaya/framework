@@ -24,7 +24,7 @@ describe("TasksPage", () => {
     (view) => {
       vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
 
-      render(<TasksPage view={view} />);
+      render(<TasksPage username="test@example.com" view={view} />);
       const skeleton = screen.getByRole("status", {
         name: t("auth.form.loading"),
       });
@@ -50,7 +50,7 @@ describe("TasksPage", () => {
     });
     vi.stubGlobal("fetch", vi.fn(() => pending));
 
-    render(<TasksPage />);
+    render(<TasksPage username="test@example.com" />);
     const skeleton = screen.getByRole("status", {
       name: t("auth.form.loading"),
     });
@@ -97,12 +97,12 @@ describe("TasksPage", () => {
 
     const onViewChange = vi.fn();
     const { rerender } = render(
-      <TasksPage view="board" onViewChange={onViewChange} />,
+      <TasksPage username="test@example.com" view="board" onViewChange={onViewChange} />,
     );
     expect(await screen.findByText("Mulai")).toBeTruthy();
     expect(screen.getByRole("tab", { name: t("tasks.view.board") }).getAttribute("aria-selected")).toBe("true");
 
-    rerender(<TasksPage view="list" onViewChange={onViewChange} />);
+    rerender(<TasksPage username="test@example.com" view="list" onViewChange={onViewChange} />);
     expect(screen.getByRole("tab", { name: t("tasks.view.list") }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { name: t("tasks.status.in_progress") })).toBeTruthy();
   });
@@ -128,10 +128,10 @@ describe("TasksPage", () => {
       Promise.resolve({
         ok: true,
         json: async () => {
-          if (path === "/api/tasks/archived") {
+          if (path === `/test@example.com/api/tasks/archived`) {
             return { tasks: [newer, older] };
           }
-          if (path === "/api/tasks/settings") {
+          if (path === `/test@example.com/api/tasks/settings`) {
             return { settings: { archive_after_days: 7 } };
           }
           if (path.endsWith("/restore") && init?.method === "POST") {
@@ -143,7 +143,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<TasksPage view="archive" />);
+    render(<TasksPage username="test@example.com" view="archive" />);
     const titles = await screen.findAllByRole("heading", { level: 3 });
     expect(titles.map((title) => title.textContent)).toEqual([
       "Arsip terbaru",
@@ -186,7 +186,7 @@ describe("TasksPage", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((path: string) =>
-        path === "/api/tasks"
+        path === `/test@example.com/api/tasks`
           ? Promise.resolve({
               ok: true,
               json: async () => ({ tasks: [first, second] }),
@@ -195,7 +195,7 @@ describe("TasksPage", () => {
       ),
     );
 
-    render(<TasksPage view="list" />);
+    render(<TasksPage username="test@example.com" view="list" />);
     await screen.findByRole("button", {
       name: t("tasks.details_toggle", { title: "Kedua" }),
     });
@@ -264,13 +264,20 @@ describe("TasksPage", () => {
         },
       ];
       const fetchMock = vi.fn((path: string, init?: RequestInit) => {
-        if (path === "/api/tasks" && init?.method === "GET") {
+        if (
+          path === `/test@example.com/api/tasks` &&
+          init?.method === "GET"
+        ) {
           return Promise.resolve({
             ok: true,
             json: async () => ({ tasks: [], groups }),
           });
         }
-        if (path === "/api/tasks/groups/todo" && init?.method === "PATCH") {
+        if (
+          path ===
+            `/test@example.com/api/tasks/groups/todo` &&
+          init?.method === "PATCH"
+        ) {
           return Promise.resolve({
             ok: true,
             json: async () => ({
@@ -282,7 +289,7 @@ describe("TasksPage", () => {
       });
       vi.stubGlobal("fetch", fetchMock);
 
-      render(<TasksPage view={view} />);
+      render(<TasksPage username="test@example.com" view={view} />);
       await screen.findByRole("heading", {
         name: t("tasks.status.todo"),
       });
@@ -316,7 +323,7 @@ describe("TasksPage", () => {
         ]),
       );
       expect(fetchMock).toHaveBeenCalledWith(
-        "/api/tasks/groups/todo",
+        `/test@example.com/api/tasks/groups/todo`,
         expect.objectContaining({
           method: "PATCH",
           body: JSON.stringify({ position: 1 }),
@@ -326,7 +333,7 @@ describe("TasksPage", () => {
   );
 
   it("memperbarui tab dan URL setelah submenu/tab dipilih serta mendukung back/forward", async () => {
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     const initialData = {
       menu: [
         {
@@ -357,15 +364,23 @@ describe("TasksPage", () => {
       initialData;
     vi.stubGlobal(
       "fetch",
-      vi.fn((path: string) =>
-        Promise.resolve({
+      vi.fn((path: string) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              user: { id: "user-1", email: "owner@example.com" },
+            }),
+          });
+        }
+        return Promise.resolve({
           ok: true,
           json: async () =>
-            path === "/api/tasks/settings"
+            path === `/owner@example.com/api/tasks/settings`
               ? { settings: { archive_after_days: 7 } }
               : { tasks: [] },
-        }),
-      ),
+        });
+      }),
     );
 
     render(<TasksApp />);
@@ -373,12 +388,12 @@ describe("TasksPage", () => {
       name: t("tasks.view.list"),
     });
     fireEvent.click(
-      screen.getByRole("link", { name: t("tasks.view.list") }),
+      screen.getByRole("tab", { name: t("tasks.view.list") }),
     );
     expect(window.location.search).toBe("?view=list");
     await waitFor(() => expect(listTab.getAttribute("aria-selected")).toBe("true"));
 
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     act(() => window.dispatchEvent(new PopStateEvent("popstate")));
     expect(
       screen.getByRole("tab", { name: t("tasks.view.board") }).getAttribute("aria-selected"),
@@ -389,7 +404,7 @@ describe("TasksPage", () => {
     await waitFor(() => expect(listTab.getAttribute("aria-selected")).toBe("true"));
 
     fireEvent.click(
-      screen.getByRole("link", { name: t("tasks.view.archive") }),
+      screen.getByRole("tab", { name: t("tasks.view.archive") }),
     );
     expect(window.location.search).toBe("?view=archive");
     const archiveTab = screen.getByRole("tab", {
@@ -422,8 +437,9 @@ describe("TasksPage", () => {
   function workspaceFetchMock(
     workspaces: Array<typeof personalWorkspace | typeof sharedWorkspace>,
   ) {
+    const apiBase = `/owner@example.com/api/tasks`;
     return vi.fn((path: string) => {
-      if (path === "/api/workspaces") {
+      if (path === "/owner@example.com/api/workspaces") {
         return Promise.resolve({
           ok: true,
           json: async () => ({ workspaces }),
@@ -437,10 +453,16 @@ describe("TasksPage", () => {
           }),
         });
       }
-      if (path.startsWith("/api/workspaces/") && path.endsWith("/members")) {
+      if (path.startsWith("/owner@example.com/api/workspaces/") && path.endsWith("/members")) {
         return Promise.resolve({
           ok: true,
           json: async () => ({ members: [] }),
+        });
+      }
+      if (path.startsWith(apiBase)) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ tasks: [], groups: [] }),
         });
       }
       return Promise.resolve({
@@ -454,7 +476,7 @@ describe("TasksPage", () => {
     window.history.replaceState(
       null,
       "",
-      "/tasks?workspace=shared-1&view=board",
+      "/test@example.com/tasks?workspace=shared-1&view=board",
     );
     const fetchMock = workspaceFetchMock([personalWorkspace, sharedWorkspace]);
     vi.stubGlobal("fetch", fetchMock);
@@ -467,18 +489,20 @@ describe("TasksPage", () => {
     await waitFor(() => expect(pill.getAttribute("aria-current")).toBe("true"));
     expect(
       fetchMock.mock.calls.some(
-        ([path]) => path === "/api/tasks?workspace_id=shared-1",
+        ([path]) =>
+          path ===
+          `/owner@example.com/api/tasks?workspace_id=shared-1`,
       ),
     ).toBe(true);
     expect(
       fetchMock.mock.calls.some(
-        ([path]) => path === "/api/workspaces/shared-1/members",
+        ([path]) => path === "/owner@example.com/api/workspaces/shared-1/members",
       ),
     ).toBe(true);
   });
 
   it("memilih workspace personal sebagai default saat URL tanpa workspace", async () => {
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
     render(<TasksApp />);
@@ -498,7 +522,7 @@ describe("TasksPage", () => {
 
   it("memakai workspace terakhir sebagai default saat URL tanpa workspace", async () => {
     window.localStorage.setItem("tasks.workspace", "shared-1");
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
     render(<TasksApp />);
@@ -516,7 +540,7 @@ describe("TasksPage", () => {
     window.history.replaceState(
       null,
       "",
-      "/tasks?workspace=secret&view=board",
+      "/test@example.com/tasks?workspace=secret&view=board",
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace]));
 
@@ -536,7 +560,7 @@ describe("TasksPage", () => {
     window.history.replaceState(
       null,
       "",
-      "/tasks?workspace=personal-1&view=board",
+      "/test@example.com/tasks?workspace=personal-1&view=board",
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
@@ -565,7 +589,7 @@ describe("TasksPage", () => {
     window.history.replaceState(
       null,
       "",
-      "/tasks?workspace=personal-1&view=board",
+      "/test@example.com/tasks?workspace=personal-1&view=board",
     );
     act(() => window.dispatchEvent(new PopStateEvent("popstate")));
     await waitFor(() =>
@@ -578,7 +602,7 @@ describe("TasksPage", () => {
   });
 
   it("menggunakan dropdown avatar bersama di header Tasks", async () => {
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     vi.stubGlobal(
       "fetch",
       vi.fn((path: string) =>
@@ -609,7 +633,7 @@ describe("TasksPage", () => {
   });
 
   it("menerapkan scrollbar panel pada main /tasks", async () => {
-    window.history.replaceState(null, "", "/tasks?view=board");
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ = {
       lang: "id",
       path: "/tasks?view=board",

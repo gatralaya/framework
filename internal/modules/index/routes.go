@@ -27,6 +27,11 @@ func mountRoutes(a *framework.App, cfg framework.Config) {
 	a.Mux().HandleFunc("GET /health", h.Health)
 	a.Mux().HandleFunc("GET /", h.Landing)
 	a.Mux().HandleFunc("GET /app", h.App)
+	a.RegisterUserMount(framework.Group{
+		Routes: []framework.Route{
+			{Method: "GET", Path: "/{username}/app", Handler: h.App},
+		},
+	})
 
 	// Berkas statis (CSS dan bundle JS). no-cache = browser selalu revalidasi
 	// ke server (If-Modified-Since), sehingga rebuild CSS/JS langsung terlihat.

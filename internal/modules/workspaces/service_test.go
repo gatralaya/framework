@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/mailer"
 	_ "modernc.org/sqlite"
 )
@@ -22,6 +23,10 @@ func testDB(t *testing.T) *sql.DB {
 	db, err := sql.Open("sqlite", filepath.Join(dir, "app.db"))
 	if err != nil {
 		t.Fatalf("buka db: %v", err)
+	}
+	store := collectionstore.New(db)
+	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
+		t.Fatalf("buat koleksi users: %v", err)
 	}
 	if err := NewRepository(db).RunMigrations(); err != nil {
 		t.Fatalf("migrasi: %v", err)
@@ -36,18 +41,12 @@ func testServiceWithUsers(t *testing.T, users ...UserRef) (*sql.DB, *Service) {
 	if len(users) == 0 {
 		return db, NewService(NewRepository(db))
 	}
-	if _, err := db.Exec(`CREATE TABLE users (
-		id TEXT PRIMARY KEY,
-		email TEXT NOT NULL UNIQUE
-	)`); err != nil {
-		t.Fatalf("buat tabel users: %v", err)
-	}
+	store := collectionstore.New(db)
 	for _, user := range users {
-		if _, err := db.Exec(
-			`INSERT INTO users (id, email) VALUES (?, ?)`,
-			user.ID,
-			user.Email,
-		); err != nil {
+		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",
+			Metadata: map[string]any{"email": user.Email, "email_norm": strings.ToLower(strings.TrimSpace(user.Email))},
+		}); err != nil {
 			t.Fatalf("isi users: %v", err)
 		}
 	}
@@ -92,6 +91,13 @@ func TestWorkspaceLifecycleMembershipAndRoles(t *testing.T) {
 	}
 	if shared.Name != "Tim Produk" || shared.Type != WorkspaceTypeShared || shared.Role != RoleOwner {
 		t.Fatalf("workspace bersama salah: %+v", shared)
+	}
+	sharedMembers, err := service.ListWorkspaceMembers("owner", shared.ID)
+	if err != nil {
+		t.Fatalf("list member workspace baru: %v", err)
+	}
+	if len(sharedMembers) != 1 || sharedMembers[0].ID != "owner" || sharedMembers[0].Role != RoleOwner {
+		t.Fatalf("member default workspace baru = %+v; want owner saja", sharedMembers)
 	}
 	if _, err := service.CreateWorkspace("owner", "   "); !errors.Is(err, ErrEmptyWorkspaceName) {
 		t.Fatalf("nama kosong = %v; want ErrEmptyWorkspaceName", err)

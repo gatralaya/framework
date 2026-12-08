@@ -5,8 +5,6 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
-	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -19,6 +17,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework"
+	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -28,6 +28,7 @@ type Service struct {
 	repo       *Repository
 	tokenTTL   time.Duration
 	signingKey []byte
+	tenants    *framework.TenantDatabaseResolver
 }
 
 // NewService membuat service auth dengan kunci JWT dari konfigurasi sesi.
@@ -36,6 +37,7 @@ func NewService(repo *Repository, secretOverride ...string) *Service {
 	if len(secretOverride) > 0 {
 		secret = secretOverride[0]
 	}
+
 	if secret == "" {
 		secret = os.Getenv("SESSION_SECRET")
 	}
@@ -47,6 +49,11 @@ func NewService(repo *Repository, secretOverride ...string) *Service {
 		tokenTTL:   24 * time.Hour,
 		signingKey: []byte(secret),
 	}
+}
+
+// SetTenantDatabaseResolver menghubungkan service auth dengan resolver database per user.
+func (s *Service) SetTenantDatabaseResolver(resolver *framework.TenantDatabaseResolver) {
+	s.tenants = resolver
 }
 
 var (
@@ -86,7 +93,17 @@ func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int
 	}
 
 	if developmentOTPEnabled() {
-		log.Printf("auth: development OTP for %s: %s", email, code)
+		if !smtpConfigured() {
+			log.Printf("auth: development OTP for %s: %s", email, code)
+			return code, 0, nil
+		}
+		if err := sendOTPEmail(email, code, lang); err != nil {
+			// Di development, kegagalan SMTP (mis. kuota Gmail habis) tidak
+			// boleh mengunci pengguna: kode tetap bisa dipakai dari respons.
+			log.Printf("auth: development OTP for %s gagal dikirim (%v); memakai dev code", email, err)
+			return code, 0, nil
+		}
+		log.Printf("auth: development OTP for %s sent: %s", email, code)
 		return code, 0, nil
 	}
 
@@ -165,25 +182,49 @@ func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, er
 			return nil, err
 		}
 		user = &User{ID: id, Email: email, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
-		tx, err := s.repo.db.Begin()
-		if err != nil {
+		if err := s.repo.CreateUserFromStore(user.ID, user.Email); err != nil {
 			return nil, err
 		}
-		createErr := s.repo.CreateUser(tx, user.ID, user.Email, user.CreatedAt)
-		if createErr == nil {
-			createErr = tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
-		}
-		if createErr == nil {
-			createErr = tx.Commit()
-		} else {
-			_ = tx.Rollback()
-		}
-		if createErr != nil {
-			user, err = s.repo.GetUserByEmail(email)
+		if s.tenants != nil {
+			tenantDB, err := s.tenants.Open(user.ID)
 			if err != nil {
+				_ = s.repo.DeleteUser(user.ID)
 				return nil, err
 			}
-			if user == nil {
+			taskRepo := tasks.NewRepository(tenantDB.DB)
+			if err := taskRepo.RunMigrations(); err != nil {
+				_ = s.repo.DeleteUser(user.ID)
+				return nil, err
+			}
+			tx, err := tenantDB.Begin()
+			if err != nil {
+				_ = s.repo.DeleteUser(user.ID)
+				return nil, err
+			}
+			createErr := tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
+			if createErr == nil {
+				createErr = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+			if createErr != nil {
+				_ = s.repo.DeleteUser(user.ID)
+				return nil, createErr
+			}
+		} else {
+			tx, err := s.repo.db.Begin()
+			if err != nil {
+				_ = s.repo.DeleteUser(user.ID)
+				return nil, err
+			}
+			createErr := tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
+			if createErr == nil {
+				createErr = tx.Commit()
+			} else {
+				_ = tx.Rollback()
+			}
+			if createErr != nil {
+				_ = s.repo.DeleteUser(user.ID)
 				return nil, createErr
 			}
 		}
@@ -239,15 +280,7 @@ func (s *Service) UserIDFromToken(token string) (string, error) {
 }
 
 func (s *Service) getUserByID(id string) (*User, error) {
-	row := s.repo.db.QueryRow(`SELECT id, email, created_at FROM users WHERE id = ?`, id)
-	u := &User{}
-	if err := row.Scan(&u.ID, &u.Email, &u.CreatedAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	return u, nil
+	return s.repo.GetUserByID(id)
 }
 
 func (s *Service) hashOTP(code string) string {
@@ -310,9 +343,5 @@ func durationEnv(key string, fallback time.Duration) time.Duration {
 }
 
 func mustID() (string, error) {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	return appid.NewULID()
 }

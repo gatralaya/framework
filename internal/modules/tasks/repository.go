@@ -4,10 +4,12 @@ package tasks
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
@@ -156,7 +158,7 @@ func (r *Repository) RunMigrations() error {
 	}
 
 	now := Now()
-	if err := seedPersonalWorkspaces(tx, now); err != nil {
+	if err := seedPersonalWorkspaces(r.db, tx, now); err != nil {
 		return err
 	}
 	if err := migrateTaskGroupsSchema(tx); err != nil {
@@ -199,7 +201,7 @@ func (r *Repository) RunMigrations() error {
 }
 
 // SeedStarterTasks menambahkan personal workspace, grup, dan sepuluh tugas awal.
-func SeedStarterTasks(tx *sql.Tx, ownerID, lang, now string) error {
+func SeedStarterTasks(tx *sql.Tx, ownerID, lang, now string, dbs ...*sql.DB) error {
 	workspace, err := workspaces.EnsurePersonalWorkspaceTx(tx, ownerID, now)
 	if err != nil {
 		return err
@@ -285,15 +287,6 @@ func tableColumns(tx *sql.Tx, table string) (map[string]bool, error) {
 func tableExists(tx *sql.Tx, name string) (bool, error) {
 	var exists bool
 	err := tx.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`,
-		name,
-	).Scan(&exists)
-	return exists, err
-}
-
-func tableExistsDB(db *sql.DB, name string) (bool, error) {
-	var exists bool
-	err := db.QueryRow(
 		`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`,
 		name,
 	).Scan(&exists)
@@ -451,32 +444,19 @@ func migrateTaskSettingsSchema(tx *sql.Tx) error {
 	return nil
 }
 
-func seedPersonalWorkspaces(tx *sql.Tx, now string) error {
+func seedPersonalWorkspaces(db *sql.DB, tx *sql.Tx, now string) error {
 	userIDs := make(map[string]bool)
-	hasUsers, err := tableExists(tx, "users")
+	store := collectionstore.New(db)
+	result, err := store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{Limit: collectionstore.MaxSearchLimit})
 	if err != nil {
-		return err
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			result = collectionstore.SearchResult{}
+		} else {
+			return err
+		}
 	}
-	if hasUsers {
-		rows, err := tx.Query(`SELECT id FROM users`)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var id string
-			if err := rows.Scan(&id); err != nil {
-				_ = rows.Close()
-				return err
-			}
-			userIDs[id] = true
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
+	for _, record := range result.Documents {
+		userIDs[record.ID] = true
 	}
 
 	for _, table := range []string{"tasks", "task_groups", "task_settings"} {
@@ -592,6 +572,14 @@ func seedDefaultTaskGroups(tx *sql.Tx, workspaceID, ownerID, now string) error {
 }
 
 // usersByIDs memuat email pengguna dalam satu query batch bila tabel users ada.
+func mapsKeys(values map[string]bool) []string {
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
 func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	refs := make(map[string]UserRef, len(ids))
 	unique := make(map[string]bool, len(ids))
@@ -604,32 +592,19 @@ func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	if len(unique) == 0 {
 		return refs, nil
 	}
-	exists, err := tableExistsDB(r.db, "users")
-	if err != nil || !exists {
-		return refs, err
-	}
-	args := make([]any, 0, len(unique))
-	placeholders := make([]string, 0, len(unique))
-	for id := range unique {
-		args = append(args, id)
-		placeholders = append(placeholders, "?")
-	}
-	rows, err := r.db.Query(
-		`SELECT id, email FROM users WHERE id IN (`+strings.Join(placeholders, ",")+`)`,
-		args...,
-	)
+	store := collectionstore.New(r.db)
+	records, err := store.BatchGet(context.Background(), collectionstore.UsersCollection, mapsKeys(unique))
 	if err != nil {
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			return refs, nil
+		}
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var ref UserRef
-		if err := rows.Scan(&ref.ID, &ref.Email); err != nil {
-			return nil, err
-		}
-		refs[ref.ID] = ref
+	for _, record := range records {
+		email, _ := record.Metadata["email"].(string)
+		refs[record.ID] = UserRef{ID: record.ID, Email: email}
 	}
-	return refs, rows.Err()
+	return refs, nil
 }
 
 func scanTask(scanner rowScanner) (*Task, error) {

@@ -3,7 +3,8 @@ package tasks
 import "github.com/gatralaya/framework/internal/framework"
 
 // routes mendefinisikan semua rute HTTP modul tasks.
-// Halaman memakai path nama modul; endpoint data berada di bawah /api.
+// Semua rute dipasang dengan awalan /{username} dari Group.Prefix,
+// sehingga URL berbentuk /{username}/tasks dan /{username}/api/tasks/....
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
 		// Halaman bertugas redirect ke /login bila tanpa sesi,

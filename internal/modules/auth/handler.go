@@ -34,7 +34,7 @@ func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
 	}
 	lang := framework.Resolve(r)
 	data, _ := json.Marshal(map[string]any{
-		"path":  "/auth",
+		"path":  r.URL.RequestURI(),
 		"lang":  lang,
 		"menu":  framework.Menu(),
 		"brand": framework.Brand(),
@@ -93,11 +93,11 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, ErrOTPSendFailed) {
 			log.Printf("auth request OTP: %v", err)
-			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.otp_send_failed"))
+			framework.ErrorJSON(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		log.Printf("auth request OTP: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.otp_send_failed"))
+		framework.ErrorJSON(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response := map[string]any{"ok": true}

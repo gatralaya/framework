@@ -12,6 +12,10 @@ import (
 	"github.com/gatralaya/framework/internal/modules/tasks"
 )
 
+type tasksStarterUser struct {
+	ID string `json:"id"`
+}
+
 func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	t.Setenv("GATRA_DEV", "1")
@@ -23,6 +27,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = app.DB().Close() })
+	t.Cleanup(func() { _ = app.TenantDatabases().Close(t.Context()) })
 
 	previousCurrentUser := framework.CurrentUser
 	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
@@ -66,6 +71,26 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if verifyResponse.StatusCode != http.StatusOK {
 		t.Fatalf("OTP verify status = %d", verifyResponse.StatusCode)
 	}
+	var verify struct {
+		User tasksStarterUser `json:"user"`
+	}
+	if err := json.NewDecoder(verifyResponse.Body).Decode(&verify); err != nil {
+		t.Fatal(err)
+	}
+	if verify.User.ID == "" {
+		t.Fatal("verify response tidak memiliki user ID")
+	}
+	tenantDB, err := app.TenantDatabases().Open(verify.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tenantTaskCount int
+	if err := tenantDB.QueryRow(`SELECT COUNT(*) FROM tasks`).Scan(&tenantTaskCount); err != nil {
+		t.Fatal(err)
+	}
+	if tenantTaskCount != 10 {
+		t.Fatalf("starter tasks di database tenant = %d; want 10", tenantTaskCount)
+	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
 		if cookie.Name == "gatra_session" {
@@ -77,7 +102,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		t.Fatal("OTP verification did not set a session cookie")
 	}
 
-	listRequest, err := http.NewRequest(http.MethodGet, server.URL+"/api/tasks", nil)
+	listRequest, err := http.NewRequest(http.MethodGet, server.URL+"/@e2e@example.com/api/tasks", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

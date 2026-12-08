@@ -25,6 +25,7 @@ import type {
 } from "../types";
 
 type Props = {
+  username: string;
   workspace: Workspace;
   onBack: (workspaceID: string | null) => void;
   onWorkspacesChanged?: () => void;
@@ -37,6 +38,7 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 export function WorkspaceManagementPage({
+  username,
   workspace,
   onBack,
   onWorkspacesChanged,
@@ -58,10 +60,10 @@ export function WorkspaceManagementPage({
     setLoading(true);
     setError("");
     try {
-      const memberData = await listWorkspaceMembers(workspace.id);
+      const memberData = await listWorkspaceMembers(username, workspace.id);
       setMembers(memberData.members);
       if (workspace.role === "owner") {
-        const invitationData = await listWorkspaceInvitations(workspace.id);
+        const invitationData = await listWorkspaceInvitations(username, workspace.id);
         setInvitations(invitationData.invitations);
       } else {
         setInvitations([]);
@@ -75,7 +77,7 @@ export function WorkspaceManagementPage({
 
   useEffect(() => {
     void load();
-  }, [workspace.id]);
+  }, [username, workspace.id]);
 
   useEffect(() => {
     setActiveTab("members");
@@ -116,7 +118,7 @@ export function WorkspaceManagementPage({
     setError("");
     setNotice("");
     try {
-      await inviteWorkspaceMember(workspace.id, target);
+      await inviteWorkspaceMember(username, workspace.id, target);
       setEmail("");
       setNotice(t("tasks.workspace.invite_sent", { email: target }));
       await load();
@@ -224,7 +226,7 @@ export function WorkspaceManagementPage({
                             aria-label={t("tasks.workspace.transfer")}
                             onClick={() =>
                               void run(() =>
-                                transferWorkspaceOwnership(workspace.id, member.id),
+                                transferWorkspaceOwnership(username, workspace.id, member.id),
                               )
                             }
                             className="px-1.5 py-0.5 text-xs"
@@ -236,7 +238,7 @@ export function WorkspaceManagementPage({
                             disabled={busy}
                             aria-label={t("tasks.workspace.remove", { email: member.email })}
                             onClick={() =>
-                              void run(() => removeWorkspaceMember(workspace.id, member.id))
+                              void run(() => removeWorkspaceMember(username, workspace.id, member.id))
                             }
                             className="px-1.5 py-0.5 text-xs text-red-600"
                           >
@@ -304,7 +306,7 @@ export function WorkspaceManagementPage({
                             disabled={busy}
                             onClick={() =>
                               void run(() =>
-                                resendWorkspaceInvitation(workspace.id, invitation.id),
+                                resendWorkspaceInvitation(username, workspace.id, invitation.id),
                               )
                             }
                             className="px-1.5 py-0.5 text-xs"
@@ -316,7 +318,7 @@ export function WorkspaceManagementPage({
                             disabled={busy}
                             onClick={() =>
                               void run(() =>
-                                revokeWorkspaceInvitation(workspace.id, invitation.id),
+                                revokeWorkspaceInvitation(username, workspace.id, invitation.id),
                               )
                             }
                             className="px-1.5 py-0.5 text-xs text-red-600"
@@ -356,7 +358,7 @@ export function WorkspaceManagementPage({
                   const next = nameDraft.trim();
                   if (!next || next === workspace.name) return;
                   void run(async () => {
-                    await updateWorkspace(workspace.id, next);
+                    await updateWorkspace(username, workspace.id, next);
                     setNotice(next);
                   });
                 }}
@@ -381,7 +383,7 @@ export function WorkspaceManagementPage({
                   onClick={() => {
                     if (!window.confirm(t("tasks.workspace.delete_confirm"))) return;
                     void run(async () => {
-                      await deleteWorkspace(workspace.id);
+                      await deleteWorkspace(username, workspace.id);
                       onBack(null);
                     }, false);
                   }}
@@ -399,7 +401,7 @@ export function WorkspaceManagementPage({
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  await leaveWorkspace(workspace.id);
+                  await leaveWorkspace(username, workspace.id);
                   onBack(null);
                 }, false)
               }

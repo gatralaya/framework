@@ -3,7 +3,6 @@ package jobs
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	_ "modernc.org/sqlite"
 )
 
@@ -39,12 +39,20 @@ func testQueue(t *testing.T) (*Queue, *framework.DB) {
 	return NewQueue(db.DB, cfg), db
 }
 
+func recordMetadata(record *collectionstore.Record, key string) (string, bool) {
+	if record == nil {
+		return "", false
+	}
+	value, ok := record.Metadata[key].(string)
+	return value, ok
+}
+
 func waitJobStatus(t *testing.T, db *framework.DB, id, status string) {
 	t.Helper()
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		var got string
-		err := db.QueryRow(`SELECT status FROM jobs WHERE id=?`, id).Scan(&got)
+		record, err := collectionstore.New(db.DB).Get(context.Background(), collectionstore.JobsCollection, id)
+		got, _ := recordMetadata(record, "status")
 		if err == nil && got == status {
 			return
 		}
@@ -179,8 +187,8 @@ func TestQueueDrainsBacklogInOnePoll(t *testing.T) {
 	for time.Now().Before(deadline) {
 		done := true
 		for _, id := range ids {
-			var status string
-			err := db.QueryRow(`SELECT status FROM jobs WHERE id=?`, id).Scan(&status)
+			record, err := collectionstore.New(db.DB).Get(context.Background(), collectionstore.JobsCollection, id)
+			status, _ := recordMetadata(record, "status")
 			if err != nil || status != "done" {
 				done = false
 				break
@@ -204,11 +212,9 @@ func TestQueueRecoversStaleRunningJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := fixedTime(time.Now().Add(-10 * time.Minute))
-	if _, err := db.Exec(
-		`UPDATE jobs SET status='running',locked_by='old-worker',locked_at=? WHERE id=?`,
-		old, job.ID,
-	); err != nil {
+	if err := collectionstore.New(db.DB).Update(context.Background(), collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+		Metadata: map[string]any{"status": "running", "locked_by": "old-worker", "locked_at": time.Now().UTC().Add(-10 * time.Minute), "updated_at": time.Now().UTC()},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	q.recoverRunning(context.Background(), 5*time.Minute)
@@ -255,11 +261,9 @@ func TestQueueRecoversRecentRunningAtStartupWithTTLZero(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	recent := fixedTime(time.Now())
-	if _, err := db.Exec(
-		`UPDATE jobs SET status='running',locked_by='recent-worker',locked_at=? WHERE id=?`,
-		recent, job.ID,
-	); err != nil {
+	if err := collectionstore.New(db.DB).Update(context.Background(), collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+		Metadata: map[string]any{"status": "running", "locked_by": "recent-worker", "locked_at": time.Now().UTC(), "updated_at": time.Now().UTC()},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	q.recoverRunning(context.Background(), 0)
@@ -304,17 +308,21 @@ func TestRetryLaterDoesNotIncrementAttempts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`UPDATE jobs SET status='running',attempts=1 WHERE id=?`, job.ID); err != nil {
+	store := collectionstore.New(db.DB)
+	if err := store.Update(context.Background(), collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+		Metadata: map[string]any{"status": "running", "attempts": int64(1), "updated_at": time.Now().UTC()},
+	}); err != nil {
 		t.Fatal(err)
 	}
 	job.Attempts = 1
 	q.retry(context.Background(), job, fmt.Errorf("%w: rate limit", ErrRetryLater), true)
 
-	var status string
-	var attempts int
-	if err := db.QueryRow(`SELECT status,attempts FROM jobs WHERE id=?`, job.ID).Scan(&status, &attempts); err != nil {
+	record, err := store.Get(context.Background(), collectionstore.JobsCollection, job.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
+	status, _ := record.Metadata["status"].(string)
+	attempts, _ := record.Metadata["attempts"].(int64)
 	if status != "pending" || attempts != 0 {
 		t.Fatalf("retry-later state = (%s,%d), want (pending,0)", status, attempts)
 	}
@@ -353,12 +361,13 @@ func TestScheduleDedupeRetainedAfterDead(t *testing.T) {
 	job.DedupeKey = "schedule:test.schedule:1"
 	q.retry(context.Background(), job, errors.New("failed"), false)
 
-	var dedupe sql.NullString
-	if err := db.QueryRow(`SELECT dedupe_key FROM jobs WHERE id=?`, job.ID).Scan(&dedupe); err != nil {
+	record, err := collectionstore.New(db.DB).Get(context.Background(), collectionstore.JobsCollection, job.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if !dedupe.Valid || dedupe.String != job.DedupeKey {
-		t.Fatalf("schedule dedupe = %v, want retained %q", dedupe, job.DedupeKey)
+	dedupeKey, _ := record.Metadata["dedupe_key"].(string)
+	if dedupeKey != job.DedupeKey {
+		t.Fatalf("schedule dedupe = %q, want retained %q", dedupeKey, job.DedupeKey)
 	}
 }
 

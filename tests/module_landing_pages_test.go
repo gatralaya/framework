@@ -39,8 +39,8 @@ func TestModuleLandingPages(t *testing.T) {
 		{name: "halaman app tanpa sesi", path: "/app", status: http.StatusSeeOther, redirectTo: "/login"},
 		{name: "halaman auth tanpa sesi", path: "/auth", status: http.StatusSeeOther, redirectTo: "/login"},
 		{name: "halaman login", path: "/login", status: http.StatusOK, containsBody: "min-h-dvh items-center justify-center"},
-		{name: "halaman tasks tanpa sesi", path: "/tasks", status: http.StatusSeeOther, redirectTo: "/login"},
-		{name: "api tasks tanpa sesi", path: "/api/tasks", status: http.StatusUnauthorized},
+		{name: "halaman tasks tanpa sesi", path: "/@uji@example.com/tasks", status: http.StatusSeeOther, redirectTo: "/login"},
+		{name: "api tasks tanpa sesi", path: "/@uji@example.com/api/tasks", status: http.StatusUnauthorized},
 		{name: "api me tanpa sesi", path: "/api/auth/me", status: http.StatusUnauthorized},
 	}
 
@@ -109,7 +109,7 @@ func TestModuleLandingPages(t *testing.T) {
 		if len(cookies) == 0 || cookies[0].Name != "gatra_session" {
 			t.Fatalf("cookie sesi tidak dibuat: %v", cookies)
 		}
-		for _, path := range []string{"/app", "/tasks", "/auth"} {
+		for _, path := range []string{"/app", "/@uji@example.com/tasks", "/auth"} {
 			t.Run(path, func(t *testing.T) {
 				req := httptest.NewRequest(http.MethodGet, path, nil)
 				req.AddCookie(cookies[0])

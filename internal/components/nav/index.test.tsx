@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SiteNav } from "./index";
+import { menuWithUsername, SiteNav } from "./index";
 import { t } from "../../modules/index/view/i18n";
 
 const ITEMS = [
@@ -28,6 +28,59 @@ const TASK_ITEMS = [
 afterEach(cleanup);
 
 describe("SiteNav", () => {
+  it("memakai username pada menu kecuali docs", () => {
+    const menu = menuWithUsername(
+      [
+        { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },
+        { key: "tasks", href: "/tasks?view=board", labelKey: "app.menu.tasks" },
+        { key: "docs", href: "/docs", labelKey: "app.menu.docs" },
+      ],
+      "owner@example.com",
+    ) ?? [];
+
+    expect(menu.map((item) => item.href)).toEqual([
+      "/owner@example.com/app",
+      "/owner@example.com/tasks?view=board",
+      "/docs",
+    ]);
+  });
+
+  it("tidak menggandakan namespace pada href yang sudah dinamis", () => {
+    const menu = menuWithUsername(
+      [
+        {
+          key: "tasks",
+          href: "/owner@example.com/tasks?view=board",
+          labelKey: "app.menu.tasks",
+          children: [
+            {
+              key: "tasks-board",
+              href: "/owner@example.com/tasks?view=board",
+              labelKey: "tasks.view.board",
+            },
+          ],
+        },
+      ],
+      "owner@example.com",
+    ) ?? [];
+
+    expect(menu.at(0)?.href).toBe("/owner@example.com/tasks?view=board");
+    expect(menu.at(0)?.children?.map((child) => child.href)).toEqual([
+      "/owner@example.com/tasks?view=board",
+    ]);
+  });
+
+  it("mengubah Dashboard menjadi base URL pengguna", () => {
+    const menu = menuWithUsername(
+      [{ key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" }],
+      "root@gatralaya.com",
+    ) ?? [];
+
+    expect(menu.map((item) => item.href)).toEqual([
+      "/root@gatralaya.com/app",
+    ]);
+  });
+
   it("setiap item menu menampilkan ikon SVG yang relevan", () => {
     render(<SiteNav items={ITEMS} path="/app" />);
     const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });

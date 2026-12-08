@@ -16,7 +16,13 @@ async function request(path: string, opts: RequestInit = {}) {
   return data;
 }
 
-const WORKSPACES = "/api/workspaces";
+function workspacesURL(username: string) {
+  return `/${username}/api/workspaces`;
+}
+
+function invitationsURL(username: string) {
+  return `/${username}/api/workspace-invitations`;
+}
 
 type WorkspaceListResponse = { workspaces: Workspace[] };
 type WorkspaceResponse = { workspace: Workspace };
@@ -25,112 +31,133 @@ type WorkspaceInvitationListResponse = { invitations: WorkspaceInvitation[] };
 type WorkspaceInvitationResponse = { invitation: WorkspaceInvitation };
 type InvitationDetailsResponse = { invitation: InvitationDetails };
 
-export async function listWorkspaces(): Promise<WorkspaceListResponse> {
-  return request(WORKSPACES, { method: "GET" }) as Promise<WorkspaceListResponse>;
+export async function listWorkspaces(
+  username: string,
+): Promise<WorkspaceListResponse> {
+  return request(workspacesURL(username), { method: "GET" }) as Promise<WorkspaceListResponse>;
 }
 
-export async function createWorkspace(name: string): Promise<WorkspaceResponse> {
-  return request(WORKSPACES, {
+export async function createWorkspace(
+  username: string,
+  name: string,
+): Promise<WorkspaceResponse> {
+  return request(workspacesURL(username), {
     method: "POST",
     body: JSON.stringify({ name }),
   }) as Promise<WorkspaceResponse>;
 }
 
 export async function updateWorkspace(
+  username: string,
   id: string,
   name: string,
 ): Promise<WorkspaceResponse> {
-  return request(`${WORKSPACES}/${encodeURIComponent(id)}`, {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify({ name }),
   }) as Promise<WorkspaceResponse>;
 }
 
-export async function deleteWorkspace(id: string) {
-  return request(`${WORKSPACES}/${encodeURIComponent(id)}`, { method: "DELETE" });
+export async function deleteWorkspace(username: string, id: string) {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 export async function listWorkspaceMembers(
+  username: string,
   workspaceID: string,
 ): Promise<WorkspaceMemberListResponse> {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/members`, {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/members`, {
     method: "GET",
   }) as Promise<WorkspaceMemberListResponse>;
 }
 
-export async function removeWorkspaceMember(workspaceID: string, userID: string) {
+export async function removeWorkspaceMember(
+  username: string,
+  workspaceID: string,
+  userID: string,
+) {
   return request(
-    `${WORKSPACES}/${encodeURIComponent(workspaceID)}/members/${encodeURIComponent(userID)}/remove`,
+    `${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/members/${encodeURIComponent(userID)}/remove`,
     { method: "POST" },
   );
 }
 
-export async function leaveWorkspace(workspaceID: string) {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/members/me`, {
+export async function leaveWorkspace(username: string, workspaceID: string) {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/members/me`, {
     method: "DELETE",
   });
 }
 
-export async function transferWorkspaceOwnership(workspaceID: string, userID: string) {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/transfer-ownership`, {
+export async function transferWorkspaceOwnership(
+  username: string,
+  workspaceID: string,
+  userID: string,
+) {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/transfer-ownership`, {
     method: "POST",
     body: JSON.stringify({ user_id: userID }),
   });
 }
 
 export async function listWorkspaceInvitations(
+  username: string,
   workspaceID: string,
 ): Promise<WorkspaceInvitationListResponse> {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/invitations`, {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/invitations`, {
     method: "GET",
   }) as Promise<WorkspaceInvitationListResponse>;
 }
 
 export async function inviteWorkspaceMember(
+  username: string,
   workspaceID: string,
   email: string,
 ): Promise<WorkspaceInvitationResponse> {
-  return request(`${WORKSPACES}/${encodeURIComponent(workspaceID)}/invitations`, {
+  return request(`${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/invitations`, {
     method: "POST",
     body: JSON.stringify({ email }),
   }) as Promise<WorkspaceInvitationResponse>;
 }
 
 export async function resendWorkspaceInvitation(
+  username: string,
   workspaceID: string,
   invitationID: string,
 ): Promise<WorkspaceInvitationResponse> {
   return request(
-    `${WORKSPACES}/${encodeURIComponent(workspaceID)}/invitations/${encodeURIComponent(invitationID)}/resend`,
+    `${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/invitations/${encodeURIComponent(invitationID)}/resend`,
     { method: "POST" },
   ) as Promise<WorkspaceInvitationResponse>;
 }
 
 export async function revokeWorkspaceInvitation(
+  username: string,
   workspaceID: string,
   invitationID: string,
 ) {
   return request(
-    `${WORKSPACES}/${encodeURIComponent(workspaceID)}/invitations/${encodeURIComponent(invitationID)}`,
+    `${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/invitations/${encodeURIComponent(invitationID)}`,
     { method: "DELETE" },
   );
 }
 
 export async function previewInvitation(
+  username: string,
   invitationID: string,
   token: string,
 ): Promise<InvitationDetailsResponse> {
   return request(
-    `/api/workspace-invitations/${encodeURIComponent(invitationID)}?token=${encodeURIComponent(token)}`,
+    `${invitationsURL(username)}/${encodeURIComponent(invitationID)}?token=${encodeURIComponent(token)}`,
     { method: "GET" },
   ) as Promise<InvitationDetailsResponse>;
 }
 
 export async function acceptWorkspaceInvitation(
+  username: string,
   invitationID: string,
   token: string,
 ): Promise<WorkspaceResponse> {
-  return request(`/api/workspace-invitations/${encodeURIComponent(invitationID)}/accept`, {
+  return request(`${invitationsURL(username)}/${encodeURIComponent(invitationID)}/accept`, {
     method: "POST",
     body: JSON.stringify({ token }),
   }) as Promise<WorkspaceResponse>;

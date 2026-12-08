@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/gatralaya/framework/internal/framework"
 )
@@ -24,6 +25,15 @@ func smtpConfigured() bool {
 		os.Getenv("MAILER_SMTP_HOST") != "" &&
 		os.Getenv("MAILER_SMTP_USER") != "" &&
 		os.Getenv("MAILER_SMTP_PASS") != ""
+}
+
+func normalizeSMTPPassword(password string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsSpace(r) {
+			return -1
+		}
+		return r
+	}, password)
 }
 
 func developmentOTPEnabled() bool {
@@ -52,8 +62,20 @@ func sendOTPEmailSMTP(to, code, lang string) error {
 	if err != nil {
 		return fmt.Errorf("alamat pengirim SMTP tidak valid: %w", err)
 	}
+	if strings.EqualFold(host, "smtp.gmail.com") {
+		fromAddress = &mail.Address{Name: fromAddress.Name, Address: smtpUser}
+	}
 
-	conn, err := net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(port)), 10*time.Second)
+	var conn net.Conn
+	if port == 465 {
+		dialer := &net.Dialer{Timeout: 10 * time.Second}
+		conn, err = tls.DialWithDialer(dialer, "tcp", net.JoinHostPort(host, strconv.Itoa(port)), &tls.Config{
+			ServerName: host,
+			MinVersion: tls.VersionTLS12,
+		})
+	} else {
+		conn, err = net.DialTimeout("tcp", net.JoinHostPort(host, strconv.Itoa(port)), 10*time.Second)
+	}
 	if err != nil {
 		return fmt.Errorf("hubungkan ke SMTP: %w", err)
 	}
@@ -68,17 +90,27 @@ func sendOTPEmailSMTP(to, code, lang string) error {
 	}
 	defer func() { _ = client.Close() }()
 
-	if ok, _ := client.Extension("STARTTLS"); ok {
-		if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
-			return fmt.Errorf("mulai TLS SMTP: %w", err)
+	if port != 465 {
+		if ok, _ := client.Extension("STARTTLS"); ok {
+			if err := client.StartTLS(&tls.Config{ServerName: host, MinVersion: tls.VersionTLS12}); err != nil {
+				return fmt.Errorf("mulai TLS SMTP: %w", err)
+			}
+		} else if !strings.EqualFold(os.Getenv("MAILER_SMTP_TLS_REQUIRED"), "false") {
+			return errors.New("server SMTP tidak mendukung STARTTLS")
 		}
-	} else if !strings.EqualFold(os.Getenv("MAILER_SMTP_TLS_REQUIRED"), "false") {
-		return errors.New("server SMTP tidak mendukung STARTTLS")
 	}
-	if err := client.Auth(smtp.PlainAuth("", smtpUser, os.Getenv("MAILER_SMTP_PASS"), host)); err != nil {
+	password := normalizeSMTPPassword(os.Getenv("MAILER_SMTP_PASS"))
+	if password == "" {
+		return errors.New("SMTP password wajib diisi")
+	}
+	if err := client.Auth(smtp.PlainAuth("", smtpUser, password, host)); err != nil {
 		return fmt.Errorf("autentikasi SMTP: %w", err)
 	}
-	if err := client.Mail(fromAddress.Address); err != nil {
+	envelopeFrom := fromAddress.Address
+	if strings.EqualFold(host, "smtp.gmail.com") {
+		envelopeFrom = smtpUser
+	}
+	if err := client.Mail(envelopeFrom); err != nil {
 		return fmt.Errorf("alamat pengirim SMTP ditolak: %w", err)
 	}
 	if err := client.Rcpt(to); err != nil {

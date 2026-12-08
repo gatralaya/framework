@@ -9,15 +9,16 @@ import (
 
 // Config menyimpan pengaturan runtime aplikasi.
 type Config struct {
-	Port          string
-	Env           string
-	DatabaseURL   string
-	SessionSecret string
-	BaseURL       string
-	Debug         bool
-	ReadTimeout   time.Duration
-	WriteTimeout  time.Duration
-	IdleTimeout   time.Duration
+	Port            string
+	Env             string
+	DatabaseURL     string
+	SessionSecret   string
+	BaseURL         string
+	UserDatabaseDir string
+	Debug           bool
+	ReadTimeout     time.Duration
+	WriteTimeout    time.Duration
+	IdleTimeout     time.Duration
 
 	SchedulerEnabled      bool
 	SchedulerPollInterval time.Duration
@@ -46,15 +47,16 @@ type Config struct {
 func Default() Config {
 	loadDotEnv(".env")
 	cfg := Config{
-		Port:          env("PORT", "3000"),
-		Env:           env("APP_ENV", "development"),
-		DatabaseURL:   env("DATABASE_URL", "data/app.db"),
-		SessionSecret: env("SESSION_SECRET", "change-me-in-production"),
-		BaseURL:       env("BASE_URL", "http://localhost:3000"),
-		Debug:         env("APP_ENV", "") == "development",
-		ReadTimeout:   durationEnv("READ_TIMEOUT", "5s"),
-		WriteTimeout:  durationEnv("WRITE_TIMEOUT", "10s"),
-		IdleTimeout:   durationEnv("IDLE_TIMEOUT", "30s"),
+		Port:            env("PORT", "3000"),
+		Env:             env("APP_ENV", "development"),
+		DatabaseURL:     env("DATABASE_URL", "data/app.db"),
+		SessionSecret:   env("SESSION_SECRET", "change-me-in-production"),
+		BaseURL:         env("BASE_URL", "http://localhost:3000"),
+		UserDatabaseDir: env("USER_DATABASE_DIR", ""),
+		Debug:           env("APP_ENV", "") == "development",
+		ReadTimeout:     durationEnv("READ_TIMEOUT", "5s"),
+		WriteTimeout:    durationEnv("WRITE_TIMEOUT", "10s"),
+		IdleTimeout:     durationEnv("IDLE_TIMEOUT", "30s"),
 
 		SchedulerEnabled:      BoolEnv("SCHEDULER_ENABLED", false),
 		SchedulerPollInterval: durationMinEnv("SCHEDULER_POLL_INTERVAL", "30s", 15*time.Second),

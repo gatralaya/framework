@@ -43,6 +43,8 @@ import {
 type Props = {
   /** Sembunyikan judul internal bila induk sudah menyediakan judul. */
   showHeader?: boolean;
+  /** Username (email) untuk prefix URL API. */
+  username?: string;
   view?: TaskView;
   onViewChange?: (view: TaskView) => void;
   workspaceID?: string;
@@ -80,26 +82,32 @@ function isTaskView(value: string | null): value is TaskView {
   return TASK_VIEWS.some((view) => view === value);
 }
 
-function readTaskRoute(): TaskRoute {
+function readTaskRoute(username: string): TaskRoute {
   const url = new URL(window.location.href);
   const requestedView = url.searchParams.get("view");
   const view = isTaskView(requestedView) ? requestedView : "board";
   const workspace = url.searchParams.get("workspace") ?? "";
+  const basePath = `/${encodeURIComponent(username)}/tasks`;
   return {
     view,
     workspace,
     path:
-      url.pathname === "/tasks"
-        ? canonicalTaskPath(view, workspace, url.hash)
+      url.pathname === basePath
+        ? canonicalTaskPath(username, view, workspace, url.hash)
         : `${url.pathname}${url.search}${url.hash}`,
   };
 }
 
-function canonicalTaskPath(view: TaskView, workspace = "", hash = "") {
+function canonicalTaskPath(
+  username: string,
+  view: TaskView,
+  workspace = "",
+  hash = "",
+) {
   const params = new URLSearchParams();
   if (workspace) params.set("workspace", workspace);
   params.set("view", view);
-  return `/tasks?${params.toString()}${hash}`;
+  return `/${username}/tasks?${params.toString()}${hash}`;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -173,6 +181,7 @@ function sortArchivedTasks(items: TaskItem[]) {
 
 export function TasksPage({
   showHeader = true,
+  username = "",
   view = "board",
   onViewChange = () => {},
   workspaceID,
@@ -192,6 +201,7 @@ export function TasksPage({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingTasks, setLoadingTasks] = useState(true);
+  const [workspaceReady, setWorkspaceReady] = useState(!(workspaceID));
   const [loadingArchive, setLoadingArchive] = useState(false);
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -201,6 +211,7 @@ export function TasksPage({
   );
 
   useEffect(() => {
+    if (!workspaceReady) return;
     onWorkspaceContextChange?.({ workspaces, active: activeWorkspace });
   }, [workspaces, activeWorkspace, onWorkspaceContextChange]);
 
@@ -209,8 +220,9 @@ export function TasksPage({
   }, [workspaceID]);
 
   useEffect(() => {
+    if (!username) return;
     let cancelled = false;
-    listWorkspaces()
+    listWorkspaces(username)
       .then((data) => {
         if (cancelled) return;
         const list = data.workspaces ?? [];
@@ -223,34 +235,51 @@ export function TasksPage({
             list.find((workspace) => workspace.id === remembered) ??
             list.find((workspace) => workspace.type === "personal") ??
             list[0];
-          if (preferred) onWorkspaceChange(preferred.id);
+          if (preferred) {
+            rememberWorkspace(preferred.id);
+            setActiveWorkspaceID(preferred.id);
+            onWorkspaceChange(preferred.id);
+          }
+          setWorkspaceReady(true);
           return;
         }
         if (requested && list.some((workspace) => workspace.id === requested)) {
           rememberWorkspace(requested);
+          setWorkspaceReady(true);
           return;
         }
         if (requested) {
           setWorkspaceError(t("tasks.workspace.access_denied"));
           const fallback = list.find((workspace) => workspace.type === "personal") ?? list[0];
-          if (fallback) onWorkspaceChange(fallback.id);
+          if (fallback) {
+            rememberWorkspace(fallback.id);
+            setActiveWorkspaceID(fallback.id);
+            onWorkspaceChange(fallback.id);
+          }
+          setWorkspaceReady(true);
+          return;
         }
+        setWorkspaceReady(true);
       })
       .catch(() => {
-        if (!cancelled) setWorkspaceError(t("tasks.workspace.error_load"));
+        if (!cancelled) {
+          setWorkspaceError(t("tasks.workspace.error_load"));
+          setWorkspaceReady(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [workspaceID]);
+  }, [username, workspaceID]);
 
   useEffect(() => {
+    if (!username || !workspaceReady) return;
     if (!activeWorkspaceID) {
       setMembers([]);
       return;
     }
     let cancelled = false;
-    listWorkspaceMembers(activeWorkspaceID)
+    listWorkspaceMembers(username, activeWorkspaceID)
       .then((data) => {
         if (!cancelled) setMembers(data.members ?? []);
       })
@@ -260,15 +289,16 @@ export function TasksPage({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceID]);
+  }, [username, activeWorkspaceID, workspaceReady]);
 
   useEffect(() => {
+    if (!workspaceReady) return;
     let cancelled = false;
     setLoadingTasks(true);
     setError("");
     (async () => {
       try {
-        const data = await listTasks(activeWorkspaceID || undefined);
+        const data = await listTasks(username, activeWorkspaceID || undefined);
         if (cancelled) return;
         setItems(data.tasks);
         if (data.workspace) {
@@ -301,40 +331,46 @@ export function TasksPage({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceID]);
+  }, [activeWorkspaceID, workspaceReady]);
 
   useEffect(() => {
-    if (view !== "archive") return;
+    if (view !== "archive" || !workspaceReady) return;
     let cancelled = false;
     setLoadingArchive(true);
     setError("");
-    Promise.all([
-      listArchivedTasks(activeWorkspaceID || undefined),
-      getArchiveSettings(activeWorkspaceID || undefined),
-    ])
-      .then(([archiveData, settingsData]) => {
+    (async () => {
+      try {
+        const archiveData = await listArchivedTasks(username, activeWorkspaceID || undefined);
         if (cancelled) return;
-        setArchivedItems(archiveData.tasks);
-        setArchiveSettings(settingsData.settings);
-      })
-      .catch((err: unknown) => {
+        setArchivedItems(archiveData.tasks ?? []);
+      } catch (err: unknown) {
         if (!cancelled) {
+          setArchivedItems([]);
           setError(errorMessage(err, t("tasks.archive.error_load")));
         }
-      })
-      .finally(() => {
+      }
+
+      try {
+        const settingsData = await getArchiveSettings(username, activeWorkspaceID || undefined);
+        if (!cancelled && settingsData?.settings) {
+          setArchiveSettings(settingsData.settings);
+        }
+      } catch {
+        // Pengaturan arsip opsional; kegagalan memuatnya tidak memblokir daftar arsip.
+      } finally {
         if (!cancelled) setLoadingArchive(false);
-      });
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [view, activeWorkspaceID]);
+  }, [view, activeWorkspaceID, workspaceReady]);
 
   const addGroup = async (name: string) => {
     setError("");
     setBusy(true);
     try {
-      const data = await createTaskGroup(name, activeWorkspaceID || undefined);
+      const data = await createTaskGroup(username, name, activeWorkspaceID || undefined);
       setGroups((current) => [...current, data.group].sort((a, b) => a.position - b.position));
       return true;
     } catch (err: unknown) {
@@ -349,7 +385,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await updateTaskGroup(id, { name }, activeWorkspaceID || undefined);
+      const data = await updateTaskGroup(username, id, { name }, activeWorkspaceID || undefined);
       setGroups((current) =>
         current.map((group) => (group.id === id ? data.group : group)),
       );
@@ -366,7 +402,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await updateTaskGroup(id, { position }, activeWorkspaceID || undefined);
+      const data = await updateTaskGroup(username, id, { position }, activeWorkspaceID || undefined);
       setGroups((current) => {
         const ordered = [...current].sort((a, b) => a.position - b.position);
         const movedGroup = ordered.find((group) => group.id === id);
@@ -391,7 +427,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      await deleteTaskGroup(id, activeWorkspaceID || undefined);
+      await deleteTaskGroup(username, id, activeWorkspaceID || undefined);
       setGroups((current) =>
         current
           .filter((group) => group.id !== id)
@@ -409,6 +445,7 @@ export function TasksPage({
     setBusy(true);
     try {
       const data = await createTask(
+        username,
         title,
         status,
         details,
@@ -444,7 +481,7 @@ export function TasksPage({
     };
     setItems((current) => replaceMovedTask(current, item, optimisticTask, groups));
     try {
-      const data = await updateTask(item.id, {
+      const data = await updateTask(username, item.id, {
         status,
         ...(position === undefined ? {} : { position }),
       });
@@ -469,7 +506,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      await deleteTask(id);
+      await deleteTask(username, id);
       setItems((current) => removeFromActiveTasks(current, id));
     } catch (err: unknown) {
       setError(errorMessage(err, t("tasks.error_delete")));
@@ -482,7 +519,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await archiveTaskAPI(id);
+      const data = await archiveTaskAPI(username, id);
       setItems((current) => removeFromActiveTasks(current, id));
       setArchivedItems((current) =>
         sortArchivedTasks([
@@ -501,7 +538,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await restoreTaskAPI(item.id);
+      const data = await restoreTaskAPI(username, item.id);
       setArchivedItems((current) =>
         current.filter((task) => task.id !== item.id),
       );
@@ -522,7 +559,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      await deleteTask(id);
+      await deleteTask(username, id);
       setArchivedItems((current) =>
         current.filter((task) => task.id !== id),
       );
@@ -537,7 +574,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await updateArchiveSettings(days, activeWorkspaceID || undefined);
+      const data = await updateArchiveSettings(username, days, activeWorkspaceID || undefined);
       setArchiveSettings(data.settings);
     } catch (err: unknown) {
       setError(errorMessage(err, t("tasks.archive.error_settings")));
@@ -549,7 +586,7 @@ export function TasksPage({
   const assign = async (item: TaskItem, assigneeID: string | null) => {
     setError("");
     try {
-      const data = await updateTask(item.id, {
+      const data = await updateTask(username, item.id, {
         assignee_id: assigneeID,
         workspace_id: activeWorkspaceID || undefined,
       });
@@ -568,7 +605,7 @@ export function TasksPage({
   ) => {
     setError("");
     try {
-      const data = await updateTask(item.id, updates);
+      const data = await updateTask(username, item.id, updates);
       setItems((current) =>
         current.map((task) => (task.id === item.id ? data.task : task)),
       );
@@ -772,12 +809,15 @@ export function TasksPage({
 }
 
 export function TasksApp() {
-  const [route, setRoute] = useState<TaskRoute>(readTaskRoute);
+  const [user, , userLoading] = useCurrentUser();
+  const username = user?.email ?? "";
+  const [route, setRoute] = useState<TaskRoute>(
+    user ? readTaskRoute(user.email) : readTaskRoute(""),
+  );
   const [workspaceContext, setWorkspaceContext] = useState<{
     workspaces: Workspace[];
     active?: Workspace;
   }>({ workspaces: [] });
-  const [user, , userLoading] = useCurrentUser();
 
   const handleWorkspaceContext = useCallback(
     (context: { workspaces: Workspace[]; active?: Workspace }) => {
@@ -786,16 +826,29 @@ export function TasksApp() {
     [],
   );
 
+  // Alihkan URL lama (/tasks) ke format baru (/{username}/tasks) setelah
+  // sesi diketahui, agar navigasi langsung dan menu aktif tetap cocok.
+  useEffect(() => {
+    if (!username) return;
+    if (!window.location.pathname.startsWith(`/${username}/`)) {
+      const target = `/${username}${window.location.pathname}${window.location.search}${window.location.hash}`;
+      window.location.assign(target);
+      return;
+    }
+  }, [username]);
+
   useEffect(() => {
     const normalize = () => {
-      const current = readTaskRoute();
+      if (!username) return;
+      const current = readTaskRoute(username);
       const canonical = canonicalTaskPath(
+        username,
         current.view,
         current.workspace,
         window.location.hash,
       );
       if (
-        window.location.pathname === "/tasks" &&
+        window.location.pathname !== `/${username}/tasks` &&
         `${window.location.pathname}${window.location.search}${window.location.hash}` !==
           canonical
       ) {
@@ -807,11 +860,12 @@ export function TasksApp() {
     normalize();
     window.addEventListener("popstate", normalize);
     return () => window.removeEventListener("popstate", normalize);
-  }, []);
+  }, [username]);
 
   const navigate = (href: string) => {
     const target = new URL(href, window.location.href);
-    if (target.pathname !== "/tasks") {
+    const basePath = `/${username}/tasks`;
+    if (target.pathname !== basePath) {
       window.location.assign(target.href);
       return;
     }
@@ -819,7 +873,7 @@ export function TasksApp() {
     const view = isTaskView(requestedView) ? requestedView : "board";
     const workspace =
       target.searchParams.get("workspace") ?? route.workspace ?? "";
-    const path = canonicalTaskPath(view, workspace, target.hash);
+    const path = canonicalTaskPath(username, view, workspace, target.hash);
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
       window.history.pushState(null, "", path);
     }
@@ -827,13 +881,29 @@ export function TasksApp() {
   };
 
   const changeWorkspace = (workspaceID: string) => {
-    navigate(canonicalTaskPath(route.view, workspaceID));
+    navigate(canonicalTaskPath(username, route.view, workspaceID));
   };
+
+  if (userLoading || !user) {
+    return (
+      <SiteShell
+        title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
+        username={user?.email}
+        contentClassName="max-w-7xl"
+        headerTrailing={<UserMenu user={null} loading={true} />}
+      >
+        <div className="w-full" aria-busy="true">
+          <div role="status" aria-busy="true"></div>
+        </div>
+      </SiteShell>
+    );
+  }
 
   return (
     <SiteShell
       title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
       navPath={route.path}
+      username={user.email}
       navHeader={
         <WorkspacePills
           workspaces={workspaceContext.workspaces}
@@ -848,9 +918,10 @@ export function TasksApp() {
     >
       <TasksPage
         showHeader={false}
+        username={username}
         view={route.view}
         onViewChange={(view) =>
-          navigate(canonicalTaskPath(view, route.workspace))
+          navigate(canonicalTaskPath(username, view, route.workspace))
         }
         workspaceID={route.workspace}
         onWorkspaceChange={changeWorkspace}

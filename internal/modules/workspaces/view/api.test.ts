@@ -16,6 +16,8 @@ import {
   updateWorkspace,
 } from "./api";
 
+const USERNAME = "owner@example.com";
+
 describe("workspaces api", () => {
   it("memakai endpoint workspace, anggota, dan undangan", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
@@ -39,36 +41,36 @@ describe("workspaces api", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    await listWorkspaces();
-    await createWorkspace("Tim");
-    await updateWorkspace("ws/1", "Tim Baru");
-    await deleteWorkspace("ws/1");
-    await listWorkspaceMembers("ws-1");
-    await inviteWorkspaceMember("ws-1", "member@example.com");
-    await listWorkspaceInvitations("ws-1");
-    await resendWorkspaceInvitation("ws-1", "inv-1");
-    await revokeWorkspaceInvitation("ws-1", "inv-1");
-    await leaveWorkspace("ws-1");
-    await removeWorkspaceMember("ws-1", "user/2");
-    await transferWorkspaceOwnership("ws-1", "user/2");
-    await previewInvitation("inv-1", "token 1");
-    await acceptWorkspaceInvitation("inv-1", "token-1");
+    await listWorkspaces(USERNAME);
+    await createWorkspace(USERNAME, "Tim");
+    await updateWorkspace(USERNAME, "ws/1", "Tim Baru");
+    await deleteWorkspace(USERNAME, "ws/1");
+    await listWorkspaceMembers(USERNAME, "ws-1");
+    await inviteWorkspaceMember(USERNAME, "ws-1", "member@example.com");
+    await listWorkspaceInvitations(USERNAME, "ws-1");
+    await resendWorkspaceInvitation(USERNAME, "ws-1", "inv-1");
+    await revokeWorkspaceInvitation(USERNAME, "ws-1", "inv-1");
+    await leaveWorkspace(USERNAME, "ws-1");
+    await removeWorkspaceMember(USERNAME, "ws-1", "user/2");
+    await transferWorkspaceOwnership(USERNAME, "ws-1", "user/2");
+    await previewInvitation(USERNAME, "inv-1", "token 1");
+    await acceptWorkspaceInvitation(USERNAME, "inv-1", "token-1");
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
-      "/api/workspaces",
-      "/api/workspaces",
-      "/api/workspaces/ws%2F1",
-      "/api/workspaces/ws%2F1",
-      "/api/workspaces/ws-1/members",
-      "/api/workspaces/ws-1/invitations",
-      "/api/workspaces/ws-1/invitations",
-      "/api/workspaces/ws-1/invitations/inv-1/resend",
-      "/api/workspaces/ws-1/invitations/inv-1",
-      "/api/workspaces/ws-1/members/me",
-      "/api/workspaces/ws-1/members/user%2F2/remove",
-      "/api/workspaces/ws-1/transfer-ownership",
-      "/api/workspace-invitations/inv-1?token=token%201",
-      "/api/workspace-invitations/inv-1/accept",
+      `/${USERNAME}/api/workspaces`,
+      `/${USERNAME}/api/workspaces`,
+      `/${USERNAME}/api/workspaces/ws%2F1`,
+      `/${USERNAME}/api/workspaces/ws%2F1`,
+      `/${USERNAME}/api/workspaces/ws-1/members`,
+      `/${USERNAME}/api/workspaces/ws-1/invitations`,
+      `/${USERNAME}/api/workspaces/ws-1/invitations`,
+      `/${USERNAME}/api/workspaces/ws-1/invitations/inv-1/resend`,
+      `/${USERNAME}/api/workspaces/ws-1/invitations/inv-1`,
+      `/${USERNAME}/api/workspaces/ws-1/members/me`,
+      `/${USERNAME}/api/workspaces/ws-1/members/user%2F2/remove`,
+      `/${USERNAME}/api/workspaces/ws-1/transfer-ownership`,
+      `/${USERNAME}/api/workspace-invitations/inv-1?token=token%201`,
+      `/${USERNAME}/api/workspace-invitations/inv-1/accept`,
     ]);
     expect(
       JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
@@ -93,7 +95,7 @@ describe("workspaces api", () => {
         json: () => Promise.resolve({ error: "wajib login" }),
       }),
     );
-    await expect(listWorkspaces()).rejects.toThrow("wajib login");
+    await expect(listWorkspaces(USERNAME)).rejects.toThrow("wajib login");
     vi.unstubAllGlobals();
   });
 });

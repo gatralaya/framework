@@ -2,11 +2,14 @@
 package workspaces
 
 import (
-	"crypto/rand"
+	"context"
 	"database/sql"
-	"encoding/base64"
+	"errors"
 	"log"
 	"strings"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	appid "github.com/gatralaya/framework/internal/framework/id"
 )
 
 // Migrations membuat tabel inti workspace. Tabel task dikelola modul tasks.
@@ -57,12 +60,21 @@ func ApplySchema(tx *sql.Tx) error {
 
 // Repository beroperasi pada database tunggal.
 type Repository struct {
-	db *sql.DB
+	db     *sql.DB
+	userDB *sql.DB
 }
 
 // NewRepository membuat repository workspace.
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{db: db, userDB: db}
+}
+
+// WithUserDB mengatur database sumber data pengguna (mis. control DB pada mode tenant).
+func (r *Repository) WithUserDB(db *sql.DB) *Repository {
+	if db != nil {
+		r.userDB = db
+	}
+	return r
 }
 
 // DB mengembalikan koneksi database untuk modul lain yang perlu berbagi transaksi.
@@ -821,32 +833,23 @@ func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	if len(unique) == 0 {
 		return refs, nil
 	}
-	exists, err := tableExistsDB(r.db, "users")
-	if err != nil || !exists {
-		return refs, err
-	}
-	args := make([]any, 0, len(unique))
-	placeholders := make([]string, 0, len(unique))
+	store := collectionstore.New(r.userDB)
+	keys := make([]string, 0, len(unique))
 	for id := range unique {
-		args = append(args, id)
-		placeholders = append(placeholders, "?")
+		keys = append(keys, id)
 	}
-	rows, err := r.db.Query(
-		`SELECT id, email FROM users WHERE id IN (`+strings.Join(placeholders, ",")+`)`,
-		args...,
-	)
+	records, err := store.BatchGet(context.Background(), collectionstore.UsersCollection, keys)
 	if err != nil {
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			return refs, nil
+		}
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-	for rows.Next() {
-		var ref UserRef
-		if err := rows.Scan(&ref.ID, &ref.Email); err != nil {
-			return nil, err
-		}
-		refs[ref.ID] = ref
+	for _, record := range records {
+		email, _ := record.Metadata["email"].(string)
+		refs[record.ID] = UserRef{ID: record.ID, Email: email}
 	}
-	return refs, rows.Err()
+	return refs, nil
 }
 
 // UserByID mengembalikan identitas pengguna bila tabel users tersedia.
@@ -864,22 +867,22 @@ func (r *Repository) UserByID(id string) (*UserRef, error) {
 
 // UserByEmail mencari identitas pengguna berdasarkan email.
 func (r *Repository) UserByEmail(email string) (*UserRef, error) {
-	exists, err := tableExistsDB(r.db, "users")
-	if err != nil || !exists {
-		return nil, err
-	}
-	var ref UserRef
-	err = r.db.QueryRow(
-		`SELECT id, email FROM users WHERE email = ? COLLATE NOCASE`,
-		email,
-	).Scan(&ref.ID, &ref.Email)
+	store := collectionstore.New(r.userDB)
+	result, err := store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "email_norm", Op: collectionstore.OpEqual, Value: strings.ToLower(strings.TrimSpace(email))}},
+		Limit:   1,
+	})
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
 			return nil, nil
 		}
 		return nil, err
 	}
-	return &ref, nil
+	if len(result.Documents) == 0 {
+		return nil, nil
+	}
+	refEmail, _ := result.Documents[0].Metadata["email"].(string)
+	return &UserRef{ID: result.Documents[0].ID, Email: refEmail}, nil
 }
 
 func tableExistsTx(tx *sql.Tx, name string) (bool, error) {
@@ -891,19 +894,11 @@ func tableExistsTx(tx *sql.Tx, name string) (bool, error) {
 	return exists, err
 }
 
-func tableExistsDB(db *sql.DB, name string) (bool, error) {
-	var exists bool
-	err := db.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`,
-		name,
-	).Scan(&exists)
-	return exists, err
-}
-
 func mustID() string {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		log.Printf("peringatan generate ID: %v", err)
+	id, err := appid.NewULID()
+	if err != nil {
+		log.Printf("peringatan generate ULID: %v", err)
+		return ""
 	}
-	return base64.URLEncoding.EncodeToString(b)
+	return id
 }

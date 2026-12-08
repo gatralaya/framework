@@ -3,9 +3,7 @@ package jobs
 
 import (
 	"context"
-	"crypto/rand"
 	"database/sql"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +13,8 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	appid "github.com/gatralaya/framework/internal/framework/id"
 )
 
 // ErrRetryLater menandai kegagalan sementara yang tidak boleh menambah attempt.
@@ -37,6 +37,7 @@ type Job struct {
 // Queue adalah queue SQLite in-process.
 type Queue struct {
 	db             *sql.DB
+	store          *collectionstore.Store
 	cfg            framework.Config
 	claimLogMu     sync.Mutex
 	lastClaimLogAt time.Time
@@ -60,7 +61,9 @@ type EnqueueRequest struct {
 
 // NewQueue membuat queue dengan konfigurasi aplikasi.
 func NewQueue(db *sql.DB, cfg framework.Config) *Queue {
-	return &Queue{db: db, cfg: cfg}
+	store := collectionstore.New(db)
+	_, _ = store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[2])
+	return &Queue{db: db, store: store, cfg: cfg}
 }
 
 // Enqueue memasukkan job ke SQLite.
@@ -95,39 +98,37 @@ func (q *Queue) Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 
 	payload := string(req.Payload)
 	if req.DedupeKey != "" {
-		var existing Job
-		err = q.db.QueryRowContext(ctx,
-			`SELECT id,name,status,run_at,attempts,max_attempts,COALESCE(dedupe_key,''),created_at,updated_at
-			 FROM jobs WHERE dedupe_key=? LIMIT 1`,
-			req.DedupeKey,
-		).Scan(&existing.ID, &existing.Name, &existing.Status, &existing.RunAt,
-			&existing.Attempts, &existing.MaxAttempts, &existing.DedupeKey, &existing.CreatedAt, &existing.UpdatedAt)
-		if err == nil {
-			return existing, nil
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
+		result, err := q.store.Search(ctx, collectionstore.JobsCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{{Field: "dedupe_key", Op: collectionstore.OpEqual, Value: req.DedupeKey}},
+			Limit:   1,
+		})
+		if err != nil {
 			return Job{}, err
 		}
+		if len(result.Documents) > 0 {
+			return jobFromRecord(result.Documents[0]), nil
+		}
 	}
-
-	_, err = q.db.ExecContext(ctx,
-		`INSERT INTO jobs
-		 (id,name,payload,status,run_at,attempts,max_attempts,dedupe_key,created_at,updated_at)
-		 VALUES (?,?,?,?,?,?,?,?,?,?)`,
-		id, name, payload, "pending", runAt, 0, maxAttempts,
-		nullableDedupe(req.DedupeKey), now, now,
-	)
+	runTime, _ := time.Parse(time.RFC3339Nano, runAt)
+	metadata := map[string]any{
+		"name": name, "status": "pending", "run_at": runTime,
+		"attempts": int64(0), "max_attempts": int64(maxAttempts),
+		"updated_at": time.Now().UTC(),
+	}
+	if req.DedupeKey != "" {
+		metadata["dedupe_key"] = req.DedupeKey
+	}
+	_, err = q.store.Insert(ctx, collectionstore.JobsCollection, collectionstore.Document{
+		ID: id, Payload: []byte(payload), ContentType: "application/json", Metadata: metadata,
+	})
 	if err != nil {
 		if req.DedupeKey != "" {
-			var existing Job
-			dedupeErr := q.db.QueryRowContext(ctx,
-				`SELECT id,name,status,run_at,attempts,max_attempts,COALESCE(dedupe_key,''),created_at,updated_at
-				 FROM jobs WHERE dedupe_key=? LIMIT 1`,
-				req.DedupeKey,
-			).Scan(&existing.ID, &existing.Name, &existing.Status, &existing.RunAt,
-				&existing.Attempts, &existing.MaxAttempts, &existing.DedupeKey, &existing.CreatedAt, &existing.UpdatedAt)
-			if dedupeErr == nil {
-				return existing, nil
+			result, searchErr := q.store.Search(ctx, collectionstore.JobsCollection, collectionstore.SearchOptions{
+				Filters: []collectionstore.Filter{{Field: "dedupe_key", Op: collectionstore.OpEqual, Value: req.DedupeKey}},
+				Limit:   1,
+			})
+			if searchErr == nil && len(result.Documents) > 0 {
+				return jobFromRecord(result.Documents[0]), nil
 			}
 		}
 		return Job{}, err
@@ -138,19 +139,25 @@ func (q *Queue) Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 	}, nil
 }
 
-func nullableDedupe(key string) any {
-	if strings.TrimSpace(key) == "" {
-		return nil
+func jobFromRecord(record collectionstore.Record) Job {
+	name, _ := record.Metadata["name"].(string)
+	status, _ := record.Metadata["status"].(string)
+	attempts, _ := record.Metadata["attempts"].(int64)
+	maxAttempts, _ := record.Metadata["max_attempts"].(int64)
+	dedupeKey, _ := record.Metadata["dedupe_key"].(string)
+	runAt, _ := record.Metadata["run_at"].(time.Time)
+	updatedAt, _ := record.Metadata["updated_at"].(time.Time)
+	createdAt := record.CreatedAt
+	return Job{
+		ID: record.ID, Name: name, Payload: string(record.Payload), Status: status,
+		RunAt: fixedTime(runAt), Attempts: int(attempts), MaxAttempts: int(maxAttempts),
+		DedupeKey: dedupeKey,
+		CreatedAt: fixedTime(createdAt), UpdatedAt: fixedTime(updatedAt),
 	}
-	return key
 }
 
 func randomID() (string, error) {
-	buf := make([]byte, 16)
-	if _, err := rand.Read(buf); err != nil {
-		return "", err
-	}
-	return base64.RawURLEncoding.EncodeToString(buf), nil
+	return appid.NewULID()
 }
 
 // Start menjalankan worker poller berbatas.
@@ -210,10 +217,12 @@ func (q *Queue) processDue(ctx context.Context, workerID string) bool {
 	updateCtx, updateCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer updateCancel()
 	if err == nil {
-		_, _ = q.db.ExecContext(updateCtx,
-			`UPDATE jobs SET status='done',last_error=NULL,locked_by=NULL,locked_at=NULL,dedupe_key=NULL,updated_at=? WHERE id=?`,
-			fixedTime(time.Now()), job.ID,
-		)
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{
+				"status": "done", "last_error": nil, "locked_by": nil, "locked_at": nil,
+				"dedupe_key": nil, "updated_at": time.Now().UTC(),
+			},
+		})
 		log.Printf("job.done job_id=%s name=%s attempts=%d", job.ID, job.Name, job.Attempts)
 		return true
 	}
@@ -254,53 +263,32 @@ func invokeHandler(ctx context.Context, handler Handler, payload []byte) (err er
 }
 
 func (q *Queue) claim(ctx context.Context, workerID string) (Job, bool, error) {
-	tx, err := q.db.BeginTx(ctx, nil)
-	if err != nil {
-		return Job{}, false, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	now := fixedTime(time.Now())
-	row := tx.QueryRowContext(ctx,
-		`SELECT id,name,payload,status,run_at,attempts,max_attempts,COALESCE(dedupe_key,''),created_at,updated_at
-		 FROM jobs
-		 WHERE status='pending' AND run_at<=?
-		 ORDER BY run_at ASC
-		 LIMIT 1`,
-		now,
-	)
-	var job Job
-	err = row.Scan(&job.ID, &job.Name, &job.Payload, &job.Status, &job.RunAt,
-		&job.Attempts, &job.MaxAttempts, &job.DedupeKey, &job.CreatedAt, &job.UpdatedAt)
-	if errors.Is(err, sql.ErrNoRows) {
+	now := time.Now().UTC()
+	record, err := q.store.FindOneAndUpdate(ctx, collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "status", Op: collectionstore.OpEqual, Value: "pending"},
+			{Field: "run_at", Op: collectionstore.OpLessEq, Value: now},
+		},
+		SortBy: "run_at",
+		Limit:  1,
+	}, collectionstore.UpdateOps{
+		Set:       map[string]any{"status": "running", "locked_by": workerID, "locked_at": now, "updated_at": now},
+		Increment: map[string]any{"attempts": int64(1)},
+	})
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
 		return Job{}, false, nil
 	}
 	if err != nil {
 		return Job{}, false, err
 	}
-	res, err := tx.ExecContext(ctx,
-		`UPDATE jobs SET status='running',attempts=attempts+1,locked_by=?,locked_at=?,updated_at=? WHERE id=? AND status='pending'`,
-		workerID, now, now, job.ID,
-	)
-	if err != nil {
-		return Job{}, false, err
-	}
-	n, err := res.RowsAffected()
-	if err != nil || n != 1 {
-		return Job{}, false, nil
-	}
-	job.Attempts++
+	job := jobFromRecord(*record)
 	job.Status = "running"
-	if err := tx.Commit(); err != nil {
-		return Job{}, false, err
-	}
 	return job, true, nil
 }
 
 func (q *Queue) retry(ctx context.Context, job Job, jobErr error, canRetry bool) {
 	updateCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	now := fixedTime(time.Now())
 	lastError := jobErr.Error()
 	if len(lastError) > 2048 {
 		lastError = lastError[:2048]
@@ -308,10 +296,15 @@ func (q *Queue) retry(ctx context.Context, job Job, jobErr error, canRetry bool)
 	if canRetry && errors.Is(jobErr, ErrRetryLater) {
 		backoff := q.cfg.JobsBackoff
 		runAt := fixedTime(time.Now().Add(backoff))
-		_, _ = q.db.ExecContext(updateCtx,
-			`UPDATE jobs SET status='pending',run_at=?,attempts=CASE WHEN attempts>0 THEN attempts-1 ELSE 0 END,last_error=?,locked_by=NULL,locked_at=NULL,updated_at=? WHERE id=?`,
-			runAt, lastError, now, job.ID,
-		)
+		attempts := int64(job.Attempts)
+		if attempts > 0 {
+			attempts--
+		}
+		runTime, _ := time.Parse(time.RFC3339Nano, runAt)
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{"status": "pending", "run_at": runTime, "attempts": attempts,
+				"last_error": lastError, "locked_by": nil, "locked_at": nil, "updated_at": time.Now().UTC()},
+		})
 		return
 	}
 	if canRetry && job.Attempts < job.MaxAttempts {
@@ -320,50 +313,72 @@ func (q *Queue) retry(ctx context.Context, job Job, jobErr error, canRetry bool)
 			backoff *= 2
 		}
 		runAt := fixedTime(time.Now().Add(backoff))
-		_, _ = q.db.ExecContext(updateCtx,
-			`UPDATE jobs SET status='pending',run_at=?,last_error=?,locked_by=NULL,locked_at=NULL,updated_at=? WHERE id=?`,
-			runAt, lastError, now, job.ID,
-		)
+		runTime, _ := time.Parse(time.RFC3339Nano, runAt)
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{"status": "pending", "run_at": runTime, "last_error": lastError,
+				"locked_by": nil, "locked_at": nil, "updated_at": time.Now().UTC()},
+		})
 		return
 	}
 	status := "dead"
 	if strings.HasPrefix(job.DedupeKey, "schedule:") {
-		_, _ = q.db.ExecContext(updateCtx,
-			`UPDATE jobs SET status=?,last_error=?,locked_by=NULL,locked_at=NULL,updated_at=? WHERE id=?`,
-			status, lastError, now, job.ID,
-		)
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{"status": status, "last_error": lastError, "locked_by": nil, "locked_at": nil, "updated_at": time.Now().UTC()},
+		})
 	} else {
-		_, _ = q.db.ExecContext(updateCtx,
-			`UPDATE jobs SET status=?,last_error=?,locked_by=NULL,locked_at=NULL,dedupe_key=NULL,updated_at=? WHERE id=?`,
-			status, lastError, now, job.ID,
-		)
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{"status": status, "last_error": lastError, "locked_by": nil, "locked_at": nil, "dedupe_key": nil, "updated_at": time.Now().UTC()},
+		})
 	}
 }
 
 // recoverRunning mengembalikan job running basi ke pending saat startup/restart.
 func (q *Queue) recoverRunning(ctx context.Context, ttl time.Duration) {
-	cutoff := fixedTime(time.Now().Add(-ttl))
-	_, err := q.db.ExecContext(ctx,
-		`UPDATE jobs SET status='pending',locked_by=NULL,locked_at=NULL,
-		 last_error='recovered from stale running state',updated_at=? 
-		 WHERE status='running' AND (locked_at IS NULL OR locked_at<=?)`,
-		fixedTime(time.Now()), cutoff,
-	)
+	cutoff := time.Now().UTC().Add(-ttl)
+	result, err := q.store.Search(ctx, collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "status", Op: collectionstore.OpEqual, Value: "running"}},
+		Limit:   collectionstore.MaxSearchLimit,
+	})
 	if err != nil {
 		log.Printf("job.recovery error=%q", err)
+		return
+	}
+	for _, record := range result.Documents {
+		locked, _ := record.Metadata["locked_at"].(time.Time)
+		if !locked.IsZero() && locked.After(cutoff) {
+			continue
+		}
+		if err := q.store.Update(ctx, collectionstore.JobsCollection, record.ID, collectionstore.DocumentPatch{
+			Metadata: map[string]any{"status": "pending", "locked_by": nil, "locked_at": nil,
+				"last_error": "recovered from stale running state", "updated_at": time.Now().UTC()},
+		}); err != nil {
+			log.Printf("job.recovery error=%q", err)
+		}
 	}
 }
 
 // DeleteOlderThan menghapus job terminal lebih lama dari cutoff.
 func (q *Queue) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
-	res, err := q.db.ExecContext(ctx,
-		`DELETE FROM jobs WHERE status IN ('done','dead') AND updated_at<=?`,
-		fixedTime(cutoff),
-	)
-	if err != nil {
-		return 0, err
+	var deleted int64
+	for _, status := range []string{"done", "dead"} {
+		result, err := q.store.Search(ctx, collectionstore.JobsCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{
+				{Field: "status", Op: collectionstore.OpEqual, Value: status},
+				{Field: "updated_at", Op: collectionstore.OpLessEq, Value: cutoff},
+			},
+			Limit: collectionstore.MaxSearchLimit,
+		})
+		if err != nil {
+			return deleted, err
+		}
+		for _, record := range result.Documents {
+			if err := q.store.Delete(ctx, collectionstore.JobsCollection, record.ID); err != nil {
+				return deleted, err
+			}
+			deleted++
+		}
 	}
-	return res.RowsAffected()
+	return deleted, nil
 }
 
 // MarshalPayload mengembalikan payload sebagai JSON terkompak.

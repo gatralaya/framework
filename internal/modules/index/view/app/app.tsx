@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { t } from "../i18n";
 import { AppShell, PageTitle } from "../shell";
 import { Card } from "../../../../components/card";
@@ -31,6 +32,17 @@ function DashboardSkeleton({ featureCount }: { featureCount: number }) {
 export function App({ initial }: { initial: Initial }) {
   const [user, , loading] = useCurrentUser(initial?.user ?? null);
 
+  useEffect(() => {
+    if (!user) return;
+    if (window.location.pathname === "/app") {
+      window.history.replaceState(
+        null,
+        "",
+        `/${user.email}/app${window.location.search}${window.location.hash}`,
+      );
+    }
+  }, [user]);
+
   const env = initial?.env ?? "development";
   const path = initial?.path ?? "/app";
   const menu = initial?.menu;
@@ -44,7 +56,7 @@ export function App({ initial }: { initial: Initial }) {
       title={
         <PageTitle>{t("app.menu.dashboard")}</PageTitle>
       }
-      nav={<SiteNav items={menu} path={path} />}
+      nav={<SiteNav items={menu} path={path} username={user?.email} />}
       rightHeader={
         <span className="inline-flex h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>

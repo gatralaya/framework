@@ -2,191 +2,238 @@
 package auth
 
 import (
+	"context"
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 )
 
 // Migrations membuat tabel pengguna dan kode OTP. Sesi tetap berupa JWT stateless.
-const Migrations = `
-CREATE TABLE IF NOT EXISTS users (
-    id TEXT PRIMARY KEY,
-    email TEXT UNIQUE NOT NULL,
-    created_at TEXT NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS auth_otps (
-    email TEXT PRIMARY KEY,
-    code_hash TEXT NOT NULL,
-    expires_at INTEGER NOT NULL,
-    requested_at INTEGER NOT NULL,
-    attempts INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE INDEX IF NOT EXISTS idx_auth_otps_expires_at ON auth_otps(expires_at);
-`
+const Migrations = `SELECT 1;`
 
 // Repository beroperasi pada database tunggal.
 type Repository struct {
-	db *sql.DB
+	db    *sql.DB
+	store *collectionstore.Store
 }
 
 // NewRepository membuat repository auth.
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{db: db, store: collectionstore.New(db)}
 }
 
 // RunMigrations menerapkan skema auth.
 func (r *Repository) RunMigrations() error {
-	if _, err := r.db.Exec(Migrations); err != nil {
-		return err
-	}
-
-	rows, err := r.db.Query(`PRAGMA table_info(users)`)
-	if err != nil {
-		return err
-	}
-	hasPasswordHash := false
-	for rows.Next() {
-		var cid, notNull, primaryKey int
-		var name, columnType string
-		var defaultValue sql.NullString
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			_ = rows.Close()
+	ctx := context.Background()
+	for _, table := range []string{"sessions", "auth_otps", "users"} {
+		if _, err := r.db.ExecContext(ctx, `DROP TABLE IF EXISTS "`+table+`"`); err != nil {
 			return err
 		}
-		if name == "password_hash" {
-			hasPasswordHash = true
+	}
+	for _, spec := range collectionstore.GlobalCollectionSpecs() {
+		if spec.Name == collectionstore.UsersCollection || spec.Name == collectionstore.OTPCollection {
+			if _, err := r.store.EnsureCollection(ctx, spec); err != nil {
+				return err
+			}
 		}
 	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	if !hasPasswordHash {
-		return nil
-	}
-
-	_, err = r.db.Exec(`ALTER TABLE users DROP COLUMN password_hash`)
-	return err
+	return nil
 }
 
 // CreateUser menyimpan akun pengguna passwordless dalam transaksi.
 func (r *Repository) CreateUser(tx *sql.Tx, id, email, createdAt string) error {
-	_, err := tx.Exec(
-		`INSERT INTO users (id, email, created_at) VALUES (?, ?, ?)`,
-		id, email, createdAt,
-	)
+	_ = tx
+	_ = createdAt
+	_, err := r.store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+		ID:          id,
+		Payload:     []byte(email),
+		ContentType: "text/plain",
+		Metadata: map[string]any{
+			"email":      email,
+			"email_norm": strings.ToLower(strings.TrimSpace(email)),
+		},
+	})
+	return err
+}
+
+// CreateUserFromStore membuat akun pada koleksi users tanpa mengubah database tenant.
+func (r *Repository) CreateUserFromStore(id, email string) error {
+	_, err := r.store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+		ID:          id,
+		Payload:     []byte(email),
+		ContentType: "text/plain",
+		Metadata: map[string]any{
+			"email":      email,
+			"email_norm": strings.ToLower(strings.TrimSpace(email)),
+		},
+	})
 	return err
 }
 
 // GetUserByEmail mencari pengguna berdasarkan email.
 func (r *Repository) GetUserByEmail(email string) (*User, error) {
-	row := r.db.QueryRow(`SELECT id, email, created_at FROM users WHERE email = ? COLLATE NOCASE`, email)
-	u := &User{}
-	if err := row.Scan(&u.ID, &u.Email, &u.CreatedAt); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
+	result, err := r.store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{
+			Field: "email_norm",
+			Op:    collectionstore.OpEqual,
+			Value: strings.ToLower(strings.TrimSpace(email)),
+		}},
+		Limit: 1,
+	})
+	if err != nil {
 		return nil, err
 	}
-	return u, nil
+	if len(result.Documents) == 0 {
+		return nil, nil
+	}
+	record := result.Documents[0]
+	createdAt := record.CreatedAt.Format(time.RFC3339)
+	return &User{ID: record.ID, Email: record.Metadata["email"].(string), CreatedAt: createdAt}, nil
+}
+
+// GetUserByID mengambil pengguna dari koleksi users.
+func (r *Repository) GetUserByID(id string) (*User, error) {
+	record, err := r.store.Get(context.Background(), collectionstore.UsersCollection, id)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	email, _ := record.Metadata["email"].(string)
+	return &User{ID: record.ID, Email: email, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
+}
+
+// DeleteUser menghapus akun untuk rollback pemetaan transaksi.
+func (r *Repository) DeleteUser(id string) error {
+	return r.store.Delete(context.Background(), collectionstore.UsersCollection, id)
 }
 
 // CreateOTP menyimpan kode baru bila cooldown untuk alamat tersebut sudah lewat.
 func (r *Repository) CreateOTP(email, codeHash string, now, expiresAt time.Time, cooldown time.Duration) (int, error) {
-	if _, err := r.db.Exec(`DELETE FROM auth_otps WHERE expires_at <= ?`, now.UnixNano()); err != nil {
-		return 0, err
-	}
-	cutoff := now.Add(-cooldown).UnixNano()
-	result, err := r.db.Exec(
-		`INSERT INTO auth_otps (email, code_hash, expires_at, requested_at, attempts)
-		 VALUES (?, ?, ?, ?, 0)
-		 ON CONFLICT(email) DO UPDATE SET
-		   code_hash = excluded.code_hash,
-		   expires_at = excluded.expires_at,
-		   requested_at = excluded.requested_at,
-		   attempts = 0
-		 WHERE auth_otps.requested_at <= ?`,
-		email, codeHash, expiresAt.UnixNano(), now.UnixNano(), cutoff,
-	)
+	ctx := context.Background()
+	expired, err := r.store.Search(ctx, collectionstore.OTPCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "expires_at", Op: collectionstore.OpLessEq, Value: now.UnixNano()}},
+		Limit:   100,
+	})
 	if err != nil {
 		return 0, err
 	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, err
+	for _, record := range expired.Documents {
+		_ = r.store.Delete(ctx, collectionstore.OTPCollection, record.ID)
 	}
-	if affected > 0 {
+	existing, err := r.store.Get(ctx, collectionstore.OTPCollection, email)
+	if err == nil {
+		requested, _ := existing.Metadata["requested_at"].(int64)
+		if now.UnixNano()-requested < cooldown.Nanoseconds() {
+			remaining := time.Duration(requested + cooldown.Nanoseconds() - now.UnixNano()).Seconds()
+			return int(remaining) + 1, nil
+		}
+		payload := []byte(codeHash)
+		_ = r.store.Update(ctx, collectionstore.OTPCollection, email, collectionstore.DocumentPatch{
+			Payload: &payload,
+			Metadata: map[string]any{
+				"code_hash":    codeHash,
+				"expires_at":   expiresAt.UnixNano(),
+				"requested_at": now.UnixNano(),
+				"attempts":     int64(0),
+			},
+		})
 		return 0, nil
 	}
-
-	var requestedAt int64
-	if err := r.db.QueryRow(`SELECT requested_at FROM auth_otps WHERE email = ?`, email).Scan(&requestedAt); err != nil {
+	if !errors.Is(err, collectionstore.ErrDocumentFound) {
 		return 0, err
 	}
-	remaining := time.Duration(requestedAt + cooldown.Nanoseconds() - now.UnixNano()).Seconds()
-	return int(remaining) + 1, nil
+	_, err = r.store.Insert(ctx, collectionstore.OTPCollection, collectionstore.Document{
+		ID:          email,
+		Payload:     []byte(codeHash),
+		ContentType: "text/plain",
+		Metadata: map[string]any{
+			"code_hash":    codeHash,
+			"expires_at":   expiresAt.UnixNano(),
+			"requested_at": now.UnixNano(),
+			"attempts":     int64(0),
+		},
+	})
+	return 0, err
 }
 
 // GetOTP mengambil hash dan status percobaan kode yang masih tersimpan.
 func (r *Repository) GetOTP(email string) (string, time.Time, int, error) {
-	var codeHash string
-	var expiresAt int64
-	var attempts int
-	err := r.db.QueryRow(
-		`SELECT code_hash, expires_at, attempts FROM auth_otps WHERE email = ?`,
-		email,
-	).Scan(&codeHash, &expiresAt, &attempts)
+	record, err := r.store.Get(context.Background(), collectionstore.OTPCollection, email)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return "", time.Time{}, 0, sql.ErrNoRows
+	}
 	if err != nil {
 		return "", time.Time{}, 0, err
 	}
-	return codeHash, time.Unix(0, expiresAt).UTC(), attempts, nil
+	codeHash := string(record.Payload)
+	expiresAt, _ := record.Metadata["expires_at"].(int64)
+	attempts, _ := record.Metadata["attempts"].(int64)
+	return codeHash, time.Unix(0, expiresAt).UTC(), int(attempts), nil
 }
 
 // IncrementOTPAttempts mencatat tebakan salah bila kode belum diganti atau dipakai.
 func (r *Repository) IncrementOTPAttempts(email, codeHash string) (int, error) {
-	result, err := r.db.Exec(
-		`UPDATE auth_otps SET attempts = attempts + 1 WHERE email = ? AND code_hash = ?`,
-		email, codeHash,
-	)
-	if err != nil {
-		return 0, err
-	}
-	affected, err := result.RowsAffected()
-	if err != nil {
-		return 0, err
-	}
-	if affected == 0 {
+	ctx := context.Background()
+	record, err := r.store.Get(ctx, collectionstore.OTPCollection, email)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
 		return 0, sql.ErrNoRows
 	}
-	var attempts int
-	err = r.db.QueryRow(`SELECT attempts FROM auth_otps WHERE email = ? AND code_hash = ?`, email, codeHash).Scan(&attempts)
-	return attempts, err
+	if err != nil {
+		return 0, err
+	}
+	if string(record.Payload) != codeHash {
+		return 0, sql.ErrNoRows
+	}
+	attempts, _ := record.Metadata["attempts"].(int64)
+	attempts++
+	if err := r.store.Update(ctx, collectionstore.OTPCollection, email, collectionstore.DocumentPatch{
+		Metadata: map[string]any{"attempts": attempts},
+	}); err != nil {
+		return 0, err
+	}
+	return int(attempts), nil
 }
 
 // ConsumeOTP menghapus kode setelah berhasil diverifikasi.
 func (r *Repository) ConsumeOTP(email, codeHash string, now time.Time) (bool, error) {
-	result, err := r.db.Exec(
-		`DELETE FROM auth_otps WHERE email = ? AND code_hash = ? AND expires_at > ?`,
-		email, codeHash, now.UnixNano(),
-	)
+	ctx := context.Background()
+	record, err := r.store.Get(ctx, collectionstore.OTPCollection, email)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
-	affected, err := result.RowsAffected()
-	return affected > 0, err
+	if string(record.Payload) != codeHash {
+		return false, nil
+	}
+	expiresAt, _ := record.Metadata["expires_at"].(int64)
+	if expiresAt <= now.UnixNano() {
+		return false, nil
+	}
+	return true, r.store.Delete(ctx, collectionstore.OTPCollection, email)
 }
 
 // DeleteOTP menghapus kode yang gagal dikirim atau sudah dikunci.
 func (r *Repository) DeleteOTP(email, codeHash string) error {
-	_, err := r.db.Exec(`DELETE FROM auth_otps WHERE email = ? AND code_hash = ?`, email, codeHash)
-	return err
+	record, err := r.store.Get(context.Background(), collectionstore.OTPCollection, email)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if string(record.Payload) != codeHash {
+		return nil
+	}
+	return r.store.Delete(context.Background(), collectionstore.OTPCollection, email)
 }
 
 func isMissingOTP(err error) bool {
-	return errors.Is(err, sql.ErrNoRows)
+	return errors.Is(err, sql.ErrNoRows) || errors.Is(err, collectionstore.ErrDocumentFound)
 }

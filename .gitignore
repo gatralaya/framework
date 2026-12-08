@@ -4,6 +4,7 @@ node_modules/
 *.db-*
 .env
 .env.cloudflare
+*.ovpn
 /tmp/
 gatra
 /static/js/chunks/

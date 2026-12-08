@@ -3,13 +3,12 @@ package tasks
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"log"
 	"strings"
 	"time"
 
+	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
@@ -128,19 +127,25 @@ func (s *Service) ListTasks(ownerID string) ([]Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.ListTasksInWorkspace(ownerID, workspace.ID)
+	items, _, err := s.ListTasksInWorkspace(ownerID, workspace.ID)
+	return items, err
 }
 
 // ListTasksInWorkspace mengembalikan tugas aktif pada workspace.
-func (s *Service) ListTasksInWorkspace(userID, workspaceID string) ([]Task, error) {
+// Workspace dikembalikan juga agar pemanggil tidak perlu memuatnya lagi.
+func (s *Service) ListTasksInWorkspace(userID, workspaceID string) ([]Task, *workspaces.Workspace, error) {
 	workspace, err := s.requireMembership(workspaceID, userID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := s.repo.EnsureWorkspaceTaskGroups(workspace.ID, workspace.CreatedByID, Now()); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return s.repo.ListWorkspaceTasks(workspace.ID)
+	items, err := s.repo.ListWorkspaceTasks(workspace.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return items, workspace, nil
 }
 
 // ListTaskGroups mengembalikan grup pada workspace personal pengguna.
@@ -294,16 +299,22 @@ func (s *Service) ListArchivedTasks(ownerID string) ([]Task, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.ListArchivedTasksInWorkspace(ownerID, workspace.ID)
+	items, _, err := s.ListArchivedTasksInWorkspace(ownerID, workspace.ID)
+	return items, err
 }
 
 // ListArchivedTasksInWorkspace mengembalikan arsip pada workspace.
-func (s *Service) ListArchivedTasksInWorkspace(userID, workspaceID string) ([]Task, error) {
+// Workspace dikembalikan juga agar pemanggil tidak perlu memuatnya lagi.
+func (s *Service) ListArchivedTasksInWorkspace(userID, workspaceID string) ([]Task, *workspaces.Workspace, error) {
 	workspace, err := s.requireMembership(workspaceID, userID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return s.repo.ListWorkspaceArchivedTasks(workspace.ID)
+	items, err := s.repo.ListWorkspaceArchivedTasks(workspace.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return items, workspace, nil
 }
 
 // GetArchiveSettings mengembalikan retensi arsip workspace personal pengguna.
@@ -545,9 +556,10 @@ var (
 )
 
 func mustID() string {
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err != nil {
-		log.Printf("peringatan generate ID: %v", err)
+	id, err := appid.NewULID()
+	if err != nil {
+		log.Printf("peringatan generate ULID: %v", err)
+		return ""
 	}
-	return base64.URLEncoding.EncodeToString(b)
+	return id
 }

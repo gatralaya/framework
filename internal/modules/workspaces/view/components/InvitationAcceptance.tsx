@@ -6,6 +6,7 @@ import { acceptWorkspaceInvitation, previewInvitation } from "../api";
 import type { InvitationDetails, Workspace } from "../types";
 
 type Props = {
+  username: string;
   invitationID: string;
   token: string;
   onAccepted: (workspace: Workspace) => void;
@@ -17,6 +18,7 @@ function errorMessage(error: unknown, fallback: string) {
 }
 
 export function InvitationAcceptance({
+  username,
   invitationID,
   token,
   onAccepted,
@@ -34,7 +36,7 @@ export function InvitationAcceptance({
     setError("");
     setDetails(null);
     setWorkspace(null);
-    void previewInvitation(invitationID, token)
+    void previewInvitation(username, invitationID, token)
       .then((data) => {
         if (active) setDetails(data.invitation);
       })
@@ -49,13 +51,13 @@ export function InvitationAcceptance({
     return () => {
       active = false;
     };
-  }, [invitationID, token]);
+  }, [username, invitationID, token]);
 
   const accept = async () => {
     setBusy(true);
     setError("");
     try {
-      const data = await acceptWorkspaceInvitation(invitationID, token);
+      const data = await acceptWorkspaceInvitation(username, invitationID, token);
       setWorkspace(data.workspace);
     } catch (err: unknown) {
       setError(errorMessage(err, t("workspaces.invitation.error_accept")));

@@ -1,11 +1,14 @@
 package tasks
 
 import (
+	"context"
 	"database/sql"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 	_ "modernc.org/sqlite"
 )
@@ -16,18 +19,12 @@ func testServiceWithUsers(t *testing.T, users ...UserRef) (*sql.DB, *Service) {
 	if len(users) == 0 {
 		return db, NewService(NewRepository(db))
 	}
-	if _, err := db.Exec(`CREATE TABLE users (
-		id TEXT PRIMARY KEY,
-		email TEXT NOT NULL UNIQUE
-	)`); err != nil {
-		t.Fatalf("buat tabel users: %v", err)
-	}
+	store := collectionstore.New(db)
 	for _, user := range users {
-		if _, err := db.Exec(
-			`INSERT INTO users (id, email) VALUES (?, ?)`,
-			user.ID,
-			user.Email,
-		); err != nil {
+		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",
+			Metadata: map[string]any{"email": user.Email, "email_norm": strings.ToLower(user.Email)},
+		}); err != nil {
 			t.Fatalf("isi users: %v", err)
 		}
 	}
@@ -72,7 +69,7 @@ func TestTaskWorkspaceAccessAndPermissions(t *testing.T) {
 		t.Fatalf("task workspace salah: %+v", task)
 	}
 
-	if _, err := service.ListTasksInWorkspace("outsider", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
+	if _, _, err := service.ListTasksInWorkspace("outsider", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
 		t.Fatalf("bukan anggota list task = %v; want ErrWorkspaceNotFound", err)
 	}
 	if _, err := service.ListTaskGroupsInWorkspace("outsider", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
@@ -82,7 +79,7 @@ func TestTaskWorkspaceAccessAndPermissions(t *testing.T) {
 		t.Fatalf("bukan anggota settings = %v; want ErrWorkspaceNotFound", err)
 	}
 
-	memberTasks, err := service.ListTasksInWorkspace("member", shared.ID)
+	memberTasks, _, err := service.ListTasksInWorkspace("member", shared.ID)
 	if err != nil || len(memberTasks) != 1 || memberTasks[0].ID != task.ID {
 		t.Fatalf("member list task = %+v err=%v", memberTasks, err)
 	}
@@ -160,7 +157,7 @@ func TestTaskAssignmentAttributionAndMemberRemoval(t *testing.T) {
 		t.Fatalf("assigned_at task = %+v", task.AssignedAt)
 	}
 
-	list, err := service.ListTasksInWorkspace("member", shared.ID)
+	list, _, err := service.ListTasksInWorkspace("member", shared.ID)
 	if err != nil || len(list) != 1 {
 		t.Fatalf("list enrichment = %+v err=%v", list, err)
 	}
@@ -216,7 +213,7 @@ func TestTaskAssignmentAttributionAndMemberRemoval(t *testing.T) {
 	if reloaded.AssigneeID != nil || reloaded.AssignedByID != nil || reloaded.AssignedAt != nil {
 		t.Fatalf("assignment anggota keluar tidak dibersihkan: %+v", reloaded)
 	}
-	if _, err := service.ListTasksInWorkspace("member", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
+	if _, _, err := service.ListTasksInWorkspace("member", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
 		t.Fatalf("member keluar masih bisa baca workspace: %v", err)
 	}
 
@@ -240,11 +237,6 @@ func TestWorkspaceMigrationBackfillAndIdempotency(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 
 	_, err = db.Exec(`
-CREATE TABLE users (id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE);
-INSERT INTO users (id, email) VALUES
-	('user-1', 'one@example.com'),
-	('user-2', 'two@example.com');
-
 CREATE TABLE tasks (
 	id TEXT PRIMARY KEY,
 	owner_id TEXT NOT NULL,
@@ -292,6 +284,18 @@ VALUES ('user-1', 21, '2026-01-01T00:00:00Z');
 `)
 	if err != nil {
 		t.Fatalf("buat skema legacy: %v", err)
+	}
+	store := collectionstore.New(db)
+	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
+		t.Fatalf("buat koleksi users: %v", err)
+	}
+	for _, user := range []UserRef{{ID: "user-1", Email: "one@example.com"}, {ID: "user-2", Email: "two@example.com"}} {
+		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",
+			Metadata: map[string]any{"email": user.Email, "email_norm": strings.ToLower(user.Email)},
+		}); err != nil {
+			t.Fatalf("isi koleksi users: %v", err)
+		}
 	}
 
 	repo := NewRepository(db)

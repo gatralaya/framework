@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 
@@ -126,12 +127,15 @@ func TestSMTPEnabledEnqueuesMailJob(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var count int
-	if err := app.DB().QueryRow(`SELECT COUNT(*) FROM jobs WHERE name='mail.send'`).Scan(&count); err != nil {
+	result, err := collectionstore.New(app.DB().DB).Search(context.Background(), collectionstore.JobsCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{Field: "name", Op: collectionstore.OpEqual, Value: "mail.send"}},
+		Limit:   100,
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	if count != 1 {
-		t.Fatalf("mail job count = %d, want 1", count)
+	if len(result.Documents) != 1 {
+		t.Fatalf("mail job count = %d, want 1", len(result.Documents))
 	}
 }
 
