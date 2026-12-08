@@ -79,8 +79,11 @@ aset terbaru setelah deployment.
 Jobs, scheduler, dan mailer tetap dinonaktifkan secara default. Konfigurasikan
 variabel `JOBS_*`, `SCHEDULER_*`, dan `MAILER_*` pada
 `/etc/gatraframework/gatraframework.env` di VM. Installer mempertahankan
-pengaturan modul ini antar-deployment; installer tidak menyalinnya dari
-environment lokal atau memasukkannya ke bundle release.
+pengaturan Jobs dan scheduler antar-deployment. Jika `.env` lokal berisi
+variabel `MAILER_*`, deploy akan menimpa key mailer yang sama di VM. Hanya
+variabel tersebut yang dikirim lewat file staging terpisah; `.env` utuh tidak
+dimasukkan ke bundle release. Key mailer yang tidak didefinisikan di `.env`
+tetap dipertahankan dari VM.
 
 Setelah mengubah berkas secara manual, restart layanan:
 

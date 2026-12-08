@@ -19,6 +19,7 @@ EXTERNAL_IPV6=""
 BUILD_DIR=""
 RELEASE_ID=""
 REMOTE_STAGE=""
+MAILER_ENV_FILE=""
 
 usage() {
   cat <<'EOF'
@@ -33,6 +34,8 @@ CF_IPV6_RANGES can also be supplied through the environment.
 The app's origin connection is HTTP; Cloudflare handles visitor HTTPS.
 Optional module settings are managed in /etc/gatraframework/gatraframework.env
 on the VM and are preserved across deployments.
+MAILER_* settings present in the local .env override matching VM values.
+The .env file is not included in the release bundle.
 This installs a separate service and does not stop or reconfigure gatralaya.
 EOF
 }
@@ -191,6 +194,29 @@ create_build_dir() {
   REMOTE_STAGE="/tmp/gatraframework-deploy-$RELEASE_ID"
 }
 
+# Stage only mailer settings, never the full local .env.
+prepare_mailer_env() {
+  [[ -f "$ROOT_DIR/.env" ]] || return 0
+
+  local mailer_env="$BUILD_DIR/mailer.env"
+  awk '
+    {
+      line = $0
+      sub(/^[[:space:]]*/, "", line)
+      sub(/^export[[:space:]]+/, "", line)
+      if (line ~ /^MAILER_[A-Z0-9_]+=/) print line
+    }
+  ' "$ROOT_DIR/.env" >"$mailer_env"
+  if [[ -s "$mailer_env" ]]; then
+    chmod 0600 "$mailer_env"
+    MAILER_ENV_FILE="$mailer_env"
+    echo "Prepared local MAILER_* settings for deployment."
+  else
+    rm -f "$mailer_env"
+    echo "No MAILER_* settings found in local .env; preserving VM mailer settings."
+  fi
+}
+
 # Remove local build artifacts whether deployment succeeds or fails.
 cleanup() {
   if [[ -n "$BUILD_DIR" && -d "$BUILD_DIR" ]]; then
@@ -304,23 +330,32 @@ package_release() {
 
 # Stage the bundle and installer on the VM over IAP.
 upload_release() {
+  local upload_files=("$BUILD_DIR/release.tar.gz" "$ROOT_DIR/scripts/install-gce-release.sh")
+  if [[ -n "$MAILER_ENV_FILE" ]]; then
+    upload_files+=("$MAILER_ENV_FILE")
+  fi
+
   echo "Preparing upload to $INSTANCE ($PROJECT / $ZONE)..."
   gcloud compute ssh "$INSTANCE" \
     --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
     --command="mkdir -m 700 -p '$REMOTE_STAGE'"
   gcloud compute scp \
     --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
-    "$BUILD_DIR/release.tar.gz" \
-    "$ROOT_DIR/scripts/install-gce-release.sh" \
+    "${upload_files[@]}" \
     "$INSTANCE:$REMOTE_STAGE/"
 }
 
 # Run the uploaded installer with the selected app port and public base URL.
 install_release() {
+  local command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL'"
+  if [[ -n "$MAILER_ENV_FILE" ]]; then
+    command+=" '$REMOTE_STAGE/mailer.env'"
+  fi
+
   echo "Installing separate systemd service on port $PORT..."
   gcloud compute ssh "$INSTANCE" \
     --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
-    --command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL'"
+    --command="$command"
 }
 
 # Allow the app port only from Cloudflare IPv6 ranges using a dedicated VM tag.
@@ -383,6 +418,7 @@ main() {
   create_build_dir
   trap cleanup EXIT
 
+  prepare_mailer_env
   build_release
   package_release
   upload_release

@@ -80,8 +80,11 @@ fetch updated assets after deployment.
 Jobs, scheduler, and mailer stay disabled by default. Configure their
 `JOBS_*`, `SCHEDULER_*`, and `MAILER_*` variables in
 `/etc/gatraframework/gatraframework.env` on the VM. The installer preserves
-these module settings across deployments; it does not copy them from the local
-environment or include them in the release bundle.
+Jobs and scheduler settings across deployments. If the local `.env` contains
+`MAILER_*` variables, deployment overrides the matching mailer keys on the VM.
+Only those variables are sent in a separate staged file; the full `.env` is not
+included in the release bundle. Mailer keys not defined in `.env` remain from
+the VM.
 
 After changing the file manually, restart the service:
 

@@ -38,8 +38,9 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 - Data persisten di VM (di luar release, tidak ditimpa deploy):
   - `/opt/gatraframework/releases/<id>` + symlink `current` (kode rilis)
   - `/var/lib/gatraframework/data/app.db` (SQLite)
-  - `/etc/gatraframework/gatraframework.env` (env runtime; `SESSION_SECRET`
-    dan variabel `JOBS_*`/`SCHEDULER_*`/`MAILER_*` dipertahankan)
+  - `/etc/gatraframework/gatraframework.env` (env runtime; `SESSION_SECRET`,
+    `JOBS_*`, dan `SCHEDULER_*` dipertahankan; `MAILER_*` dari `.env` lokal
+    menimpa key yang sama saat deploy)
   - `/opt/gatraframework/site-config.json` (`brand`, `exclude`, dan
     `seo.image`, bila `data/config.json` lokal ada)
 - Asset version di-embed saat build (`internal/framework.assetVersion`) dari
@@ -82,12 +83,12 @@ Semua variabel di atas divalidasi script sebelum deploy.
 
 1. **Baca dan validasi konfigurasi target sebelum bertanya**:
    - Periksa `.env.cloudflare` untuk `GCP_PROJECT`, `GCP_ZONE`, `GCP_INSTANCE`,
-     `GATRA_PORT`, dan `GATRA_HOSTNAME`. Periksa `.env` juga hanya untuk
-     mengetahui apakah target deploy dicatat di sana atau ada nilai yang
-     bertentangan; `.env` tidak dibaca langsung oleh `scripts/deploy-gce.sh`.
+     `GATRA_PORT`, dan `GATRA_HOSTNAME`. Script hanya membaca `MAILER_*` dari
+     `.env` lokal untuk konfigurasi runtime.
    - Jangan `source` file konfigurasi saat sekadar memeriksanya. Baca hanya
      variabel target yang diperlukan; jangan mencetak atau mengungkap token,
-     secret, atau nilai konfigurasi sensitif.
+     secret, atau nilai konfigurasi sensitif. Seluruh `.env` tidak pernah
+     dimasukkan ke bundle release.
    - Nilai environment yang diekspor meng-override `.env.cloudflare`, sesuai
      perilaku script deploy. Jika permintaan deploy langsung diberikan dan
      project serta VM sudah ditentukan secara tunggal oleh konfigurasi, gunakan
@@ -114,6 +115,9 @@ Semua variabel di atas divalidasi script sebelum deploy.
    Script akan: preflight → build (`bun run build` + `go build` linux/amd64)
    → paket `release.tar.gz` → upload ke `/tmp/gatraframework-deploy-*` → install
    via sudo → tag+firewall rule → purge Cloudflare cache → cetak instruksi DNS.
+   Jika `.env` lokal berisi `MAILER_*`, script mengirim hanya key tersebut
+   melalui file staging terpisah; installer mengganti key yang sama di env GCE.
+   Key opsional lain yang tidak ada di `.env` tetap dipertahankan dari VM.
 5. **Konfigurasi Cloudflare (setelah deploy berhasil)**:
    - Proxied AAAA: `GATRA_HOSTNAME` -> external IPv6 VM.
    - Origin Rule: match `http.host eq "<hostname>"`, override destination port ke

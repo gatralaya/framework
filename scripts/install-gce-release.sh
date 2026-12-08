@@ -3,10 +3,18 @@ set -euo pipefail
 
 PORT="${1:?port is required}"
 BASE_URL="${2:?base URL is required}"
+MAILER_ENV_FILE="${3:-}"
 STAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE="$STAGE_DIR/release.tar.gz"
 WORK_DIR="$(mktemp -d)"
-trap 'rm -rf "$WORK_DIR"' EXIT
+
+cleanup() {
+  rm -rf "$WORK_DIR"
+  if [[ "$MAILER_ENV_FILE" == "$STAGE_DIR/mailer.env" ]]; then
+    rm -f -- "$MAILER_ENV_FILE"
+  fi
+}
+trap cleanup EXIT
 
 if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]] || ((PORT < 1024 || PORT > 65535)); then
   echo "Invalid application port: $PORT" >&2
@@ -20,8 +28,17 @@ if [[ ! -f "$BUNDLE" ]]; then
   echo "Release bundle not found: $BUNDLE" >&2
   exit 1
 fi
+if [[ -n "$MAILER_ENV_FILE" ]] &&
+  [[ "$MAILER_ENV_FILE" != "$STAGE_DIR/mailer.env" || ! -f "$MAILER_ENV_FILE" ]]; then
+  echo "Invalid staged mailer environment file." >&2
+  exit 1
+fi
 if ! id www-data >/dev/null 2>&1; then
   echo "Expected the www-data service account to exist on the VM." >&2
+  exit 1
+fi
+if ! command -v curl >/dev/null 2>&1; then
+  echo "curl is required on the VM for the post-deploy health check." >&2
   exit 1
 fi
 
@@ -71,7 +88,7 @@ ENV_TMP="$(mktemp "$ENV_DIR/gatraframework.env.XXXXXX")"
   printf 'SESSION_SECRET=%s\n' "$SESSION_SECRET"
 } >"$ENV_TMP"
 if [[ -f "$ENV_FILE" ]]; then
-  awk -v keys="
+  awk -v mailer_file="$MAILER_ENV_FILE" -v keys="
     SCHEDULER_ENABLED SCHEDULER_POLL_INTERVAL SCHEDULER_MAX_WORKERS
     JOBS_ENABLED JOBS_MAX_WORKERS JOBS_POLL_INTERVAL JOBS_DEFAULT_TIMEOUT JOBS_MAX_RETRIES JOBS_BACKOFF
     MAILER_ENABLED MAILER_PROVIDER MAILER_FROM MAILER_SMTP_HOST MAILER_SMTP_PORT MAILER_SMTP_USER
@@ -83,12 +100,19 @@ if [[ -f "$ENV_FILE" ]]; then
       sub(/ $/, "", keys)
       count = split(keys, key_list, " ")
       for (i = 1; i <= count; i++) allowed[key_list[i]] = 1
+      if (mailer_file != "") {
+        while ((getline line < mailer_file) > 0) {
+          separator = index(line, "=")
+          if (separator > 1) overridden[substr(line, 1, separator - 1)] = 1
+        }
+        close(mailer_file)
+      }
     }
     {
       separator = index($0, "=")
       if (separator == 0) next
       name = substr($0, 1, separator - 1)
-      if (name in allowed) selected[name] = $0
+      if ((name in allowed) && !(name in overridden)) selected[name] = $0
     }
     END {
       for (i = 1; i <= count; i++) {
@@ -96,6 +120,9 @@ if [[ -f "$ENV_FILE" ]]; then
       }
     }
   ' "$ENV_FILE" >>"$ENV_TMP"
+fi
+if [[ -n "$MAILER_ENV_FILE" ]]; then
+  cat "$MAILER_ENV_FILE" >>"$ENV_TMP"
 fi
 chown root:root "$ENV_TMP"
 chmod 0600 "$ENV_TMP"
@@ -132,34 +159,31 @@ systemctl daemon-reload
 systemctl enable gatraframework.service
 systemctl restart gatraframework.service
 
-if ! python3 - "$PORT" <<'PY'
-import sys
-import time
-import urllib.error
-import urllib.request
+HEALTH_URL="http://127.0.0.1:$PORT/health"
+HEALTH_CHECK_PASSED=false
+attempt=0
+while ((attempt < 10)); do
+  ((attempt += 1))
+  if response_code="$(curl --silent --max-time 2 --output /dev/null \
+    --write-out '%{http_code}' "$HEALTH_URL")" &&
+    [[ "$response_code" == "200" ]]; then
+    echo "Health check passed."
+    HEALTH_CHECK_PASSED=true
+    break
+  fi
+  sleep 1
+done
 
-url = f"http://127.0.0.1:{sys.argv[1]}/health"
-last_error = None
-for _ in range(10):
-    try:
-        with urllib.request.urlopen(url, timeout=2) as response:
-            if response.status == 200:
-                print("Health check passed.")
-                raise SystemExit(0)
-            last_error = f"unexpected HTTP status {response.status}"
-    except (urllib.error.URLError, TimeoutError) as exc:
-        last_error = str(exc)
-    time.sleep(1)
-
-print(f"Health check failed: {last_error}", file=sys.stderr)
-raise SystemExit(1)
-PY
-then
+if [[ "$HEALTH_CHECK_PASSED" != true ]]; then
+  echo "Health check failed: $HEALTH_URL" >&2
   systemctl --no-pager --full status gatraframework.service || true
   journalctl -u gatraframework.service -n 30 --no-pager
   exit 1
 fi
 
 rm -f "$BUNDLE" "$STAGE_DIR/install-gce-release.sh"
+if [[ "$MAILER_ENV_FILE" == "$STAGE_DIR/mailer.env" ]]; then
+  rm -f "$MAILER_ENV_FILE"
+fi
 rmdir "$STAGE_DIR"
 echo "GatraFramework is active on port $PORT."
