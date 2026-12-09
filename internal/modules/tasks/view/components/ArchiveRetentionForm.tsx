@@ -45,7 +45,7 @@ export function ArchiveRetentionForm({ settings, busy, onSaveSettings }: Props) 
   return (
     <form
       onSubmit={saveSettings}
-      className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1 border border-slate-200 bg-white px-2.5 py-1.5 dark:border-slate-800 dark:bg-slate-950"
+      className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1 bg-white py-1.5 dark:bg-slate-950"
     >
       <label
         htmlFor="tasks-archive-retention"

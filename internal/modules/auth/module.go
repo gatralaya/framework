@@ -22,14 +22,21 @@ func Register(a *framework.App) {
 	service.SetTenantDatabaseResolver(a.TenantDatabases())
 	handler := NewHandler(service)
 
-	// Hubungkan framework.CurrentUser ke verifikasi JWT plus keberadaan akun.
-	// Cookie dengan signature/exp valid tetapi akun sudah dihapus tetap dianggap invalid.
-	framework.CurrentUser = func(r *http.Request) (string, bool) {
+	// Hubungkan resolver sesi ke verifikasi JWT plus keberadaan akun.
+	// Cookie valid tetapi akun sudah dihapus tetap dianggap sesi tidak valid.
+	framework.ResolveCurrentUser = func(r *http.Request) (string, bool, error) {
 		user, err := service.CurrentUserByToken(cookieToken(r))
-		if err != nil || user == nil || user.ID == "" {
-			return "", false
+		if err != nil {
+			return "", false, err
 		}
-		return user.ID, true
+		if user == nil || user.ID == "" {
+			return "", false, nil
+		}
+		return user.ID, true, nil
+	}
+	framework.CurrentUser = func(r *http.Request) (string, bool) {
+		userID, ok, err := framework.ResolveCurrentUser(r)
+		return userID, ok && err == nil
 	}
 
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).

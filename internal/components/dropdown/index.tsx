@@ -18,6 +18,7 @@ type Props<T extends string> = {
   options: DropdownOption<T>[];
   onChange: (value: T) => void;
   disabled?: boolean;
+  showCaretOnHover?: boolean;
   customValue?: T;
   customInput?: ReactNode;
   align?: "left" | "right";
@@ -37,6 +38,7 @@ export function Dropdown<T extends string>({
   options,
   onChange,
   disabled = false,
+  showCaretOnHover = false,
   customValue,
   customInput,
   align = "left",
@@ -122,13 +124,13 @@ export function Dropdown<T extends string>({
             setOpen(true);
           }
         }}
-        className={`inline-flex max-w-full items-center gap-1.5 border border-slate-200 px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800${triggerClassName ? ` ${triggerClassName}` : ""}`}
+        className={`inline-flex max-w-full items-center gap-1.5 border border-slate-200 px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800${showCaretOnHover ? " group" : ""}${triggerClassName ? ` ${triggerClassName}` : ""}`}
       >
         {renderTrigger ? renderTrigger(selectedOption) : selectedOption?.label}
         <svg
           aria-hidden="true"
           viewBox="0 0 16 16"
-          className="h-3 w-3 shrink-0"
+          className={`h-3 w-3 shrink-0${showCaretOnHover ? " opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"

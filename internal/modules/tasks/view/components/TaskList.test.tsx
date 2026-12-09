@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/index/view/i18n";
 import { TaskList } from "./TaskList";
-import type { TaskGroup, TaskItem } from "../types";
+import type { TaskGroup, TaskItem, WorkspaceMember } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
@@ -126,6 +126,7 @@ describe("TaskList", () => {
 
     const item = container.querySelector("article");
     expect(item).toBeTruthy();
+    expect(item?.className).not.toContain("max-w-xs");
     expect(within(item as HTMLElement).getByText(task.title)).toBeTruthy();
     expect(within(item as HTMLElement).queryByText(details)).toBeNull();
   });
@@ -388,13 +389,14 @@ describe("TaskList", () => {
       t("tasks.details_toggle", { title: task.title }),
     );
     expect(firstItemButtons[1]?.getAttribute("aria-label")).toBe(
-      t("tasks.move_status", { title: task.title }),
-    );
-    expect(firstItemButtons.at(-1)?.getAttribute("aria-label")).toBe(
       t("tasks.delete_aria", { title: task.title }),
     );
-    expect(articles[0]?.parentElement?.classList.contains("border-b")).toBe(true);
-    expect(articles[1]?.parentElement?.classList.contains("border-b")).toBe(false);
+    expect(firstItemButtons[2]?.getAttribute("aria-label")).toBe(
+      t("tasks.move_status", { title: task.title }),
+    );
+    expect(articles[0]?.parentElement?.className).toContain("space-y-2 p-2.5");
+    expect(articles[0]?.parentElement).toBe(articles[1]?.parentElement);
+    expect(articles[0]?.className).toContain("rounded-lg");
 
     const statusTrigger = screen.getByRole("button", {
       name: t("tasks.move_status", { title: task.title }),
@@ -497,7 +499,15 @@ describe("TaskList", () => {
     }
   });
 
-  it("menampilkan avatar assignee atau placeholder pada baris list", () => {
+  it("menampilkan avatar assignee atau placeholder di samping dropdown status", () => {
+    const members: WorkspaceMember[] = [
+      {
+        id: "user-1",
+        email: "member@example.com",
+        role: "member",
+        joined_at: "2026-12-01T00:00:00Z",
+      },
+    ];
     const assigned: TaskItem = {
       ...task,
       id: "task-assigned",
@@ -513,6 +523,7 @@ describe("TaskList", () => {
     render(
       <TaskList
         items={[assigned, unassigned]}
+        members={members}
         busy={false}
         onAddTask={vi.fn().mockResolvedValue(true)}
         onStatusChange={vi.fn()}
@@ -520,6 +531,7 @@ describe("TaskList", () => {
         onArchive={vi.fn()}
         onRemove={vi.fn()}
         onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+        onAssign={vi.fn().mockResolvedValue(undefined)}
       />,
     );
 
@@ -543,13 +555,21 @@ describe("TaskList", () => {
     expect(placeholder.querySelector("svg")).toBeTruthy();
 
     const assignedAvatar = within(assignedRow as HTMLElement).getByRole("img");
-    const assignedTitle = within(assignedRow as HTMLElement).getByRole(
+    const assignee = within(assignedRow as HTMLElement).getByRole(
       "button",
-      { name: t("tasks.details_toggle", { title: "Sudah ditugaskan" }) },
+      {
+        name: t("tasks.assignment.change", {
+          assignee: "member@example.com",
+        }),
+      },
     );
-    expect(
-      assignedAvatar.compareDocumentPosition(assignedTitle) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const status = within(assignedRow as HTMLElement).getByRole(
+      "button",
+      { name: t("tasks.move_status", { title: "Sudah ditugaskan" }) },
+    );
+    expect(status.parentElement?.parentElement).toBe(
+      assignee.parentElement?.parentElement,
+    );
+    expect(assignee.contains(assignedAvatar)).toBe(true);
   });
 });

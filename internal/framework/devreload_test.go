@@ -133,7 +133,14 @@ func TestReloadStreamRotatesByTTL(t *testing.T) {
 	}
 }
 
-func TestReloadStreamReceivesBroadcast(t *testing.T) {
+func TestStoppingReloadStreamDoesNotSendReloadEvent(t *testing.T) {
+	previousStopCh, previousClients := stopCh, clients
+	stopCh = make(chan struct{})
+	clients = map[*http.Request]struct{}{}
+	t.Cleanup(func() {
+		stopCh, clients = previousStopCh, previousClients
+	})
+
 	server := httptest.NewServer(http.HandlerFunc(handleReload))
 	defer server.Close()
 
@@ -147,14 +154,10 @@ func TestReloadStreamReceivesBroadcast(t *testing.T) {
 		}
 	}
 
-	broadcast()
+	close(stopCh)
 
-	event, err := reader.ReadString('\n')
-	if err != nil {
-		t.Fatalf("baca event: %v", err)
-	}
-	if strings.TrimSpace(event) != "event: reload" {
-		t.Fatalf("event tak terduga: %q", event)
+	if event, err := reader.ReadString('\n'); err == nil {
+		t.Fatalf("shutdown seharusnya memutus stream tanpa event reload: %q", event)
 	}
 }
 

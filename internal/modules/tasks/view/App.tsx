@@ -26,6 +26,7 @@ import { TaskHeader } from "./components/TaskHeader";
 import { TaskList } from "./components/TaskList";
 import { TaskBoard } from "./components/TaskBoard";
 import { TaskArchive } from "./components/TaskArchive";
+import { TaskManual } from "./components/TaskManual";
 import { ArchiveRetentionForm } from "./components/ArchiveRetentionForm";
 import { TaskLoadingSkeleton } from "./components/TaskLoadingSkeleton";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
@@ -894,6 +895,7 @@ export function TasksApp() {
         title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
         username={user?.email}
         contentClassName="max-w-7xl"
+        rightPanel={<TaskManual />}
         headerTrailing={<UserMenu user={null} loading={true} />}
       >
         <div className="w-full" aria-busy="true">
@@ -918,6 +920,7 @@ export function TasksApp() {
       onNavigate={navigate}
       contentClassName="max-w-7xl"
       mainClassName="tasks-scroll overflow-x-auto px-4 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
+      rightPanel={<TaskManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
       <TasksPage

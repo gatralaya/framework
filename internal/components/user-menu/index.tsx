@@ -14,18 +14,24 @@ export function useCurrentUser(initialUser: SessionUser | null = null) {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
+    let retryDelay = 250;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const load = async () => {
       try {
         const u = (await me())?.user ?? null;
-        if (!cancelled) setUser(u);
+        if (cancelled) return;
+        setUser(u);
+        setLoading(false);
       } catch {
-        // jaringan gagal: tetap anggap tamu
-      } finally {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        retryTimer = setTimeout(() => void load(), retryDelay);
+        retryDelay = Math.min(retryDelay * 2, 2000);
       }
-    })();
+    };
+    void load();
     return () => {
       cancelled = true;
+      if (retryTimer) clearTimeout(retryTimer);
     };
   }, []);
 

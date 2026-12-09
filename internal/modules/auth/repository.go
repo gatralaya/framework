@@ -28,8 +28,19 @@ func NewRepository(db *sql.DB) *Repository {
 // RunMigrations menerapkan skema auth.
 func (r *Repository) RunMigrations() error {
 	ctx := context.Background()
-	for _, table := range []string{"sessions", "auth_otps", "users"} {
-		if _, err := r.db.ExecContext(ctx, `DROP TABLE IF EXISTS "`+table+`"`); err != nil {
+	legacyTables := []struct {
+		name    string
+		schemas [][]string
+	}{
+		{name: "sessions", schemas: [][]string{{"id", "user_id"}}},
+		{name: collectionstore.OTPCollection, schemas: [][]string{{"email", "code_hash", "expires_at", "requested_at", "attempts"}}},
+		{name: collectionstore.UsersCollection, schemas: [][]string{
+			{"id", "email", "created_at"},
+			{"id", "email", "password_hash", "created_at"},
+		}},
+	}
+	for _, table := range legacyTables {
+		if err := r.dropLegacyTable(ctx, table.name, table.schemas...); err != nil {
 			return err
 		}
 	}
@@ -38,6 +49,61 @@ func (r *Repository) RunMigrations() error {
 			if _, err := r.store.EnsureCollection(ctx, spec); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// dropLegacyTable removes only known pre-collection auth schemas.
+func (r *Repository) dropLegacyTable(ctx context.Context, name string, legacySchemas ...[]string) error {
+	var exists bool
+	if err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = ? COLLATE NOCASE)`,
+		name,
+	).Scan(&exists); err != nil {
+		return err
+	}
+	if !exists {
+		return nil
+	}
+
+	rows, err := r.db.QueryContext(ctx, `PRAGMA table_info("`+name+`")`)
+	if err != nil {
+		return err
+	}
+	var columns []string
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var column, columnType string
+		var defaultValue any
+		if err := rows.Scan(&cid, &column, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = rows.Close()
+			return err
+		}
+		columns = append(columns, column)
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return err
+	}
+	if err := rows.Close(); err != nil {
+		return err
+	}
+
+	for _, schema := range legacySchemas {
+		if len(columns) != len(schema) {
+			continue
+		}
+		matches := true
+		for i, column := range schema {
+			if columns[i] != column {
+				matches = false
+				break
+			}
+		}
+		if matches {
+			_, err := r.db.ExecContext(ctx, `DROP TABLE "`+name+`"`)
+			return err
 		}
 	}
 	return nil

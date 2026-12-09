@@ -4,6 +4,20 @@ import { t } from "../../../../modules/index/view/i18n";
 import { ArchiveRetentionForm } from "./ArchiveRetentionForm";
 
 describe("ArchiveRetentionForm", () => {
+  it("renders the archive retention control without an outer border", () => {
+    const { container } = render(
+      <ArchiveRetentionForm
+        settings={{ archive_after_days: 14 }}
+        busy={false}
+        onSaveSettings={vi.fn()}
+      />,
+    );
+
+    const formClassName = container.querySelector("form")?.className ?? "";
+    expect(formClassName).not.toContain("border");
+    expect(formClassName).not.toContain("px-");
+  });
+
   it("menyimpan pilihan durasi arsip preset", async () => {
     const onSaveSettings = vi.fn().mockResolvedValue(undefined);
     render(

@@ -324,6 +324,45 @@ func TestLegacyTablesAreReplacedWithoutDataMigration(t *testing.T) {
 	}
 }
 
+func TestRunMigrationsPreservesCurrentAuthCollections(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	user := &User{ID: "persisted-user", Email: "persisted@example.com"}
+	if err := repo.CreateUserFromStore(user.ID, user.Email); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(repo, "shared-secret")
+	session, err := service.createSession(user)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = repo.store.Insert(context.Background(), collectionstore.OTPCollection, collectionstore.Document{
+		ID:          user.Email,
+		Payload:     []byte("otp-hash"),
+		ContentType: "text/plain",
+		Metadata: map[string]any{
+			"code_hash":    "otp-hash",
+			"expires_at":   time.Now().Add(time.Minute).UnixNano(),
+			"requested_at": time.Now().UnixNano(),
+			"attempts":     int64(0),
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.RunMigrations(); err != nil {
+		t.Fatalf("re-run auth migrations: %v", err)
+	}
+	resolved, err := service.CurrentUserByToken(session.Token)
+	if err != nil || resolved == nil || resolved.ID != user.ID {
+		t.Fatalf("session after migration = %+v, err=%v; want persisted user", resolved, err)
+	}
+	if _, _, _, err := repo.GetOTP(user.Email); err != nil {
+		t.Fatalf("OTP after migration: %v", err)
+	}
+}
+
 func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)

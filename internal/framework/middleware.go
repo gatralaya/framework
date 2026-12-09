@@ -64,7 +64,12 @@ func genID() string {
 // Private memerlukan sesi pengguna yang valid; jika tidak, mengembalikan 401.
 func Private(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, ok := CurrentUser(r)
+		_, ok, err := ResolveCurrentUser(r)
+		if err != nil {
+			log.Printf("verify session: %v", err)
+			ErrorJSON(w, http.StatusInternalServerError, T(Resolve(r), "err.user_failed"))
+			return
+		}
 		if !ok {
 			ExpireSessionCookie(w)
 			ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
@@ -77,6 +82,12 @@ func Private(next http.Handler) http.Handler {
 // CurrentUser mengembalikan ID pengguna dari sesi (diimplementasikan oleh modul auth).
 var CurrentUser = func(r *http.Request) (string, bool) {
 	return "", false
+}
+
+// ResolveCurrentUser memisahkan sesi tidak valid dari kegagalan memeriksa sesi.
+var ResolveCurrentUser = func(r *http.Request) (string, bool, error) {
+	userID, ok := CurrentUser(r)
+	return userID, ok, nil
 }
 
 // JSON menulisi respons JSON.

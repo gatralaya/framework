@@ -51,7 +51,8 @@ export async function logout() {
 
 export async function me(): Promise<{ user: AuthUser } | null> {
   const res = await fetch(`${BASE}/me`, { credentials: "include" });
-  if (!res.ok) return null;
+  if (res.status === 401) return null;
+  if (!res.ok) throw new Error(`gagal memverifikasi sesi (${res.status})`);
   const data: unknown = await res.json();
   if (!isMeResponse(data)) {
     throw new Error("respons pengguna tidak valid");

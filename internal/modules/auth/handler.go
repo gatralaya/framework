@@ -28,7 +28,13 @@ func NewHandler(service *Service) *Handler {
 
 // authPage menampilkan halaman auth (view/pages/auth.gohtml) untuk pengguna yang sudah login.
 func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := framework.CurrentUser(r); !ok {
+	_, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("auth page session validation: %v", err)
+		http.Error(w, framework.T(framework.Resolve(r), "err.user_failed"), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
@@ -150,7 +156,12 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
-	_, ok := framework.CurrentUser(r)
+	_, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("me session validation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.unauthorized"))
 		return

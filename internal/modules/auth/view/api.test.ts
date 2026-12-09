@@ -31,8 +31,17 @@ describe("auth api", () => {
   });
 
   it("me mengembalikan null saat tidak terautentikasi", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: false, status: 401 }),
+    );
     expect(await me()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("me menolak error server agar pemeriksaan sesi dapat dicoba ulang", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
+    await expect(me()).rejects.toThrow("gagal memverifikasi sesi (503)");
     vi.unstubAllGlobals();
   });
 

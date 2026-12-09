@@ -7,8 +7,9 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppShell, ThemeSwitch } from "./shell";
+import { AppShell, SiteShell, ThemeSwitch } from "./shell";
 import { t } from "./i18n";
+import { SiteNav } from "../../../components/nav";
 
 const showModalDescriptor = Object.getOwnPropertyDescriptor(
   HTMLDialogElement.prototype,
@@ -91,6 +92,101 @@ describe("AppShell mobile navigation", () => {
       expect((dialog as HTMLDialogElement).open).toBe(false),
     );
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("AppShell sidebar toggle", () => {
+  it("collapses both desktop sidebars while keeping the left navigation accessible", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={<SiteNav items={[{ key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" }]} />}
+        rightHeader={null}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const collapseButton = screen.getByRole("button", {
+      name: t("app.nav.collapse_sidebar"),
+    });
+    const navElements = screen.getAllByRole("navigation", {
+      name: "Navigasi aplikasi",
+    });
+    const sidebarHeader = navElements[0]?.parentElement?.firstElementChild;
+    expect(sidebarHeader?.getAttribute("class")).toContain("px-5");
+    expect(sidebarHeader?.getAttribute("class")).not.toContain("justify-center");
+    const expandedLink = within(navElements[0] as HTMLElement).getByRole(
+      "link",
+      { name: t("app.menu.dashboard") },
+    );
+    expect(expandedLink.className).toContain("px-2");
+    expect(expandedLink.className).toContain("h-10");
+    expect(expandedLink.querySelector("svg")?.getAttribute("class")).toContain(
+      "h-4 w-4",
+    );
+    expect(navElements[0]?.className).toContain(
+      "px-3 py-3 md:px-4 md:py-4",
+    );
+    const grid = collapseButton.closest("section")?.parentElement;
+    expect(grid?.className).toContain(
+      "md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)]",
+    );
+
+    fireEvent.click(collapseButton);
+
+    const expandButton = screen.getByRole("button", {
+      name: t("app.nav.expand_sidebar"),
+    });
+    expect(expandButton.getAttribute("aria-pressed")).toBe("true");
+    expect(sidebarHeader?.getAttribute("class")).toContain("px-5");
+    expect(sidebarHeader?.getAttribute("class")).not.toContain("justify-center");
+    const collapsedGrid = expandButton.closest("section")?.parentElement;
+    expect(collapsedGrid?.className).toContain(
+      "md:grid-cols-[4rem_minmax(0,1fr)]",
+    );
+
+    const link = within(navElements[0] as HTMLElement).getByRole("link", {
+      name: t("app.menu.dashboard"),
+    });
+    expect(navElements[0]?.className).toContain(
+      "px-2 py-3 md:px-2 md:py-4",
+    );
+    expect(link.querySelector(".sr-only")?.textContent).toBe(
+      t("app.menu.dashboard"),
+    );
+    expect(link.className).toContain("gap-0");
+    expect(link.className).toContain("px-2");
+    expect(link.className).toContain("justify-center");
+    expect(link.className).toContain("h-10");
+    expect(link.querySelector("svg")?.getAttribute("class")).toContain(
+      "h-4 w-4",
+    );
+    expect(
+      document.querySelector('[aria-label="Kontrol aplikasi"]')?.className,
+    ).toBe("hidden min-h-0 flex-col border-l border-slate-200/70 dark:border-slate-800/70");
+
+    fireEvent.click(expandButton);
+    expect(
+      screen.getByRole("button", { name: t("app.nav.collapse_sidebar") }),
+    ).toBeTruthy();
+  });
+});
+
+describe("SiteShell right panel", () => {
+  it("renders optional content in the right navigation panel", () => {
+    render(
+      <SiteShell
+        title="Tasks"
+        rightPanel={<section aria-label="Panduan panel">Isi manual</section>}
+      >
+        <p>Konten tugas</p>
+      </SiteShell>,
+    );
+
+    const manual = screen.getByRole("region", { name: "Panduan panel" });
+    expect(manual.textContent).toBe("Isi manual");
+    expect(manual.parentElement?.className).toContain("tasks-scroll");
   });
 });
 

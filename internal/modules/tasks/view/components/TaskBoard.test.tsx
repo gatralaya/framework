@@ -109,10 +109,53 @@ describe("TaskBoard", () => {
     );
 
     const board = screen.getByRole("region", { name: t("tasks.board") });
-    expect(board.className).toContain("minmax(18rem,1fr)");
+    expect(board.className).toContain("minmax(18rem,20rem)");
     expect(board.className).not.toContain("overflow-x-auto");
     expect(board.className).not.toContain("xl:grid-flow-row");
     expect(board.querySelectorAll("[data-task-group-id]")).toHaveLength(8);
+  });
+
+  it("membatasi lebar kolom Kanban dan membiarkan kartu mengisi kolom", () => {
+    render(
+      <TaskBoard
+        items={[task]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const board = screen.getByRole("region", { name: t("tasks.board") });
+    const column = board.querySelector<HTMLElement>("[data-task-group-id]");
+    const card = board.querySelector<HTMLElement>(`[data-task-id="${task.id}"]`);
+    expect(column?.className).toContain("max-w-xs");
+    expect(card?.className).not.toContain("max-w-xs");
+  });
+
+  it("menampilkan counter di sebelah kanan judul kolom", () => {
+    render(
+      <TaskBoard
+        items={[task, { ...task, id: "task-2", position: 1 }]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", {
+      name: t("tasks.status.todo"),
+    });
+    expect(heading.nextElementSibling?.textContent).toBe("2");
   });
 
   it("membuka modal Markdown saat tombol tambah kolom ditekan", async () => {

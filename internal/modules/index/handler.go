@@ -2,6 +2,7 @@ package index
 
 import (
 	"html/template"
+	"log"
 	"net/http"
 	"time"
 
@@ -85,12 +86,18 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 
 // App merender dashboard /app (SSR shell yang di-hidrate React).
 func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
-	if _, ok := framework.CurrentUser(r); !ok {
+	lang := framework.Resolve(r)
+	_, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("app session validation: %v", err)
+		http.Error(w, framework.T(lang, "err.user_failed"), http.StatusInternalServerError)
+		return
+	}
+	if !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	lang := framework.Resolve(r)
 	page := framework.Page{
 		Title:    framework.T(lang, "app.title"),
 		PageData: framework.PageData{Lang: lang},

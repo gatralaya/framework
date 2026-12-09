@@ -98,7 +98,7 @@ export function isActive(item: MenuItem, path: string): boolean {
   return true;
 }
 
-type SiteNavProps = {
+export type SiteNavProps = {
   /** Daftar menu (biasanya dari SSR). Default: fallback. */
   items?: MenuItem[];
   /** Path aktif; default dari SSR/URL. */
@@ -111,12 +111,16 @@ type SiteNavProps = {
   ariaLabel?: string;
   /** Email pengguna untuk ruang nama /{username}. */
   username?: string;
+  /** Tampilkan ikon saja untuk rail navigasi yang dipersempit. */
+  iconOnly?: boolean;
   /** Kelas pembungkus tambahan (mengatur arah/scroll), mis. sidebar vs topbar. */
   className?: string;
 };
 
 const BASE =
-  "inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap px-4 py-2 text-sm font-medium transition";
+  "inline-flex h-10 shrink-0 items-center gap-2.5 whitespace-nowrap px-2 text-sm font-medium transition";
+const COMPACT_BASE =
+  "inline-flex h-10 shrink-0 items-center gap-0 whitespace-nowrap px-2 text-sm font-medium transition";
 const ACTIVE =
   "bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25";
 const IDLE =
@@ -124,8 +128,9 @@ const IDLE =
 
 // NAV_WRAP adalah kelas default untuk navigasi vertikal di sidebar dan dialog
 // navigasi mobile.
-export const NAV_WRAP =
-  "flex flex-col gap-1 overflow-y-auto p-3 md:min-h-0 md:flex-1 md:p-4";
+const NAV_WRAP_BASE = "flex flex-col gap-1 overflow-y-auto md:min-h-0 md:flex-1";
+export const NAV_WRAP = `${NAV_WRAP_BASE} px-3 py-3 md:px-4 md:py-4`;
+const COMPACT_NAV_WRAP = `${NAV_WRAP_BASE} px-2 py-3 md:px-2 md:py-4`;
 
 // SiteNav adalah navigasi fitur bersama; item dapat berupa tautan atau grup
 // disclosure dengan submenu.
@@ -135,14 +140,17 @@ export function SiteNav({
   disabled,
   onNavigate,
   ariaLabel = "Navigasi aplikasi",
-  className = NAV_WRAP,
+  className,
   username,
+  iconOnly = false,
 }: SiteNavProps) {
   const list =
     menuWithUsername(items ?? menuFromInitial() ?? fallbackMenu, username) ??
     fallbackMenu;
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const itemBase = iconOnly ? COMPACT_BASE : BASE;
+  const iconClassName = "h-4 w-4 shrink-0";
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
     if (
       !onNavigate ||
@@ -163,7 +171,10 @@ export function SiteNav({
   };
 
   return (
-    <nav aria-label={ariaLabel} className={className}>
+    <nav
+      aria-label={ariaLabel}
+      className={className ?? (iconOnly ? COMPACT_NAV_WRAP : NAV_WRAP)}
+    >
       {list.map((item) => {
         const active = isActive(item, path);
         const off = disabled?.(item) ?? false;
@@ -174,10 +185,14 @@ export function SiteNav({
               <span
                 key={item.key}
                 aria-disabled="true"
-                className={`${BASE} cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+                className={`${itemBase} ${
+                  iconOnly ? "justify-center" : ""
+                } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {t(item.labelKey)}
+                <Icon className={iconClassName} />
+                <span className={iconOnly ? "sr-only" : undefined}>
+                  {t(item.labelKey)}
+                </span>
               </span>
             );
           }
@@ -194,7 +209,9 @@ export function SiteNav({
                     ? item.collapseLabelKey ?? item.labelKey
                     : item.expandLabelKey ?? item.labelKey,
                 )}
-                className={`${BASE} w-full justify-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                className={`${itemBase} w-full ${
+                  iconOnly ? "justify-center" : "justify-start"
+                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   active ? ACTIVE : IDLE
                 }`}
                 onClick={() =>
@@ -204,15 +221,19 @@ export function SiteNav({
                   }))
                 }
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                {t(item.labelKey)}
-                <span aria-hidden="true" className="ml-auto">
-                  {isExpanded ? "−" : "+"}
+                <Icon className={iconClassName} />
+                <span className={iconOnly ? "sr-only" : undefined}>
+                  {t(item.labelKey)}
                 </span>
+                {!iconOnly && (
+                  <span aria-hidden="true" className="ml-auto">
+                    {isExpanded ? "−" : "+"}
+                  </span>
+                )}
               </button>
               <div
                 id={submenuID}
-                hidden={!isExpanded}
+                hidden={iconOnly || !isExpanded}
                 className="ml-5 flex flex-col border-l border-slate-200 pl-2 dark:border-slate-800"
               >
                 {item.children.map((child) => {
@@ -266,10 +287,14 @@ export function SiteNav({
             <span
               key={item.key}
               aria-disabled="true"
-              className={`${BASE} cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+              className={`${itemBase} ${
+                iconOnly ? "justify-center" : ""
+              } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
             >
-              <Icon className="h-4 w-4 shrink-0" />
-              {t(item.labelKey)}
+              <Icon className={iconClassName} />
+              <span className={iconOnly ? "sr-only" : undefined}>
+                {t(item.labelKey)}
+              </span>
             </span>
           );
         }
@@ -278,11 +303,16 @@ export function SiteNav({
             key={item.key}
             href={item.href}
             aria-current={active ? "page" : undefined}
-            className={`${BASE} ${active ? ACTIVE : IDLE}`}
+            title={iconOnly ? t(item.labelKey) : undefined}
+            className={`${itemBase} ${
+              iconOnly ? "justify-center" : ""
+            } ${active ? ACTIVE : IDLE}`}
             onClick={(event) => handleNavigate(event, item.href)}
           >
-            <Icon className="h-4 w-4 shrink-0" />
-            {t(item.labelKey)}
+            <Icon className={iconClassName} />
+            <span className={iconOnly ? "sr-only" : undefined}>
+              {t(item.labelKey)}
+            </span>
           </a>
         );
       })}

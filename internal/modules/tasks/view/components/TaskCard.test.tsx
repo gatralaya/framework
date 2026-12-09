@@ -87,13 +87,11 @@ afterEach(() => {
 function renderCard(
   item: TaskItem,
   onAssign = vi.fn().mockResolvedValue(undefined),
-  variant: "board" | "list" = "board",
 ) {
   render(
     <TaskCard
       item={item}
       members={members}
-      variant={variant}
       busy={false}
       canMoveUp={false}
       canMoveDown={false}
@@ -121,6 +119,75 @@ async function openDetails() {
 }
 
 describe("TaskCard assignment", () => {
+  it("menyembunyikan caret avatar sampai hover atau fokus", () => {
+    renderCard(baseTask);
+    const trigger = screen.getByRole("button", {
+      name: t("tasks.assignment.change", {
+        assignee: t("tasks.assignment.none"),
+      }),
+    });
+    const caret = trigger.querySelector(":scope > svg");
+
+    expect(caret?.classList.contains("opacity-0")).toBe(true);
+    expect(caret?.classList.contains("group-hover:opacity-100")).toBe(true);
+    expect(caret?.classList.contains("group-focus-visible:opacity-100")).toBe(
+      true,
+    );
+  });
+
+  it("mengubah assignee langsung dari avatar kartu", async () => {
+    const onAssign = renderCard(baseTask);
+    const trigger = screen.getByRole("button", {
+      name: t("tasks.assignment.change", {
+        assignee: t("tasks.assignment.none"),
+      }),
+    });
+
+    fireEvent.click(trigger);
+    const option = screen.getByRole("menuitemradio", {
+      name: "other@example.com",
+    });
+    expect(option.className).toContain("text-left");
+    fireEvent.click(option);
+
+    await waitFor(() =>
+      expect(onAssign).toHaveBeenCalledWith(
+        expect.objectContaining({ id: baseTask.id }),
+        "user-2",
+      ),
+    );
+  });
+
+  it("menampilkan error saat assignment dari avatar gagal", async () => {
+    const onAssign = vi.fn().mockRejectedValue(new Error("assign gagal"));
+    renderCard(baseTask, onAssign);
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.assignment.change", {
+          assignee: t("tasks.assignment.none"),
+        }),
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemradio", { name: "other@example.com" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveProperty(
+      "textContent",
+      "assign gagal",
+    );
+    const avatar = screen
+      .getByRole("button", {
+        name: t("tasks.assignment.change", {
+          assignee: t("tasks.assignment.none"),
+        }),
+      })
+      .querySelector('[role="img"]');
+    expect(avatar?.getAttribute("aria-label")).toBe(
+      t("tasks.assignment.none"),
+    );
+  });
+
   it("menampilkan waktu relatif untuk metadata di modal", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-01T11:00:00Z"));
@@ -300,6 +367,24 @@ describe("TaskCard assignment", () => {
 });
 
 describe("TaskCard kanban header", () => {
+  it("places the delete button at the top-right of each board card", () => {
+    renderCard(baseTask);
+    const article = document.querySelector<HTMLElement>(
+      `[data-task-id="${baseTask.id}"]`,
+    );
+    if (!article) throw new Error("task card not rendered");
+
+    const title = within(article).getByRole("button", {
+      name: t("tasks.details_toggle", { title: baseTask.title }),
+    });
+    const deleteButton = within(article).getByRole("button", {
+      name: t("tasks.delete_aria", { title: baseTask.title }),
+    });
+
+    expect(deleteButton.parentElement).toBe(title.parentElement?.parentElement);
+    expect(deleteButton.parentElement?.className).toContain("items-start");
+  });
+
   it("menampilkan waktu relatif dan memperbaruinya saat berlalu satu menit", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(baseTask.created_at));
@@ -337,9 +422,9 @@ describe("TaskCard kanban header", () => {
   });
 });
 
-describe("TaskCard list layout", () => {
-  it("keeps status and actions together below the full-width title row", () => {
-    renderCard(baseTask, undefined, "list");
+describe("TaskCard shared card layout", () => {
+  it("keeps status and actions together below the full-width card title", () => {
+    renderCard(baseTask);
     const article = document.querySelector<HTMLElement>(
       `[data-task-id="${baseTask.id}"]`,
     );
@@ -348,18 +433,37 @@ describe("TaskCard list layout", () => {
     const title = within(article).getByRole("button", {
       name: t("tasks.details_toggle", { title: baseTask.title }),
     });
+    const deleteButton = within(article).getByRole("button", {
+      name: t("tasks.delete_aria", { title: baseTask.title }),
+    });
+    const avatar = within(article).getByRole("img", {
+      name: t("tasks.assignment.none"),
+    });
     const status = within(article).getByRole("button", {
       name: t("tasks.move_status", { title: baseTask.title }),
     });
-    const controls = status.parentElement?.parentElement;
+    const assignee = within(article).getByRole("button", {
+      name: t("tasks.assignment.change", {
+        assignee: t("tasks.assignment.none"),
+      }),
+    });
+    const controls = status.parentElement?.parentElement?.nextElementSibling;
 
     expect(title.parentElement?.contains(status)).toBe(false);
     expect(controls).toBeTruthy();
-    if (!controls) throw new Error("task controls not rendered");
-    expect(
-      within(controls).getByRole("button", {
-        name: t("tasks.move_up", { title: baseTask.title }),
-      }),
-    ).toBeTruthy();
+    if (!(controls instanceof HTMLElement)) {
+      throw new Error("task controls not rendered");
+    }
+    const moveUp = within(controls).getByRole("button", {
+      name: t("tasks.move_up", { title: baseTask.title }),
+    });
+    expect(moveUp).toBeTruthy();
+    expect(status.parentElement?.parentElement).toBe(
+      assignee.parentElement?.parentElement,
+    );
+    expect(assignee.contains(avatar)).toBe(true);
+    expect(title.parentElement?.contains(avatar)).toBe(false);
+    expect(deleteButton.parentElement).toBe(title.parentElement?.parentElement);
+    expect(controls.contains(deleteButton)).toBe(false);
   });
 });

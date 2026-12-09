@@ -42,7 +42,7 @@ func Enabled() bool { return os.Getenv("GATRA_DEV") == "1" }
 
 var (
 	clientsMu sync.Mutex
-	clients   = map[chan struct{}]struct{}{}
+	clients   = map[*http.Request]struct{}{}
 
 	stopOnce sync.Once
 	stopCh   = make(chan struct{})
@@ -66,7 +66,6 @@ func Stop() {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		broadcast() // paksa handler keluar dari select (jika ada)
 		deadline := time.Now().Add(3 * time.Second)
 		for time.Now().Before(deadline) {
 			clientsMu.Lock()
@@ -140,8 +139,8 @@ func (b *bufferedWriter) Write(p []byte) (int, error) { return b.body.Write(p) }
 
 // reloadScriptInline: klien live-reload per-dokumen.
 //
-//  1. "hello" membawa token generasi proses server. Token baru = proses
-//     server baru (air restart) → reload dokumen.
+//  1. "hello" membawa token generasi proses server. Setelah restart, stream
+//     lama putus; dokumen direload setelah tersambung ke proses baru.
 //  2. Stream ber-TTL ditutup server secara berkala; EventSource otomatis
 //     reconnect dan membandingkan token lagi. Koneksi pendek ini tidak
 //     menumpuk di pool per-host → navigasi tidak "pending".
@@ -161,7 +160,6 @@ const reloadScriptInline = `<script>(function () {
       gen = e.data;
       known = true;
     });
-    es.addEventListener("reload", function () { close(); location.reload(); });
     es.onerror = function () { close(); timer = setTimeout(connect, 500); };
   }
   document.addEventListener("visibilitychange", function () {
@@ -189,18 +187,15 @@ func handleReload(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	events := make(chan struct{}, 1)
 	clientsMu.Lock()
-	clients[events] = struct{}{}
+	clients[r] = struct{}{}
 	clientsMu.Unlock()
 	defer func() {
 		clientsMu.Lock()
-		delete(clients, events)
+		delete(clients, r)
 		clientsMu.Unlock()
 	}()
 
-	// Daftarkan klien sebelum mengirim sapaan agar broadcast tidak hilang
-	// ketika browser bereaksi segera setelah menerima event hello.
 	_, _ = io.WriteString(w, "event: hello\ndata: "+genToken+"\n\n")
 	flusher.Flush()
 
@@ -216,27 +211,6 @@ func handleReload(w http.ResponseWriter, r *http.Request) {
 			// Rotasi: tutup stream, klien membuka koneksi baru. Ini yang
 			// mencegah koneksi SSE menempati pool per-host selamanya.
 			return
-		case <-events:
-			// Cek lagi apakah context sudah done sebelum write.
-			select {
-			case <-r.Context().Done():
-				return
-			default:
-			}
-			_, _ = io.WriteString(w, "event: reload\ndata: 1\n\n")
-			flusher.Flush()
-		}
-	}
-}
-
-// broadcast mengirim sinyal reload ke semua klien SSE aktif.
-func broadcast() {
-	clientsMu.Lock()
-	defer clientsMu.Unlock()
-	for events := range clients {
-		select {
-		case events <- struct{}{}:
-		default:
 		}
 	}
 }

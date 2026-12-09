@@ -1,9 +1,19 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { getLang, setLang, t, type Lang } from "./i18n";
 import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
 import { Modal } from "../../../components/modal";
-import { SiteNav, type MenuItem } from "../../../components/nav";
+import {
+  SiteNav,
+  type MenuItem,
+  type SiteNavProps,
+} from "../../../components/nav";
 
 export type Brand = { name?: string; icon?: string };
 
@@ -22,6 +32,8 @@ type AppShellProps = {
   navHeader?: ReactNode;
   /** Kontrol ringkas (env badge). */
   rightHeader: ReactNode;
+  /** Konten panel kanan di bawah kontrol aplikasi. */
+  rightPanel?: ReactNode;
   /** Aksi tambahan (logout). */
   mobileActions?: ReactNode;
   /** Spasi konten utama. */
@@ -174,6 +186,8 @@ type SiteShellProps = {
   mainClassName?: string;
   /** Kontrol di header panel tengah (mis. env badge). */
   headerActions?: ReactNode;
+  /** Konten panel kanan di bawah kontrol aplikasi. */
+  rightPanel?: ReactNode;
   /** Tautan kecil di samping switch bahasa (mis. tautan masuk). */
   headerTrailing?: ReactNode;
 };
@@ -193,6 +207,7 @@ export function SiteShell({
   contentClassName = "max-w-xl",
   mainClassName,
   headerActions,
+  rightPanel,
   headerTrailing,
 }: SiteShellProps) {
   return (
@@ -209,6 +224,7 @@ export function SiteShell({
       }
       navHeader={navHeader}
       rightHeader={headerActions}
+      rightPanel={rightPanel}
       mobileActions={headerTrailing}
       mainClassName={mainClassName}
     >
@@ -225,15 +241,30 @@ export function AppShell({
   nav,
   navHeader,
   rightHeader,
+  rightPanel,
   mobileActions,
   mainClassName = "px-6 py-10",
   children,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const sidebarToggleLabel = t(
+    sidebarCollapsed ? "app.nav.expand_sidebar" : "app.nav.collapse_sidebar",
+  );
+  const desktopNav =
+    isValidElement<SiteNavProps>(nav) && nav.type === SiteNav
+      ? cloneElement(nav, { iconOnly: sidebarCollapsed })
+      : nav;
 
   return (
     <div className="relative h-dvh overflow-hidden bg-slate-50 dark:bg-slate-950">
-      <div className="relative flex h-full flex-col md:grid md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)] md:grid-rows-[minmax(0,1fr)]">
+      <div
+        className={`relative flex h-full flex-col md:grid md:grid-rows-[minmax(0,1fr)] ${
+          sidebarCollapsed
+            ? "md:grid-cols-[4rem_minmax(0,1fr)]"
+            : "md:grid-cols-[clamp(240px,22vw,300px)_minmax(0,1fr)_clamp(240px,22vw,300px)]"
+        }`}
+      >
         {/* Bar atas mobile: logo, hamburger menu, dan kontrol utilitas. */}
         <header className={`${HEADER} justify-between gap-2 px-3 md:hidden`}>
           <div className="flex min-w-0 items-center gap-2">
@@ -270,17 +301,46 @@ export function AppShell({
 
         {/* Kolom kiri: logo + navigasi utama. */}
         <aside className={`hidden min-h-0 flex-col border-b md:flex md:border-b-0 md:border-r ${COLUMN}`}>
-          <div className={`${HEADER} hidden gap-2 px-5 md:flex`}>
+          <div className={`${HEADER} hidden md:flex gap-2 px-5`}>
             <BrandMark />
-            {navHeader}
+            {!sidebarCollapsed && navHeader}
           </div>
-          {nav}
+          {desktopNav}
         </aside>
 
         {/* Kolom tengah: header judul + kontrol + konten yang menggulir. */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div className={`${HEADER} justify-between gap-2 px-6`}>
-            {title}
+            <div className="flex min-w-0 items-center gap-3">
+              <Button
+                variant="bare"
+                aria-label={sidebarToggleLabel}
+                aria-pressed={sidebarCollapsed}
+                title={sidebarToggleLabel}
+                onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}
+                className="hidden h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 md:inline-flex dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path
+                    d={
+                      sidebarCollapsed
+                        ? "m9 18 6-6-6-6"
+                        : "m15 18-6-6 6-6"
+                    }
+                  />
+                </svg>
+              </Button>
+              {title}
+            </div>
             <div className="hidden shrink-0 items-center gap-2 md:flex">
               {rightHeader}
             </div>
@@ -293,13 +353,20 @@ export function AppShell({
         {/* Kolom kanan: header kontrol + badan kosong (spacer) di desktop. */}
         <aside
           aria-label="Kontrol aplikasi"
-          className={`hidden min-h-0 flex-col border-l md:flex ${COLUMN}`}
+          className={`${
+            sidebarCollapsed ? "hidden" : "hidden md:flex"
+          } min-h-0 flex-col border-l ${COLUMN}`}
         >
           <div className={`${HEADER} justify-end gap-2 px-4`}>
             <ThemeSwitch />
             <LangSwitch />
             {mobileActions}
           </div>
+          {rightPanel && (
+            <div className="tasks-scroll min-h-0 flex-1 overflow-y-auto border-t border-slate-200/70 dark:border-slate-800/70">
+              {rightPanel}
+            </div>
+          )}
         </aside>
       </div>
       <Modal

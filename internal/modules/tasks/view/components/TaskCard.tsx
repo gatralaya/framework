@@ -27,7 +27,6 @@ type Props = {
   moveUpPosition: number;
   moveDownPosition: number;
   dropPosition: number;
-  variant?: "board" | "list";
   draggable?: boolean;
   onStatusChange: (item: TaskItem, status: TaskStatus) => void;
   onMove: (item: TaskItem, position: number) => void;
@@ -133,7 +132,6 @@ export function TaskCard({
   moveUpPosition,
   moveDownPosition,
   dropPosition,
-  variant = "board",
   draggable = false,
   onStatusChange,
   onMove,
@@ -182,6 +180,38 @@ export function TaskCard({
     }
   };
 
+  const assigneeOptions = [
+    { value: "", label: t("tasks.assignment.none") },
+    ...members.map((member) => ({
+      value: member.id,
+      label: member.email,
+    })),
+  ];
+
+  const renderAssigneeDropdown = (
+    id: string,
+    align: "left" | "right",
+    triggerClassName: string,
+    showCaretOnHover = false,
+  ) => (
+    <Dropdown
+      id={id}
+      ariaLabel={t("tasks.assignment.change", {
+        assignee: item.assignee?.email ?? t("tasks.assignment.none"),
+      })}
+      value={item.assignee?.id ?? ""}
+      options={assigneeOptions}
+      disabled={busy || assigning}
+      onChange={(value) => void changeAssignee(value)}
+      align={align}
+      showCaretOnHover={showCaretOnHover}
+      triggerClassName={triggerClassName}
+      renderTrigger={(option) => (
+        <AssigneeAvatar email={option?.value ? option.label : undefined} />
+      )}
+    />
+  );
+
   const handleDrop = (event: DragEvent<HTMLElement>) => {
     if (!onDropTask) return;
     event.preventDefault();
@@ -216,9 +246,7 @@ export function TaskCard({
       onClick={openDetails}
       aria-label={t("tasks.details_toggle", { title: item.title })}
       aria-haspopup="dialog"
-      className={`min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100 ${
-        variant === "list" ? "flex-1" : "inline-block max-w-full"
-      }`}
+      className="inline-block max-w-full min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100"
     >
       {item.title}
       <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
@@ -230,6 +258,25 @@ export function TaskCard({
 
   const assigneeAvatar = (
     <AssigneeAvatar email={item.assignee?.email} />
+  );
+
+  const cardAssignee =
+    onAssign && members.length > 0
+      ? renderAssigneeDropdown(
+          `task-card-assignee-${item.id}`,
+        "left",
+          "!gap-0.5 !border-transparent !p-0.5",
+          true,
+        )
+      : assigneeAvatar;
+
+  const deleteButton = (
+    <CloseButton
+      disabled={busy}
+      onClick={() => onRemove(item.id)}
+      aria-label={t("tasks.delete_aria", { title: item.title })}
+      className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+    />
   );
 
   return (
@@ -247,38 +294,22 @@ export function TaskCard({
           event.dataTransfer.dropEffect = "move";
         }}
         onDrop={handleDrop}
-        className={
-          variant === "list"
-            ? "grid gap-x-2 gap-y-1 px-2.5 py-1.5 sm:px-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center"
-            : `rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`
-        }
+        className={`rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`}
       >
         <div className="min-w-0">
-          {variant === "list" ? (
-            <div className="flex min-w-0 items-baseline gap-2">
-              <span className="shrink-0 self-center">{assigneeAvatar}</span>
+          <div className="flex min-w-0 items-start gap-2">
+            <div className="min-w-0 flex-1">
               {titleButton}
             </div>
-          ) : (
-            <div className="flex min-w-0 items-start gap-2">
-              <div className="min-w-0 flex-1">
-                {titleButton}
-              </div>
-            </div>
-          )}
+            {deleteButton}
+          </div>
         </div>
-        <div
-          className={`flex items-center gap-2 ${
-            variant === "list"
-              ? "justify-between"
-              : "mt-2 justify-between"
-          }`}
-        >
-          {statusMenu}
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {statusMenu}
+            {cardAssignee}
+          </div>
           <div className="flex shrink-0 items-center">
-            {variant === "board" && (
-              <span className="mr-1">{assigneeAvatar}</span>
-            )}
             <Button
               variant="bare"
               disabled={busy || !canMoveUp}
@@ -319,14 +350,13 @@ export function TaskCard({
                 </svg>
               </Button>
             )}
-            <CloseButton
-              disabled={busy}
-              onClick={() => onRemove(item.id)}
-              aria-label={t("tasks.delete_aria", { title: item.title })}
-              className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-            />
           </div>
         </div>
+        {assignError && !isEditing && (
+          <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
+            {assignError}
+          </p>
+        )}
       </article>
       <MarkdownComposerModal
         id={`task-details-${item.id}`}
@@ -346,29 +376,11 @@ export function TaskCard({
               {onAssign && members.length > 0 ? (
                 <div className="inline-flex min-w-0 items-center gap-1.5">
                   <span aria-hidden="true" className="shrink-0">·</span>
-                  <Dropdown
-                    id={`task-assignee-${item.id}`}
-                    ariaLabel={t("tasks.assignment.change", {
-                      assignee:
-                        item.assignee?.email ?? t("tasks.assignment.none"),
-                    })}
-                    value={item.assignee?.id ?? ""}
-                    options={[
-                      { value: "", label: t("tasks.assignment.none") },
-                      ...members.map((member) => ({
-                        value: member.id,
-                        label: member.email,
-                      })),
-                    ]}
-                    disabled={busy || assigning}
-                    onChange={(value) => void changeAssignee(value)}
-                    triggerClassName="!gap-1 !p-1 !text-[11px]"
-                    renderTrigger={(option) => (
-                      <AssigneeAvatar
-                        email={option?.value ? option.label : undefined}
-                      />
-                    )}
-                  />
+                  {renderAssigneeDropdown(
+                    `task-assignee-${item.id}`,
+                    "left",
+                    "!gap-1 !p-1 !text-[11px]",
+                  )}
                 </div>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">

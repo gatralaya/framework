@@ -83,7 +83,7 @@ export function TaskBoard({
         aria-label={t("tasks.board")}
         tabIndex={0}
         ref={containerRef}
-        className="grid grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,1fr))] gap-3 pb-2"
+        className="grid grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,20rem))] gap-3 pb-2"
         style={{ "--group-count": groups.length } as CSSProperties}
       >
       {groups.map((group) => {
@@ -121,7 +121,7 @@ export function TaskBoard({
               }
               dropToEnd(event, status);
             }}
-            className={`min-w-0 border border-t border-slate-200 p-2.5 dark:border-slate-800 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""} ${TASK_STATUS_ACCENT[status] ?? "border-t-slate-400"}`}
+            className={`min-w-0 max-w-xs border border-t border-slate-200 p-2.5 dark:border-slate-800 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""} ${TASK_STATUS_ACCENT[status] ?? "border-t-slate-400"}`}
           >
             <header className="mb-2 flex items-center justify-between gap-2">
               <div
@@ -155,11 +155,11 @@ export function TaskBoard({
                     ? t(`tasks.status.${status}`)
                     : group.name}
                 </h3>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="shrink-0 text-xs text-slate-500 dark:text-slate-400">
                   {columnItems.length}
                 </span>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
                 <Button
                   variant="bare"
                   disabled={busy || group.position === 0}

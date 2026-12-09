@@ -150,44 +150,33 @@ export function TaskList({
             <div
               id={groupID}
               hidden={isCollapsed}
-              className="py-0.5"
+              className={groupItems.length > 0 ? "space-y-2 p-2.5" : "py-0.5"}
             >
               {groupItems.length === 0 ? (
                 <p className="px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-400 sm:px-3">
                   {t("tasks.empty_status")}
                 </p>
               ) : (
-                <div>
-                  {groupItems.map((item, index) => (
-                    <div
-                      key={item.id}
-                      className={
-                        index < groupItems.length - 1
-                          ? "border-b border-slate-100 dark:border-slate-800/70"
-                          : ""
-                      }
-                    >
-                      <TaskCard
-                        item={item}
-                        groups={groups}
-                        members={members}
-                        busy={busy}
-                        canMoveUp={index > 0}
-                        canMoveDown={index < groupItems.length - 1}
-                        moveUpPosition={index - 1}
-                        moveDownPosition={index + 1}
-                        dropPosition={index}
-                        variant="list"
-                        onStatusChange={onStatusChange}
-                        onMove={onMove}
-                        onArchive={onArchive}
-                        onRemove={onRemove}
-                        onUpdateTask={onUpdateTask}
-                        onAssign={onAssign}
-                      />
-                    </div>
-                  ))}
-                </div>
+                groupItems.map((item, index) => (
+                  <TaskCard
+                    key={item.id}
+                    item={item}
+                    groups={groups}
+                    members={members}
+                    busy={busy}
+                    canMoveUp={index > 0}
+                    canMoveDown={index < groupItems.length - 1}
+                    moveUpPosition={index - 1}
+                    moveDownPosition={index + 1}
+                    dropPosition={index}
+                    onStatusChange={onStatusChange}
+                    onMove={onMove}
+                    onArchive={onArchive}
+                    onRemove={onRemove}
+                    onUpdateTask={onUpdateTask}
+                    onAssign={onAssign}
+                  />
+                ))
               )}
             </div>
             {creatingStatus === status && (

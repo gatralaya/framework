@@ -75,4 +75,21 @@ describe("UserMenu", () => {
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
     expect(container.querySelector("button")).toBeNull();
   });
+
+  it("mencoba ulang pemeriksaan sesi setelah gangguan jaringan sementara", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("server sedang dimulai ulang"))
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ user: { id: "u1", email: "a@b.c" } }),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<SessionUserMenu />);
+    expect(screen.getByRole("status", { name: t("auth.form.loading") })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "a@b.c" })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

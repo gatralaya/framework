@@ -30,7 +30,11 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	t.Cleanup(func() { _ = app.TenantDatabases().Close(t.Context()) })
 
 	previousCurrentUser := framework.CurrentUser
-	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
+	previousResolveCurrentUser := framework.ResolveCurrentUser
+	t.Cleanup(func() {
+		framework.CurrentUser = previousCurrentUser
+		framework.ResolveCurrentUser = previousResolveCurrentUser
+	})
 	Register(app)
 	tasks.Register(app)
 
