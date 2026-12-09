@@ -153,6 +153,9 @@ describe("WorkspacesPage", () => {
         name: t("tasks.workspace.manage_title", { workspace: workspace.name }),
       }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("region", { name: t("workspaces.manual.title") }),
+    ).toBeTruthy();
     expect(screen.getAllByRole("tab")).toHaveLength(3);
     expect(window.location.search).toContain("view=manage");
 
@@ -163,7 +166,7 @@ describe("WorkspacesPage", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: t("workspaces.list") }),
+      await screen.findByRole("list", { name: t("workspaces.list") }),
     ).toBeTruthy();
     expect(window.location.search).not.toContain("view=manage");
   });

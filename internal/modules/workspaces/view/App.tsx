@@ -5,6 +5,7 @@ import { Button } from "../../../components/button";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { InvitationAcceptance } from "./components/InvitationAcceptance";
 import { WorkspaceManagementPage } from "./components/WorkspaceManagementPage";
+import { WorkspaceManual } from "./components/WorkspaceManual";
 import { createWorkspace, listWorkspaces } from "./api";
 import type { Workspace } from "./types";
 
@@ -370,6 +371,7 @@ export function WorkspacesApp() {
       onNavigate={navigate}
       contentClassName="max-w-3xl"
       mainClassName="px-4 py-4 sm:px-5 sm:py-5 lg:px-6"
+      rightPanel={<WorkspaceManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
       {route.invitation && route.token ? (

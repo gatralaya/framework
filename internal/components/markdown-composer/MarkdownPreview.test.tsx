@@ -20,6 +20,33 @@ describe("MarkdownPreview", () => {
     expect(screen.getByText("old").tagName).toBe("DEL");
   });
 
+  it("uses compact typography for the full Markdown preview", () => {
+    const { container } = render(
+      <MarkdownPreview
+        compact
+        content={
+          "# Title\n\n## Section\n\n### Subsection\n\nBody text\n\n```txt\ncode\n```\n\n| Field |\n| --- |\n| Value |"
+        }
+        emptyLabel="Nothing to preview"
+      />,
+    );
+
+    expect(container.querySelector(".break-words")?.className).toContain(
+      "text-xs",
+    );
+    expect(screen.getByRole("heading", { level: 1 }).className).toContain(
+      "text-sm",
+    );
+    expect(screen.getByRole("heading", { level: 2 }).className).toContain(
+      "text-xs",
+    );
+    expect(screen.getByRole("heading", { level: 3 }).className).toContain(
+      "text-xs",
+    );
+    expect(container.querySelector("pre")?.className).toContain("text-[11px]");
+    expect(screen.getByRole("table").className).toContain("text-[11px]");
+  });
+
   it("does not render raw HTML from Markdown content", () => {
     const { container } = render(
       <MarkdownPreview

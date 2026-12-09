@@ -49,6 +49,57 @@ func TestLandingLinksToQuickstart(t *testing.T) {
 	}
 }
 
+func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
+	html := renderLanding(t)
+
+	if got := strings.Count(html, "btn-primary w-full"); got != 2 {
+		t.Errorf("expected both primary CTA buttons to fill the mobile column, got %d", got)
+	}
+	if got := strings.Count(html, "class=\"btn w-full"); got != 2 {
+		t.Errorf("expected both secondary CTA buttons to fill the mobile column, got %d", got)
+	}
+	for _, want := range []string{
+		"mx-auto mt-6 flex w-full max-w-sm flex-col items-stretch",
+		"relative mx-auto mt-8 flex w-full max-w-sm flex-col items-stretch",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("expected mobile CTA layout to stack within a constrained full-width container containing %q", want)
+		}
+	}
+	if !strings.Contains(html, "p-6 text-center dark:border-slate-800") {
+		t.Error("expected the bottom CTA card to use compact mobile padding")
+	}
+}
+
+func TestLandingShowsLocalizedWorkspacePreviewBelowCenteredHero(t *testing.T) {
+	tests := []struct {
+		lang string
+		alt  string
+	}{
+		{lang: "id", alt: "Pratinjau board Tasks Gatra dalam workspace"},
+		{lang: "en", alt: "Preview of the Gatra Tasks board in a workspace"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.lang, func(t *testing.T) {
+			html := renderLandingWithLocales(t, test.lang)
+			if !strings.Contains(html, `src="/static/images/tasks-board-preview.webp"`) ||
+				!strings.Contains(html, `alt="`+test.alt+`"`) {
+				t.Fatalf("expected localized landing preview image with alt %q", test.alt)
+			}
+			if !strings.Contains(html, "text-center") {
+				t.Fatal("expected landing hero content to be centered")
+			}
+			if !strings.Contains(html, `figure class="relative mx-auto mt-10 w-full max-w-4xl`) {
+				t.Fatal("expected landing preview to be centered below the hero content")
+			}
+			if !strings.Contains(html, "max-w-screen-2xl") {
+				t.Fatal("expected the landing header and hero to use the wider desktop container")
+			}
+		})
+	}
+}
+
 func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
