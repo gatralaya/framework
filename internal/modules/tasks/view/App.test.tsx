@@ -18,6 +18,32 @@ afterEach(() => {
   delete (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__;
 });
 
+const testTaskWorkspace = {
+  id: "test-workspace",
+  name: "Test workspace",
+  type: "personal" as const,
+  role: "owner" as const,
+  created_at: "",
+  updated_at: "",
+};
+
+function withTestTaskWorkspace(
+  fetchTaskData: (
+    path: string,
+    init?: RequestInit,
+  ) => Promise<{ ok: boolean; json: () => Promise<unknown> }>,
+) {
+  return vi.fn((path: string, init?: RequestInit) => {
+    if (path === "/test@example.com/api/workspaces") {
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ workspaces: [testTaskWorkspace] }),
+      });
+    }
+    return fetchTaskData(path, init);
+  });
+}
+
 describe("TasksPage", () => {
   it.each(["board", "list", "archive"] as const)(
     "menampilkan skeleton yang sesuai dengan tampilan %s",
@@ -48,7 +74,10 @@ describe("TasksPage", () => {
     }>((resolve) => {
       resolveResponse = resolve;
     });
-    vi.stubGlobal("fetch", vi.fn(() => pending));
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace(() => pending),
+    );
 
     render(<TasksPage username="test@example.com" />);
     const skeleton = screen.getByRole("status", {
@@ -77,22 +106,24 @@ describe("TasksPage", () => {
   it("menampilkan status workflow sebagai kolom Board dan kelompok List", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({
-          tasks: [
-            {
-              id: "task-1",
-              title: "Mulai",
-              details: "",
-              status: "in_progress",
-              position: 0,
-              created_at: "2026-12-01T10:00:00Z",
-              updated_at: "2026-12-01T10:00:00Z",
-            },
-          ],
+      withTestTaskWorkspace(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => ({
+            tasks: [
+              {
+                id: "task-1",
+                title: "Mulai",
+                details: "",
+                status: "in_progress",
+                position: 0,
+                created_at: "2026-12-01T10:00:00Z",
+                updated_at: "2026-12-01T10:00:00Z",
+              },
+            ],
+          }),
         }),
-      }),
+      ),
     );
 
     const onViewChange = vi.fn();
@@ -128,20 +159,20 @@ describe("TasksPage", () => {
       Promise.resolve({
         ok: true,
         json: async () => {
-          if (path === `/test@example.com/api/tasks/archived`) {
+          if (path.startsWith(`/test@example.com/api/tasks/archived`)) {
             return { tasks: [newer, older] };
           }
-          if (path === `/test@example.com/api/tasks/settings`) {
+          if (path.startsWith(`/test@example.com/api/tasks/settings`)) {
             return { settings: { archive_after_days: 7 } };
           }
-          if (path.endsWith("/restore") && init?.method === "POST") {
+          if (path.includes("/restore") && init?.method === "POST") {
             return { task: { ...newer, archived_at: null } };
           }
           return { tasks: [] };
         },
       }),
     );
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("fetch", withTestTaskWorkspace(fetchMock));
 
     render(<TasksPage username="test@example.com" view="archive" />);
     const titles = await screen.findAllByRole("heading", { level: 3 });
@@ -185,8 +216,8 @@ describe("TasksPage", () => {
     });
     vi.stubGlobal(
       "fetch",
-      vi.fn((path: string) =>
-        path === `/test@example.com/api/tasks`
+      withTestTaskWorkspace((path: string) =>
+        path.startsWith(`/test@example.com/api/tasks?workspace_id=`)
           ? Promise.resolve({
               ok: true,
               json: async () => ({ tasks: [first, second] }),
@@ -263,9 +294,9 @@ describe("TasksPage", () => {
           updated_at: "",
         },
       ];
-      const fetchMock = vi.fn((path: string, init?: RequestInit) => {
+      const fetchMock = withTestTaskWorkspace((path: string, init?: RequestInit) => {
         if (
-          path === `/test@example.com/api/tasks` &&
+          path.startsWith(`/test@example.com/api/tasks?workspace_id=`) &&
           init?.method === "GET"
         ) {
           return Promise.resolve({
@@ -274,8 +305,7 @@ describe("TasksPage", () => {
           });
         }
         if (
-          path ===
-            `/test@example.com/api/tasks/groups/todo` &&
+          path.startsWith(`/test@example.com/api/tasks/groups/todo?`) &&
           init?.method === "PATCH"
         ) {
           return Promise.resolve({
@@ -323,7 +353,7 @@ describe("TasksPage", () => {
         ]),
       );
       expect(fetchMock).toHaveBeenCalledWith(
-        `/test@example.com/api/tasks/groups/todo`,
+        `/test@example.com/api/tasks/groups/todo?workspace_id=test-workspace`,
         expect.objectContaining({
           method: "PATCH",
           body: JSON.stringify({ position: 1 }),
@@ -459,7 +489,13 @@ describe("TasksPage", () => {
           json: async () => ({ members: [] }),
         });
       }
-      if (path.startsWith(apiBase)) {
+      if (path === apiBase) {
+        return Promise.resolve({
+          ok: false,
+          json: async () => ({ error: t("err.workspace_required") }),
+        });
+      }
+      if (path.startsWith(`${apiBase}?workspace_id=`)) {
         return Promise.resolve({
           ok: true,
           json: async () => ({ tasks: [], groups: [] }),
@@ -503,7 +539,8 @@ describe("TasksPage", () => {
 
   it("memilih workspace personal sebagai default saat URL tanpa workspace", async () => {
     window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
-    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+    const fetchMock = workspaceFetchMock([personalWorkspace, sharedWorkspace]);
+    vi.stubGlobal("fetch", fetchMock);
 
     render(<TasksApp />);
     const pill = (
@@ -518,6 +555,18 @@ describe("TasksPage", () => {
         "?workspace=personal-1&view=board",
       ),
     );
+    expect(
+      fetchMock.mock.calls.some(
+        ([path]) => path === "/owner@example.com/api/tasks",
+      ),
+    ).toBe(false);
+    expect(
+      fetchMock.mock.calls.some(
+        ([path]) =>
+          path === "/owner@example.com/api/tasks?workspace_id=personal-1",
+      ),
+    ).toBe(true);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("memakai workspace terakhir sebagai default saat URL tanpa workspace", async () => {

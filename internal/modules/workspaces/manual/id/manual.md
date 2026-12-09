@@ -9,6 +9,7 @@ dipilih.
 - Workspace pribadi hanya dapat digunakan oleh Anda dan tidak mendukung anggota.
 - Pilih **Buka tugas** untuk melihat tugas pada workspace tersebut.
 - Workspace bersama dapat dikelola melalui **Kelola workspace**.
+- Saat daftar dimuat, placeholder sementara ditampilkan sampai workspace siap.
 
 ## Mengelola workspace bersama
 

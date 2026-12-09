@@ -10,6 +10,75 @@ afterEach(() => {
 });
 
 describe("WorkspacesPage", () => {
+  it("menahan skeleton sampai sesi dan daftar workspace selesai dimuat", async () => {
+    window.history.replaceState(null, "", "/workspaces");
+    type Response = { ok: boolean; json: () => Promise<unknown> };
+    let resolveSession!: (response: Response) => void;
+    let resolveWorkspaces!: (response: Response) => void;
+    const sessionResponse = new Promise<Response>((resolve) => {
+      resolveSession = resolve;
+    });
+    const workspacesResponse = new Promise<Response>((resolve) => {
+      resolveWorkspaces = resolve;
+    });
+    const fetchMock = vi.fn((path: string) => {
+      if (path === "/api/auth/me") return sessionResponse;
+      if (path === "/owner@example.com/api/workspaces") return workspacesResponse;
+      return Promise.resolve({ ok: true, json: async () => ({}) });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<WorkspacesApp />);
+
+    expect(
+      screen.getByRole("status", { name: t("workspaces.loading") }),
+    ).toBeTruthy();
+    expect(screen.queryByText(t("workspaces.empty"))).toBeNull();
+    expect(screen.queryByText("Ruang khusus")).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "/owner@example.com/api/workspaces",
+      expect.anything(),
+    );
+
+    resolveSession({
+      ok: true,
+      json: async () => ({
+        user: { id: "owner-1", email: "owner@example.com" },
+      }),
+    });
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/owner@example.com/api/workspaces",
+        expect.objectContaining({ method: "GET" }),
+      ),
+    );
+    expect(
+      screen.getByRole("status", { name: t("workspaces.loading") }),
+    ).toBeTruthy();
+
+    resolveWorkspaces({
+      ok: true,
+      json: async () => ({
+        workspaces: [
+          {
+            id: "ws-1",
+            name: "Ruang khusus",
+            type: "personal",
+            role: "owner",
+            created_at: "2026-12-01T00:00:00Z",
+            updated_at: "2026-12-01T00:00:00Z",
+          },
+        ],
+      }),
+    });
+
+    expect(await screen.findByText("Ruang khusus")).toBeTruthy();
+    expect(
+      screen.queryByRole("status", { name: t("workspaces.loading") }),
+    ).toBeNull();
+  });
+
   it("menampilkan daftar workspace dan personal terkunci", async () => {
     vi.stubGlobal(
       "fetch",

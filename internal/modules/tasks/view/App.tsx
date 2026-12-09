@@ -202,7 +202,7 @@ export function TasksPage({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingTasks, setLoadingTasks] = useState(true);
-  const [workspaceReady, setWorkspaceReady] = useState(!(workspaceID));
+  const [workspaceReady, setWorkspaceReady] = useState(false);
   const [loadingArchive, setLoadingArchive] = useState(false);
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
@@ -294,6 +294,10 @@ export function TasksPage({
 
   useEffect(() => {
     if (!workspaceReady) return;
+    if (!activeWorkspaceID) {
+      setLoadingTasks(false);
+      return;
+    }
     let cancelled = false;
     setLoadingTasks(true);
     setError("");
@@ -332,10 +336,14 @@ export function TasksPage({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceID, workspaceReady]);
+  }, [username, activeWorkspaceID, workspaceReady]);
 
   useEffect(() => {
     if (view !== "archive" || !workspaceReady) return;
+    if (!activeWorkspaceID) {
+      setLoadingArchive(false);
+      return;
+    }
     let cancelled = false;
     setLoadingArchive(true);
     setError("");

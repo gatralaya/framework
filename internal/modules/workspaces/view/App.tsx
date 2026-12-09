@@ -73,9 +73,38 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+function WorkspaceListSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label={t("workspaces.loading")}
+      aria-busy="true"
+    >
+      <ul
+        aria-hidden="true"
+        className="divide-y divide-slate-200 dark:divide-slate-800"
+      >
+        {[0, 1].map((item) => (
+          <li
+            key={item}
+            className="flex items-center justify-between gap-3 px-3 py-1.5"
+          >
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800" />
+              <div className="h-3 w-56 max-w-full bg-slate-200 dark:bg-slate-800" />
+            </div>
+            <div className="h-6 w-20 shrink-0 bg-slate-200 dark:bg-slate-800" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 type Props = {
   showHeader?: boolean;
   username?: string;
+  userLoading?: boolean;
   workspaceID?: string;
   view?: WorkspaceView;
   onWorkspaceChange?: (workspaceID: string) => void;
@@ -86,6 +115,7 @@ type Props = {
 export function WorkspacesPage({
   showHeader = true,
   username = "",
+  userLoading = false,
   workspaceID = "",
   view = "list",
   onWorkspaceChange = () => {},
@@ -134,9 +164,13 @@ export function WorkspacesPage({
   };
 
   useEffect(() => {
+    if (userLoading) {
+      setLoading(true);
+      return;
+    }
     void load();
     // Daftar dimuat ulang saat halaman dibuka atau namespace pengguna berubah.
-  }, [username]);
+  }, [username, userLoading]);
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -235,12 +269,14 @@ export function WorkspacesPage({
             {t("workspaces.list")}
           </h2>
           {loading && (
-            <span role="status" className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span aria-hidden="true" className="text-[11px] text-slate-500 dark:text-slate-400">
               {t("workspaces.loading")}
             </span>
           )}
         </div>
-        {!loading && workspaces.length === 0 ? (
+        {loading ? (
+          <WorkspaceListSkeleton />
+        ) : workspaces.length === 0 ? (
           <p className="px-3 py-4 text-xs text-slate-500 dark:text-slate-400">
             {t("workspaces.empty")}
           </p>
@@ -386,6 +422,7 @@ export function WorkspacesApp() {
         <WorkspacesPage
           showHeader={false}
           username={user?.email}
+          userLoading={userLoading}
           workspaceID={route.workspace}
           view={route.view}
           onWorkspaceChange={changeWorkspace}
