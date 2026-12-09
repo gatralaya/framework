@@ -1,8 +1,8 @@
 ---
 title: Gatra architecture review
 description: A comprehensive review of Gatra's colocation, modular monolith, module lifecycle, optional background work, frontend, documentation, developer experience, and deployment.
-section: Review
-order: 1
+section: Guides
+order: 9
 ---
 
 This review summarizes Gatra as a full-stack framework that combines Go for the

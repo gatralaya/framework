@@ -1,8 +1,8 @@
 ---
 title: Review arsitektur Gatra
 description: Tinjauan menyeluruh atas colocation, modular monolith, lifecycle modul, pekerjaan latar belakang opsional, frontend, dokumentasi, developer experience, dan deployment Gatra.
-section: Review
-order: 1
+section: Panduan
+order: 9
 ---
 
 Review ini merangkum Gatra sebagai framework fullstack yang menggabungkan Go

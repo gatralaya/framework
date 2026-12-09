@@ -2,7 +2,7 @@
 title: Modul Workspaces
 description: Workspace pribadi dan bersama, anggota, peran, serta undangan kolaborasi.
 section: Fitur
-order: 1
+order: 2
 ---
 
 ## Ringkasan

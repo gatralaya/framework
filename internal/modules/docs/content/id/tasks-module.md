@@ -2,7 +2,7 @@
 title: Modul Tasks
 description: Papan Kanban, daftar, arsip, grup status, assignment, dan retensi arsip per workspace.
 section: Fitur
-order: 2
+order: 1
 ---
 
 ## Ringkasan

@@ -3,13 +3,11 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <!-- Terapkan tema dari cookie (atau preferensi sistem) sebelum paint. -->
+  <!-- Terapkan tema tersimpan atau default gelap sebelum paint. -->
   <script>
     (() => {
       const m = document.cookie.match(/(?:^|;\s*)gatra_theme=(light|dark)/);
-      const dark = m
-        ? m[1] === "dark"
-        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const dark = m ? m[1] === "dark" : true;
       document.documentElement.classList.toggle("dark", dark);
     })();
   </script>

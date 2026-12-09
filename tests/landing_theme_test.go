@@ -39,6 +39,9 @@ func TestLandingThemeSwitch(t *testing.T) {
 			t.Errorf("landing tidak mengandung %q", want)
 		}
 	}
+	if !strings.Contains(body, `const dark = m ? m[1] === "dark" : true;`) {
+		t.Error("landing harus memakai tema gelap sebagai default tanpa preferensi tersimpan")
+	}
 	// Tema harus diterapkan sebelum paint agar tidak berkedip.
 	if strings.Index(body, "gatra_theme") > strings.Index(body, "</head>") {
 		t.Errorf("skrip tema harus berada di dalam <head> sebelum paint")

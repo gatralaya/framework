@@ -2,7 +2,7 @@
 title: Testing and quality gates
 description: Run the Go, frontend, lint, type, and browser smoke checks.
 section: Guides
-order: 4
+order: 5
 ---
 
 ## Standard checks

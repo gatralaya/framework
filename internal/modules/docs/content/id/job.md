@@ -1,8 +1,8 @@
 ---
 title: Job
 description: Antrean job persisten di SQLite untuk pekerjaan async dengan retry, timeout, dan dead-letter.
-section: Job, scheduler, dan mailer
-order: 1
+section: Fitur
+order: 3
 ---
 
 ## Ringkasan

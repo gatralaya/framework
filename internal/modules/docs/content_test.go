@@ -43,8 +43,8 @@ func TestAgenticDevelopmentPageIsCatalogued(t *testing.T) {
 	}
 }
 
-func TestFeatureModulePagesAreCatalogued(t *testing.T) {
-	want := []string{"workspaces-module", "tasks-module"}
+func TestFeatureAndIntegrationPagesAreCatalogued(t *testing.T) {
+	want := []string{"tasks-module", "workspaces-module", "job", "scheduler", "mailer", "module-usage"}
 	for _, tc := range []struct {
 		language string
 		section  string
@@ -77,34 +77,22 @@ func TestFeatureModulePagesAreCatalogued(t *testing.T) {
 	}
 }
 
-func TestJobSchedulerMailerPagesAreGrouped(t *testing.T) {
-	want := []string{"job", "scheduler", "mailer", "module-usage"}
-	section := ""
-
-	for _, slug := range want {
-		page, ok := FindPage("id", slug)
-		if !ok {
-			t.Fatalf("page %q not found", slug)
+func TestCatalogHasThreeMainSections(t *testing.T) {
+	for _, tc := range []struct {
+		language string
+		want     []string
+	}{
+		{language: "id", want: []string{"Memulai", "Panduan", "Fitur"}},
+		{language: "en", want: []string{"Getting started", "Guides", "Features"}},
+	} {
+		sections := Catalog(tc.language)
+		var got []string
+		for _, section := range sections {
+			got = append(got, section.Title)
 		}
-		if section == "" {
-			section = page.Section
+		if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+			t.Errorf("%s sections = %v, want %v", tc.language, got, tc.want)
 		}
-		if page.Section != section {
-			t.Errorf("%s section = %q, want %q", slug, page.Section, section)
-		}
-	}
-
-	var got []string
-	for _, s := range Catalog("id") {
-		if s.Title != section {
-			continue
-		}
-		for _, item := range s.Items {
-			got = append(got, item.Slug)
-		}
-	}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("%s items = %v, want %v", section, got, want)
 	}
 }
 

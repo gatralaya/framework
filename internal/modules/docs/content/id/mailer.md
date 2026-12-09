@@ -1,8 +1,8 @@
 ---
 title: Mailer
 description: Antarmuka pengiriman email dengan provider noop, log, dan SMTP yang dikirim lewat antrean job.
-section: Job, scheduler, dan mailer
-order: 3
+section: Fitur
+order: 5
 ---
 
 ## Ringkasan

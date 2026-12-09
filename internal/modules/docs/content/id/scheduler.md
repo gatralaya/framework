@@ -1,8 +1,8 @@
 ---
 title: Scheduler
 description: Penjadwal interval yang hanya memasukkan job ke antrean, tanpa ticker saat nonaktif.
-section: Job, scheduler, dan mailer
-order: 2
+section: Fitur
+order: 4
 ---
 
 ## Ringkasan

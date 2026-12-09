@@ -6,9 +6,7 @@
   <script>
     (() => {
       const m = document.cookie.match(/(?:^|;\s*)gatra_theme=(light|dark)/);
-      const dark = m
-        ? m[1] === "dark"
-        : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const dark = m ? m[1] === "dark" : true;
       document.documentElement.classList.toggle("dark", dark);
     })();
   </script>

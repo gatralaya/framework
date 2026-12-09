@@ -1,8 +1,8 @@
 ---
 title: Comparison with Laravel Go
 description: A brief comparison of Gatra Framework with Laravel Go based on the official Laravel Go installation documentation.
-section: Comparison
-order: 1
+section: Guides
+order: 7
 ---
 
 ## Scope

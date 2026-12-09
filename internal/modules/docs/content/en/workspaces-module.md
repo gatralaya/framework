@@ -2,7 +2,7 @@
 title: Workspaces module
 description: Personal and shared workspaces, members, roles, and collaboration invitations.
 section: Features
-order: 1
+order: 2
 ---
 
 ## Overview

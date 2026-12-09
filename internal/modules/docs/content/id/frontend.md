@@ -2,7 +2,7 @@
 title: Frontend
 description: SSR, hydration React, lokalisasi, dan build frontend.
 section: Panduan
-order: 3
+order: 4
 ---
 
 ## Halaman manajemen SPA

@@ -1,8 +1,8 @@
 ---
 title: Agent-assisted development
 description: How repository instructions, skills, conventions, and the feature-builder agent help coding agents work consistently in Gatra.
-section: Agentic development
-order: 1
+section: Guides
+order: 3
 ---
 
 **Agentic development** is a way of working in which developers are assisted by

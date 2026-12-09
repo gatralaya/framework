@@ -1,8 +1,8 @@
 ---
 title: Benchmark k6
 description: Cara menjalankan benchmark k6 untuk Gatra dan hasil baseline lokal per endpoint.
-section: Perbandingan
-order: 2
+section: Panduan
+order: 8
 ---
 
 ## Tujuan

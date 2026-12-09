@@ -1,8 +1,8 @@
 ---
 title: Mailer
 description: An email delivery interface with noop, log, and SMTP providers delivered through the job queue.
-section: Jobs, scheduler, and mailer
-order: 3
+section: Features
+order: 5
 ---
 
 ## Overview

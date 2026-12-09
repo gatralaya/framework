@@ -1,8 +1,8 @@
 ---
 title: Pengembangan berbantuan agen
 description: Cara instruksi repo, skill, konvensi, dan agen feature-builder membantu coding agent bekerja konsisten di Gatra.
-section: Pengembangan berbasis agen
-order: 1
+section: Panduan
+order: 3
 ---
 
 **Agentic development** adalah cara bekerja ketika pengembang dibantu coding

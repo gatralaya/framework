@@ -2,7 +2,7 @@
 title: Deploy ke GCE dengan Cloudflare
 description: Konfigurasikan dan jalankan skrip deployment instance GCE yang tersedia.
 section: Panduan
-order: 5
+order: 6
 ---
 
 ## Gambaran umum

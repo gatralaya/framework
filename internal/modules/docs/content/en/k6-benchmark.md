@@ -1,8 +1,8 @@
 ---
 title: k6 benchmark
 description: How to run k6 benchmarks for Gatra and the local baseline results per endpoint.
-section: Comparison
-order: 2
+section: Guides
+order: 8
 ---
 
 ## Purpose

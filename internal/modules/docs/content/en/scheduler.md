@@ -1,8 +1,8 @@
 ---
 title: Scheduler
 description: An interval scheduler that only enqueues jobs, without a ticker when disabled.
-section: Jobs, scheduler, and mailer
-order: 2
+section: Features
+order: 4
 ---
 
 ## Overview

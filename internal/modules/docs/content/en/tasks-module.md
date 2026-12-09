@@ -2,7 +2,7 @@
 title: Tasks module
 description: Kanban board, list, archive, status groups, assignment, and per-workspace archive retention.
 section: Features
-order: 2
+order: 1
 ---
 
 ## Overview

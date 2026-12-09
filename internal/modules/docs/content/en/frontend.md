@@ -2,7 +2,7 @@
 title: Frontend
 description: SSR, React hydration, localization, and frontend builds.
 section: Guides
-order: 3
+order: 4
 ---
 
 ## SPA management pages

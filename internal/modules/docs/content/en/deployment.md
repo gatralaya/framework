@@ -2,7 +2,7 @@
 title: Deploy to GCE with Cloudflare
 description: Configure and run the existing GCE instance deployment script.
 section: Guides
-order: 5
+order: 6
 ---
 
 ## Overview

@@ -2,7 +2,7 @@
 title: Pengujian dan quality gate
 description: Jalankan pemeriksaan Go, frontend, lint, tipe, dan smoke browser.
 section: Panduan
-order: 4
+order: 5
 ---
 
 ## Pemeriksaan standar

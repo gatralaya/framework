@@ -1,8 +1,8 @@
 ---
 title: Job
 description: A persistent SQLite job queue for asynchronous work with retry, timeout, and dead-letter handling.
-section: Jobs, scheduler, and mailer
-order: 1
+section: Features
+order: 3
 ---
 
 ## Overview
