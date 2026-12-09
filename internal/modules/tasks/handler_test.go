@@ -26,8 +26,12 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	notOwned := runTaskHandler(t, handler.archive, http.MethodPost, otherUserTask.ID, "")
+	notOwned := runTaskHandler(t, handler.archive, http.MethodPost, otherUserTask.ID, "", workspace.ID)
 	if notOwned.Code != http.StatusNotFound {
 		t.Fatalf("archive task milik pengguna lain = %d, want 404", notOwned.Code)
 	}
@@ -36,7 +40,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	notDone := runTaskHandler(t, handler.archive, http.MethodPost, todo.ID, "")
+	notDone := runTaskHandler(t, handler.archive, http.MethodPost, todo.ID, "", workspace.ID)
 	if notDone.Code != http.StatusBadRequest {
 		t.Fatalf("archive task todo = %d, want 400", notDone.Code)
 	}
@@ -45,7 +49,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archived := runTaskHandler(t, handler.archive, http.MethodPost, done.ID, "")
+	archived := runTaskHandler(t, handler.archive, http.MethodPost, done.ID, "", workspace.ID)
 	if archived.Code != http.StatusOK {
 		t.Fatalf("archive task done = %d, body=%s", archived.Code, archived.Body)
 	}
@@ -59,7 +63,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 		t.Fatalf("archive response has no archived_at: %+v", archivedResponse.Task)
 	}
 
-	restored := runTaskHandler(t, handler.restore, http.MethodPost, done.ID, "")
+	restored := runTaskHandler(t, handler.restore, http.MethodPost, done.ID, "", workspace.ID)
 	if restored.Code != http.StatusOK {
 		t.Fatalf("restore task = %d, body=%s", restored.Code, restored.Body)
 	}
@@ -76,22 +80,27 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 
 func TestArchiveSettingsHandlerValidatesAndRequiresSession(t *testing.T) {
 	db := testDB(t)
-	handler := NewHandler(NewService(NewRepository(db)))
+	service := NewService(NewRepository(db))
+	handler := NewHandler(service)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) { return "", false }
 	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
-	unauthorized := runTaskHandler(t, handler.archiveSettings, http.MethodGet, "", "")
+	unauthorized := runTaskHandler(t, handler.archiveSettings, http.MethodGet, "", "", "")
 	if unauthorized.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthorized settings status = %d, want 401", unauthorized.Code)
 	}
 
 	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
-	invalid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":0}`)
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invalid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":0}`, workspace.ID)
 	if invalid.Code != http.StatusBadRequest {
 		t.Fatalf("invalid retention status = %d, want 400", invalid.Code)
 	}
-	valid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":30}`)
+	valid := runTaskHandler(t, handler.updateArchiveSettings, http.MethodPatch, "", `{"archive_after_days":30}`, workspace.ID)
 	if valid.Code != http.StatusOK {
 		t.Fatalf("valid retention status = %d, body=%s", valid.Code, valid.Body)
 	}
@@ -99,18 +108,24 @@ func TestArchiveSettingsHandlerValidatesAndRequiresSession(t *testing.T) {
 
 func TestCreateHandlerPersistsMarkdownDetails(t *testing.T) {
 	db := testDB(t)
-	handler := NewHandler(NewService(NewRepository(db)))
+	service := NewService(NewRepository(db))
+	handler := NewHandler(service)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
 	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
 
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
 	response := runTaskHandler(
 		t,
 		handler.create,
 		http.MethodPost,
 		"",
 		`{"title":"Task baru","status":"in_progress","details":"**Catatan**"}`,
+		workspace.ID,
 	)
 	if response.Code != http.StatusCreated {
 		t.Fatalf("create task status = %d, body=%s", response.Code, response.Body)
@@ -126,9 +141,13 @@ func TestCreateHandlerPersistsMarkdownDetails(t *testing.T) {
 	}
 }
 
-func runTaskHandler(t *testing.T, handler http.HandlerFunc, method, id, body string) *httptest.ResponseRecorder {
+func runTaskHandler(t *testing.T, handler http.HandlerFunc, method, id, body, workspaceID string) *httptest.ResponseRecorder {
 	t.Helper()
-	request := httptest.NewRequest(method, "/api/tasks/"+id, strings.NewReader(body))
+	target := "/api/tasks/" + id
+	if workspaceID != "" {
+		target += "?workspace_id=" + workspaceID
+	}
+	request := httptest.NewRequest(method, target, strings.NewReader(body))
 	if id != "" {
 		request.SetPathValue("id", id)
 	}

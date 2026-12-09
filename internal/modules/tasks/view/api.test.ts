@@ -86,13 +86,13 @@ describe("tasks api", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await updateArchiveSettings(USERNAME, 14);
-    await archiveTask(USERNAME, "task/1");
-    await restoreTask(USERNAME, "task/1");
+    await archiveTask(USERNAME, "task/1", "ws-1");
+    await restoreTask(USERNAME, "task/1", "ws-1");
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       `/${USERNAME}/api/tasks/settings`,
-      `/${USERNAME}/api/tasks/task%2F1/archive`,
-      `/${USERNAME}/api/tasks/task%2F1/restore`,
+      `/${USERNAME}/api/tasks/task%2F1/archive?workspace_id=ws-1`,
+      `/${USERNAME}/api/tasks/task%2F1/restore?workspace_id=ws-1`,
     ]);
     expect(JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string)).toEqual({
       archive_after_days: 14,
@@ -147,6 +147,19 @@ describe("tasks api", () => {
     });
     expect((fetchMock.mock.calls[1] as [string])[0]).toBe(
       `/${USERNAME}/api/tasks/a%2Fb`,
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("mengirim workspace_id untuk mutasi task yang membutuhkan lookup workspace", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({}),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await deleteTask(USERNAME, "task/1", "ws 1");
+    expect((fetchMock.mock.calls[0] as [string])[0]).toBe(
+      `/${USERNAME}/api/tasks/task%2F1?workspace_id=ws%201`,
     );
     vi.unstubAllGlobals();
   });

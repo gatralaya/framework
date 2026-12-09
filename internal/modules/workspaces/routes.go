@@ -2,8 +2,7 @@ package workspaces
 
 import "github.com/gatralaya/framework/internal/framework"
 
-// routes mendefinisikan rute halaman dan API workspace.
-// Path /api/workspaces dipertahankan agar modul lain dan klien lama tetap kompatibel.
+// routes mendefinisikan rute halaman dan API workspace dalam namespace pengguna.
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
 		// Halaman bertugas redirect ke /login bila tanpa sesi.

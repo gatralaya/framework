@@ -7,7 +7,7 @@ func init() {
 	framework.RegisterModuleNamed("workspaces", Register)
 }
 
-// Register memasang rute workspace dan menjalankan migrasi.
+// Register memasang rute workspace pada namespace pengguna.
 func Register(a *framework.App) {
 	controlRepo := NewRepository(a.DB().DB).WithUserDB(a.DB().DB)
 	controlService := NewService(controlRepo)
@@ -20,10 +20,6 @@ func Register(a *framework.App) {
 		DescKey:  "app.dashboard.workspaces_desc",
 	})
 
-	a.RegisterMount(framework.Group{
-		Prefix: "",
-		Routes: routes(handler),
-	})
 	a.RegisterUserMount(framework.Group{
 		Prefix: "/{username}",
 		Routes: routes(handler),

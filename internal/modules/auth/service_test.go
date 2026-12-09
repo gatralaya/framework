@@ -24,7 +24,7 @@ func testDB(t *testing.T) *sql.DB {
 	if err := NewRepository(db).RunMigrations(); err != nil {
 		t.Fatalf("migrasi: %v", err)
 	}
-	if err := tasks.NewRepository(db).RunMigrations(); err != nil {
+	if err := tasks.NewRepository(db).EnsureCollections(); err != nil {
 		t.Fatalf("migrasi tasks: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
@@ -108,27 +108,6 @@ func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 	initialTasks, err := tasks.NewRepository(db).ListTasks("existing-user")
 	if err != nil || len(initialTasks) != 0 {
 		t.Fatalf("existing user's tasks = %d, err=%v; want no seeded tasks", len(initialTasks), err)
-	}
-}
-
-func TestNewUserAndStarterTasksRollbackTogether(t *testing.T) {
-	sent := stubOTPSender(t, false)
-	db := testDB(t)
-	if _, err := db.Exec(`DROP TABLE tasks`); err != nil {
-		t.Fatal(err)
-	}
-	repo := NewRepository(db)
-	service := NewService(repo, "test-secret")
-	email := "rollback@example.com"
-	if _, _, err := service.RequestOTP(email, "id"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := service.VerifyOTPAndLogin(email, sent[email], "id"); err == nil {
-		t.Fatal("login succeeded without the tasks table")
-	}
-	user, err := repo.GetUserByEmail(email)
-	if err != nil || user != nil {
-		t.Fatalf("user after failed starter-task seed = %+v, err=%v; want no account", user, err)
 	}
 }
 

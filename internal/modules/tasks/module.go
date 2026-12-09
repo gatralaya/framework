@@ -20,8 +20,7 @@ func init() {
 // Register memasang rute tasks dan menjalankan migrasi.
 func Register(a *framework.App) {
 	controlService := NewService(NewRepository(a.DB().DB))
-	service := controlService
-	handler := NewHandler(controlService, a.TenantDatabases())
+	handler := NewHandler(controlService, a.TenantDatabases()).WithControlDB(a.DB().DB)
 
 	// Resolve {username} dari path URL ke ID pengguna via email.
 	store := collectionstore.New(a.DB().DB)
@@ -76,9 +75,35 @@ func Register(a *framework.App) {
 			return ctx.Err()
 		}
 		now := time.Now().UTC()
-		archivedTasks, err := service.ArchiveExpiredTasks(ctx, now)
-		if err != nil {
-			return err
+		var archivedTasks int64
+		cursor := ""
+		for {
+			result, err := store.Search(ctx, collectionstore.UsersCollection, collectionstore.SearchOptions{
+				Limit:  collectionstore.MaxSearchLimit,
+				Cursor: cursor,
+			})
+			if err != nil {
+				return err
+			}
+			for _, user := range result.Documents {
+				tenantDB, err := a.TenantDatabases().Open(user.ID)
+				if err != nil {
+					return err
+				}
+				repo := NewRepository(tenantDB.DB).WithUserDB(a.DB().DB)
+				if err := repo.EnsureCollections(); err != nil {
+					return err
+				}
+				archived, err := repo.ArchiveExpiredTasks(ctx, now)
+				if err != nil {
+					return err
+				}
+				archivedTasks += archived
+			}
+			if result.NextCursor == "" {
+				break
+			}
+			cursor = result.NextCursor
 		}
 		cutoff := now.Add(-30 * 24 * time.Hour)
 		queue := jobs.ConfigureRetentionQueue(a.DB().DB, a.Config())

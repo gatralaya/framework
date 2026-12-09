@@ -6,15 +6,7 @@ import (
 
 func TestSeedStarterTasks(t *testing.T) {
 	db := testDB(t)
-	tx, err := db.Begin()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := SeedStarterTasks(tx, "new-user", "en", Now()); err != nil {
-		_ = tx.Rollback()
-		t.Fatal(err)
-	}
-	if err := tx.Commit(); err != nil {
+	if err := SeedStarterTasks(db, "new-user", "en", Now()); err != nil {
 		t.Fatal(err)
 	}
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -116,12 +115,12 @@ func TestTaskWorkspaceAccessAndPermissions(t *testing.T) {
 	if err := workspaceService.DeleteWorkspace("owner", shared.ID); err != nil {
 		t.Fatalf("hapus workspace bersama: %v", err)
 	}
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM tasks WHERE workspace_id = ?`, shared.ID).Scan(&count); err != nil {
+	remaining, err := NewRepository(db).ListWorkspaceTasks(shared.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if count != 0 {
-		t.Fatalf("task workspace terhapus tersisa %d", count)
+	if len(remaining) != 0 {
+		t.Fatalf("task workspace terhapus tersisa %+v", remaining)
 	}
 }
 
@@ -228,143 +227,27 @@ func TestTaskAssignmentAttributionAndMemberRemoval(t *testing.T) {
 	}
 }
 
-func TestWorkspaceMigrationBackfillAndIdempotency(t *testing.T) {
-	dir := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "legacy.db"))
-	if err != nil {
-		t.Fatalf("buka db: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	_, err = db.Exec(`
-CREATE TABLE tasks (
-	id TEXT PRIMARY KEY,
-	owner_id TEXT NOT NULL,
-	title TEXT NOT NULL,
-	details TEXT NOT NULL DEFAULT '',
-	status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'done')),
-	position INTEGER NOT NULL DEFAULT 0,
-	completed_at TEXT,
-	archived_at TEXT,
-	created_at TEXT NOT NULL,
-	updated_at TEXT NOT NULL
-);
-INSERT INTO tasks (
-	id, owner_id, title, details, status, position, completed_at, archived_at, created_at, updated_at
-) VALUES (
-	'task-1', 'user-1', 'Tugas lama', 'detail', 'todo', 0, NULL, NULL,
-	'2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'
-);
-
-CREATE TABLE task_groups (
-	id TEXT NOT NULL,
-	owner_id TEXT NOT NULL,
-	name TEXT NOT NULL,
-	position INTEGER NOT NULL DEFAULT 0,
-	is_done INTEGER NOT NULL DEFAULT 0,
-	is_default INTEGER NOT NULL DEFAULT 0,
-	created_at TEXT NOT NULL,
-	updated_at TEXT NOT NULL,
-	PRIMARY KEY (owner_id, id)
-);
-INSERT INTO task_groups (
-	id, owner_id, name, position, is_done, is_default, created_at, updated_at
-) VALUES (
-	'review', 'user-1', 'Review', 3, 0, 0,
-	'2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z'
-);
-
-CREATE TABLE task_settings (
-	owner_id TEXT PRIMARY KEY,
-	archive_after_days INTEGER NOT NULL DEFAULT 7 CHECK (archive_after_days > 0),
-	updated_at TEXT NOT NULL
-);
-INSERT INTO task_settings (owner_id, archive_after_days, updated_at)
-VALUES ('user-1', 21, '2026-01-01T00:00:00Z');
-`)
-	if err != nil {
-		t.Fatalf("buat skema legacy: %v", err)
-	}
-	store := collectionstore.New(db)
-	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
-		t.Fatalf("buat koleksi users: %v", err)
-	}
-	for _, user := range []UserRef{{ID: "user-1", Email: "one@example.com"}, {ID: "user-2", Email: "two@example.com"}} {
-		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
-			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",
-			Metadata: map[string]any{"email": user.Email, "email_norm": strings.ToLower(user.Email)},
-		}); err != nil {
-			t.Fatalf("isi koleksi users: %v", err)
-		}
-	}
-
+func TestWorkspaceAndTaskCollectionsAreIdempotent(t *testing.T) {
+	db := testDB(t)
 	repo := NewRepository(db)
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi: %v", err)
-	}
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi ulang: %v", err)
-	}
-
-	var personalCount int
-	if err := db.QueryRow(
-		`SELECT COUNT(*) FROM workspaces WHERE type = 'personal'`,
-	).Scan(&personalCount); err != nil {
-		t.Fatal(err)
-	}
-	if personalCount != 2 {
-		t.Fatalf("jumlah workspace personal = %d; want 2", personalCount)
-	}
-
-	var personalID, createdBy, workspaceID string
-	if err := db.QueryRow(`
-		SELECT w.id, t.created_by_id, t.workspace_id
-		FROM workspaces AS w
-		JOIN workspace_members AS m ON m.workspace_id = w.id
-		JOIN tasks AS t ON t.workspace_id = w.id
-		WHERE w.type = 'personal' AND m.user_id = 'user-1' AND t.id = 'task-1'
-	`).Scan(&personalID, &createdBy, &workspaceID); err != nil {
-		t.Fatalf("task legacy tidak termigrasi: %v", err)
-	}
-	if createdBy != "user-1" || workspaceID != personalID {
-		t.Fatalf("backfill task salah: created_by=%q workspace=%q personal=%q", createdBy, workspaceID, personalID)
-	}
-
-	tasks, err := repo.ListTasks("user-1")
-	if err != nil || len(tasks) != 1 {
-		t.Fatalf("task legacy = %+v err=%v", tasks, err)
-	}
-	if tasks[0].AssigneeID != nil || tasks[0].AssignedByID != nil || tasks[0].AssignedAt != nil {
-		t.Fatalf("task legacy punya assignment: %+v", tasks[0])
-	}
-
-	groups, err := repo.ListTaskGroups("user-1")
+	workspaceRepository := workspaces.NewRepository(db)
+	service := workspaces.NewService(workspaceRepository)
+	workspace, err := service.CreateWorkspace("owner", "Collection workspace")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(groups) != 4 {
-		t.Fatalf("grup setelah migrasi = %d; want 4 (%+v)", len(groups), groups)
-	}
-	var review *TaskGroup
-	for i := range groups {
-		if groups[i].ID == "review" {
-			review = &groups[i]
-		}
-	}
-	if review == nil || review.Name != "Review" || review.Position != 3 || review.WorkspaceID != personalID {
-		t.Fatalf("grup legacy tidak utuh: %+v", review)
-	}
-
-	settings, err := repo.GetWorkspaceArchiveSettings(personalID)
-	if err != nil || settings.ArchiveAfterDays != 21 {
-		t.Fatalf("settings migrasi = %+v err=%v", settings, err)
-	}
-
-	var workspaceTotal int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM workspaces`).Scan(&workspaceTotal); err != nil {
+	taskService := NewService(repo)
+	task, err := taskService.CreateTaskInWorkspace("owner", workspace.ID, "Persisted", "", TaskStatusTodo, nil)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if workspaceTotal != 2 {
-		t.Fatalf("migrasi ulang membuat workspace duplikat: %d", workspaceTotal)
+	for range 2 {
+		if err := repo.EnsureCollections(); err != nil {
+			t.Fatalf("ensure collections: %v", err)
+		}
+	}
+	got, err := repo.GetTaskInWorkspace(task.ID, workspace.ID)
+	if err != nil || got == nil || got.ID != task.ID {
+		t.Fatalf("task after ensuring collections = %+v, err=%v", got, err)
 	}
 }

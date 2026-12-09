@@ -28,7 +28,7 @@ func testDB(t *testing.T) *sql.DB {
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatalf("buat koleksi users: %v", err)
 	}
-	if err := NewRepository(db).RunMigrations(); err != nil {
+	if err := NewRepository(db).EnsureCollections(); err != nil {
 		t.Fatalf("migrasi: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
@@ -67,7 +67,7 @@ func joinWorkspace(t *testing.T, service *Service, ownerID, workspaceID, email, 
 }
 
 func TestWorkspaceLifecycleMembershipAndRoles(t *testing.T) {
-	db, service := testServiceWithUsers(t,
+	_, service := testServiceWithUsers(t,
 		UserRef{ID: "owner", Email: "owner@example.com"},
 		UserRef{ID: "member", Email: "member@example.com"},
 		UserRef{ID: "outsider", Email: "outsider@example.com"},
@@ -175,17 +175,14 @@ func TestWorkspaceLifecycleMembershipAndRoles(t *testing.T) {
 	if _, err := service.GetWorkspace("owner", shared.ID); !errors.Is(err, ErrWorkspaceNotFound) {
 		t.Fatalf("workspace terhapus masih ada: %v", err)
 	}
-	var count int
-	if err := db.QueryRow(`SELECT COUNT(*) FROM workspaces WHERE id = ?`, shared.ID).Scan(&count); err != nil {
-		t.Fatal(err)
-	}
-	if count != 0 {
-		t.Fatalf("workspace terhapus tersisa %d", count)
+	deleted, err := service.repo.GetWorkspace(shared.ID)
+	if err != nil || deleted != nil {
+		t.Fatalf("workspace terhapus = %+v, err=%v", deleted, err)
 	}
 }
 
 func TestWorkspaceInvitationLifecycle(t *testing.T) {
-	db, service := testServiceWithUsers(t,
+	_, service := testServiceWithUsers(t,
 		UserRef{ID: "owner", Email: "owner@example.com"},
 		UserRef{ID: "member", Email: "member@example.com"},
 		UserRef{ID: "other", Email: "other@example.com"},
@@ -275,22 +272,13 @@ func TestWorkspaceInvitationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(
-		`UPDATE workspace_invitations SET expires_at = ? WHERE id = ?`,
-		"2020-01-01T00:00:00Z",
-		expired.ID,
-	); err != nil {
-		t.Fatal(err)
-	}
+	clock = "2026-12-15T03:00:00Z"
 	if _, err := service.AcceptWorkspaceInvitation("other", expired.ID, expired.Token); !errors.Is(err, ErrInvitationExpired) {
 		t.Fatalf("terima undangan kedaluwarsa = %v; want ErrInvitationExpired", err)
 	}
-	var status string
-	if err := db.QueryRow(
-		`SELECT status FROM workspace_invitations WHERE id = ?`,
-		expired.ID,
-	).Scan(&status); err != nil || status != InvitationExpired {
-		t.Fatalf("status undangan kedaluwarsa = %q err=%v", status, err)
+	expiredRecord, err := service.repo.GetWorkspaceInvitation(shared.ID, expired.ID)
+	if err != nil || expiredRecord == nil || expiredRecord.Status != InvitationExpired {
+		t.Fatalf("status undangan kedaluwarsa = %+v err=%v", expiredRecord, err)
 	}
 	if _, err := service.ResendWorkspaceInvitation("owner", shared.ID, expired.ID); !errors.Is(err, ErrInvitationNotPending) {
 		t.Fatalf("kirim ulang undangan kedaluwarsa = %v; want ErrInvitationNotPending", err)
@@ -450,5 +438,34 @@ func TestWorkspaceHandlersEnforceMembership(t *testing.T) {
 	deleted := runWorkspaceRequest(t, handler.deleteWorkspace, http.MethodDelete, "/api/workspaces/"+sharedID, "", map[string]string{"id": sharedID})
 	if deleted.Code != http.StatusNoContent {
 		t.Fatalf("hapus workspace = %d: %s", deleted.Code, deleted.Body.String())
+	}
+}
+
+func TestWorkspaceHandlerRequiresUsernameToMatchSession(t *testing.T) {
+	db, service := testServiceWithUsers(t,
+		UserRef{ID: "owner", Email: "owner@example.com"},
+		UserRef{ID: "member", Email: "member@example.com"},
+	)
+	handler := NewHandler(service, "").WithControlDB(db)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "member", true }
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	matching := httptest.NewRequest(http.MethodGet, "/@member@example.com/api/workspaces", nil)
+	matching.SetPathValue("username", "@member@example.com")
+	matchingResponse := httptest.NewRecorder()
+	handler.listWorkspaces(matchingResponse, matching)
+	if matchingResponse.Code != http.StatusOK {
+		t.Fatalf("matching username status = %d, body=%s", matchingResponse.Code, matchingResponse.Body)
+	}
+
+	mismatched := httptest.NewRequest(http.MethodGet, "/@owner@example.com/api/workspaces", nil)
+	mismatched.SetPathValue("username", "@owner@example.com")
+	mismatchedResponse := httptest.NewRecorder()
+	handler.listWorkspaces(mismatchedResponse, mismatched)
+	if mismatchedResponse.Code != http.StatusUnauthorized {
+		t.Fatalf("mismatched username status = %d, body=%s; want %d",
+			mismatchedResponse.Code, mismatchedResponse.Body, http.StatusUnauthorized)
 	}
 }

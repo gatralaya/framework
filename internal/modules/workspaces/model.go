@@ -57,6 +57,7 @@ type WorkspaceInvitation struct {
 	WorkspaceID string   `json:"workspace_id"`
 	Email       string   `json:"email"`
 	InvitedByID string   `json:"-"`
+	TokenHash   string   `json:"-"`
 	InvitedBy   *UserRef `json:"invited_by,omitempty"`
 	Status      string   `json:"status"`
 	ExpiresAt   string   `json:"expires_at"`

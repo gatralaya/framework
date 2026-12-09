@@ -270,6 +270,7 @@
   "tasks.assignment.change": "Change assignee: {assignee}",
   "err.workspace_failed": "failed to process workspace",
   "err.workspace_not_found": "workspace not found",
+  "err.workspace_required": "workspace_id is required",
   "err.workspace_empty_name": "workspace name is required",
   "err.workspace_name_too_long": "workspace name is too long",
   "err.workspace_personal_locked": "personal workspace does not support members",

@@ -47,8 +47,13 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	if !strings.Contains(body, `href="/"`) || !strings.Contains(body, `mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-none`) {
 		t.Fatal("login page does not render a CTA back to the landing page")
 	}
-	if !strings.Contains(body, `viewBox="0 0 800 700"`) || !strings.Contains(body, `mx-auto mb-6 h-8 w-8`) {
-		t.Fatal("login page does not render the existing logo above the sign-in title")
+	logoIndex := strings.Index(body, `viewBox="0 0 800 700"`)
+	titleSkeletonIndex := strings.Index(body, `class="mb-6 text-center"`)
+	cardIndex := strings.Index(body, `class="card rounded-none"`)
+	if logoIndex < 0 || titleSkeletonIndex <= logoIndex || cardIndex <= titleSkeletonIndex ||
+		!strings.Contains(body, `mx-auto mb-3 h-8 w-8`) ||
+		strings.Contains(body, "min-h-[327px]") {
+		t.Fatal("login page does not place the sign-in title below the logo and above the form card")
 	}
 	if !strings.Contains(body, `src="/static/js/auth.js?v=dev"`) {
 		t.Fatal("login page does not load the auth bundle")

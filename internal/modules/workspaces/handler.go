@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"strings"
 
 	"github.com/gatralaya/framework/internal/framework"
 )
@@ -38,9 +39,39 @@ func (h *Handler) WithControlDB(db *sql.DB) *Handler {
 	return h
 }
 
+func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
+	userID, ok := framework.CurrentUser(r)
+	if !ok {
+		return "", false
+	}
+	username := strings.TrimPrefix(r.PathValue("username"), "@")
+	if username == "" {
+		return userID, true
+	}
+	if h.controlDB == nil {
+		return "", false
+	}
+	user, err := NewRepository(h.controlDB).UserByEmail(username)
+	if err != nil || user == nil || user.ID != userID {
+		return "", false
+	}
+	return userID, true
+}
+
 func (h *Handler) serviceForUser(userID string) (*Service, error) {
 	if h.tenants == nil {
 		return h.service, nil
+	}
+	repo, err := h.repositoryForUser(userID)
+	if err != nil {
+		return nil, err
+	}
+	return NewService(repo), nil
+}
+
+func (h *Handler) repositoryForUser(userID string) (*Repository, error) {
+	if h.tenants == nil {
+		return h.service.repo, nil
 	}
 	db, err := h.tenants.Open(userID)
 	if err != nil {
@@ -50,7 +81,73 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 	if h.controlDB != nil {
 		repo.WithUserDB(h.controlDB)
 	}
-	if err := repo.RunMigrations(); err != nil {
+	if err := repo.EnsureCollections(); err != nil {
+		return nil, err
+	}
+	return repo, nil
+}
+
+func (h *Handler) putWorkspaceRef(userID, ownerID, workspaceID string) error {
+	repo, err := h.repositoryForUser(userID)
+	if err != nil {
+		return err
+	}
+	return repo.PutWorkspaceRef(userID, ownerID, workspaceID, Now())
+}
+
+func (h *Handler) removeWorkspaceRef(userID, workspaceID string) error {
+	repo, err := h.repositoryForUser(userID)
+	if err != nil {
+		return err
+	}
+	return repo.RemoveWorkspaceRef(workspaceID)
+}
+
+func (h *Handler) serviceForWorkspace(userID, workspaceID string) (*Service, error) {
+	if h.tenants == nil {
+		return h.service, nil
+	}
+	ownerID, err := OwnerIDFromWorkspaceID(workspaceID)
+	if err != nil {
+		return nil, ErrWorkspaceNotFound
+	}
+	if h.controlDB == nil {
+		return nil, errors.New("control database is unavailable")
+	}
+	owner, err := NewRepository(h.controlDB).UserByID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if owner == nil {
+		return nil, ErrWorkspaceNotFound
+	}
+	repo, err := h.repositoryForUser(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	return NewService(repo), nil
+}
+
+func (h *Handler) serviceForInvitation(invitationID string) (*Service, error) {
+	if h.tenants == nil {
+		return h.service, nil
+	}
+	ownerID, err := OwnerIDFromInvitationID(invitationID)
+	if err != nil {
+		return nil, ErrInvitationNotFound
+	}
+	if h.controlDB == nil {
+		return nil, errors.New("control database is unavailable")
+	}
+	owner, err := NewRepository(h.controlDB).UserByID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if owner == nil {
+		return nil, ErrInvitationNotFound
+	}
+	repo, err := h.repositoryForUser(ownerID)
+	if err != nil {
 		return nil, err
 	}
 	return NewService(repo), nil
@@ -58,7 +155,7 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 
 // workspacesPage menampilkan wrapper halaman workspace; UI diisi React lewat workspaces.js.
 func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := framework.CurrentUser(r); !ok {
+	if _, ok := h.resolveUserID(r); !ok {
 		framework.ExpireSessionCookie(w)
 		loginURL := "/login"
 		if next := r.URL.RequestURI(); next != "" && next != "/workspaces" {
@@ -88,7 +185,7 @@ func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -104,6 +201,44 @@ func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.workspace_failed"))
 		return
 	}
+	if h.tenants != nil {
+		repo, err := h.repositoryForUser(userID)
+		if err != nil {
+			h.writeWorkspaceError(w, r, err)
+			return
+		}
+		refs, err := repo.ListWorkspaceRefs(userID)
+		if err != nil {
+			h.writeWorkspaceError(w, r, err)
+			return
+		}
+		seen := make(map[string]bool, len(items)+len(refs))
+		for _, item := range items {
+			seen[item.ID] = true
+		}
+		for _, ref := range refs {
+			ownerService, err := h.serviceForWorkspace(userID, ref.WorkspaceID)
+			if err != nil {
+				if errors.Is(err, ErrWorkspaceNotFound) {
+					continue
+				}
+				h.writeWorkspaceError(w, r, err)
+				return
+			}
+			workspace, err := ownerService.GetWorkspace(userID, ref.WorkspaceID)
+			if errors.Is(err, ErrWorkspaceNotFound) {
+				continue
+			}
+			if err != nil {
+				h.writeWorkspaceError(w, r, err)
+				return
+			}
+			if !seen[workspace.ID] {
+				items = append(items, *workspace)
+				seen[workspace.ID] = true
+			}
+		}
+	}
 	if items == nil {
 		items = []Workspace{}
 	}
@@ -111,7 +246,7 @@ func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) createWorkspace(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -135,17 +270,18 @@ func (h *Handler) createWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getWorkspace(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	workspace, err := service.GetWorkspace(userID, r.PathValue("id"))
+	workspace, err := service.GetWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -154,7 +290,7 @@ func (h *Handler) getWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) updateWorkspace(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -168,12 +304,13 @@ func (h *Handler) updateWorkspace(w http.ResponseWriter, r *http.Request) {
 	if req.Name != nil {
 		name = *req.Name
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	workspace, err := service.UpdateWorkspace(userID, r.PathValue("id"), name)
+	workspace, err := service.UpdateWorkspace(userID, workspaceID, name)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -182,35 +319,54 @@ func (h *Handler) updateWorkspace(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) deleteWorkspace(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	if err := service.DeleteWorkspace(userID, r.PathValue("id")); err != nil {
+	members, err := service.ListWorkspaceMembers(userID, workspaceID)
+	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
+	}
+	if err := service.DeleteWorkspace(userID, workspaceID); err != nil {
+		h.writeWorkspaceError(w, r, err)
+		return
+	}
+	if h.tenants != nil {
+		for _, member := range members {
+			if member.ID == userID {
+				continue
+			}
+			if err := h.removeWorkspaceRef(member.ID, workspaceID); err != nil {
+				log.Printf("remove workspace reference after delete: %v", err)
+				framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.workspace_failed"))
+				return
+			}
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) listMembers(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	members, err := service.ListWorkspaceMembers(userID, r.PathValue("id"))
+	members, err := service.ListWorkspaceMembers(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -222,7 +378,7 @@ func (h *Handler) listMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -232,12 +388,13 @@ func (h *Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	invitation, err := service.InviteWorkspaceMember(userID, r.PathValue("id"), req.Email)
+	invitation, err := service.InviteWorkspaceMember(userID, workspaceID, req.Email)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -251,17 +408,18 @@ func (h *Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listInvitations(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	invitations, err := service.ListWorkspaceInvitations(userID, r.PathValue("id"))
+	invitations, err := service.ListWorkspaceInvitations(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -273,17 +431,18 @@ func (h *Handler) listInvitations(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) revokeInvitation(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	if err := service.RevokeWorkspaceInvitation(userID, r.PathValue("id"), r.PathValue("invitation_id")); err != nil {
+	if err := service.RevokeWorkspaceInvitation(userID, workspaceID, r.PathValue("invitation_id")); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
@@ -291,17 +450,18 @@ func (h *Handler) revokeInvitation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) resendInvitation(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	invitation, err := service.ResendWorkspaceInvitation(userID, r.PathValue("id"), r.PathValue("invitation_id"))
+	invitation, err := service.ResendWorkspaceInvitation(userID, workspaceID, r.PathValue("invitation_id"))
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -315,12 +475,12 @@ func (h *Handler) resendInvitation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) previewInvitation(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForInvitation(r.PathValue("id"))
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -334,7 +494,7 @@ func (h *Handler) previewInvitation(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) acceptInvitation(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -344,57 +504,90 @@ func (h *Handler) acceptInvitation(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	invitationID := r.PathValue("id")
+	service, err := h.serviceForInvitation(invitationID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	workspace, err := service.AcceptWorkspaceInvitation(userID, r.PathValue("id"), req.Token)
+	details, err := service.GetInvitationDetails(userID, invitationID, req.Token)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
+	}
+	workspace, err := service.AcceptWorkspaceInvitation(userID, invitationID, req.Token)
+	if err != nil {
+		h.writeWorkspaceError(w, r, err)
+		return
+	}
+	if h.tenants != nil {
+		ownerID, err := OwnerIDFromWorkspaceID(details.WorkspaceID)
+		if err != nil {
+			h.writeWorkspaceError(w, r, err)
+			return
+		}
+		if err := h.putWorkspaceRef(userID, ownerID, details.WorkspaceID); err != nil {
+			log.Printf("store workspace reference after invitation acceptance: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.workspace_failed"))
+			return
+		}
 	}
 	framework.JSON(w, http.StatusOK, map[string]any{"workspace": workspace})
 }
 
 func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	if err := service.RemoveWorkspaceMember(userID, r.PathValue("id"), r.PathValue("user_id")); err != nil {
+	targetUserID := r.PathValue("user_id")
+	if err := service.RemoveWorkspaceMember(userID, workspaceID, targetUserID); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
+	}
+	if h.tenants != nil {
+		if err := h.removeWorkspaceRef(targetUserID, workspaceID); err != nil {
+			h.writeWorkspaceError(w, r, err)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) leaveWorkspace(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	if err := service.LeaveWorkspace(userID, r.PathValue("id")); err != nil {
+	if err := service.LeaveWorkspace(userID, workspaceID); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
+	}
+	if h.tenants != nil {
+		if err := h.removeWorkspaceRef(userID, workspaceID); err != nil {
+			h.writeWorkspaceError(w, r, err)
+			return
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) transferOwnership(w http.ResponseWriter, r *http.Request) {
-	userID, ok := framework.CurrentUser(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
@@ -404,12 +597,13 @@ func (h *Handler) transferOwnership(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID := r.PathValue("id")
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
-	if err := service.TransferWorkspaceOwnership(userID, r.PathValue("id"), req.UserID); err != nil {
+	if err := service.TransferWorkspaceOwnership(userID, workspaceID, req.UserID); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}

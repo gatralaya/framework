@@ -12,18 +12,32 @@ import (
 
 func TestListMembersIncludesCreatorEmail(t *testing.T) {
 	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "app.db"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	store := collectionstore.New(db)
-	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil { t.Fatal(err) }
-	if err := NewRepository(db).RunMigrations(); err != nil { t.Fatal(err) }
+	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewRepository(db).EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
 	// no user record inserted
 	svc := NewService(NewRepository(db))
 	ws, err := svc.CreateWorkspace("owner-no-email", "Tim")
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	members, err := svc.ListWorkspaceMembers("owner-no-email", ws.ID)
-	if err != nil { t.Fatal(err) }
-	if len(members) != 1 { t.Fatalf("members=%+v", members) }
-	if members[0].ID != "owner-no-email" { t.Fatalf("member=%+v", members[0]) }
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 1 {
+		t.Fatalf("members=%+v", members)
+	}
+	if members[0].ID != "owner-no-email" {
+		t.Fatalf("member=%+v", members[0])
+	}
 	// email may be empty because user record missing - this is a potential issue
 	t.Logf("member=%+v", members[0])
 }

@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"html/template"
@@ -11,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
 // Handler menangani permintaan tasks.
@@ -18,8 +20,15 @@ type Handler struct {
 	service     *Service
 	page        *template.Template
 	tenants     *framework.TenantDatabaseResolver
+	controlDB   *sql.DB
 	lookupUser  func(email string) (string, bool)
 	lookupEmail func(userID string) (string, bool)
+}
+
+// WithControlDB configures the canonical users collection for task enrichment.
+func (h *Handler) WithControlDB(db *sql.DB) *Handler {
+	h.controlDB = db
+	return h
 }
 
 // NewHandler membuat handler tasks.
@@ -35,17 +44,21 @@ func NewHandler(service *Service, tenants ...*framework.TenantDatabaseResolver) 
 // Jika path mengandung {username}, email dikonversi ke ID pengguna via lookupUser.
 // Jika tidak ada path username, fallback ke sesi (framework.CurrentUser).
 func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
-	username := r.PathValue("username")
-	if username != "" {
-		email := strings.TrimPrefix(username, "@")
-		if h.lookupUser != nil {
-			if id, ok := h.lookupUser(email); ok {
-				return id, true
-			}
-		}
+	sessionUserID, ok := framework.CurrentUser(r)
+	if !ok {
 		return "", false
 	}
-	return framework.CurrentUser(r)
+	username := r.PathValue("username")
+	if username == "" {
+		return sessionUserID, true
+	}
+	email := strings.TrimPrefix(username, "@")
+	if h.lookupUser != nil {
+		if id, found := h.lookupUser(email); found && id == sessionUserID {
+			return sessionUserID, true
+		}
+	}
+	return "", false
 }
 
 func (h *Handler) serviceForUser(userID string) (*Service, error) {
@@ -57,10 +70,30 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 		return nil, err
 	}
 	repo := NewRepository(db.DB)
-	if err := repo.RunMigrations(); err != nil {
+	if h.controlDB != nil {
+		repo.WithUserDB(h.controlDB)
+	}
+	if err := repo.EnsureCollections(); err != nil {
 		return nil, err
 	}
 	return NewService(repo), nil
+}
+
+func (h *Handler) serviceForWorkspace(userID, workspaceID string) (*Service, error) {
+	if h.tenants == nil {
+		return h.service, nil
+	}
+	ownerID, err := workspaces.OwnerIDFromWorkspaceID(workspaceID)
+	if err != nil {
+		return nil, ErrWorkspaceNotFound
+	}
+	if h.lookupEmail == nil {
+		return nil, errors.New("control database user lookup is unavailable")
+	}
+	if _, ok := h.lookupEmail(ownerID); !ok {
+		return nil, ErrWorkspaceNotFound
+	}
+	return h.serviceForUser(ownerID)
 }
 
 // tasksPage menampilkan wrapper halaman tugas (view/pages/index.gohtml); UI diisi React lewat tasks.js.
@@ -98,14 +131,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	lang := framework.Resolve(r)
 	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	items, workspace, err := service.ListTasksInWorkspace(userID, workspaceID)
@@ -135,15 +167,14 @@ func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	lang := framework.Resolve(r)
 	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		log.Printf("list archived: serviceForUser user=%s workspace=%s: %v", userID, workspaceID, err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	items, workspace, err := service.ListArchivedTasksInWorkspace(userID, workspaceID)
@@ -164,14 +195,13 @@ func (h *Handler) archiveSettings(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
 		return
 	}
-	lang := framework.Resolve(r)
 	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	settings, err := service.GetArchiveSettingsInWorkspace(userID, workspaceID)
@@ -202,9 +232,9 @@ func (h *Handler) updateArchiveSettings(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	settings, err := service.UpdateArchiveSettingsInWorkspace(
@@ -234,9 +264,13 @@ func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_id_required"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
+	if !ok {
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	task, err := service.ArchiveTaskByID(userID, id)
@@ -271,9 +305,13 @@ func (h *Handler) restore(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_id_required"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
+	if !ok {
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	task, err := service.RestoreTaskByID(userID, id)
@@ -313,9 +351,9 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	task, err := service.CreateTaskInWorkspace(userID, workspaceID, req.Title, req.Details, status, req.AssigneeID)
@@ -355,9 +393,17 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	bodyWorkspaceID := ""
+	if req.WorkspaceID != nil {
+		bodyWorkspaceID = *req.WorkspaceID
+	}
+	workspaceID, ok := h.resolveWorkspace(w, r, userID, bodyWorkspaceID)
+	if !ok {
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	task, err := service.UpdateTaskByID(userID, id, req)
@@ -396,9 +442,13 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_id_required"))
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
+	if !ok {
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
 	if err := service.DeleteTaskByID(userID, id); err != nil {
@@ -427,9 +477,9 @@ func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
+		h.writeTaskWorkspaceError(w, r, err, "err.task_group_failed")
 		return
 	}
 	groups, err := service.ListTaskGroupsInWorkspace(userID, workspaceID)
@@ -459,7 +509,7 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -492,7 +542,7 @@ func (h *Handler) updateGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -520,7 +570,7 @@ func (h *Handler) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForUser(userID)
+	service, err := h.serviceForWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -572,18 +622,8 @@ func (h *Handler) resolveWorkspace(
 	if workspaceID != "" {
 		return workspaceID, true
 	}
-	service, err := h.serviceForUser(userID)
-	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.tasks_failed"))
-		return "", false
-	}
-	workspace, err := service.PersonalWorkspace(userID)
-	if err != nil {
-		log.Printf("resolve personal workspace: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.workspace_failed"))
-		return "", false
-	}
-	return workspace.ID, true
+	framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+	return "", false
 }
 
 // writeTaskWorkspaceError memetakan error workspace pada endpoint task.

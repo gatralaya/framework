@@ -112,6 +112,10 @@ func (a *App) mountUserNamespace() {
 	} {
 		m := method
 		a.mux.HandleFunc(m+" /{username}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
+			if r.PathValue("username") == "api" {
+				http.NotFound(w, r)
+				return
+			}
 			a.userMux.ServeHTTP(w, r)
 		})
 	}

@@ -84,12 +84,12 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var tenantTaskCount int
-	if err := tenantDB.QueryRow(`SELECT COUNT(*) FROM tasks`).Scan(&tenantTaskCount); err != nil {
+	tenantTasks, err := tasks.NewRepository(tenantDB.DB).ListTasks(verify.User.ID)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if tenantTaskCount != 10 {
-		t.Fatalf("starter tasks di database tenant = %d; want 10", tenantTaskCount)
+	if len(tenantTasks) != 10 {
+		t.Fatalf("starter tasks di database tenant = %d; want 10", len(tenantTasks))
 	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
@@ -102,7 +102,15 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		t.Fatal("OTP verification did not set a session cookie")
 	}
 
-	listRequest, err := http.NewRequest(http.MethodGet, server.URL+"/@e2e@example.com/api/tasks", nil)
+	personalWorkspace, err := tasks.NewService(tasks.NewRepository(tenantDB.DB)).PersonalWorkspace(verify.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listRequest, err := http.NewRequest(
+		http.MethodGet,
+		server.URL+"/@e2e@example.com/api/tasks?workspace_id="+personalWorkspace.ID,
+		nil,
+	)
 	if err != nil {
 		t.Fatal(err)
 	}

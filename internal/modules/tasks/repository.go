@@ -1,227 +1,168 @@
-// Package tasks — lapisan penyimpanan SQLite untuk tugas, grup, dan workspace.
+// Package tasks — lapisan penyimpanan collection store untuk Tasks.
 package tasks
 
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
+	"sort"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
-// Migrations membuat skema tugas yang mengikuti workspace.
-// Tabel workspace dikelola modul workspaces dan diterapkan lebih dulu.
-const Migrations = `
-CREATE TABLE IF NOT EXISTS tasks (
-    id TEXT PRIMARY KEY,
-    owner_id TEXT NOT NULL,
-    workspace_id TEXT,
-    created_by_id TEXT,
-    title TEXT NOT NULL,
-    details TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL DEFAULT 'todo',
-    position INTEGER NOT NULL DEFAULT 0,
-    assignee_id TEXT,
-    assigned_by_id TEXT,
-    assigned_at TEXT,
-    completed_at TEXT,
-    archived_at TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
+const (
+	taskItemsCollection    = "task_items"
+	taskGroupsCollection   = "task_groups_v2"
+	taskSettingsCollection = "task_settings_v2"
+	taskJSONContentType    = "application/json"
+)
 
-CREATE TABLE IF NOT EXISTS task_settings (
-    workspace_id TEXT PRIMARY KEY,
-    archive_after_days INTEGER NOT NULL DEFAULT 7 CHECK (archive_after_days > 0),
-    updated_at TEXT NOT NULL
-);
+var taskCollectionSpecs = []collectionstore.CollectionSpec{
+	{
+		Name: taskItemsCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "created_by_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "title", Type: collectionstore.FieldText, Required: true},
+			{Key: "details", Type: collectionstore.FieldText, Required: true},
+			{Key: "status", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "position", Type: collectionstore.FieldInteger, Required: true, Indexed: true},
+			{Key: "assignee_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "assigned_by_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "assigned_at", Type: collectionstore.FieldText},
+			{Key: "completed_at", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "archived_at", Type: collectionstore.FieldText},
+			{Key: "is_archived", Type: collectionstore.FieldBoolean, Required: true, Indexed: true},
+			{Key: "created_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "status", "is_archived"}},
+			{Fields: []string{"workspace_id", "assignee_id"}},
+		},
+	},
+	{
+		Name: taskGroupsCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "name", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "position", Type: collectionstore.FieldInteger, Required: true, Indexed: true},
+			{Key: "is_done", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "is_default", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "created_at", Type: collectionstore.FieldText, Required: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "name"}},
+		},
+	},
+	{
+		Name: taskSettingsCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "archive_after_days", Type: collectionstore.FieldInteger, Required: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+		},
+	},
+}
 
-CREATE TABLE IF NOT EXISTS task_groups (
-    id TEXT NOT NULL,
-    workspace_id TEXT NOT NULL,
-    owner_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    position INTEGER NOT NULL DEFAULT 0,
-    is_done INTEGER NOT NULL DEFAULT 0,
-    is_default INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    PRIMARY KEY (workspace_id, id)
-);
-`
-
-// Repository beroperasi pada database tunggal.
+// Repository mengakses task, group, dan settings melalui collection store.
 type Repository struct {
-	db *sql.DB
+	db        *sql.DB
+	store     *collectionstore.Store
+	userDB    *sql.DB
+	userStore *collectionstore.Store
 }
 
-// NewRepository membuat repository tasks.
+// NewRepository membuat repository Tasks untuk satu tenant.
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db}
+	return &Repository{
+		db:        db,
+		store:     collectionstore.New(db),
+		userDB:    db,
+		userStore: collectionstore.New(db),
+	}
 }
 
-// RunMigrations menerapkan skema tasks dan memigrasikan data lama ke workspace.
-func (r *Repository) RunMigrations() error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
+// WithUserDB mengatur collection users untuk memperkaya response Tasks.
+func (r *Repository) WithUserDB(db *sql.DB) *Repository {
+	if db != nil {
+		r.userDB = db
+		r.userStore = collectionstore.New(db)
 	}
-	defer func() { _ = tx.Rollback() }()
-
-	// Skema workspace harus tersedia sebelum migrasi data tugas lama.
-	if err := workspaces.ApplySchema(tx); err != nil {
-		return err
-	}
-
-	var exists bool
-	if err := tx.QueryRow(`SELECT EXISTS (
-		SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tasks'
-	)`).Scan(&exists); err != nil {
-		return err
-	}
-	if exists {
-		columns, err := taskColumns(tx)
-		if err != nil {
-			return err
-		}
-		if columns["done"] && !columns["status"] {
-			if _, err := tx.Exec(`DROP TABLE tasks`); err != nil {
-				return err
-			}
-			exists = false
-		} else if !columns["status"] {
-			return fmt.Errorf("tasks schema is unrecognized: missing status column")
-		} else if !columns["details"] || !columns["position"] {
-			return fmt.Errorf("tasks schema is incomplete: details and position columns are required")
-		}
-		if exists {
-			columns, err = taskColumns(tx)
-			if err != nil {
-				return err
-			}
-			if !columns["completed_at"] {
-				if _, err := tx.Exec(`ALTER TABLE tasks ADD COLUMN completed_at TEXT`); err != nil {
-					return err
-				}
-			}
-			if !columns["archived_at"] {
-				if _, err := tx.Exec(`ALTER TABLE tasks ADD COLUMN archived_at TEXT`); err != nil {
-					return err
-				}
-			}
-			if _, err := tx.Exec(
-				`UPDATE tasks SET completed_at = updated_at WHERE status = 'done' AND completed_at IS NULL`,
-			); err != nil {
-				return err
-			}
-		}
-	}
-
-	renamedTasks, err := renameTasksWithStatusCheck(tx)
-	if err != nil {
-		return err
-	}
-	if _, err := tx.Exec(Migrations); err != nil {
-		return err
-	}
-	if renamedTasks {
-		if err := copyLegacyTasks(tx); err != nil {
-			return err
-		}
-	}
-
-	columns, err := taskColumns(tx)
-	if err != nil {
-		return err
-	}
-	additions := []struct {
-		name string
-		sql  string
-	}{
-		{"workspace_id", `ALTER TABLE tasks ADD COLUMN workspace_id TEXT`},
-		{"created_by_id", `ALTER TABLE tasks ADD COLUMN created_by_id TEXT`},
-		{"assignee_id", `ALTER TABLE tasks ADD COLUMN assignee_id TEXT`},
-		{"assigned_by_id", `ALTER TABLE tasks ADD COLUMN assigned_by_id TEXT`},
-		{"assigned_at", `ALTER TABLE tasks ADD COLUMN assigned_at TEXT`},
-	}
-	for _, addition := range additions {
-		if columns[addition.name] {
-			continue
-		}
-		if _, err := tx.Exec(addition.sql); err != nil {
-			return err
-		}
-	}
-
-	now := Now()
-	if err := seedPersonalWorkspaces(r.db, tx, now); err != nil {
-		return err
-	}
-	if err := migrateTaskGroupsSchema(tx); err != nil {
-		return err
-	}
-	if err := migrateTaskSettingsSchema(tx); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`
-		UPDATE tasks
-		SET workspace_id = (
-			SELECT w.id FROM workspaces AS w
-			JOIN workspace_members AS m ON m.workspace_id = w.id
-			WHERE w.type = 'personal' AND m.user_id = tasks.owner_id
-			LIMIT 1
-		)
-		WHERE workspace_id IS NULL
-	`); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(
-		`UPDATE tasks SET created_by_id = owner_id WHERE created_by_id IS NULL`,
-	); err != nil {
-		return err
-	}
-	if err := seedDefaultGroupsForAllWorkspaces(tx, now); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`
-		CREATE INDEX IF NOT EXISTS idx_tasks_workspace_status_position
-			ON tasks(workspace_id, status, position);
-		CREATE INDEX IF NOT EXISTS idx_tasks_workspace_archived
-			ON tasks(workspace_id, archived_at, status);
-		CREATE INDEX IF NOT EXISTS idx_tasks_assignee
-			ON tasks(assignee_id);
-	`); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return r
 }
 
-// SeedStarterTasks menambahkan personal workspace, grup, dan sepuluh tugas awal.
-func SeedStarterTasks(tx *sql.Tx, ownerID, lang, now string, dbs ...*sql.DB) error {
-	workspace, err := workspaces.EnsurePersonalWorkspaceTx(tx, ownerID, now)
-	if err != nil {
+// EnsureCollections memastikan collections workspace dan Tasks tersedia.
+func (r *Repository) EnsureCollections() error {
+	if err := workspaces.NewRepository(r.db).EnsureCollections(); err != nil {
 		return err
 	}
-	if err := seedDefaultTaskGroups(tx, workspace.ID, ownerID, now); err != nil {
-		return err
-	}
-	titles := starterTaskTitles(lang)
-	for position, title := range titles {
-		if _, err := tx.Exec(
-			`INSERT INTO tasks (
-				id, owner_id, workspace_id, created_by_id, title, details, status, position,
-				created_at, updated_at
-			 ) VALUES (?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
-			mustID(), ownerID, workspace.ID, ownerID, title, TaskStatusTodo, position, now, now,
-		); err != nil {
-			return err
+	ctx := context.Background()
+	for _, spec := range taskCollectionSpecs {
+		if _, err := r.store.EnsureCollection(ctx, spec); err != nil {
+			return fmt.Errorf("ensure collection %s: %w", spec.Name, err)
 		}
 	}
 	return nil
+}
+
+// SeedStarterTasks menambahkan workspace personal, grup, dan sepuluh tugas awal.
+func SeedStarterTasks(db *sql.DB, ownerID, lang, now string) error {
+	repository := NewRepository(db)
+	if err := repository.EnsureCollections(); err != nil {
+		return err
+	}
+	workspace, err := workspaces.NewRepository(db).EnsurePersonalWorkspace(ownerID, now)
+	if err != nil {
+		return err
+	}
+	if err := repository.EnsureWorkspaceTaskGroups(workspace.ID, ownerID, now); err != nil {
+		return err
+	}
+	titles := starterTaskTitles(lang)
+	ctx := context.Background()
+	return repository.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		existing, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
+		})
+		if err != nil {
+			return err
+		}
+		if len(existing) > 0 {
+			return nil
+		}
+		for position, title := range titles {
+			id, err := appid.NewULID()
+			if err != nil {
+				return err
+			}
+			task := &Task{
+				ID:          id,
+				OwnerID:     ownerID,
+				WorkspaceID: workspace.ID,
+				CreatedByID: ownerID,
+				Title:       title,
+				Details:     "",
+				Status:      TaskStatusTodo,
+				Position:    int64(position),
+				CreatedAt:   now,
+				UpdatedAt:   now,
+			}
+			if err := insertTask(ctx, tx, task); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func starterTaskTitles(lang string) []string {
@@ -253,336 +194,10 @@ func starterTaskTitles(lang string) []string {
 	}
 }
 
-type rowScanner interface {
-	Scan(dest ...any) error
-}
-
-func taskColumns(tx *sql.Tx) (map[string]bool, error) {
-	return tableColumns(tx, "tasks")
-}
-
-func tableColumns(tx *sql.Tx, table string) (map[string]bool, error) {
-	rows, err := tx.Query(`PRAGMA table_info(` + table + `)`)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	columns := make(map[string]bool)
-	for rows.Next() {
-		var cid, notNull, primaryKey int
-		var name, columnType string
-		var defaultValue sql.NullString
-		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return nil, err
-		}
-		columns[name] = true
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return columns, nil
-}
-
-func tableExists(tx *sql.Tx, name string) (bool, error) {
-	var exists bool
-	err := tx.QueryRow(
-		`SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?)`,
-		name,
-	).Scan(&exists)
-	return exists, err
-}
-
-func renameTasksWithStatusCheck(tx *sql.Tx) (bool, error) {
-	var schema sql.NullString
-	if err := tx.QueryRow(
-		`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tasks'`,
-	).Scan(&schema); err != nil {
-		if err == sql.ErrNoRows {
-			return false, nil
-		}
-		return false, err
-	}
-	if !schema.Valid || !strings.Contains(strings.ToUpper(schema.String), "CHECK") {
-		return false, nil
-	}
-	if _, err := tx.Exec(`ALTER TABLE tasks RENAME TO tasks_legacy_status`); err != nil {
-		return false, err
-	}
-	return true, nil
-}
-
-func copyLegacyTasks(tx *sql.Tx) error {
-	if _, err := tx.Exec(`
-		INSERT INTO tasks (
-			id, owner_id, title, details, status, position,
-			completed_at, archived_at, created_at, updated_at
-		)
-		SELECT
-			id, owner_id, title, details, status, position,
-			completed_at, archived_at, created_at, updated_at
-		FROM tasks_legacy_status
-	`); err != nil {
-		return err
-	}
-	_, err := tx.Exec(`DROP TABLE tasks_legacy_status`)
-	return err
-}
-
-func migrateTaskGroupsSchema(tx *sql.Tx) error {
-	exists, err := tableExists(tx, "task_groups")
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return nil
-	}
-	columns, err := tableColumns(tx, "task_groups")
-	if err != nil {
-		return err
-	}
-	if !columns["workspace_id"] {
-		if _, err := tx.Exec(`
-			CREATE TABLE task_groups_workspace (
-				id TEXT NOT NULL,
-				workspace_id TEXT NOT NULL,
-				owner_id TEXT NOT NULL,
-				name TEXT NOT NULL,
-				position INTEGER NOT NULL DEFAULT 0,
-				is_done INTEGER NOT NULL DEFAULT 0,
-				is_default INTEGER NOT NULL DEFAULT 0,
-				created_at TEXT NOT NULL,
-				updated_at TEXT NOT NULL,
-				PRIMARY KEY (workspace_id, id)
-			)
-		`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`
-			INSERT INTO task_groups_workspace (
-				id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-			)
-			SELECT
-				g.id,
-				COALESCE((
-					SELECT w.id FROM workspaces AS w
-					JOIN workspace_members AS m ON m.workspace_id = w.id
-					WHERE w.type = 'personal' AND m.user_id = g.owner_id
-					LIMIT 1
-				), ''),
-				g.owner_id, g.name, g.position, g.is_done, g.is_default, g.created_at, g.updated_at
-			FROM task_groups AS g
-		`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DROP TABLE task_groups`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`ALTER TABLE task_groups_workspace RENAME TO task_groups`); err != nil {
-			return err
-		}
-	}
-	_, err = tx.Exec(`
-		CREATE UNIQUE INDEX IF NOT EXISTS idx_task_groups_workspace_name_nocase
-			ON task_groups(workspace_id, name COLLATE NOCASE);
-		CREATE INDEX IF NOT EXISTS idx_task_groups_workspace_position
-			ON task_groups(workspace_id, position);
-	`)
-	return err
-}
-
-func migrateTaskSettingsSchema(tx *sql.Tx) error {
-	exists, err := tableExists(tx, "task_settings")
-	if err != nil {
-		return err
-	}
-	if !exists {
-		return nil
-	}
-	columns, err := tableColumns(tx, "task_settings")
-	if err != nil {
-		return err
-	}
-	if !columns["workspace_id"] {
-		if _, err := tx.Exec(`
-			CREATE TABLE task_settings_workspace (
-				workspace_id TEXT PRIMARY KEY,
-				archive_after_days INTEGER NOT NULL DEFAULT 7 CHECK (archive_after_days > 0),
-				updated_at TEXT NOT NULL
-			)
-		`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`
-			INSERT INTO task_settings_workspace (workspace_id, archive_after_days, updated_at)
-			SELECT
-				COALESCE((
-					SELECT w.id FROM workspaces AS w
-					JOIN workspace_members AS m ON m.workspace_id = w.id
-					WHERE w.type = 'personal' AND m.user_id = s.owner_id
-					LIMIT 1
-				), ''),
-				s.archive_after_days,
-				s.updated_at
-			FROM task_settings AS s
-			WHERE COALESCE((
-				SELECT w.id FROM workspaces AS w
-				JOIN workspace_members AS m ON m.workspace_id = w.id
-				WHERE w.type = 'personal' AND m.user_id = s.owner_id
-				LIMIT 1
-			), '') != ''
-		`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`DROP TABLE task_settings`); err != nil {
-			return err
-		}
-		if _, err := tx.Exec(`ALTER TABLE task_settings_workspace RENAME TO task_settings`); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func seedPersonalWorkspaces(db *sql.DB, tx *sql.Tx, now string) error {
-	userIDs := make(map[string]bool)
-	store := collectionstore.New(db)
-	result, err := store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{Limit: collectionstore.MaxSearchLimit})
-	if err != nil {
-		if errors.Is(err, collectionstore.ErrCollectionFound) {
-			result = collectionstore.SearchResult{}
-		} else {
-			return err
-		}
-	}
-	for _, record := range result.Documents {
-		userIDs[record.ID] = true
-	}
-
-	for _, table := range []string{"tasks", "task_groups", "task_settings"} {
-		exists, err := tableExists(tx, table)
-		if err != nil || !exists {
-			if err != nil {
-				return err
-			}
-			continue
-		}
-		columns, err := tableColumns(tx, table)
-		if err != nil {
-			return err
-		}
-		if !columns["owner_id"] {
-			continue
-		}
-		rows, err := tx.Query(`SELECT DISTINCT owner_id FROM ` + table)
-		if err != nil {
-			return err
-		}
-		for rows.Next() {
-			var ownerID string
-			if err := rows.Scan(&ownerID); err != nil {
-				_ = rows.Close()
-				return err
-			}
-			if ownerID != "" {
-				userIDs[ownerID] = true
-			}
-		}
-		if err := rows.Err(); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		if err := rows.Close(); err != nil {
-			return err
-		}
-	}
-
-	for userID := range userIDs {
-		if _, err := workspaces.EnsurePersonalWorkspaceTx(tx, userID, now); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func seedDefaultGroupsForAllWorkspaces(tx *sql.Tx, now string) error {
-	rows, err := tx.Query(`SELECT id, created_by_id FROM workspaces`)
-	if err != nil {
-		return err
-	}
-	type workspaceOwner struct {
-		id      string
-		ownerID string
-	}
-	var workspaces []workspaceOwner
-	for rows.Next() {
-		var item workspaceOwner
-		if err := rows.Scan(&item.id, &item.ownerID); err != nil {
-			_ = rows.Close()
-			return err
-		}
-		workspaces = append(workspaces, item)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return err
-	}
-	if err := rows.Close(); err != nil {
-		return err
-	}
-	for _, workspace := range workspaces {
-		if err := seedDefaultTaskGroups(tx, workspace.id, workspace.ownerID, now); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func seedDefaultTaskGroups(tx *sql.Tx, workspaceID, ownerID, now string) error {
-	defaults := []struct {
-		id       string
-		name     string
-		position int64
-		isDone   bool
-	}{
-		{id: "todo", name: "Todo", position: 0, isDone: false},
-		{id: "in_progress", name: "In Progress", position: 1, isDone: false},
-		{id: "done", name: "Done", position: 2, isDone: true},
-	}
-	for _, group := range defaults {
-		if _, err := tx.Exec(`
-			INSERT INTO task_groups (
-				id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-			) VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
-			ON CONFLICT(workspace_id, id) DO NOTHING
-		`,
-			group.id,
-			workspaceID,
-			ownerID,
-			group.name,
-			group.position,
-			group.isDone,
-			now,
-			now,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// usersByIDs memuat email pengguna dalam satu query batch bila tabel users ada.
-func mapsKeys(values map[string]bool) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	return keys
-}
-
+// usersByIDs memuat email pengguna dari collection users.
 func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	refs := make(map[string]UserRef, len(ids))
-	unique := make(map[string]bool, len(ids))
+	unique := make(map[string]bool)
 	for _, id := range ids {
 		if id != "" && !unique[id] {
 			unique[id] = true
@@ -592,8 +207,11 @@ func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	if len(unique) == 0 {
 		return refs, nil
 	}
-	store := collectionstore.New(r.db)
-	records, err := store.BatchGet(context.Background(), collectionstore.UsersCollection, mapsKeys(unique))
+	keys := make([]string, 0, len(unique))
+	for id := range unique {
+		keys = append(keys, id)
+	}
+	records, err := r.userStore.BatchGet(context.Background(), collectionstore.UsersCollection, keys)
 	if err != nil {
 		if errors.Is(err, collectionstore.ErrCollectionFound) {
 			return refs, nil
@@ -606,55 +224,6 @@ func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	}
 	return refs, nil
 }
-
-func scanTask(scanner rowScanner) (*Task, error) {
-	var task Task
-	var status string
-	var workspaceID, createdByID, assigneeID, assignedByID sql.NullString
-	var assignedAt, completedAt, archivedAt sql.NullString
-	if err := scanner.Scan(
-		&task.ID,
-		&task.OwnerID,
-		&workspaceID,
-		&createdByID,
-		&task.Title,
-		&task.Details,
-		&status,
-		&task.Position,
-		&assigneeID,
-		&assignedByID,
-		&assignedAt,
-		&completedAt,
-		&archivedAt,
-		&task.CreatedAt,
-		&task.UpdatedAt,
-	); err != nil {
-		return nil, err
-	}
-	task.Status = TaskStatus(status)
-	task.WorkspaceID = workspaceID.String
-	task.CreatedByID = createdByID.String
-	if assigneeID.Valid {
-		task.AssigneeID = &assigneeID.String
-	}
-	if assignedByID.Valid {
-		task.AssignedByID = &assignedByID.String
-	}
-	if assignedAt.Valid {
-		task.AssignedAt = &assignedAt.String
-	}
-	if completedAt.Valid {
-		task.CompletedAt = &completedAt.String
-	}
-	if archivedAt.Valid {
-		task.ArchivedAt = &archivedAt.String
-	}
-	return &task, nil
-}
-
-const taskSelectColumns = `t.id, t.owner_id, t.workspace_id, t.created_by_id, t.title, t.details,
-	t.status, t.position, t.assignee_id, t.assigned_by_id, t.assigned_at,
-	t.completed_at, t.archived_at, t.created_at, t.updated_at`
 
 // EnrichTask mengisi identitas created_by, assignee, dan assigned_by.
 func (r *Repository) EnrichTask(task *Task) error {
@@ -669,9 +238,7 @@ func (r *Repository) EnrichTask(task *Task) error {
 func (r *Repository) taskUserRefs(items []Task) (map[string]UserRef, error) {
 	var ids []string
 	for _, item := range items {
-		if item.CreatedByID != "" {
-			ids = append(ids, item.CreatedByID)
-		}
+		ids = append(ids, item.CreatedByID)
 		if item.AssigneeID != nil {
 			ids = append(ids, *item.AssigneeID)
 		}
@@ -713,150 +280,132 @@ func (r *Repository) CreateTask(
 	id, workspaceID, actorID, title, details string,
 	status TaskStatus, assigneeID *string, now string,
 ) (*Task, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return nil, err
+	ctx := context.Background()
+	task := &Task{
+		ID:          id,
+		OwnerID:     actorID,
+		WorkspaceID: workspaceID,
+		CreatedByID: actorID,
+		Title:       title,
+		Details:     details,
+		Status:      status,
+		AssigneeID:  assigneeID,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
-	defer func() { _ = tx.Rollback() }()
-
-	var position int64
-	if err := tx.QueryRow(
-		`SELECT COALESCE(MAX(position) + 1, 0) FROM tasks
-		 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL`,
-		workspaceID,
-		status,
-	).Scan(&position); err != nil {
-		return nil, err
-	}
-	var completedAt *string
 	if status == TaskStatusDone {
-		completedAt = &now
+		task.CompletedAt = stringPointer(now)
 	}
-	var assignedByID *string
-	var assignedAt *string
 	if assigneeID != nil {
-		assignedByID = &actorID
-		assignedAt = &now
+		task.AssignedByID = stringPointer(actorID)
+		task.AssignedAt = stringPointer(now)
 	}
-	if _, err := tx.Exec(
-		`INSERT INTO tasks (
-			id, owner_id, workspace_id, created_by_id, title, details, status, position,
-			assignee_id, assigned_by_id, assigned_at, completed_at, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, actorID, workspaceID, actorID, title, details, status, position,
-		assigneeID, assignedByID, assignedAt, completedAt, now, now,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &Task{
-		ID:           id,
-		OwnerID:      actorID,
-		WorkspaceID:  workspaceID,
-		CreatedByID:  actorID,
-		Title:        title,
-		Details:      details,
-		Status:       status,
-		Position:     position,
-		AssigneeID:   assigneeID,
-		AssignedByID: assignedByID,
-		AssignedAt:   assignedAt,
-		CompletedAt:  completedAt,
-		CreatedAt:    now,
-		UpdatedAt:    now,
-	}, nil
-}
-
-// ListWorkspaceTasks mengembalikan semua tugas aktif dalam workspace.
-func (r *Repository) ListWorkspaceTasks(workspaceID string) ([]Task, error) {
-	rows, err := r.db.Query(
-		`SELECT `+taskSelectColumns+`
-		 FROM tasks AS t
-		 JOIN task_groups AS g ON g.workspace_id = t.workspace_id AND g.id = t.status
-		 WHERE t.workspace_id = ? AND t.archived_at IS NULL
-		 ORDER BY g.position, t.position, t.created_at`,
-		workspaceID,
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var tasks []Task
-	for rows.Next() {
-		task, err := scanTask(rows)
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		active, err := tasksByGroupTx(ctx, tx, workspaceID, status, false)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		tasks = append(tasks, *task)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := r.enrichTasks(tasks); err != nil {
-		return nil, err
-	}
-	return tasks, nil
-}
-
-// ListWorkspaceArchivedTasks mengembalikan arsip terbaru dalam workspace.
-func (r *Repository) ListWorkspaceArchivedTasks(workspaceID string) ([]Task, error) {
-	rows, err := r.db.Query(
-		`SELECT `+taskSelectColumns+`
-		 FROM tasks AS t WHERE t.workspace_id = ? AND t.archived_at IS NOT NULL
-		 ORDER BY t.archived_at DESC, t.created_at DESC, t.id`,
-		workspaceID,
-	)
+		task.Position = int64(len(active))
+		return insertTask(ctx, tx, task)
+	})
 	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = rows.Close() }()
-
-	var tasks []Task
-	for rows.Next() {
-		task, err := scanTask(rows)
-		if err != nil {
-			return nil, err
-		}
-		tasks = append(tasks, *task)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	if err := r.enrichTasks(tasks); err != nil {
-		return nil, err
-	}
-	return tasks, nil
-}
-
-// GetTaskAnyByID mencari tugas berdasarkan id saja.
-func (r *Repository) GetTaskAnyByID(id string) (*Task, error) {
-	task, err := scanTask(r.db.QueryRow(
-		`SELECT `+taskSelectColumns+` FROM tasks AS t WHERE t.id = ?`,
-		id,
-	))
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
 		return nil, err
 	}
 	return task, nil
 }
 
+// ListWorkspaceTasks mengembalikan semua tugas aktif dalam workspace.
+func (r *Repository) ListWorkspaceTasks(workspaceID string) ([]Task, error) {
+	records, err := r.search(context.Background(), taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "is_archived", Op: collectionstore.OpEqual, Value: false},
+	})
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := decodeTasks(records)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.enrichTasks(tasks); err != nil {
+		return nil, err
+	}
+	groups, err := r.ListWorkspaceTaskGroups(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	groupPosition := make(map[string]int64, len(groups))
+	for _, group := range groups {
+		groupPosition[group.ID] = group.Position
+	}
+	sort.Slice(tasks, func(i, j int) bool {
+		left, right := tasks[i], tasks[j]
+		if groupPosition[string(left.Status)] != groupPosition[string(right.Status)] {
+			return groupPosition[string(left.Status)] < groupPosition[string(right.Status)]
+		}
+		if left.Position != right.Position {
+			return left.Position < right.Position
+		}
+		if left.CreatedAt != right.CreatedAt {
+			return left.CreatedAt < right.CreatedAt
+		}
+		return left.ID < right.ID
+	})
+	return tasks, nil
+}
+
+// ListWorkspaceArchivedTasks mengembalikan arsip terbaru dalam workspace.
+func (r *Repository) ListWorkspaceArchivedTasks(workspaceID string) ([]Task, error) {
+	records, err := r.search(context.Background(), taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "is_archived", Op: collectionstore.OpEqual, Value: true},
+	})
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := decodeTasks(records)
+	if err != nil {
+		return nil, err
+	}
+	if err := r.enrichTasks(tasks); err != nil {
+		return nil, err
+	}
+	sort.Slice(tasks, func(i, j int) bool {
+		left, right := tasks[i], tasks[j]
+		leftAt, rightAt := "", ""
+		if left.ArchivedAt != nil {
+			leftAt = *left.ArchivedAt
+		}
+		if right.ArchivedAt != nil {
+			rightAt = *right.ArchivedAt
+		}
+		if leftAt != rightAt {
+			return leftAt > rightAt
+		}
+		if left.CreatedAt != right.CreatedAt {
+			return left.CreatedAt > right.CreatedAt
+		}
+		return left.ID < right.ID
+	})
+	return tasks, nil
+}
+
+// GetTaskAnyByID mencari tugas berdasarkan id saja.
+func (r *Repository) GetTaskAnyByID(id string) (*Task, error) {
+	record, err := r.store.Get(context.Background(), taskItemsCollection, id)
+	if errors.Is(err, collectionstore.ErrDocumentFound) || errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decodeTask(record)
+}
+
 // GetTaskInWorkspace mencari tugas pada workspace tertentu.
 func (r *Repository) GetTaskInWorkspace(id, workspaceID string) (*Task, error) {
-	task, err := scanTask(r.db.QueryRow(
-		`SELECT `+taskSelectColumns+` FROM tasks AS t
-		 WHERE t.id = ? AND t.workspace_id = ?`,
-		id, workspaceID,
-	))
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
+	task, err := r.GetTaskAnyByID(id)
+	if err != nil || task == nil || task.WorkspaceID != workspaceID {
 		return nil, err
 	}
 	return task, nil
@@ -866,285 +415,206 @@ func (r *Repository) GetTaskInWorkspace(id, workspaceID string) (*Task, error) {
 func (r *Repository) UpdateTaskInWorkspace(
 	id, workspaceID, actorID string, req UpdateRequest, now string,
 ) (*Task, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	task, err := scanTask(tx.QueryRow(
-		`SELECT `+taskSelectColumns+` FROM tasks AS t
-		 WHERE t.id = ? AND t.workspace_id = ? AND t.archived_at IS NULL`,
-		id, workspaceID,
-	))
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
-		return nil, err
-	}
-
-	oldStatus, oldPosition := task.Status, task.Position
-	newStatus, newPosition := oldStatus, oldPosition
-	if req.Status != nil {
-		newStatus = *req.Status
-	}
-	if req.Position != nil {
-		newPosition = *req.Position
-	}
-	if newStatus != oldStatus || newPosition != oldPosition {
-		var destinationCount int64
-		if err := tx.QueryRow(
-			`SELECT COUNT(*) FROM tasks
-			 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND id != ?`,
-			workspaceID,
-			newStatus,
-			id,
-		).Scan(&destinationCount); err != nil {
-			return nil, err
-		}
-		if req.Position == nil {
-			newPosition = destinationCount
-		} else if newPosition > destinationCount {
-			newPosition = destinationCount
-		}
-
-		if newStatus == oldStatus {
-			if newPosition < oldPosition {
-				_, err = tx.Exec(
-					`UPDATE tasks SET position = position + 1
-					 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL
-					   AND id != ? AND position >= ? AND position < ?`,
-					workspaceID, oldStatus, id, newPosition, oldPosition,
-				)
-			} else if newPosition > oldPosition {
-				_, err = tx.Exec(
-					`UPDATE tasks SET position = position - 1
-					 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL
-					   AND id != ? AND position > ? AND position <= ?`,
-					workspaceID, oldStatus, id, oldPosition, newPosition,
-				)
-			}
-		} else {
-			if _, err = tx.Exec(
-				`UPDATE tasks SET position = position - 1
-				 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND position > ?`,
-				workspaceID, oldStatus, oldPosition,
-			); err == nil {
-				_, err = tx.Exec(
-					`UPDATE tasks SET position = position + 1
-					 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND position >= ?`,
-					workspaceID, newStatus, newPosition,
-				)
-			}
-		}
-		if err != nil {
-			return nil, err
-		}
-		task.Status, task.Position = newStatus, newPosition
-	}
-	if oldStatus != TaskStatusDone && newStatus == TaskStatusDone {
-		task.CompletedAt = &now
-	} else if oldStatus == TaskStatusDone && newStatus != TaskStatusDone {
-		task.CompletedAt = nil
-	}
-	if req.Title != nil {
-		task.Title = *req.Title
-	}
-	if req.Details != nil {
-		task.Details = *req.Details
-	}
-	if req.AssigneeID.Set {
-		if req.AssigneeID.Value == nil {
-			task.AssigneeID = nil
-			task.AssignedByID = nil
-			task.AssignedAt = nil
-		} else {
-			task.AssigneeID = req.AssigneeID.Value
-			task.AssignedByID = &actorID
-			task.AssignedAt = &now
-		}
-	}
-	task.UpdatedAt = now
-
-	if _, err := tx.Exec(
-		`UPDATE tasks
-		 SET title = ?, details = ?, status = ?, position = ?, completed_at = ?,
-		     assignee_id = ?, assigned_by_id = ?, assigned_at = ?, updated_at = ?
-		 WHERE id = ? AND workspace_id = ?`,
-		task.Title, task.Details, task.Status, task.Position, task.CompletedAt,
-		task.AssigneeID, task.AssignedByID, task.AssignedAt, now, id, workspaceID,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return task, nil
-}
-
-// DeleteTaskInWorkspace menghapus tugas dan merapatkan posisi pada workspace.
-func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	var status TaskStatus
-	var position int64
-	var archivedAt sql.NullString
-	if err := tx.QueryRow(
-		`SELECT status, position, archived_at FROM tasks WHERE id = ? AND workspace_id = ?`,
-		id,
-		workspaceID,
-	).Scan(&status, &position, &archivedAt); err != nil {
-		if err == sql.ErrNoRows {
-			return ErrTaskNotFound
-		}
-		return err
-	}
-	if _, err := tx.Exec(`DELETE FROM tasks WHERE id = ? AND workspace_id = ?`, id, workspaceID); err != nil {
-		return err
-	}
-	if !archivedAt.Valid {
-		if _, err := tx.Exec(
-			`UPDATE tasks SET position = position - 1
-			 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND position > ?`,
-			workspaceID,
-			status,
-			position,
-		); err != nil {
+	ctx := context.Background()
+	var updated *Task
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, id)
+		if err != nil || task == nil {
 			return err
 		}
+		if task.WorkspaceID != workspaceID || task.ArchivedAt != nil {
+			return nil
+		}
+
+		oldStatus := task.Status
+		newStatus := task.Status
+		if req.Status != nil {
+			newStatus = *req.Status
+		}
+		requestedPosition := task.Position
+		if req.Position != nil {
+			requestedPosition = *req.Position
+		}
+		if newStatus != task.Status || requestedPosition != task.Position {
+			if err := moveTaskTx(ctx, tx, task, newStatus, req.Position); err != nil {
+				return err
+			}
+		}
+		if oldStatus != TaskStatusDone && newStatus == TaskStatusDone {
+			task.CompletedAt = stringPointer(now)
+		} else if oldStatus == TaskStatusDone && newStatus != TaskStatusDone {
+			task.CompletedAt = nil
+		}
+		task.Status = newStatus
+		if req.Title != nil {
+			task.Title = *req.Title
+		}
+		if req.Details != nil {
+			task.Details = *req.Details
+		}
+		if req.AssigneeID.Set {
+			task.AssigneeID = req.AssigneeID.Value
+			task.AssignedByID = nil
+			task.AssignedAt = nil
+			if req.AssigneeID.Value != nil {
+				task.AssignedByID = stringPointer(actorID)
+				task.AssignedAt = stringPointer(now)
+			}
+		}
+		task.UpdatedAt = now
+		if err := updateTaskTx(ctx, tx, task); err != nil {
+			return err
+		}
+		updated = task
+		return nil
+	})
+	if err != nil || updated == nil {
+		return updated, err
 	}
-	return tx.Commit()
+	if err := r.EnrichTask(updated); err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// DeleteTaskInWorkspace menghapus tugas dan merapatkan posisi workspace.
+func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
+	ctx := context.Background()
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if task == nil || task.WorkspaceID != workspaceID {
+			return ErrTaskNotFound
+		}
+		if err := tx.Delete(ctx, taskItemsCollection, id); err != nil {
+			return err
+		}
+		if task.ArchivedAt == nil {
+			group, err := tasksByGroupTx(ctx, tx, workspaceID, task.Status, false)
+			if err != nil {
+				return err
+			}
+			return compactTaskPositions(ctx, tx, group, id)
+		}
+		return nil
+	})
 }
 
 // GetWorkspaceArchiveSettings mengembalikan retensi arsip workspace.
 func (r *Repository) GetWorkspaceArchiveSettings(workspaceID string) (ArchiveSettings, error) {
-	settings := ArchiveSettings{ArchiveAfterDays: DefaultArchiveAfterDays}
-	err := r.db.QueryRow(
-		`SELECT archive_after_days FROM task_settings WHERE workspace_id = ?`,
-		workspaceID,
-	).Scan(&settings.ArchiveAfterDays)
-	if err != nil && err != sql.ErrNoRows {
+	defaults := ArchiveSettings{ArchiveAfterDays: DefaultArchiveAfterDays}
+	record, err := r.store.Get(context.Background(), taskSettingsCollection, workspaceID)
+	if errors.Is(err, collectionstore.ErrDocumentFound) || errors.Is(err, collectionstore.ErrCollectionFound) {
+		return defaults, nil
+	}
+	if err != nil {
 		return ArchiveSettings{}, err
+	}
+	var settings ArchiveSettings
+	if err := json.Unmarshal(record.Payload, &settings); err != nil {
+		return ArchiveSettings{}, err
+	}
+	if settings.ArchiveAfterDays < 1 {
+		return ArchiveSettings{}, fmt.Errorf("invalid stored archive retention for workspace %q", workspaceID)
 	}
 	return settings, nil
 }
 
 // SaveWorkspaceArchiveSettings menyimpan retensi arsip workspace.
 func (r *Repository) SaveWorkspaceArchiveSettings(workspaceID string, settings ArchiveSettings, now string) error {
-	_, err := r.db.Exec(
-		`INSERT INTO task_settings (workspace_id, archive_after_days, updated_at)
-		 VALUES (?, ?, ?)
-		 ON CONFLICT(workspace_id) DO UPDATE SET
-		   archive_after_days = excluded.archive_after_days,
-		   updated_at = excluded.updated_at`,
-		workspaceID,
-		settings.ArchiveAfterDays,
-		now,
-	)
-	return err
+	payload, err := json.Marshal(settings)
+	if err != nil {
+		return err
+	}
+	metadata := map[string]any{
+		"workspace_id":       workspaceID,
+		"archive_after_days": settings.ArchiveAfterDays,
+		"updated_at":         now,
+	}
+	ctx := context.Background()
+	_, err = r.store.Get(ctx, taskSettingsCollection, workspaceID)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		_, err = r.store.Insert(ctx, taskSettingsCollection, collectionstore.Document{
+			ID: workspaceID, Payload: payload, ContentType: taskJSONContentType, Metadata: metadata,
+		})
+		return err
+	}
+	if err != nil {
+		return err
+	}
+	return r.store.Update(ctx, taskSettingsCollection, workspaceID, collectionstore.DocumentPatch{
+		Payload: &payload, Metadata: metadata,
+	})
 }
 
 // ArchiveTaskInWorkspace mengarsipkan task Done dalam workspace.
 func (r *Repository) ArchiveTaskInWorkspace(id, workspaceID, now string) (*Task, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	task, err := scanTask(tx.QueryRow(
-		`SELECT `+taskSelectColumns+` FROM tasks AS t
-		 WHERE t.id = ? AND t.workspace_id = ? AND t.archived_at IS NULL`,
-		id,
-		workspaceID,
-	))
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
+	ctx := context.Background()
+	var archived *Task
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, id)
+		if err != nil || task == nil || task.WorkspaceID != workspaceID || task.ArchivedAt != nil {
+			return err
 		}
+		if task.Status != TaskStatusDone {
+			return ErrTaskNotDone
+		}
+		group, err := tasksByGroupTx(ctx, tx, workspaceID, task.Status, false)
+		if err != nil {
+			return err
+		}
+		if err := compactTaskPositions(ctx, tx, group, id); err != nil {
+			return err
+		}
+		task.ArchivedAt = stringPointer(now)
+		task.UpdatedAt = now
+		if err := updateTaskTx(ctx, tx, task); err != nil {
+			return err
+		}
+		archived = task
+		return nil
+	})
+	if err != nil || archived == nil {
+		return archived, err
+	}
+	if err := r.EnrichTask(archived); err != nil {
 		return nil, err
 	}
-	if task.Status != TaskStatusDone {
-		return nil, ErrTaskNotDone
-	}
-	if _, err := tx.Exec(
-		`UPDATE tasks SET archived_at = ?, updated_at = ? WHERE id = ? AND workspace_id = ?`,
-		now,
-		now,
-		id,
-		workspaceID,
-	); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(
-		`UPDATE tasks SET position = position - 1
-		 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND position > ?`,
-		workspaceID,
-		TaskStatusDone,
-		task.Position,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	task.ArchivedAt = &now
-	task.UpdatedAt = now
-	return task, nil
+	return archived, nil
 }
 
 // RestoreTaskInWorkspace mengembalikan task ke kelompok Done aktif.
 func (r *Repository) RestoreTaskInWorkspace(id, workspaceID, now string) (*Task, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	task, err := scanTask(tx.QueryRow(
-		`SELECT `+taskSelectColumns+` FROM tasks AS t
-		 WHERE t.id = ? AND t.workspace_id = ? AND t.archived_at IS NOT NULL`,
-		id,
-		workspaceID,
-	))
-	if err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
+	ctx := context.Background()
+	var restored *Task
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, id)
+		if err != nil || task == nil || task.WorkspaceID != workspaceID || task.ArchivedAt == nil {
+			return err
 		}
+		active, err := tasksByGroupTx(ctx, tx, workspaceID, task.Status, false)
+		if err != nil {
+			return err
+		}
+		task.Position = int64(len(active))
+		task.ArchivedAt = nil
+		task.CompletedAt = stringPointer(now)
+		task.UpdatedAt = now
+		if err := updateTaskTx(ctx, tx, task); err != nil {
+			return err
+		}
+		restored = task
+		return nil
+	})
+	if err != nil || restored == nil {
+		return restored, err
+	}
+	if err := r.EnrichTask(restored); err != nil {
 		return nil, err
 	}
-	var position int64
-	if err := tx.QueryRow(
-		`SELECT COUNT(*) FROM tasks WHERE workspace_id = ? AND status = ? AND archived_at IS NULL`,
-		workspaceID,
-		TaskStatusDone,
-	).Scan(&position); err != nil {
-		return nil, err
-	}
-	if _, err := tx.Exec(
-		`UPDATE tasks SET archived_at = NULL, completed_at = ?, position = ?, updated_at = ?
-		 WHERE id = ? AND workspace_id = ?`,
-		now,
-		position,
-		now,
-		id,
-		workspaceID,
-	); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	task.ArchivedAt = nil
-	task.CompletedAt = &now
-	task.Position = position
-	task.UpdatedAt = now
-	return task, nil
+	return restored, nil
 }
 
 // ArchiveExpiredTasks mengarsipkan task Done sesuai retensi tiap workspace.
@@ -1152,208 +622,184 @@ func (r *Repository) ArchiveExpiredTasks(ctx context.Context, now time.Time) (in
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
-	tx, err := r.db.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	nowText := now.UTC().Format(time.RFC3339)
-	rows, err := tx.Query(
-		`SELECT t.id FROM tasks AS t
-		 LEFT JOIN task_settings AS s ON s.workspace_id = t.workspace_id
-		 WHERE t.status = 'done' AND t.archived_at IS NULL AND t.completed_at IS NOT NULL
-		   AND julianday(t.completed_at) <= julianday(?) - COALESCE(s.archive_after_days, ?)
-		 ORDER BY t.workspace_id, t.position, t.id`,
-		nowText,
-		DefaultArchiveAfterDays,
-	)
-	if err != nil {
-		return 0, err
-	}
-	var ids []string
-	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			_ = rows.Close()
-			return 0, err
-		}
-		ids = append(ids, id)
-	}
-	if err := rows.Err(); err != nil {
-		_ = rows.Close()
-		return 0, err
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-
+	now = now.UTC()
+	nowText := now.Format(time.RFC3339)
 	var archived int64
-	for _, id := range ids {
-		task, err := scanTask(tx.QueryRow(
-			`SELECT `+taskSelectColumns+` FROM tasks AS t
-			 WHERE t.id = ? AND t.status = 'done' AND t.archived_at IS NULL`,
-			id,
-		))
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		taskRecords, err := searchAllTx(ctx, tx, taskItemsCollection, nil)
 		if err != nil {
-			if err == sql.ErrNoRows {
+			if errors.Is(err, collectionstore.ErrCollectionFound) {
+				return nil
+			}
+			return err
+		}
+		settingsRecords, err := searchAllTx(ctx, tx, taskSettingsCollection, nil)
+		if err != nil && !errors.Is(err, collectionstore.ErrCollectionFound) {
+			return err
+		}
+		retention := map[string]int{}
+		for _, record := range settingsRecords {
+			var settings ArchiveSettings
+			if err := json.Unmarshal(record.Payload, &settings); err != nil {
+				return err
+			}
+			if settings.ArchiveAfterDays > 0 {
+				retention[record.ID] = settings.ArchiveAfterDays
+			}
+		}
+
+		all := make([]Task, 0, len(taskRecords))
+		for _, record := range taskRecords {
+			task, err := decodeTask(&record)
+			if err != nil {
+				return err
+			}
+			all = append(all, *task)
+		}
+		archivedIDs := map[string]bool{}
+		for i := range all {
+			task := &all[i]
+			if task.Status != TaskStatusDone || task.ArchivedAt != nil || task.CompletedAt == nil {
 				continue
 			}
-			return 0, err
+			completedAt, err := time.Parse(time.RFC3339Nano, *task.CompletedAt)
+			if err != nil {
+				return fmt.Errorf("parse completed_at for task %q: %w", task.ID, err)
+			}
+			days := retention[task.WorkspaceID]
+			if days == 0 {
+				days = DefaultArchiveAfterDays
+			}
+			if completedAt.After(now.AddDate(0, 0, -days)) {
+				continue
+			}
+			task.ArchivedAt = stringPointer(nowText)
+			task.UpdatedAt = nowText
+			if err := updateTaskTx(ctx, tx, task); err != nil {
+				return err
+			}
+			archivedIDs[task.ID] = true
+			archived++
 		}
-		result, err := tx.Exec(
-			`UPDATE tasks SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL`,
-			nowText,
-			nowText,
-			id,
-		)
-		if err != nil {
-			return 0, err
+
+		if len(archivedIDs) == 0 {
+			return nil
 		}
-		affected, err := result.RowsAffected()
-		if err != nil {
-			return 0, err
+		byWorkspace := map[string][]Task{}
+		for _, task := range all {
+			if task.Status == TaskStatusDone && task.ArchivedAt == nil {
+				byWorkspace[task.WorkspaceID] = append(byWorkspace[task.WorkspaceID], task)
+			}
 		}
-		if affected == 0 {
-			continue
+		for _, group := range byWorkspace {
+			sort.Slice(group, func(i, j int) bool {
+				if group[i].Position != group[j].Position {
+					return group[i].Position < group[j].Position
+				}
+				return group[i].ID < group[j].ID
+			})
+			if err := compactTaskPositions(ctx, tx, group, ""); err != nil {
+				return err
+			}
 		}
-		if _, err := tx.Exec(
-			`UPDATE tasks SET position = position - 1
-			 WHERE workspace_id = ? AND status = ? AND archived_at IS NULL AND position > ?`,
-			task.WorkspaceID,
-			TaskStatusDone,
-			task.Position,
-		); err != nil {
-			return 0, err
-		}
-		archived += affected
-	}
-	if err := tx.Commit(); err != nil {
+		return nil
+	})
+	if err != nil {
 		return 0, err
 	}
 	return archived, nil
 }
 
-// ---- Grup tugas berbasis workspace ----
-
 // EnsureTaskGroups memastikan workspace personal pengguna memiliki grup bawaan.
 func (r *Repository) EnsureTaskGroups(ownerID, now string) error {
-	_, err := r.ensurePersonalWorkspace(ownerID, now)
-	return err
+	workspace, err := workspaces.NewRepository(r.db).EnsurePersonalWorkspace(ownerID, now)
+	if err != nil {
+		return err
+	}
+	return r.EnsureWorkspaceTaskGroups(workspace.ID, ownerID, now)
 }
 
 // EnsureWorkspaceTaskGroups memastikan workspace memiliki grup bawaan.
 func (r *Repository) EnsureWorkspaceTaskGroups(workspaceID, ownerID, now string) error {
-	tx, err := r.db.Begin()
-	if err != nil {
+	if err := r.EnsureCollections(); err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	if err := seedDefaultTaskGroups(tx, workspaceID, ownerID, now); err != nil {
-		return err
-	}
-	return tx.Commit()
+	ctx := context.Background()
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		return seedDefaultTaskGroups(ctx, tx, workspaceID, ownerID, now)
+	})
 }
 
 // ListWorkspaceTaskGroups mengembalikan grup workspace dalam urutan tampil.
 func (r *Repository) ListWorkspaceTaskGroups(workspaceID string) ([]TaskGroup, error) {
-	rows, err := r.db.Query(`
-		SELECT id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-		FROM task_groups
-		WHERE workspace_id = ?
-		ORDER BY position, id
-	`, workspaceID)
+	records, err := r.search(context.Background(), taskGroupsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
-
-	var groups []TaskGroup
-	for rows.Next() {
-		var group TaskGroup
-		var isDone, isDefault int
-		if err := rows.Scan(
-			&group.ID,
-			&group.WorkspaceID,
-			&group.OwnerID,
-			&group.Name,
-			&group.Position,
-			&isDone,
-			&isDefault,
-			&group.CreatedAt,
-			&group.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		group.IsDone = isDone != 0
-		group.IsDefault = isDefault != 0
-		groups = append(groups, group)
+	groups, err := decodeTaskGroups(records)
+	if err != nil {
+		return nil, err
 	}
-	return groups, rows.Err()
+	sort.Slice(groups, func(i, j int) bool {
+		if groups[i].Position != groups[j].Position {
+			return groups[i].Position < groups[j].Position
+		}
+		return groups[i].ID < groups[j].ID
+	})
+	return groups, nil
 }
 
 // GetWorkspaceTaskGroup mencari grup pada workspace.
 func (r *Repository) GetWorkspaceTaskGroup(id, workspaceID string) (*TaskGroup, error) {
-	row := r.db.QueryRow(`
-		SELECT id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-		FROM task_groups
-		WHERE id = ? AND workspace_id = ?
-	`, id, workspaceID)
-	return scanTaskGroup(row)
-}
-
-func scanTaskGroup(scanner rowScanner) (*TaskGroup, error) {
-	var group TaskGroup
-	var isDone, isDefault int
-	if err := scanner.Scan(
-		&group.ID,
-		&group.WorkspaceID,
-		&group.OwnerID,
-		&group.Name,
-		&group.Position,
-		&isDone,
-		&isDefault,
-		&group.CreatedAt,
-		&group.UpdatedAt,
-	); err != nil {
-		if err == sql.ErrNoRows {
-			return nil, nil
-		}
+	record, err := r.store.Get(context.Background(), taskGroupsCollection, groupDocumentID(workspaceID, id))
+	if errors.Is(err, collectionstore.ErrDocumentFound) || errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil, nil
+	}
+	if err != nil {
 		return nil, err
 	}
-	group.IsDone = isDone != 0
-	group.IsDefault = isDefault != 0
-	return &group, nil
+	group, err := decodeTaskGroup(record)
+	if err != nil || group.WorkspaceID != workspaceID {
+		return nil, err
+	}
+	return group, nil
 }
 
 // CountTasksInWorkspaceGroup menghitung task aktif pada satu grup workspace.
 func (r *Repository) CountTasksInWorkspaceGroup(workspaceID, groupID string) (int64, error) {
-	var count int64
-	err := r.db.QueryRow(`
-		SELECT COUNT(*) FROM tasks
-		WHERE workspace_id = ? AND status = ? AND archived_at IS NULL
-	`, workspaceID, groupID).Scan(&count)
-	return count, err
+	records, err := r.search(context.Background(), taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "status", Op: collectionstore.OpEqual, Value: string(groupID)},
+		{Field: "is_archived", Op: collectionstore.OpEqual, Value: false},
+	})
+	return int64(len(records)), err
 }
 
 // CreateWorkspaceTaskGroup menyimpan grup baru pada akhir urutan workspace.
-func (r *Repository) CreateWorkspaceTaskGroup(workspaceID, ownerID, name string, position int64, now string) (*TaskGroup, error) {
+func (r *Repository) CreateWorkspaceTaskGroup(
+	workspaceID, ownerID, name string, position int64, now string,
+) (*TaskGroup, error) {
 	group := &TaskGroup{
 		ID:          mustID(),
 		WorkspaceID: workspaceID,
 		OwnerID:     ownerID,
 		Name:        name,
 		Position:    position,
-		IsDone:      false,
-		IsDefault:   false,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	_, err := r.db.Exec(`
-		INSERT INTO task_groups (
-			id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, 0, 0, ?, ?)
-	`, group.ID, workspaceID, ownerID, name, position, now, now)
+	payload, err := json.Marshal(group)
+	if err != nil {
+		return nil, err
+	}
+	_, err = r.store.Insert(context.Background(), taskGroupsCollection, collectionstore.Document{
+		ID:          groupDocumentID(workspaceID, group.ID),
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata:    taskGroupMetadata(group),
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -1364,120 +810,94 @@ func (r *Repository) CreateWorkspaceTaskGroup(workspaceID, ownerID, name string,
 func (r *Repository) UpdateWorkspaceTaskGroup(
 	id, workspaceID string, req UpdateTaskGroupRequest, now string,
 ) (*TaskGroup, error) {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	group, err := getWorkspaceTaskGroupInTx(tx, id, workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	if group == nil {
-		return nil, nil
-	}
-
-	oldPosition := group.Position
-	newPosition := oldPosition
-	if req.Position != nil {
-		newPosition = *req.Position
-	}
-	var count int64
-	if err := tx.QueryRow(
-		`SELECT COUNT(*) FROM task_groups WHERE workspace_id = ?`,
-		workspaceID,
-	).Scan(&count); err != nil {
-		return nil, err
-	}
-	if count > 0 {
-		maxPosition := count - 1
-		if newPosition > maxPosition {
-			newPosition = maxPosition
+	ctx := context.Background()
+	var updated *TaskGroup
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		record, err := tx.Get(ctx, taskGroupsCollection, groupDocumentID(workspaceID, id))
+		if errors.Is(err, collectionstore.ErrDocumentFound) {
+			return nil
 		}
-	}
-
-	if newPosition != oldPosition {
-		if newPosition < oldPosition {
-			if _, err := tx.Exec(`
-				UPDATE task_groups SET position = position + 1
-				WHERE workspace_id = ? AND id != ? AND position >= ? AND position < ?
-			`, workspaceID, id, newPosition, oldPosition); err != nil {
-				return nil, err
-			}
-		} else {
-			if _, err := tx.Exec(`
-				UPDATE task_groups SET position = position - 1
-				WHERE workspace_id = ? AND id != ? AND position > ? AND position <= ?
-			`, workspaceID, id, oldPosition, newPosition); err != nil {
-				return nil, err
-			}
+		if err != nil {
+			return err
 		}
-	}
-	if req.Name != nil {
-		group.Name = *req.Name
-	}
-	group.Position = newPosition
-	group.UpdatedAt = now
-	if _, err := tx.Exec(`
-		UPDATE task_groups
-		SET name = ?, position = ?, updated_at = ?
-		WHERE id = ? AND workspace_id = ?
-	`, group.Name, group.Position, now, id, workspaceID); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return group, nil
-}
-
-func getWorkspaceTaskGroupInTx(tx *sql.Tx, id, workspaceID string) (*TaskGroup, error) {
-	return scanTaskGroup(tx.QueryRow(`
-		SELECT id, workspace_id, owner_id, name, position, is_done, is_default, created_at, updated_at
-		FROM task_groups
-		WHERE id = ? AND workspace_id = ?
-	`, id, workspaceID))
+		group, err := decodeTaskGroup(record)
+		if err != nil {
+			return err
+		}
+		groups, err := taskGroupsTx(ctx, tx, workspaceID)
+		if err != nil {
+			return err
+		}
+		oldPosition := group.Position
+		newPosition := oldPosition
+		if req.Position != nil {
+			newPosition = *req.Position
+		}
+		if len(groups) > 0 && newPosition >= int64(len(groups)) {
+			newPosition = int64(len(groups) - 1)
+		}
+		if newPosition < 0 {
+			newPosition = 0
+		}
+		if newPosition != oldPosition {
+			remaining := removeGroup(groups, id)
+			if newPosition > int64(len(remaining)) {
+				newPosition = int64(len(remaining))
+			}
+			remaining = insertGroup(remaining, group, int(newPosition))
+			for i := range remaining {
+				if remaining[i].Position == int64(i) {
+					continue
+				}
+				remaining[i].Position = int64(i)
+				remaining[i].UpdatedAt = now
+				if err := updateTaskGroupTx(ctx, tx, &remaining[i]); err != nil {
+					return err
+				}
+			}
+			group.Position = newPosition
+		}
+		if req.Name != nil {
+			group.Name = *req.Name
+		}
+		group.UpdatedAt = now
+		if err := updateTaskGroupTx(ctx, tx, group); err != nil {
+			return err
+		}
+		updated = group
+		return nil
+	})
+	return updated, err
 }
 
 // DeleteWorkspaceTaskGroup menghapus grup dan menutup gap urutan.
 func (r *Repository) DeleteWorkspaceTaskGroup(id, workspaceID string) error {
-	tx, err := r.db.Begin()
-	if err != nil {
-		return err
-	}
-	defer func() { _ = tx.Rollback() }()
-
-	group, err := getWorkspaceTaskGroupInTx(tx, id, workspaceID)
-	if err != nil {
-		return err
-	}
-	if group == nil {
-		return ErrTaskGroupNotFound
-	}
-	if _, err := tx.Exec(
-		`DELETE FROM task_groups WHERE id = ? AND workspace_id = ?`,
-		id, workspaceID,
-	); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(`
-		UPDATE task_groups SET position = position - 1
-		WHERE workspace_id = ? AND position > ?
-	`, workspaceID, group.Position); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-// ---- Wrapper personal workspace untuk kompatibilitas API lama dan tes ----
-
-func (r *Repository) personalWorkspace(ownerID string) (*workspaces.Workspace, error) {
-	return workspaces.NewRepository(r.db).GetPersonalWorkspace(ownerID)
-}
-
-func (r *Repository) ensurePersonalWorkspace(ownerID, now string) (*workspaces.Workspace, error) {
-	return workspaces.NewRepository(r.db).EnsurePersonalWorkspace(ownerID, now)
+	ctx := context.Background()
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		documentID := groupDocumentID(workspaceID, id)
+		_, err := tx.Get(ctx, taskGroupsCollection, documentID)
+		if errors.Is(err, collectionstore.ErrDocumentFound) {
+			return ErrTaskGroupNotFound
+		}
+		if err != nil {
+			return err
+		}
+		groups, err := taskGroupsTx(ctx, tx, workspaceID)
+		if err != nil {
+			return err
+		}
+		remaining := removeGroup(groups, id)
+		if err := tx.Delete(ctx, taskGroupsCollection, documentID); err != nil {
+			return err
+		}
+		for i := range remaining {
+			remaining[i].Position = int64(i)
+			if err := updateTaskGroupTx(ctx, tx, &remaining[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // ListTasks mengembalikan tugas pada workspace personal pengguna.
@@ -1535,7 +955,9 @@ func (r *Repository) CreateTaskGroup(ownerID, name string, position int64, now s
 }
 
 // UpdateTaskGroup memperbarui grup pada workspace personal pengguna.
-func (r *Repository) UpdateTaskGroup(id, ownerID string, req UpdateTaskGroupRequest, now string) (*TaskGroup, error) {
+func (r *Repository) UpdateTaskGroup(
+	id, ownerID string, req UpdateTaskGroupRequest, now string,
+) (*TaskGroup, error) {
 	workspace, err := r.personalWorkspace(ownerID)
 	if err != nil || workspace == nil {
 		return nil, err
@@ -1608,4 +1030,454 @@ func (r *Repository) RestoreTask(id, ownerID, now string) (*Task, error) {
 		return nil, err
 	}
 	return r.RestoreTaskInWorkspace(id, workspace.ID, now)
+}
+
+func (r *Repository) personalWorkspace(ownerID string) (*workspaces.Workspace, error) {
+	return workspaces.NewRepository(r.db).GetPersonalWorkspace(ownerID)
+}
+
+func (r *Repository) ensurePersonalWorkspace(ownerID, now string) (*workspaces.Workspace, error) {
+	return workspaces.NewRepository(r.db).EnsurePersonalWorkspace(ownerID, now)
+}
+
+func (r *Repository) search(
+	ctx context.Context,
+	collection string,
+	filters []collectionstore.Filter,
+) ([]collectionstore.Record, error) {
+	return searchCollection(ctx, r.store, collection, filters)
+}
+
+func searchCollection(
+	ctx context.Context,
+	store *collectionstore.Store,
+	collection string,
+	filters []collectionstore.Filter,
+) ([]collectionstore.Record, error) {
+	var records []collectionstore.Record
+	cursor := ""
+	for {
+		result, err := store.Search(ctx, collection, collectionstore.SearchOptions{
+			Filters: filters,
+			Limit:   collectionstore.MaxSearchLimit,
+			Cursor:  cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, result.Documents...)
+		if result.NextCursor == "" {
+			return records, nil
+		}
+		cursor = result.NextCursor
+	}
+}
+
+func searchAllTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	collection string,
+	filters []collectionstore.Filter,
+) ([]collectionstore.Record, error) {
+	var records []collectionstore.Record
+	cursor := ""
+	for {
+		result, err := tx.Search(ctx, collection, collectionstore.SearchOptions{
+			Filters: filters,
+			Limit:   collectionstore.MaxSearchLimit,
+			Cursor:  cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, result.Documents...)
+		if result.NextCursor == "" {
+			return records, nil
+		}
+		cursor = result.NextCursor
+	}
+}
+
+func tasksByGroupTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID string,
+	status TaskStatus,
+	archived bool,
+) ([]Task, error) {
+	records, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "status", Op: collectionstore.OpEqual, Value: string(status)},
+		{Field: "is_archived", Op: collectionstore.OpEqual, Value: archived},
+	})
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := decodeTasks(records)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(tasks, func(i, j int) bool {
+		if tasks[i].Position != tasks[j].Position {
+			return tasks[i].Position < tasks[j].Position
+		}
+		return tasks[i].ID < tasks[j].ID
+	})
+	return tasks, nil
+}
+
+func getTaskTx(ctx context.Context, tx *collectionstore.Tx, id string) (*Task, error) {
+	record, err := tx.Get(ctx, taskItemsCollection, id)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decodeTask(record)
+}
+
+func insertTask(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
+	payload, err := json.Marshal(task)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Insert(ctx, taskItemsCollection, collectionstore.Document{
+		ID:          task.ID,
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata:    taskMetadata(task),
+	})
+	return err
+}
+
+func updateTaskTx(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
+	payload, err := json.Marshal(task)
+	if err != nil {
+		return err
+	}
+	return tx.Update(ctx, taskItemsCollection, task.ID, collectionstore.DocumentPatch{
+		Payload:  &payload,
+		Metadata: taskMetadata(task),
+	})
+}
+
+func (r *Repository) setTask(task *Task) error {
+	payload, err := json.Marshal(task)
+	if err != nil {
+		return err
+	}
+	return r.store.Update(context.Background(), taskItemsCollection, task.ID, collectionstore.DocumentPatch{
+		Payload:  &payload,
+		Metadata: taskMetadata(task),
+	})
+}
+
+func taskMetadata(task *Task) map[string]any {
+	var archivedAt any
+	if task.ArchivedAt != nil {
+		archivedAt = *task.ArchivedAt
+	}
+	return map[string]any{
+		"workspace_id":   task.WorkspaceID,
+		"owner_id":       task.OwnerID,
+		"created_by_id":  task.CreatedByID,
+		"title":          task.Title,
+		"details":        task.Details,
+		"status":         string(task.Status),
+		"position":       task.Position,
+		"assignee_id":    pointerValue(task.AssigneeID),
+		"assigned_by_id": pointerValue(task.AssignedByID),
+		"assigned_at":    pointerValue(task.AssignedAt),
+		"completed_at":   pointerValue(task.CompletedAt),
+		"archived_at":    archivedAt,
+		"is_archived":    task.ArchivedAt != nil,
+		"created_at":     task.CreatedAt,
+		"updated_at":     task.UpdatedAt,
+	}
+}
+
+func pointerValue(value *string) any {
+	if value == nil {
+		return nil
+	}
+	return *value
+}
+
+func decodeTask(record *collectionstore.Record) (*Task, error) {
+	var task Task
+	if err := json.Unmarshal(record.Payload, &task); err != nil {
+		return nil, err
+	}
+	task.ID = record.ID
+	task.OwnerID, _ = record.Metadata["owner_id"].(string)
+	task.WorkspaceID, _ = record.Metadata["workspace_id"].(string)
+	task.CreatedByID, _ = record.Metadata["created_by_id"].(string)
+	task.AssigneeID = metadataStringPointer(record.Metadata["assignee_id"])
+	task.AssignedByID = metadataStringPointer(record.Metadata["assigned_by_id"])
+	task.AssignedAt = metadataStringPointer(record.Metadata["assigned_at"])
+	return &task, nil
+}
+
+func decodeTasks(records []collectionstore.Record) ([]Task, error) {
+	tasks := make([]Task, 0, len(records))
+	for i := range records {
+		task, err := decodeTask(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, *task)
+	}
+	return tasks, nil
+}
+
+func metadataStringPointer(value any) *string {
+	text, ok := value.(string)
+	if !ok {
+		return nil
+	}
+	return &text
+}
+
+func moveTaskTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	task *Task,
+	newStatus TaskStatus,
+	requestedPosition *int64,
+) error {
+	oldStatus := task.Status
+	oldGroup, err := tasksByGroupTx(ctx, tx, task.WorkspaceID, oldStatus, false)
+	if err != nil {
+		return err
+	}
+	oldGroup = removeTask(oldGroup, task.ID)
+	if oldStatus != newStatus {
+		if err := compactTaskPositions(ctx, tx, oldGroup, ""); err != nil {
+			return err
+		}
+	}
+
+	newGroup := oldGroup
+	if oldStatus != newStatus {
+		newGroup, err = tasksByGroupTx(ctx, tx, task.WorkspaceID, newStatus, false)
+		if err != nil {
+			return err
+		}
+	}
+	newPosition := int64(len(newGroup))
+	if requestedPosition != nil {
+		newPosition = *requestedPosition
+	}
+	if newPosition < 0 {
+		newPosition = 0
+	}
+	if newPosition > int64(len(newGroup)) {
+		newPosition = int64(len(newGroup))
+	}
+	task.Status = newStatus
+	task.Position = newPosition
+	newGroup = insertTaskAt(newGroup, *task, int(newPosition))
+	for i := range newGroup {
+		if newGroup[i].ID == task.ID {
+			continue
+		}
+		if newGroup[i].Position != int64(i) {
+			newGroup[i].Position = int64(i)
+			if err := updateTaskTx(ctx, tx, &newGroup[i]); err != nil {
+				return err
+			}
+		}
+	}
+	task.Position = newPosition
+	return nil
+}
+
+func compactTaskPositions(ctx context.Context, tx *collectionstore.Tx, tasks []Task, excludedID string) error {
+	position := int64(0)
+	for i := range tasks {
+		if tasks[i].ID == excludedID {
+			continue
+		}
+		if tasks[i].Position != position {
+			tasks[i].Position = position
+			if err := updateTaskTx(ctx, tx, &tasks[i]); err != nil {
+				return err
+			}
+		}
+		position++
+	}
+	return nil
+}
+
+func removeTask(tasks []Task, id string) []Task {
+	result := make([]Task, 0, len(tasks))
+	for _, task := range tasks {
+		if task.ID != id {
+			result = append(result, task)
+		}
+	}
+	return result
+}
+
+func insertTaskAt(tasks []Task, task Task, position int) []Task {
+	if position < 0 {
+		position = 0
+	}
+	if position > len(tasks) {
+		position = len(tasks)
+	}
+	tasks = append(tasks, Task{})
+	copy(tasks[position+1:], tasks[position:])
+	tasks[position] = task
+	return tasks
+}
+
+func taskGroupMetadata(group *TaskGroup) map[string]any {
+	return map[string]any{
+		"workspace_id": group.WorkspaceID,
+		"owner_id":     group.OwnerID,
+		"name":         group.Name,
+		"position":     group.Position,
+		"is_done":      group.IsDone,
+		"is_default":   group.IsDefault,
+		"created_at":   group.CreatedAt,
+		"updated_at":   group.UpdatedAt,
+	}
+}
+
+func groupDocumentID(workspaceID, groupID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(workspaceID)) + "." +
+		base64.RawURLEncoding.EncodeToString([]byte(groupID))
+}
+
+func decodeTaskGroup(record *collectionstore.Record) (*TaskGroup, error) {
+	var group TaskGroup
+	if err := json.Unmarshal(record.Payload, &group); err != nil {
+		return nil, err
+	}
+	group.WorkspaceID, _ = record.Metadata["workspace_id"].(string)
+	group.OwnerID, _ = record.Metadata["owner_id"].(string)
+	return &group, nil
+}
+
+func decodeTaskGroups(records []collectionstore.Record) ([]TaskGroup, error) {
+	groups := make([]TaskGroup, 0, len(records))
+	for i := range records {
+		group, err := decodeTaskGroup(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		groups = append(groups, *group)
+	}
+	return groups, nil
+}
+
+func taskGroupsTx(ctx context.Context, tx *collectionstore.Tx, workspaceID string) ([]TaskGroup, error) {
+	records, err := searchAllTx(ctx, tx, taskGroupsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+	})
+	if err != nil {
+		return nil, err
+	}
+	groups, err := decodeTaskGroups(records)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(groups, func(i, j int) bool {
+		if groups[i].Position != groups[j].Position {
+			return groups[i].Position < groups[j].Position
+		}
+		return groups[i].ID < groups[j].ID
+	})
+	return groups, nil
+}
+
+func updateTaskGroupTx(ctx context.Context, tx *collectionstore.Tx, group *TaskGroup) error {
+	payload, err := json.Marshal(group)
+	if err != nil {
+		return err
+	}
+	return tx.Update(ctx, taskGroupsCollection, groupDocumentID(group.WorkspaceID, group.ID), collectionstore.DocumentPatch{
+		Payload:  &payload,
+		Metadata: taskGroupMetadata(group),
+	})
+}
+
+func removeGroup(groups []TaskGroup, id string) []TaskGroup {
+	result := make([]TaskGroup, 0, len(groups))
+	for _, group := range groups {
+		if group.ID != id {
+			result = append(result, group)
+		}
+	}
+	return result
+}
+
+func insertGroup(groups []TaskGroup, group *TaskGroup, position int) []TaskGroup {
+	if position < 0 {
+		position = 0
+	}
+	if position > len(groups) {
+		position = len(groups)
+	}
+	groups = append(groups, TaskGroup{})
+	copy(groups[position+1:], groups[position:])
+	groups[position] = *group
+	return groups
+}
+
+func seedDefaultTaskGroups(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, ownerID, now string,
+) error {
+	defaults := []struct {
+		id       string
+		name     string
+		position int64
+		isDone   bool
+	}{
+		{id: "todo", name: "Todo", position: 0},
+		{id: "in_progress", name: "In Progress", position: 1},
+		{id: "done", name: "Done", position: 2, isDone: true},
+	}
+	for _, item := range defaults {
+		documentID := groupDocumentID(workspaceID, item.id)
+		_, err := tx.Get(ctx, taskGroupsCollection, documentID)
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, collectionstore.ErrDocumentFound) {
+			return err
+		}
+		group := &TaskGroup{
+			ID:          item.id,
+			WorkspaceID: workspaceID,
+			OwnerID:     ownerID,
+			Name:        item.name,
+			Position:    item.position,
+			IsDone:      item.isDone,
+			IsDefault:   true,
+			CreatedAt:   now,
+			UpdatedAt:   now,
+		}
+		payload, err := json.Marshal(group)
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Insert(ctx, taskGroupsCollection, collectionstore.Document{
+			ID:          documentID,
+			Payload:     payload,
+			ContentType: taskJSONContentType,
+			Metadata:    taskGroupMetadata(group),
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func stringPointer(value string) *string {
+	return &value
 }

@@ -4,7 +4,6 @@ package workspaces
 import (
 	"crypto/rand"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -366,14 +365,9 @@ func hashInvitationToken(token string) string {
 }
 
 func (s *Service) tokenMatches(invitationID, token string) bool {
-	var storedHash string
-	if err := s.repo.db.QueryRow(
-		`SELECT token_hash FROM workspace_invitations WHERE id = ?`,
-		invitationID,
-	).Scan(&storedHash); err != nil {
-		if err != sql.ErrNoRows {
-			log.Printf("workspaces: read invitation token: %v", err)
-		}
+	storedHash, err := s.repo.InvitationTokenHash(invitationID)
+	if err != nil {
+		log.Printf("workspaces: read invitation token: %v", err)
 		return false
 	}
 	return storedHash == hashInvitationToken(token)

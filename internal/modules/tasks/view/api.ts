@@ -131,14 +131,22 @@ export async function updateArchiveSettings(
   }) as Promise<ArchiveSettingsResponse>;
 }
 
-export async function archiveTask(username: string, id: string): Promise<TaskResponse> {
-  return request(`${baseURL(username)}/${encodeURIComponent(id)}/archive`, {
+export async function archiveTask(
+  username: string,
+  id: string,
+  workspaceID?: string,
+): Promise<TaskResponse> {
+  return request(scoped(`${baseURL(username)}/${encodeURIComponent(id)}/archive`, workspaceID), {
     method: "POST",
   }) as Promise<TaskResponse>;
 }
 
-export async function restoreTask(username: string, id: string): Promise<TaskResponse> {
-  return request(`${baseURL(username)}/${encodeURIComponent(id)}/restore`, {
+export async function restoreTask(
+  username: string,
+  id: string,
+  workspaceID?: string,
+): Promise<TaskResponse> {
+  return request(scoped(`${baseURL(username)}/${encodeURIComponent(id)}/restore`, workspaceID), {
     method: "POST",
   }) as Promise<TaskResponse>;
 }
@@ -181,8 +189,8 @@ export async function updateTask(
   }) as Promise<TaskResponse>;
 }
 
-export async function deleteTask(username: string, id: string) {
-  return request(`${baseURL(username)}/${encodeURIComponent(id)}`, {
+export async function deleteTask(username: string, id: string, workspaceID?: string) {
+  return request(scoped(`${baseURL(username)}/${encodeURIComponent(id)}`, workspaceID), {
     method: "DELETE",
   });
 }

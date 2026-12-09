@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { t } from "../../index/view/i18n";
-import { AuthPage } from "./App";
+import { AuthPage, LoginPage } from "./App";
 
 afterEach(cleanup);
 
@@ -16,5 +16,21 @@ describe("AuthPage", () => {
 
     rerender(<AuthPage user={null} loading={false} />);
     expect(screen.getByLabelText(t("auth.form.email"))).toBeTruthy();
+  });
+});
+
+describe("LoginPage", () => {
+  it("places the sign-in heading directly below the logo and above the form card", () => {
+    const { container } = render(<LoginPage />);
+    const logo = container.querySelector("main > div > svg");
+    const heading = screen.getByRole("heading", { level: 1 });
+    const card = container.querySelector(".card");
+
+    expect(logo).not.toBeNull();
+    expect(card).not.toBeNull();
+    expect(logo?.nextElementSibling?.contains(heading)).toBe(true);
+    expect(heading.closest(".card")).toBeNull();
+    if (!logo || !card) return;
+    expect(logo.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

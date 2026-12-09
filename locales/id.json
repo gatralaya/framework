@@ -270,6 +270,7 @@
   "tasks.assignment.change": "Ubah penanggung jawab: {assignee}",
   "err.workspace_failed": "gagal memproses workspace",
   "err.workspace_not_found": "workspace tidak ditemukan",
+  "err.workspace_required": "workspace_id wajib diisi",
   "err.workspace_empty_name": "nama workspace wajib diisi",
   "err.workspace_name_too_long": "nama workspace terlalu panjang",
   "err.workspace_personal_locked": "workspace pribadi tidak mendukung anggota",

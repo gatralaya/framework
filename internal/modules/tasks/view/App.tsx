@@ -484,6 +484,7 @@ export function TasksPage({
       const data = await updateTask(username, item.id, {
         status,
         ...(position === undefined ? {} : { position }),
+        workspace_id: activeWorkspaceID || undefined,
       });
       setItems((current) => replaceMovedTask(current, optimisticTask, data.task, groups));
     } catch (err: unknown) {
@@ -506,7 +507,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      await deleteTask(username, id);
+      await deleteTask(username, id, activeWorkspaceID || undefined);
       setItems((current) => removeFromActiveTasks(current, id));
     } catch (err: unknown) {
       setError(errorMessage(err, t("tasks.error_delete")));
@@ -519,7 +520,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await archiveTaskAPI(username, id);
+      const data = await archiveTaskAPI(username, id, activeWorkspaceID || undefined);
       setItems((current) => removeFromActiveTasks(current, id));
       setArchivedItems((current) =>
         sortArchivedTasks([
@@ -538,7 +539,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      const data = await restoreTaskAPI(username, item.id);
+      const data = await restoreTaskAPI(username, item.id, activeWorkspaceID || undefined);
       setArchivedItems((current) =>
         current.filter((task) => task.id !== item.id),
       );
@@ -559,7 +560,7 @@ export function TasksPage({
     setError("");
     setBusy(true);
     try {
-      await deleteTask(username, id);
+      await deleteTask(username, id, activeWorkspaceID || undefined);
       setArchivedItems((current) =>
         current.filter((task) => task.id !== id),
       );
@@ -605,7 +606,10 @@ export function TasksPage({
   ) => {
     setError("");
     try {
-      const data = await updateTask(username, item.id, updates);
+      const data = await updateTask(username, item.id, {
+        ...updates,
+        workspace_id: activeWorkspaceID || undefined,
+      });
       setItems((current) =>
         current.map((task) => (task.id === item.id ? data.task : task)),
       );

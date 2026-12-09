@@ -24,59 +24,20 @@ func testDB(t *testing.T) *sql.DB {
 		t.Fatalf("buat koleksi users: %v", err)
 	}
 	repo := NewRepository(db)
-	if err := repo.RunMigrations(); err != nil {
+	if err := repo.EnsureCollections(); err != nil {
 		t.Fatalf("migrasi: %v", err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	return db
 }
 
-func TestLegacyStatusMigrationPreservesTasksAndSeedsGroups(t *testing.T) {
-	dir := t.TempDir()
-	path := filepath.Join(dir, "app.db")
-	db, err := sql.Open("sqlite", path)
-	if err != nil {
-		t.Fatalf("buka db: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	_, err = db.Exec(`
-		CREATE TABLE tasks (
-			id TEXT PRIMARY KEY,
-			owner_id TEXT NOT NULL,
-			title TEXT NOT NULL,
-			details TEXT NOT NULL DEFAULT '',
-			status TEXT NOT NULL DEFAULT 'todo' CHECK (status IN ('todo', 'in_progress', 'done')),
-			position INTEGER NOT NULL DEFAULT 0,
-			completed_at TEXT,
-			archived_at TEXT,
-			created_at TEXT NOT NULL,
-			updated_at TEXT NOT NULL
-		)
-	`)
-	if err != nil {
-		t.Fatalf("buat skema lama: %v", err)
-	}
-	_, err = db.Exec(`
-		INSERT INTO tasks (
-			id, owner_id, title, details, status, position, completed_at, archived_at, created_at, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
-	`, "task-1", "owner-1", "Task lama", "", "todo", 0, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z")
-	if err != nil {
-		t.Fatalf("isi task lama: %v", err)
-	}
-
+func TestEnsureTaskGroupsCreatesDefaultsIdempotently(t *testing.T) {
+	db := testDB(t)
 	repo := NewRepository(db)
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi: %v", err)
-	}
-
-	tasks, err := repo.ListTasks("owner-1")
-	if err != nil {
-		t.Fatalf("list task: %v", err)
-	}
-	if len(tasks) != 1 || tasks[0].ID != "task-1" {
-		t.Fatalf("task lama hilang setelah migrasi: %+v", tasks)
+	for range 2 {
+		if err := repo.EnsureTaskGroups("owner-1", Now()); err != nil {
+			t.Fatalf("ensure task groups: %v", err)
+		}
 	}
 	groups, err := repo.ListTaskGroups("owner-1")
 	if err != nil {
@@ -430,7 +391,8 @@ func TestArchiveExpiredTasksUsesPerUserRetention(t *testing.T) {
 	now := time.Date(2026, 1, 20, 12, 0, 0, 0, time.UTC)
 	completed := now.Add(-8 * 24 * time.Hour).Format(time.RFC3339)
 	for _, task := range []*Task{defaultRetentionTask, customRetentionTask} {
-		if _, err := db.Exec(`UPDATE tasks SET completed_at = ? WHERE id = ?`, completed, task.ID); err != nil {
+		task.CompletedAt = &completed
+		if err := repo.setTask(task); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -549,48 +511,22 @@ func TestArchivedTasksAreListedNewestFirst(t *testing.T) {
 	}
 }
 
-func TestRunMigrationsAddsArchiveColumnsAndBackfillsCompletion(t *testing.T) {
-	dir := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "archive-legacy.db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	_, err = db.Exec(`
-CREATE TABLE tasks (
-    id TEXT PRIMARY KEY,
-    owner_id TEXT NOT NULL,
-    title TEXT NOT NULL,
-    details TEXT NOT NULL DEFAULT '',
-    status TEXT NOT NULL,
-    position INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-INSERT INTO tasks (id, owner_id, title, status, created_at, updated_at)
-VALUES
-    ('done-task', 'user-1', 'Done', 'done', '2026-01-01T00:00:00Z', '2026-01-03T00:00:00Z'),
-    ('todo-task', 'user-1', 'Todo', 'todo', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z');
-`)
-	if err != nil {
-		t.Fatal(err)
-	}
-
+func TestEnsureCollectionsIsIdempotentAndPreservesTasks(t *testing.T) {
+	db := testDB(t)
 	repo := NewRepository(db)
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrate archive columns: %v", err)
+	service := NewService(repo)
+	task, err := service.CreateTask("user-1", "Persisted task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := repo.EnsureCollections(); err != nil {
+			t.Fatalf("ensure collections: %v", err)
+		}
 	}
 	tasks, err := repo.ListTasks("user-1")
-	if err != nil || len(tasks) != 2 {
-		t.Fatalf("migrated active tasks = %+v, err=%v", tasks, err)
-	}
-	done, err := repo.GetTaskByID("done-task", "user-1")
-	if err != nil || done.CompletedAt == nil || *done.CompletedAt != "2026-01-03T00:00:00Z" {
-		t.Fatalf("migrated completed task = %+v, err=%v", done, err)
-	}
-	if done.ArchivedAt != nil {
-		t.Fatalf("migrated task unexpectedly archived at %v", done.ArchivedAt)
+	if err != nil || len(tasks) != 1 || tasks[0].ID != task.ID {
+		t.Fatalf("tasks after ensuring collections = %+v, err=%v", tasks, err)
 	}
 }
 
@@ -615,67 +551,23 @@ func TestArchiveSettingsDefaultPerUserAndValidation(t *testing.T) {
 	}
 }
 
-func TestRunMigrationsResetsLegacyTasksOnce(t *testing.T) {
-	dir := t.TempDir()
-	db, err := sql.Open("sqlite", filepath.Join(dir, "legacy.db"))
-	if err != nil {
-		t.Fatalf("buka db: %v", err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-
-	_, err = db.Exec(`
-CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-INSERT INTO app_settings (key, value) VALUES ('keep', 'untouched');
-CREATE TABLE tasks (
-    id TEXT PRIMARY KEY,
-    owner_id TEXT NOT NULL,
-    title TEXT NOT NULL,
-    done INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
-INSERT INTO tasks (id, owner_id, title, created_at, updated_at)
-VALUES ('task-1', 'user-1', 'Tugas lama', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z');
-`)
-	if err != nil {
-		t.Fatalf("buat skema lama: %v", err)
-	}
-
+func TestEnsureCollectionsDoesNotChangeExistingCollectionDocuments(t *testing.T) {
+	db := testDB(t)
 	repo := NewRepository(db)
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi skema lama: %v", err)
-	}
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi ulang skema lama: %v", err)
-	}
-	tasks, err := repo.ListTasks("user-1")
-	if err != nil {
-		t.Fatalf("baca tasks setelah reset: %v", err)
-	}
-	if len(tasks) != 0 {
-		t.Fatalf("data legacy tasks seharusnya dihapus: %+v", tasks)
-	}
-	var keptValue string
-	if err := db.QueryRow(`SELECT value FROM app_settings WHERE key = 'keep'`).Scan(&keptValue); err != nil {
-		t.Fatalf("data tabel lain hilang: %v", err)
-	}
-	if keptValue != "untouched" {
-		t.Fatalf("nilai tabel lain berubah: %q", keptValue)
-	}
 	service := NewService(repo)
 	newTask, err := service.CreateTask("user-1", "Tugas baru")
 	if err != nil {
-		t.Fatalf("buat task setelah reset: %v", err)
+		t.Fatalf("buat task: %v", err)
 	}
-	if err := repo.RunMigrations(); err != nil {
-		t.Fatalf("migrasi ulang skema baru: %v", err)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatalf("ensure collections ulang: %v", err)
 	}
-	tasks, err = repo.ListTasks("user-1")
+	tasks, err := repo.ListTasks("user-1")
 	if err != nil {
-		t.Fatalf("baca task setelah migrasi ulang: %v", err)
+		t.Fatalf("baca task setelah ensure ulang: %v", err)
 	}
 	if len(tasks) != 1 || tasks[0].ID != newTask.ID {
-		t.Fatalf("task baru terhapus pada migrasi ulang: %+v", tasks)
+		t.Fatalf("task berubah setelah ensure ulang: %+v", tasks)
 	}
 }
 

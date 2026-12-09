@@ -192,40 +192,18 @@ func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, er
 				return nil, err
 			}
 			taskRepo := tasks.NewRepository(tenantDB.DB)
-			if err := taskRepo.RunMigrations(); err != nil {
+			if err := taskRepo.WithUserDB(s.repo.db).EnsureCollections(); err != nil {
 				_ = s.repo.DeleteUser(user.ID)
 				return nil, err
 			}
-			tx, err := tenantDB.Begin()
-			if err != nil {
+			if err := tasks.SeedStarterTasks(tenantDB.DB, user.ID, lang, user.CreatedAt); err != nil {
 				_ = s.repo.DeleteUser(user.ID)
 				return nil, err
-			}
-			createErr := tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
-			if createErr == nil {
-				createErr = tx.Commit()
-			} else {
-				_ = tx.Rollback()
-			}
-			if createErr != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, createErr
 			}
 		} else {
-			tx, err := s.repo.db.Begin()
-			if err != nil {
+			if err := tasks.SeedStarterTasks(s.repo.db, user.ID, lang, user.CreatedAt); err != nil {
 				_ = s.repo.DeleteUser(user.ID)
 				return nil, err
-			}
-			createErr := tasks.SeedStarterTasks(tx, user.ID, lang, user.CreatedAt)
-			if createErr == nil {
-				createErr = tx.Commit()
-			} else {
-				_ = tx.Rollback()
-			}
-			if createErr != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, createErr
 			}
 		}
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -147,6 +148,62 @@ func TestEnsureSchemaAndFieldOperations(t *testing.T) {
 	}
 	if err := store.DropField(ctx, spec.Name, "territory"); err != nil {
 		t.Fatalf("DropField: %v", err)
+	}
+}
+
+func TestCollectionStorageLimitsOptionalMetadataAndCompositeUniqueIndex(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := customerSpec()
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatalf("EnsureCollection should be idempotent: %v", err)
+	}
+
+	insert := func(externalID string, score float64) error {
+		_, err := store.Insert(ctx, spec.Name, Document{
+			Payload: []byte("{}"), ContentType: "application/json",
+			Metadata: map[string]any{"external_id": externalID, "score": score},
+		})
+		return err
+	}
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload: []byte("{}"), ContentType: "application/json",
+		Metadata: map[string]any{"external_id": "optional-fields"},
+	}); err != nil {
+		t.Fatalf("optional metadata fields should be omittable: %v", err)
+	}
+	if err := insert("same-id", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := insert("same-id", 2); err != nil {
+		t.Fatalf("composite index rejected a distinct tuple: %v", err)
+	}
+	if err := insert("same-id", 1); err == nil {
+		t.Fatal("duplicate composite unique key was accepted")
+	}
+
+	tooManyFields := CollectionSpec{Name: "too-many-fields"}
+	for i := 0; i <= MaxFields; i++ {
+		tooManyFields.Fields = append(tooManyFields.Fields, Field{
+			Key: fmt.Sprintf("field_%d", i), Type: FieldText,
+		})
+	}
+	if _, err := store.CreateCollection(ctx, tooManyFields); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("too many fields error = %v; want ErrInvalidSpec", err)
+	}
+
+	filters := make([]Filter, MaxFilters+1)
+	for i := range filters {
+		filters[i] = Filter{Field: "external_id", Op: OpEqual, Value: "same-id"}
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Filters: filters}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("too many filters error = %v; want ErrInvalidSpec", err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Limit: MaxSearchLimit + 1}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("too-large search limit error = %v; want ErrInvalidSpec", err)
 	}
 }
 
