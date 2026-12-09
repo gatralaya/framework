@@ -73,6 +73,14 @@ Generator juga memperbarui titik integrasi seluruh proyek:
 - Menambahkan key lokalisasi menu dan halaman/API pada `locales/id.json` serta
   `locales/en.json` (key yang sudah ada tidak ditimpa).
 
+## Manual modul bilingual
+
+Generator belum membuat dokumentasi pengguna. Setelah scaffold dibuat,
+tambahkan `internal/modules/<name>/manual/id/manual.md` dan
+`internal/modules/<name>/manual/en/manual.md`, lalu perbarui keduanya saat
+perilaku modul yang terlihat pengguna berubah. Ikuti
+`.opencode/skills/module-manual/SKILL.md`.
+
 ## Setelah generate
 
 Pasang dependensi (diperlukan oleh `package.json` modul baru dalam workspace),

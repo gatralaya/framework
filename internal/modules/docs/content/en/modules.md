@@ -46,6 +46,20 @@ Keep React/TypeScript code and optional public-page templates in the module's
 If the module has a frontend bundle, add a `build` script to its `package.json`.
 The root `bun run build` discovers and builds those modules automatically.
 
+## Bilingual module manuals
+
+Every module has a user or operator manual in both languages:
+`internal/modules/<name>/manual/id/manual.md` and
+`internal/modules/<name>/manual/en/manual.md`. Create both when adding a module
+and keep them in sync whenever its user-visible behavior, workflows,
+permissions, navigation, or configuration changes. The manuals should explain
+how to use or operate the module, not repeat implementation details.
+
+For modules that show a manual in the UI, load the matching Markdown file for
+the selected language and render it in the module's manual panel. Follow
+`.opencode/skills/module-manual/SKILL.md` for the authoring and synchronization
+workflow.
+
 ## Background work
 
 Some features need work outside the request path. Gatra provides optional

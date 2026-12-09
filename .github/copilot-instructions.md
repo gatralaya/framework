@@ -29,7 +29,10 @@ This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 1. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
 2. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant
    conventions (Go, React/TS, i18n, SPA manage vs public SSR, SQLite, tests, quality gate).
-3. If the task is large enough to delegate, use the agent described in
+3. When adding a module or changing user/operator-visible module behavior, also
+   follow `.opencode/skills/module-manual/SKILL.md` to create or sync both
+   locale manuals.
+4. If the task is large enough to delegate, use the agent described in
    `.opencode/agents/feature-builder.md` as your operating plan — its rules are
    verbatim from the skill.
 
@@ -37,6 +40,7 @@ This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
 - Feature to build: `.opencode/skills/feature/SKILL.md`
 - Conventions: `.opencode/skills/feature/CONVENTIONS.md`
+- Module manuals: `.opencode/skills/module-manual/SKILL.md`
 - Feature-builder agent plan: `.opencode/agents/feature-builder.md`
 - Reference modules to mirror: `internal/modules/tasks/`, `internal/modules/auth/`
 - Build/quality gate: `make lint`, `make test`

@@ -9,6 +9,8 @@ i18n id/en).
 
 Single source of truth: apply `.opencode/skills/feature/SKILL.md` verbatim in
 order, and read/apply its companion `.opencode/skills/feature/CONVENTIONS.md`.
+For module manuals, also apply `.opencode/skills/module-manual/SKILL.md` whenever
+creating a module or changing user/operator-visible module behavior.
 Reference the applicable checklist item or convention heading when explaining a
 decision. Do not restate or reinterpret the rules here; if the skill and this
 prompt ever disagree, the skill wins.

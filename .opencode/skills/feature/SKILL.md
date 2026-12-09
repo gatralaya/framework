@@ -30,6 +30,10 @@ dengan dokumen lain, skill ini yang menang.
    routing SPA, state, dan komponen bersama dari `internal/modules/tasks/view/`
    untuk modul baru; sesuaikan bentuk Board/List/Archive dengan kebutuhan
    domain, jangan menyalin fitur Tasks yang tidak relevan.
+7. **Manual modul selalu bilingual dan sinkron.** Saat membuat modul atau
+   mengubah alur yang terlihat pengguna/operator, ikuti
+   `.opencode/skills/module-manual/SKILL.md` dan perbarui pasangan manual dalam
+   modul yang sama.
 
 ## Langkah 1 — Rencanakan modul
 
@@ -402,6 +406,17 @@ _ "github.com/gatralaya/framework/internal/modules/<nama>"
 
 Urutan registrasi modul dapat memengaruhi prioritas rute. `cmd/gatra/main.go`
 hanya mengimpor facade `internal/framework`, yang memuat built-in modules.
+
+## Manual modul
+
+Untuk setiap modul baru, buat manual Bahasa Indonesia dan Inggris di
+`internal/modules/<nama>/manual/{id,en}/manual.md`. Saat mengubah fitur,
+perilaku, navigasi, permission, atau konfigurasi yang terlihat pengguna atau
+operator, perbarui kedua manual agar mencerminkan implementasi terbaru.
+Gunakan `.opencode/skills/module-manual/SKILL.md` untuk aturan isi, sinkronisasi,
+integrasi panel manual, dan validasinya. Perubahan internal yang tidak mengubah
+apa yang dapat dilakukan pengguna/operator tidak memerlukan perubahan teks
+manual.
 
 ## Langkah 7 — Tes (wajib)
 

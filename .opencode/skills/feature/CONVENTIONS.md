@@ -106,6 +106,12 @@ perilaku CRUD yang sama di semua tampilan.
   `err.invalid_body`). Key error modul memakai `err.<nama>_*`.
 - Key teks UI memakai awalan nama modul (mis. `tasks.header`, `tasks.empty`).
 
+## Manual modul bilingual
+
+- Untuk manual bilingual modul, ikuti
+  `.opencode/skills/module-manual/SKILL.md`; kontennya berada di
+  `internal/modules/<nama>/manual/{id,en}/manual.md`.
+
 ## SPA manage vs SSR publik
 
 - **Manage CRUD adalah SPA privat.** Entry HTML hanya menjadi shell/bootstrap;

@@ -14,6 +14,9 @@ extend** something in the Gatra Framework, follow the `feature` skill:
    follow in order).
 2. `.opencode/skills/feature/CONVENTIONS.md` — per-domain conventions (Go,
    React/TS, i18n id/en, SPA manage vs public SSR, SQLite, tests, quality gate).
+3. `.opencode/skills/module-manual/SKILL.md` — create or sync the module's
+   Indonesian and English manual when adding a module or changing
+   user/operator-visible behavior.
 
 Those two files are the single source of truth. Do not re-derive the procedure
 from memory or from `AGENTS.md`.
@@ -44,6 +47,7 @@ file** at the path above. Reference the closest existing module as your template
 |---|---|
 | Feature procedure (read first) | `.opencode/skills/feature/SKILL.md` |
 | Conventions | `.opencode/skills/feature/CONVENTIONS.md` |
+| Module manuals (id/en) | `.opencode/skills/module-manual/SKILL.md` |
 | Feature-builder agent plan (OpenCode) | `.opencode/agents/feature-builder.md` |
 | GCE deploy procedure (read before deploy) | `.opencode/skills/deploy-gce/SKILL.md` |
 | Mermaid diagram authoring | `.opencode/skills/mermaid-diagrams/SKILL.md` |

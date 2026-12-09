@@ -130,9 +130,57 @@ describe("App dashboard", () => {
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
     await screen.findByText(t("app.dashboard.guest"));
     const cards = screen
+      .getByRole("main");
+    const featureCards = within(cards)
       .getAllByRole("link")
-      .filter((l) => (l.className ?? "").includes("h-14"));
-    expect(cards.map((l) => l.getAttribute("href"))).toEqual(["/auth", "/tasks"]);
+      .filter((link) => (link.className ?? "").includes("min-h-40"));
+    expect(featureCards.map((link) => link.getAttribute("href"))).toEqual(["/auth", "/tasks"]);
+  });
+
+  it("dashboard uses the full main panel with spacious responsive feature cards", async () => {
+    mockMe(401, { error: "unauthorized" });
+    render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
+    await screen.findByText(t("app.dashboard.guest"));
+
+    const main = screen.getByRole("main");
+    const layout = main.firstElementChild;
+    expect(layout?.className).toContain("min-h-full");
+    expect(layout?.className).toContain("w-full");
+    expect(main.className).toContain("xl:px-10");
+
+    const featureGrid = layout?.lastElementChild;
+    expect(featureGrid?.className).toContain("md:grid-cols-2");
+    expect(featureGrid?.className).toContain("xl:grid-cols-3");
+    expect(featureGrid?.className).toContain("flex-1");
+    expect(within(main).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("link kartu fitur mengikuti URL navigasi yang memakai namespace pengguna", async () => {
+    const email = "root@gatralaya.com";
+    mockMe(200, { user: { id: "u1", email } });
+    render(
+      <App
+        initial={{
+          env: "test",
+          path: `/${email}/app`,
+          menu: MENU,
+        }}
+      />,
+    );
+
+    await screen.findByText(t("app.dashboard.user", { email }));
+    const cards = within(screen.getByRole("main")).getAllByRole("link");
+    const navigationLinks = within(nav()).getAllByRole("link");
+    for (const card of cards.filter((link) => (link.className ?? "").includes("min-h-40"))) {
+      expect(navigationLinks.map((link) => link.getAttribute("href"))).toContain(
+        card.getAttribute("href"),
+      );
+    }
+    expect(
+      cards
+        .filter((link) => (link.className ?? "").includes("min-h-40"))
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([`/${email}/auth`, `/${email}/tasks`]);
   });
 
   it("dropdown avatar membuka logout", async () => {

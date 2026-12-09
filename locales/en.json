@@ -96,6 +96,8 @@
   "app.dashboard.auth_desc": "Manage your account and session",
   "app.dashboard.tasks_desc": "Organize your task list",
   "app.dashboard.workspaces_desc": "Manage workspaces and team members",
+  "index.manual.title": "Dashboard guide",
+  "index.manual.empty": "The dashboard guide is not available.",
   "auth.page.title": "Authentication — Gatra",
   "auth.page.meta": "Sign in to Gatra with a one-time code sent to your email.",
   "auth.login.title": "Sign in — Gatra",

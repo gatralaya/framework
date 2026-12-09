@@ -96,6 +96,8 @@
   "app.dashboard.auth_desc": "Kelola akun dan sesi Anda",
   "app.dashboard.tasks_desc": "Atur daftar tugas Anda",
   "app.dashboard.workspaces_desc": "Kelola workspace dan anggota tim",
+  "index.manual.title": "Panduan dasbor",
+  "index.manual.empty": "Panduan dasbor belum tersedia.",
   "auth.page.title": "Autentikasi — Gatra",
   "auth.page.meta": "Masuk ke Gatra dengan kode sekali pakai yang dikirim ke email.",
   "auth.login.title": "Masuk — Gatra",

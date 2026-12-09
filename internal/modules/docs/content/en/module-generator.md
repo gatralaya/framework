@@ -72,6 +72,14 @@ The generator also updates project-wide integration points:
 - Adds the menu and page/API localization keys to both `locales/id.json` and
   `locales/en.json` (existing keys are not overwritten).
 
+## Bilingual module manual
+
+The generator does not create user documentation. After scaffolding, add
+`internal/modules/<name>/manual/id/manual.md` and
+`internal/modules/<name>/manual/en/manual.md`, then keep both updated as the
+module's user-visible behavior changes. Follow
+`.opencode/skills/module-manual/SKILL.md`.
+
 ## After generating
 
 Install dependencies (needed for the new module `package.json` in the workspace),

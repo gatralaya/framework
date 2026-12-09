@@ -46,6 +46,19 @@ Simpan kode React/TypeScript dan template halaman publik opsional pada direktori
 pada `package.json`-nya. `bun run build` pada root akan menemukan dan membangun
 modul tersebut secara otomatis.
 
+## Manual modul bilingual
+
+Setiap modul memiliki manual untuk pengguna atau operator dalam dua bahasa:
+`internal/modules/<name>/manual/id/manual.md` dan
+`internal/modules/<name>/manual/en/manual.md`. Buat keduanya saat menambahkan
+modul dan jaga sinkronisasinya setiap kali perilaku, alur kerja, izin,
+navigasi, atau konfigurasi yang terlihat pengguna berubah. Manual menjelaskan
+cara menggunakan atau mengoperasikan modul, bukan mengulang detail implementasi.
+
+Untuk modul yang menampilkan manual di UI, muat file Markdown sesuai bahasa
+yang dipilih dan tampilkan di panel manual modul. Ikuti
+`.opencode/skills/module-manual/SKILL.md` untuk alur penulisan dan sinkronisasi.
+
 ## Pekerjaan latar belakang
 
 Beberapa fitur membutuhkan pekerjaan di luar jalur request. Gatra menyediakan
