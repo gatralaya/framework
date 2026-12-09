@@ -17,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/golang-jwt/jwt/v5"

@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/gatralaya/framework/internal/framework"
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 func TestWorkspaceHandlerRoutesInvitationAndValidatesMembershipInOwnerTenant(t *testing.T) {

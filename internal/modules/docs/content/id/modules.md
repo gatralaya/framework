@@ -23,8 +23,13 @@ func init() {
 }
 ```
 
-Tambahkan blank import untuk modul pada `cmd/gatra/main.go` agar fungsi `init`
-berjalan. Urutan import menentukan prioritas route.
+Package modul mengimpor `internal/framework/core` (nama package Go-nya tetap
+`framework`) untuk mendaftar dan memakai API runtime. Agar modul bawaan masuk
+ke server, tambahkan blank import di
+`internal/framework/builtins/modules.go`; facade `internal/framework`
+mengimpor registry tersebut, sehingga `cmd/gatra/main.go` cukup mengimpor
+facade. Modul mendaftar saat inisialisasi package, dan urutan registrasi dapat
+memengaruhi prioritas route.
 
 ## Route
 

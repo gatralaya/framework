@@ -7,7 +7,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 const maxPayloadBytes = 64 * 1024

@@ -28,7 +28,8 @@ prompt ever disagree, the skill wins.
 1. **Colocation** — every file of the feature lives under
    `internal/modules/<name>/`; no separate frontend folder.
 2. **Auto-registration** — `func init() { framework.RegisterModule(Register) }` +
-   blank import in `cmd/gatra/main.go` (import order sets route priority).
+   blank import in `internal/framework/builtins/modules.go`. Module code imports
+   `internal/framework/core`; `internal/framework` is the app facade.
 3. **No hardcoded user-facing text** — all wording through `locales/id.json` and
    `locales/en.json`.
 4. **CRUD manage is a SPA; public detail may use SSR** — SSR markup must match

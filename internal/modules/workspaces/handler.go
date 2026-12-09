@@ -12,7 +12,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 // Handler menangani permintaan workspace.

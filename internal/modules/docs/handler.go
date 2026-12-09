@@ -6,7 +6,7 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 // Handler menangani halaman dokumentasi.

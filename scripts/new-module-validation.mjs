@@ -13,9 +13,12 @@ test("generates a module aligned with current CRUD and page-shell patterns", (t)
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "gatra-module-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  fs.mkdirSync(path.join(root, "cmd/gatra"), { recursive: true });
+  fs.mkdirSync(path.join(root, "internal/framework/builtins"), { recursive: true });
   fs.mkdirSync(path.join(root, "locales"), { recursive: true });
-  fs.writeFileSync(path.join(root, "cmd/gatra/main.go"), "package main\n\nimport (\n)\n");
+  fs.writeFileSync(
+    path.join(root, "internal/framework/builtins/modules.go"),
+    "package builtins\n\nimport (\n)\n",
+  );
   fs.writeFileSync(path.join(root, "locales/id.json"), "{}\n");
   fs.writeFileSync(path.join(root, "locales/en.json"), "{}\n");
 
@@ -25,11 +28,13 @@ test("generates a module aligned with current CRUD and page-shell patterns", (t)
   const read = (file) => fs.readFileSync(path.join(moduleDir, file), "utf8");
   const routes = read("routes.go");
   const handler = read("handler.go");
+  const module = read("module.go");
   const api = read("view/api.ts");
   const entry = read("view/components/entry.tsx");
   const shell = read("view/pages/index.gohtml");
 
   assert.match(routes, /Method: "PATCH", Path: "\/api\/support_items\/\{id\}"/);
+  assert.match(module, /internal\/framework\/core/);
   assert.match(handler, /ErrNotFound/);
   assert.match(api, /credentials: "include"/);
   assert.match(api, /method: "PATCH"/);
@@ -79,8 +84,8 @@ test("generates a module aligned with current CRUD and page-shell patterns", (t)
     "generated frontend should type-check",
   );
 
-  const main = fs.readFileSync(path.join(root, "cmd/gatra/main.go"), "utf8");
-  assert.match(main, /internal\/modules\/support_items/);
+  const builtins = fs.readFileSync(path.join(root, "internal/framework/builtins/modules.go"), "utf8");
+  assert.match(builtins, /internal\/modules\/support_items/);
   for (const locale of ["id", "en"]) {
     const messages = JSON.parse(fs.readFileSync(path.join(root, `locales/${locale}.json`), "utf8"));
     assert.ok(messages["err.support_items_update_failed"]);

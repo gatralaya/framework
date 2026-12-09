@@ -25,7 +25,7 @@ tidy:
 module:
 	@if [ -z "$(name)" ]; then echo "Usage: make module name=<snake_case_name>"; exit 1; fi
 	bun scripts/new-module.mjs $(name)
-	gofmt -w internal/modules/$(name) cmd/gatra/main.go
+	gofmt -w internal/modules/$(name) internal/framework/builtins/modules.go
 
 run: build
 	./gatra

@@ -15,7 +15,9 @@ dengan dokumen lain, skill ini yang menang.
    `internal/modules/<nama>/` — Go dan frontend di satu folder, tanpa folder
    `web/` terpisah.
 2. **Modul otonom & auto-register.** Modul mendaftar sendiri lewat
-   `func init() { framework.RegisterModule(Register) }`. `main.go` cukup blank import.
+   `func init() { framework.RegisterModule(Register) }`. Built-in modules diimpor
+   terpusat oleh `internal/framework/builtins`; `main.go` hanya memakai facade
+   `internal/framework`.
 3. **YAGNI + DRY + stdlib-first.** Jangan buat lapisan/helper baru kalau sudah
    ada. Pakai komponen bersama (`Card`, `Button`, `Avatar`) dan utilitas `app`.
 4. **Bahasa konten = id + en.** Semua teks lewat i18n (`locales/id.json` +
@@ -170,7 +172,7 @@ func (r *Repository) RunMigrations() error {
 ```go
 package <nama>
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 func routes(h *Handler) []framework.Route {
 	return []framework.Route{
@@ -195,7 +197,7 @@ func routes(h *Handler) []framework.Route {
 ```go
 package <nama>
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 func init() {
 	framework.RegisterModule(Register)
@@ -388,16 +390,18 @@ Prefix key pakai nama modul (mis. `<nama>.page.title`, `<nama>.header`,
 `<nama>.add`, `<nama>.empty`, `<nama>.error_load`, `<nama>.*`, dan `err.*` untuk
 error umum). Jangan hardcode teks. Lihat contoh blok `"tasks.*"` di kedua file.
 
-## Langkah 6 — Registrasi di main.go
+## Langkah 6 — Registrasi built-in module
 
-Tambah blank import ke `cmd/gatra/main.go` (modul fitur CRUD; `index` adalah module khusus yang sudah di-import terpisah):
+Modul mendaftarkan dirinya sendiri melalui `init()`. Agar ikut di server
+bawaan, tambahkan blank import di `internal/framework/builtins/modules.go`,
+bukan di `cmd/gatra/main.go`:
 
 ```go
 _ "github.com/gatralaya/framework/internal/modules/<nama>"
 ```
 
-**Urutan import menentukan prioritas rute.** Taruh import baru sesuai kebutuhan
-(lebih dahulu = prioritas lebih tinggi).
+Urutan registrasi modul dapat memengaruhi prioritas rute. `cmd/gatra/main.go`
+hanya mengimpor facade `internal/framework`, yang memuat built-in modules.
 
 ## Langkah 7 — Tes (wajib)
 
@@ -438,7 +442,7 @@ Verifikasi hasil akhir:
 
 - [ ] Semua file modul dibuat di `internal/modules/<nama>/`
 - [ ] `package.json` punya script `build`
-- [ ] Blank import ditambah di `cmd/gatra/main.go` (modul fitur CRUD; `index` adalah module khusus yang sudah di-import terpisah)
+- [ ] Blank import ditambah di `internal/framework/builtins/modules.go`
 - [ ] Key i18n ditambahkan ke `locales/id.json` dan `locales/en.json`
 - [ ] Tes Go + Vitest ditulis dan lulus
 - [ ] `bun run tsc --noEmit` lulus

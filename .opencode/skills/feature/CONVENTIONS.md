@@ -178,7 +178,10 @@ perilaku CRUD yang sama di semua tampilan.
 ## Registrasi & rute
 
 - Modul mendaftar via `init()` + `framework.RegisterModule(Register)`.
-- Blank import ditambah di `cmd/gatra/main.go`; urutan import = prioritas rute.
+- Kode modul mengimpor `internal/framework/core` untuk menghindari siklus
+  import. Built-in blank imports berada di
+  `internal/framework/builtins/modules.go`; `internal/framework` adalah facade
+  yang memuat registry tersebut.
+- Baca detail rute di `internal/framework/core/router.go`.
 - Route path parameter memakai sintaks Go 1.22 `{id}`; baca `r.PathValue("id")`.
 - Level akses: `framework.AccessPublic` (tanpa login) / `framework.AccessPrivate` (sesi).
-  Baca detail di `internal/framework/router.go`.

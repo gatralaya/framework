@@ -1,7 +1,7 @@
 // Package workspaces menyediakan pengelolaan workspace, anggota, dan undangan.
 package workspaces
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 func init() {
 	framework.RegisterModuleNamed("workspaces", Register)

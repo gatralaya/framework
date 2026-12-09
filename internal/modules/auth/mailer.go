@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 var sendOTPEmail = sendOTPEmailSMTP

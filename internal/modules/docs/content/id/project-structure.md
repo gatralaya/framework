@@ -22,11 +22,13 @@ order: 3
 └── static/
 ```
 
-`cmd/gatra/main.go` menyusun framework bersama modul yang di-import oleh
-aplikasi. `internal/framework/` berisi kode runtime bersama,
+`cmd/gatra/main.go` menjalankan facade `internal/framework/`. Facade ini
+mengimpor registry modul bawaan di `internal/framework/builtins/`, sedangkan
+implementasi runtime bersama berada di `internal/framework/core/`; modul fitur
+bergantung pada package core tersebut untuk menghindari siklus import.
 `internal/components/` berisi primitif UI React/TypeScript yang dapat dipakai
 ulang, dan `internal/modules/` berisi modul fitur beserta view-nya. Hasilnya
-adalah satu proses Go dan satu binary yang dapat dideploy.
+adalah satu proses Go dan satu binary yang dapat di-deploy.
 
 ## Tata letak modul fitur
 

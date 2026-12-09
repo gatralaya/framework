@@ -1,6 +1,6 @@
 package auth
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 // routes mendefinisikan semua rute HTTP modul auth.
 // Halaman memakai path nama modul; endpoint data berada di bawah /api.

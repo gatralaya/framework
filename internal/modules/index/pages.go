@@ -4,7 +4,7 @@ import (
 	"embed"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 //go:embed view/pages/skeleton.gohtml

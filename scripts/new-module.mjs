@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generator modul Gatra: membuat skeleton colocation lengkap (Go + React + i18n)
-// dan mendaftarkannya ke cmd/gatra/main.go.
+// dan mendaftarkannya ke internal/framework/builtins.
 //
 // Pakai: bun scripts/new-module.mjs <name>
 //    atau: make module name=<name>
@@ -52,7 +52,7 @@ const goMod = `// Package ${name} menyediakan fitur ${title}.
 package ${name}
 
 import (
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 func init() {
@@ -945,17 +945,15 @@ addI18n("locales/en.json", {
   [`err.${name}_not_found`]: `${singularTitle} not found`,
 });
 
-// Daftarkan import di main.go
-const mainPath = path.join(root, "cmd/gatra/main.go");
-let main = fs.readFileSync(mainPath, "utf8");
+// Daftarkan import di registry built-in.
+const builtinsPath = path.join(root, "internal/framework/builtins/modules.go");
+let builtins = fs.readFileSync(builtinsPath, "utf8");
 const importLine = `\t_ "github.com/gatralaya/framework/internal/modules/${name}"`;
-if (!main.includes(importLine)) {
-  // sisipkan sebelum baris penutup import block
-  const marker = "\n)\n";
-  const idx = main.indexOf(marker);
-  if (idx === -1) fail("tidak bisa menemukan blok import di cmd/gatra/main.go");
-  main = main.slice(0, idx) + "\n" + importLine + main.slice(idx);
-  fs.writeFileSync(mainPath, main);
+if (!builtins.includes(importLine)) {
+  const idx = builtins.lastIndexOf("\n)\n");
+  if (idx === -1) fail("tidak bisa menemukan blok import di builtins/modules.go");
+  builtins = builtins.slice(0, idx) + "\n" + importLine + builtins.slice(idx);
+  fs.writeFileSync(builtinsPath, builtins);
 }
 
 console.log(`✅ Modul "${name}" dibuat di internal/modules/${name}`);

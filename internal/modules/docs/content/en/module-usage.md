@@ -193,7 +193,7 @@ MAILER_PROVIDER=log
 
 ## Module checklist
 
-- [ ] The module is imported with a blank import in `cmd/gatra/main.go`.
+- [ ] The module is imported with a blank import in `internal/framework/builtins/modules.go`.
 - [ ] Job handlers are registered in `Register`, not during a request.
 - [ ] Schedules are registered in `Register` with stable names.
 - [ ] Payloads are small, validated, and contain no unnecessary sensitive data.

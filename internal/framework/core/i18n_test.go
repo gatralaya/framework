@@ -7,7 +7,7 @@ import (
 )
 
 func TestLoadAndTranslate(t *testing.T) {
-	if err := Load("../../locales"); err != nil {
+	if err := Load("../../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
 	if got := T("id", "landing.cta.title"); got != "Lihat Gatra bekerja" {
@@ -27,7 +27,7 @@ func TestLoadAndTranslate(t *testing.T) {
 }
 
 func TestPageData(t *testing.T) {
-	if err := Load("../../locales"); err != nil {
+	if err := Load("../../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
 	d := PageData{Lang: "en"}
@@ -37,7 +37,7 @@ func TestPageData(t *testing.T) {
 }
 
 func TestResolve(t *testing.T) {
-	if err := Load("../../locales"); err != nil {
+	if err := Load("../../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
 	// Tanpa cookie → default.

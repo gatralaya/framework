@@ -1,0 +1,15 @@
+// Package builtins imports the modules included in the Gatra server binary.
+package builtins
+
+// Keep this list explicit: every imported package registers itself during init.
+import _ "github.com/gatralaya/framework/internal/modules/index"
+
+import (
+	_ "github.com/gatralaya/framework/internal/modules/auth"
+	_ "github.com/gatralaya/framework/internal/modules/docs"
+	_ "github.com/gatralaya/framework/internal/modules/jobs"
+	_ "github.com/gatralaya/framework/internal/modules/mailer"
+	_ "github.com/gatralaya/framework/internal/modules/scheduler"
+	_ "github.com/gatralaya/framework/internal/modules/tasks"
+	_ "github.com/gatralaya/framework/internal/modules/workspaces"
+)

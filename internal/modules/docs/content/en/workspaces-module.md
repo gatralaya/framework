@@ -15,7 +15,7 @@ members.
 - Standalone page: `/workspaces` (SPA) with the **Workspaces** menu in `/app`.
 - JSON API: `/api/workspaces` and `/api/workspace-invitations`.
 - Registration: `framework.RegisterModuleNamed("workspaces", Register)`, followed
-  by a blank import in `cmd/gatra/main.go` before modules that depend on it.
+  by a blank import in `internal/framework/builtins/modules.go`.
 
 ## Dependency direction
 

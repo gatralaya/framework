@@ -193,7 +193,7 @@ MAILER_PROVIDER=log
 
 ## Checklist modul
 
-- [ ] Modul di-import lewat blank import di `cmd/gatra/main.go`.
+- [ ] Modul di-import lewat blank import di `internal/framework/builtins/modules.go`.
 - [ ] Handler job didaftarkan di `Register`, bukan di tengah request.
 - [ ] Schedule didaftarkan di `Register` dengan nama yang stabil.
 - [ ] Payload kecil, tervalidasi, dan tidak berisi data sensitif yang tidak perlu.

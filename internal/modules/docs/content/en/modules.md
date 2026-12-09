@@ -23,8 +23,13 @@ func init() {
 }
 ```
 
-Add a blank import for the module in `cmd/gatra/main.go` so its `init` function
-runs. Import order determines route priority.
+Module packages import `internal/framework/core` (whose Go package name is
+`framework`) to register and use the runtime API. To include a built-in module
+in the server, add its blank import to
+`internal/framework/builtins/modules.go`; the `internal/framework` facade
+imports that registry, so `cmd/gatra/main.go` only imports the facade.
+Module packages register during initialization, and registration order can
+affect route priority.
 
 ## Routes
 

@@ -28,8 +28,9 @@ file** at the path above. Reference the closest existing module as your template
 ## Non-negotiables (from the skill — do not skip)
 
 1. **Colocation** — every file of the feature lives under `internal/modules/<name>/`.
-2. **Auto-registration** — `func init() { framework.RegisterModule(Register) }` + blank
-   import in `cmd/gatra/main.go` (import order sets route priority).
+2. **Auto-registration** — `func init() { framework.RegisterModule(Register) }` +
+   blank import in `internal/framework/builtins/modules.go`. Module code imports
+   `internal/framework/core`; `internal/framework` is the app facade.
 3. **No hardcoded user-facing text** — all wording via `locales/id.json` and
    `locales/en.json`.
 4. **Manage CRUD is a SPA; public detail may use SSR** — SSR markup must match

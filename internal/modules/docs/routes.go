@@ -1,6 +1,6 @@
 package docs
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 // routes mendefinisikan rute HTTP modul docs.
 func routes(h *Handler) []framework.Route {

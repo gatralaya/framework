@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 	_ "github.com/gatralaya/framework/internal/modules/auth"
 	_ "github.com/gatralaya/framework/internal/modules/index"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"

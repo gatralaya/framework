@@ -22,11 +22,13 @@ order: 3
 └── static/
 ```
 
-`cmd/gatra/main.go` composes the framework with the modules imported by the
-application. `internal/framework/` contains shared runtime code,
-`internal/components/` contains reusable React/TypeScript UI primitives, and
-`internal/modules/` contains feature modules and their views. The result is one
-Go process and one deployable binary.
+`cmd/gatra/main.go` starts the `internal/framework/` facade. The facade imports
+the built-in registry in `internal/framework/builtins/`, while shared runtime
+implementation lives in `internal/framework/core/`; feature modules depend on
+that core package to avoid an import cycle. `internal/components/` contains
+reusable React/TypeScript UI primitives, and `internal/modules/` contains
+feature modules and their views. The result is one Go process and one
+deployable binary.
 
 ## Feature module layout
 

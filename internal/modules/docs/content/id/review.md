@@ -84,7 +84,9 @@ logis di dalam codebase, bukan pemisahan proses atau layanan.
 
 ```mermaid
 flowchart TB
-    Main["cmd/gatra<br/>blank imports"] --> Registry["Module registry<br/>init()"]
+    Main["cmd/gatra/main.go"] --> Facade["internal/framework<br/>facade aplikasi"]
+    Facade -->     Builtins["internal/framework/builtins<br/>impor blank"]
+    Builtins --> Registry["Registri modul<br/>init()"]
     Registry --> Runtime["Satu proses Go<br/>router dan modul"]
     Runtime --> Modules["auth · tasks · docs · index"]
     Runtime --> Optional["jobs · scheduler · mailer<br/>opsional"]
@@ -95,11 +97,12 @@ flowchart TB
 Pendaftaran modul dijalankan saat package diinisialisasi. Modul fitur biasa
 memakai `framework.RegisterModule` atau `RegisterModuleNamed`, sedangkan modul
 yang membutuhkan lifecycle memakai `RegisterModuleInstance` dan
-mengimplementasikan `Start`, `Stop`, serta `Health` bila relevan. Aplikasi
-utama mengaktifkan modul melalui blank import di `cmd/gatra/main.go`; urutan
-import juga dapat memengaruhi prioritas rute. Pola ini membuat komposisi
-aplikasi tetap sederhana, tetapi bukan sistem plugin yang membuat modul dapat
-dipasang dan dilepas secara mandiri setelah aplikasi dibangun.
+mengimplementasikan `Start`, `Stop`, serta `Health` bila relevan. Modul bawaan
+diimpor secara blank oleh `internal/framework/builtins/modules.go`; facade
+`internal/framework` memuat registry tersebut, sementara modul bergantung pada
+`internal/framework/core` untuk menghindari siklus import. Pola ini membuat
+komposisi aplikasi tetap sederhana, tetapi bukan sistem plugin yang membuat
+modul dapat dipasang dan dilepas secara mandiri setelah aplikasi dibangun.
 
 | Karakteristik | Monolith tradisional | Gatra: modular monolith | Microservices |
 |---|---|---|---|
@@ -288,9 +291,10 @@ terjemahan yang sama.
 
 `make module name=<snake_case>` menjalankan generator yang membuat skeleton
 modul colocation lengkap: handler, service, repository, routes, halaman React,
-key i18n, contoh tes, dan pendaftaran di `cmd/gatra/main.go`. Generator
-mempercepat titik awal, tetapi hasil scaffold tetap perlu disesuaikan karena ia
-tidak memilih skema domain atau aturan akses secara otomatis.
+key i18n, contoh tes, dan pendaftaran di
+`internal/framework/builtins/modules.go`. Generator mempercepat titik awal,
+tetapi hasil scaffold tetap perlu disesuaikan karena ia tidak memilih skema
+domain atau aturan akses secara otomatis.
 
 Panduan pengembangan berbantuan agen juga tersedia di repository: `AGENTS.md`,
 feature skill, conventions, dan definisi `feature-builder`. Panduan ini

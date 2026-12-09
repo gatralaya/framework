@@ -1,6 +1,6 @@
 package workspaces
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 // routes mendefinisikan rute halaman dan API workspace dalam namespace pengguna.
 func routes(h *Handler) []framework.Route {

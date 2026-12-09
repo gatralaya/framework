@@ -18,7 +18,7 @@ make module name=<snake_case_name>
 ```
 
 This runs `scripts/new-module.mjs` and then formats the generated Go files and
-`cmd/gatra/main.go` with `gofmt`.
+`internal/framework/builtins/modules.go` with `gofmt`.
 
 You can also run the script directly:
 
@@ -66,8 +66,9 @@ The generated module follows the same conventions as the hand-written modules:
 
 The generator also updates project-wide integration points:
 
-- Adds a blank import for the new module in `cmd/gatra/main.go`, so its `init()`
-  runs.
+- Adds a blank import for the new module in
+  `internal/framework/builtins/modules.go`, so its `init()` runs. The generated
+  module imports `internal/framework/core` to avoid an import cycle.
 - Adds the menu and page/API localization keys to both `locales/id.json` and
   `locales/en.json` (existing keys are not overwritten).
 

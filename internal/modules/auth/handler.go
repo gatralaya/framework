@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework"
+	"github.com/gatralaya/framework/internal/framework/core"
 )
 
 // Handler menangani permintaan auth.

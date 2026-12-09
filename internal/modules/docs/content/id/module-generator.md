@@ -18,7 +18,7 @@ make module name=<snake_case_name>
 ```
 
 Perintah ini menjalankan `scripts/new-module.mjs`, lalu memformat berkas Go yang
-dihasilkan dan `cmd/gatra/main.go` dengan `gofmt`.
+dihasilkan dan `internal/framework/builtins/modules.go` dengan `gofmt`.
 
 Anda juga dapat menjalankan skrip secara langsung:
 
@@ -67,8 +67,9 @@ manual:
 
 Generator juga memperbarui titik integrasi seluruh proyek:
 
-- Menambahkan blank import untuk modul baru pada `cmd/gatra/main.go`, agar
-  `init()` berjalan.
+- Menambahkan blank import untuk modul baru pada
+  `internal/framework/builtins/modules.go`, agar `init()` berjalan. Modul yang
+  dihasilkan mengimpor `internal/framework/core` untuk menghindari siklus import.
 - Menambahkan key lokalisasi menu dan halaman/API pada `locales/id.json` serta
   `locales/en.json` (key yang sudah ada tidak ditimpa).
 

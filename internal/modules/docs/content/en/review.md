@@ -83,7 +83,9 @@ is logical within the codebase, not a process or service separation.
 
 ```mermaid
 flowchart TB
-    Main["cmd/gatra<br/>blank imports"] --> Registry["Module registry<br/>init()"]
+    Main["cmd/gatra/main.go"] --> Facade["internal/framework<br/>app facade"]
+    Facade --> Builtins["internal/framework/builtins<br/>blank imports"]
+    Builtins --> Registry["Module registry<br/>init()"]
     Registry --> Runtime["One Go process<br/>router and modules"]
     Runtime --> Modules["auth · tasks · docs · index"]
     Runtime --> Optional["jobs · scheduler · mailer<br/>optional"]
@@ -94,11 +96,12 @@ flowchart TB
 Module registration runs while packages are initialized. Regular feature
 modules use `framework.RegisterModule` or `RegisterModuleNamed`, while modules
 that need lifecycle handling use `RegisterModuleInstance` and implement
-`Start`, `Stop`, and `Health` when relevant. The main application activates
-modules through blank imports in `cmd/gatra/main.go`; import order can also
-affect route priority. This pattern keeps application composition simple, but
-it is not a plugin system that allows modules to be installed and removed
-independently after the application is built.
+`Start`, `Stop`, and `Health` when relevant. Built-in modules are blank-imported
+by `internal/framework/builtins/modules.go`; the `internal/framework` facade
+loads that registry, and modules depend on `internal/framework/core` to avoid an
+import cycle. This pattern keeps application composition simple, but it is not
+a plugin system that allows modules to be installed and removed independently
+after the application is built.
 
 | Characteristic | Traditional monolith | Gatra modular monolith | Microservices |
 |---|---|---|---|
@@ -287,9 +290,10 @@ templates and React can use the same translation sources.
 
 `make module name=<snake_case>` runs a generator that creates a complete
 colocation module skeleton: handler, service, repository, routes, React page,
-i18n keys, test examples, and registration in `cmd/gatra/main.go`. The generator
-speeds up the starting point, but scaffold output still needs adjustment
-because it does not automatically choose a domain schema or access rules.
+i18n keys, test examples, and registration in
+`internal/framework/builtins/modules.go`. The generator speeds up the starting
+point, but scaffold output still needs adjustment because it does not
+automatically choose a domain schema or access rules.
 
 Agent-assisted development guidance is also available in the repository:
 `AGENTS.md`, the feature skill, conventions, and the `feature-builder`

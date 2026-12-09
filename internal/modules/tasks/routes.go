@@ -1,6 +1,6 @@
 package tasks
 
-import "github.com/gatralaya/framework/internal/framework"
+import "github.com/gatralaya/framework/internal/framework/core"
 
 // routes mendefinisikan semua rute HTTP modul tasks.
 // Semua rute dipasang dengan awalan /{username} dari Group.Prefix,

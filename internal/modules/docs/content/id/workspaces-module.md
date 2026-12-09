@@ -14,7 +14,7 @@ membatasi tugas, grup status, pengaturan arsip, dan anggota yang dapat ditugaska
 - Halaman mandiri: `/workspaces` (SPA) dengan menu **Workspace** di `/app`.
 - API JSON: `/api/workspaces` dan `/api/workspace-invitations`.
 - Registrasi: `framework.RegisterModuleNamed("workspaces", Register)`, diikuti
-  blank import di `cmd/gatra/main.go` sebelum modul yang bergantung padanya.
+  blank import di `internal/framework/builtins/modules.go`.
 
 ## Arah dependensi
 
