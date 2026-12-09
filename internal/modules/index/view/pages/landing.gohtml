@@ -131,11 +131,11 @@
       </p>
 
       <div class="mx-auto mt-6 flex w-full max-w-sm flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center">
-        <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary w-full px-5 py-3 text-sm sm:w-auto">{{ .T "landing.hero.cta_primary" }}</a>
+        <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary w-full h-12 px-5 py-3 text-sm sm:w-auto">{{ .T "landing.hero.cta_primary" }}</a>
         {{if not .User}}
-        <a href="/app" class="btn w-full border border-slate-200 bg-white/70 px-5 py-3 text-sm text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto">{{ .T "landing.hero.cta_secondary" }}</a>
+        <a href="/app" class="btn w-full h-12 border border-slate-200 bg-white/70 px-5 py-3 text-sm text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto">{{ .T "landing.hero.cta_secondary" }}</a>
         {{end}}
-        <p class="w-full rounded-none border border-slate-700/80 bg-slate-900/70 px-4 py-3 font-mono text-xs text-slate-300 shadow-sm sm:w-auto">
+        <p class="flex h-12 w-full items-center justify-center rounded-none border border-slate-700/80 bg-slate-900/70 px-4 py-3 font-mono text-[11px] leading-none text-slate-300 shadow-sm whitespace-nowrap sm:w-auto sm:text-xs">
           $ make dev &nbsp;→&nbsp; http://localhost:3000
         </p>
       </div>

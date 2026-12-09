@@ -61,6 +61,9 @@ func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 	for _, want := range []string{
 		"mx-auto mt-6 flex w-full max-w-sm flex-col items-stretch",
 		"relative mx-auto mt-8 flex w-full max-w-sm flex-col items-stretch",
+		`class="btn btn-primary w-full h-12`,
+		`class="btn w-full h-12`,
+		`class="flex h-12 w-full items-center justify-center`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected mobile CTA layout to stack within a constrained full-width container containing %q", want)
