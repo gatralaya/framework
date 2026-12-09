@@ -47,3 +47,35 @@ Produce the full module so the feature is live after `make dev`. Report: files
 created, the route table, i18n keys added, and which tests passed. If a
 required test or check cannot run (e.g. E2E for a major change), report the
 blocker explicitly and do not claim the feature is fully validated.
+
+Implementation checks are not an independent code review. When a separate
+review is requested or included in the workflow, use
+`.opencode/skills/review/SKILL.md` and the read-only role in
+`.opencode/agents/reviewer.md`; report clearly whether that review happened.
+
+## Following up reviewer feedback
+
+When the coordinator returns a reviewer report:
+
+1. Read the approved spec/plan, the complete report, and the latest diff.
+2. Address each finding ID. Reproduce it, fix valid issues within the approved
+   scope, and add or update regression tests where appropriate.
+3. If a finding is not reproducible or conflicts with the approved spec, do not
+   silently ignore it. Report the evidence and mark it `DISPUTED` for the
+   reviewer and user to resolve.
+4. Return a finding-by-finding response (`R1: fixed in ...; tests ...`, or
+   `R2: disputed because ...`), list changed files and exact checks/results,
+   then ask the coordinator to have the reviewer inspect the new diff.
+5. Continue the review/fix cycle until the reviewer returns `PASS`, or stop as
+   `BLOCKED` when a user decision, missing requirement, or unavailable check
+   prevents a verified fix. Never claim the feature passed review based only on
+   builder tests or on an unverified fix.
+
+Use this response shape so findings remain traceable:
+
+```text
+R1: FIXED | DISPUTED
+Change/evidence: ...
+Regression test: ...
+Checks: command — result
+```

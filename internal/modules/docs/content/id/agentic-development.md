@@ -1,6 +1,6 @@
 ---
 title: Pengembangan berbantuan agen
-description: Cara instruksi repo, skill, konvensi, dan agen feature-builder membantu coding agent bekerja konsisten di Gatra.
+description: Cara instruksi repo, feature workflow, builder, dan reviewer mengoordinasikan pengembangan berbantuan agent di Gatra.
 section: Panduan
 order: 3
 ---
@@ -12,9 +12,9 @@ repository, agent membutuhkan lebih dari sekadar prompt: ia perlu memahami
 aturan proyek, langkah kerja, pola yang harus diikuti, dan kriteria selesai.
 
 Gatra sudah menyediakan fondasi itu. Ada entrypoint instruksi untuk beberapa
-agent runtime, feature skill sebagai prosedur utama, dokumen konvensi sebagai
-rujukan teknis, dan definisi `feature-builder` untuk pekerjaan fitur yang
-lebih besar.
+agent runtime, feature workflow skill untuk mengoordinasikan pekerjaan, feature
+skill dan conventions sebagai prosedur implementasi, `feature-builder` untuk
+menulis kode, serta review skill dan reviewer untuk memeriksa hasilnya.
 
 > Panduan ini membantu coding agent yang bekerja pada source code Gatra. Agen,
 > skill, dan instruksi tersebut bukan bagian dari binary aplikasi dan tidak
@@ -25,35 +25,50 @@ lebih besar.
 ```mermaid
 flowchart TB
     Request["Permintaan perubahan"] --> Entry["Entrypoint instruksi repo"]
-    Entry --> Skill["Feature skill<br/>langkah kerja"]
+    Entry --> Workflow["Feature workflow<br/>koordinasi"]
+    Workflow --> Skill["Feature skill<br/>implementasi"]
     Skill --> Conventions["Conventions<br/>pola teknis"]
     Conventions --> Examples["Contoh modul<br/>tasks dan auth"]
-    Examples --> Builder["feature-builder<br/>untuk pekerjaan yang sesuai"]
+    Examples --> Builder["feature-builder<br/>implementasi"]
     Builder --> Checks["Tes dan quality gate"]
-    Checks --> Review["Review dan keputusan manusia"]
+    Checks --> Reviewer["Reviewer<br/>tinjau diff terhadap spesifikasi"]
+    Reviewer -->|Temuan| Coordinator["Koordinator<br/>teruskan laporan"]
+    Coordinator -->|Feedback| Builder
+    Reviewer -->|Lolos| Decision["Keputusan manusia"]
 ```
 
-Entrypoint membantu agent menemukan panduan yang benar. Skill menjelaskan
-urutan pengerjaan, sedangkan conventions dan modul contoh memberi detail
-implementasi. Bila cakupan tugas cukup besar, definisi `feature-builder`
-memberi peran kerja yang lebih terarah. Perubahan tetap perlu diperiksa
-pengembang sebelum diterima.
+Pengembang menetapkan kebutuhan dan spesifikasi. Entrypoint membantu agent
+mencari feature workflow skill sebagai instruksi koordinator; skill itu
+menerapkan feature skill untuk prosedur implementasi, sedangkan conventions dan
+modul contoh memberi detail teknis. `feature-builder` mengerjakan implementasi
+dan pemeriksaan yang diwajibkan. Reviewer terpisah
+membandingkan diff terbaru dengan checklist spek/plan, memberi ID pada tiap
+temuan, lalu mengirim laporan terstruktur ke koordinator. Koordinator
+meneruskan laporan ke builder; builder memperbaiki temuan yang valid, menguji
+ulang, dan mengembalikan pemetaan status tiap ID. Reviewer memeriksa ulang
+perbaikan dan regresi baru sampai semua kriteria dan pemeriksaan wajib lolos
+(`PASS`), atau berhenti dengan `BLOCKED` untuk keputusan manusia. Pengecualian
+hanya diterima jika disetujui pengembang.
 
 ## Komponen yang sudah tersedia
 
 | Komponen | Lokasi | Peran |
 |---|---|---|
-| Instruksi umum repository | `AGENTS.md` | Mengarahkan agent ke prosedur fitur yang menjadi sumber kebenaran |
-| Instruksi GitHub Copilot | `.github/copilot-instructions.md` | Menghubungkan Copilot ke feature skill dan conventions yang sama |
+| Instruksi umum repository | `AGENTS.md` | Mengarahkan agent ke prosedur fitur dan review yang menjadi sumber kebenaran |
+| Instruksi GitHub Copilot | `.github/copilot-instructions.md` | Menghubungkan Copilot ke feature skill, conventions, dan review skill |
+| Feature workflow skill | `.opencode/skills/feature-workflow/SKILL.md` | Mengoordinasikan Planner, Builder, Reviewer, handoff, dan loop sampai `PASS` atau `BLOCKED` |
 | Feature skill | `.opencode/skills/feature/SKILL.md` | Menjelaskan langkah membangun fitur dari perencanaan hingga validasi |
 | Feature conventions | `.opencode/skills/feature/CONVENTIONS.md` | Merangkum pola Go, React/TypeScript, i18n, SSR, SQLite, tes, dan quality gate |
 | Agen feature-builder | `.opencode/agents/feature-builder.md` | Menetapkan peran dan deliverable untuk membangun fitur secara menyeluruh |
+| Review skill | `.opencode/skills/review/SKILL.md` | Menetapkan prosedur review diff terhadap kebutuhan, temuan berbukti, dan validasi terarah |
+| Agen reviewer | `.opencode/agents/reviewer.md` | Menetapkan peran reviewer read-only yang melaporkan temuan tanpa mengubah kode |
 | Modul referensi | `internal/modules/tasks/` dan `internal/modules/auth/` | Menyediakan contoh implementasi CRUD, frontend, session, dan integrasi UI |
 
 `AGENTS.md` dan instruksi Copilot sengaja tidak menyalin seluruh prosedur.
-Keduanya menunjuk ke skill dan conventions agar panduan utama tidak berkembang
-menjadi beberapa versi yang saling berbeda. Pendekatan ini membuat perubahan
-pada proses fitur dapat dipusatkan di dokumen sumbernya.
+Keduanya menunjuk ke workflow, feature, conventions, dan review skill agar
+prosedur utama tidak berkembang menjadi beberapa versi yang saling berbeda.
+Pendekatan ini memusatkan aturan implementasi, koordinasi, dan review pada
+dokumen sumbernya.
 
 ## Apa yang dicakup oleh feature skill?
 
@@ -109,16 +124,31 @@ dan diverifikasi sebagai satu fitur. Untuk perubahan kecil seperti memperbaiki
 label atau satu kondisi UI, panduan tersebut tetap berguna sebagai referensi,
 tetapi menjalankan alur delegasi penuh belum tentu diperlukan.
 
+Setelah implementasi, skill review menyediakan prosedur untuk membandingkan
+diff dengan spesifikasi, mencari bug yang dapat dibuktikan, menjalankan
+pemeriksaan terarah, dan menyampaikan temuan kembali kepada pelaksana melalui
+koordinator/orchestrator. `reviewer` adalah peran read-only yang terpisah dari
+`feature-builder`; ia memberi ID stabil pada temuan dan memeriksa ulang diff
+terbaru setelah builder mengirim tindak lanjut per ID. Siklus berlanjut sampai
+`PASS` atau `BLOCKED`; tes builder saja tidak cukup untuk menyatakan review
+lolos. Review umum ini tidak menggantikan security review khusus.
+
 ## Alur kerja yang disarankan
 
 1. Sampaikan tujuan dan batas perubahan dengan jelas.
 2. Biarkan agent membaca entrypoint instruksi repository yang sesuai dengan
    tool yang digunakan.
-3. Untuk pekerjaan fitur, ikuti feature skill dan conventions; gunakan modul
-   `tasks` atau `auth` sebagai referensi sesuai kebutuhan.
+3. Untuk pekerjaan fitur, ikuti feature workflow untuk mengoordinasikan
+   handoff; ikuti feature skill dan conventions untuk implementasi, serta
+   gunakan modul `tasks` atau `auth` sebagai referensi sesuai kebutuhan.
 4. Minta agent menunjukkan perubahan dan hasil tes secara eksplisit.
-5. Tinjau diff, keputusan desain, serta hasil quality gate sebelum menerima
-   atau menggabungkan perubahan.
+5. Untuk review terpisah, minta reviewer mengirim laporan ber-ID ke
+   koordinator; teruskan seluruh laporan dan spek/plan yang sama ke builder.
+6. Minta builder membalas setiap ID dengan perbaikan + tes atau bukti
+   perselisihan. Minta reviewer memeriksa diff terbaru, menutup hanya temuan
+   yang terverifikasi, dan mengulang siklus sampai `PASS` atau `BLOCKED`.
+7. Terima hasil hanya setelah checklist spek/plan, temuan, serta quality gate
+   ditinjau; pengecualian memerlukan persetujuan eksplisit pengembang.
 
 Setiap agent runtime mungkin memuat instruksi dengan cara yang berbeda.
 `AGENTS.md` dan instruksi Copilot menyediakan titik masuk di repository,
@@ -132,7 +162,7 @@ tetap berperan.
 |---|---|
 | Mengurangi prompt berulang tentang struktur Gatra | Agent tetap dapat salah memahami kebutuhan atau melewatkan konteks |
 | Menjaga implementasi fitur lebih dekat ke conventions | Konvensi adalah panduan; keberadaan dokumen tidak otomatis menegakkan aturan saat compile |
-| Mengingatkan langkah tes dan quality gate | Perintah harus benar-benar dijalankan dan hasilnya diperiksa |
+| Mengingatkan langkah tes dan quality gate serta menyediakan prosedur review yang terpisah | Perintah harus benar-benar dijalankan dan hasilnya diperiksa |
 | Memudahkan agent menemukan modul rujukan | Contoh perlu diperbarui ketika pola repository berubah |
 | Memungkinkan prosedur dipakai oleh beberapa coding agent melalui entrypoint | Dukungan dan cara memuat instruksi berbeda antar-tool |
 

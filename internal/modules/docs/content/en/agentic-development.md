@@ -1,6 +1,6 @@
 ---
 title: Agent-assisted development
-description: How repository instructions, skills, conventions, and the feature-builder agent help coding agents work consistently in Gatra.
+description: How repository instructions, feature workflow, builder, and reviewer coordinate agent-assisted development in Gatra.
 section: Guides
 order: 3
 ---
@@ -12,9 +12,9 @@ more than a prompt: it must understand project rules, work procedures, patterns
 to follow, and completion criteria.
 
 Gatra already provides that foundation. It has instruction entrypoints for
-several agent runtimes, a feature skill as the main procedure, a conventions
-document as a technical reference, and a `feature-builder` definition for larger
-feature work.
+several agent runtimes, a feature workflow skill to coordinate work, the feature
+skill and conventions for implementation, `feature-builder` to write code, and
+a review skill and reviewer role to check the result.
 
 > This guide helps coding agents work on Gatra's source code. The agents,
 > skills, and instructions are not part of the application binary and do not
@@ -25,35 +25,48 @@ feature work.
 ```mermaid
 flowchart TB
     Request["Change request"] --> Entry["Repository instruction entrypoint"]
-    Entry --> Skill["Feature skill<br/>work procedure"]
+    Entry --> Workflow["Feature workflow<br/>coordination"]
+    Workflow --> Skill["Feature skill<br/>implementation"]
     Skill --> Conventions["Conventions<br/>technical patterns"]
     Conventions --> Examples["Module examples<br/>tasks and auth"]
-    Examples --> Builder["feature-builder<br/>for appropriately scoped work"]
+    Examples --> Builder["feature-builder<br/>implementation"]
     Builder --> Checks["Tests and quality gate"]
-    Checks --> Review["Review and human decision"]
+    Checks --> Reviewer["Reviewer<br/>checks diff against specification"]
+    Reviewer -->|Findings| Coordinator["Coordinator<br/>forwards report"]
+    Coordinator -->|Feedback| Builder
+    Reviewer -->|Pass| Decision["Human decision"]
 ```
 
-The entrypoint helps an agent find the right guide. The skill explains the
-work sequence, while conventions and example modules provide implementation
-details. If task scope is large enough, the `feature-builder` definition
-provides a more focused work role. Changes must still be checked by a developer
-before they are accepted.
+The developer sets the requirements and specification. The feature workflow
+skill tells the coordinating agent how to apply the feature skill and route
+handoffs; conventions and example modules provide implementation details.
+`feature-builder` implements the change and runs its required checks. A separate reviewer
+compares the latest diff against a specification/plan checklist, assigns IDs to
+findings, and sends a structured report to the coordinator. The coordinator
+forwards it to the builder; the builder fixes valid findings, reruns checks, and
+returns a status for each ID. The reviewer verifies fixes and checks for new
+regressions until all criteria and required checks pass (`PASS`), or stops as
+`BLOCKED` for a human decision. Only the developer may accept an exception.
 
 ## Available components
 
 | Component | Location | Role |
 |---|---|---|
-| General repository instructions | `AGENTS.md` | Directs agents to the feature procedure that is the source of truth |
-| GitHub Copilot instructions | `.github/copilot-instructions.md` | Connects Copilot to the same feature skill and conventions |
+| General repository instructions | `AGENTS.md` | Directs agents to the feature and review procedures that are the source of truth |
+| GitHub Copilot instructions | `.github/copilot-instructions.md` | Connects Copilot to the feature skill, conventions, and review skill |
+| Feature workflow skill | `.opencode/skills/feature-workflow/SKILL.md` | Coordinates Planner, Builder, Reviewer, handoffs, and the loop through `PASS` or `BLOCKED` |
 | Feature skill | `.opencode/skills/feature/SKILL.md` | Explains feature-building steps from planning through validation |
 | Feature conventions | `.opencode/skills/feature/CONVENTIONS.md` | Summarizes Go, React/TypeScript, i18n, SSR, SQLite, testing, and quality-gate patterns |
 | Feature-builder agent | `.opencode/agents/feature-builder.md` | Defines roles and deliverables for building a feature comprehensively |
+| Review skill | `.opencode/skills/review/SKILL.md` | Defines the procedure for reviewing diffs against requirements, evidence-based findings, and focused validation |
+| Reviewer agent | `.opencode/agents/reviewer.md` | Defines a read-only reviewer role that reports findings without changing code |
 | Reference modules | `internal/modules/tasks/` and `internal/modules/auth/` | Provide examples of CRUD, frontend, session, and UI integration implementations |
 
 `AGENTS.md` and the Copilot instructions intentionally do not copy the entire
-procedure. Both point to the skill and conventions so the main guide does not
-grow into several different versions. This approach keeps changes to the
-feature process centralized in the source document.
+procedure. Both point to the workflow, feature, conventions, and review skills
+so the main guide does not grow into several different versions. This keeps
+implementation, coordination, and review procedures centralized in their
+source documents.
 
 ## What does the feature skill cover?
 
@@ -109,16 +122,31 @@ verified as one feature. For small changes such as fixing a label or one UI
 condition, the guide remains useful as a reference, but running the full
 delegation workflow may not be necessary.
 
+After implementation, the review skill provides a procedure for comparing the
+diff with the specification, finding verifiable bugs, running focused checks,
+and returning findings to the implementer through the coordinator/orchestrator.
+`reviewer` is a separate, read-only role from `feature-builder`; it assigns
+stable finding IDs and re-checks the latest diff after the builder responds to
+each one. The cycle continues until `PASS` or `BLOCKED`; builder tests alone do
+not mean the review passed. This general review does not replace a dedicated
+security review.
+
 ## Recommended workflow
 
 1. State the goal and change boundaries clearly.
 2. Have the agent read the repository instruction entrypoint appropriate for
    the tool being used.
-3. For feature work, follow the feature skill and conventions; use the `tasks`
+3. For feature work, use the feature workflow to coordinate handoffs; follow
+   the feature skill and conventions for implementation, and use the `tasks`
    or `auth` module as a reference as needed.
 4. Ask the agent to show the changes and test results explicitly.
-5. Review the diff, design decisions, and quality-gate results before accepting
-   or merging the change.
+5. For a separate review, have the reviewer send an ID-based report to the
+   coordinator; pass the complete report and same spec/plan to the builder.
+6. Have the builder respond to every ID with a fix and tests or evidence for a
+   dispute. Ask the reviewer to check the latest diff, close only verified
+   findings, and repeat until `PASS` or `BLOCKED`.
+7. Accept the result only after reviewing the spec/plan checklist, findings,
+   and quality-gate results; exceptions require explicit developer approval.
 
 Each agent runtime may load instructions differently. `AGENTS.md` and the
 Copilot instructions provide repository entrypoints, while the skill and agent
@@ -131,7 +159,7 @@ that every tool loads them automatically; runtime configuration still matters.
 |---|---|
 | Reduces repeated prompts about Gatra's structure | Agents can still misunderstand requirements or miss context |
 | Keeps feature implementations closer to conventions | Conventions are guidance; a document does not enforce rules at compile time |
-| Reminds agents to run tests and quality gates | Commands must actually be executed and the results checked |
+| Reminds agents to run tests and quality gates, and provides a separate review procedure | Commands must actually be executed and the results checked |
 | Makes it easier for agents to find reference modules | Examples need updating when repository patterns change |
 | Enables a shared procedure across coding agents through entrypoints | Tool support and instruction-loading methods differ |
 

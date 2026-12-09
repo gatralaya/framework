@@ -11,13 +11,20 @@
   (per-domain conventions). Those files are authoritative.
 - If this file conflicts with the skill, the `.opencode/skills/` version takes
   precedence. Update the source skill, never copy its rules here.
+- Feature work also follows the **`feature-workflow` skill** at
+  `.opencode/skills/feature-workflow/SKILL.md` to coordinate builder and
+  reviewer handoffs until `PASS` or `BLOCKED`.
 - Deploying to GCE follows the **`deploy-gce` skill** at
   `.opencode/skills/deploy-gce/SKILL.md`.
+- Reviewing code follows the **`review` skill** at
+  `.opencode/skills/review/SKILL.md`; the read-only reviewer role is defined at
+  `.opencode/agents/reviewer.md`.
 
 ## When to apply
 
-Apply the `feature` skill for any request to **add a feature / module / new page
-/ CRUD / implement / extend** something in the Gatra Framework.
+Apply the `feature-workflow` and `feature` skills for any request to **add a
+feature / module / new page / CRUD / implement / extend** something in the
+Gatra Framework.
 
 Examples: "buat fitur X", "add a module", "implement a CRUD page", "create a
 new page".
@@ -26,19 +33,22 @@ new page".
 
 This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
-1. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
-2. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant
+1. Read `.opencode/skills/feature-workflow/SKILL.md` and coordinate the
+   approved spec/plan, builder, reviewer, and feedback loop.
+2. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
+3. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant
    conventions (Go, React/TS, i18n, SPA manage vs public SSR, SQLite, tests, quality gate).
-3. When adding a module or changing user/operator-visible module behavior, also
+4. When adding a module or changing user/operator-visible module behavior, also
    follow `.opencode/skills/module-manual/SKILL.md` to create or sync both
    locale manuals.
-4. If the task is large enough to delegate, use the agent described in
+5. If the task is large enough to delegate, use the agent described in
    `.opencode/agents/feature-builder.md` as your operating plan — its rules are
    verbatim from the skill.
 
 ## Quick reference
 
 - Feature to build: `.opencode/skills/feature/SKILL.md`
+- Feature workflow: `.opencode/skills/feature-workflow/SKILL.md`
 - Conventions: `.opencode/skills/feature/CONVENTIONS.md`
 - Module manuals: `.opencode/skills/module-manual/SKILL.md`
 - Feature-builder agent plan: `.opencode/agents/feature-builder.md`
@@ -60,6 +70,14 @@ deployment settings, or change/debug deployment scripts:
 - Confirm the target GCP project and VM with the user before deploying.
 
 Do not duplicate the deployment procedure here; update the deploy skill instead.
+
+## Reviewing code
+
+For code-review requests, follow `.opencode/skills/review/SKILL.md` to compare
+the change with the user's requirements, report only actionable findings, and
+state exactly which checks were run. Use `.opencode/agents/reviewer.md` as a
+read-only reviewer role when a separate reviewer agent is appropriate. This
+general review procedure does not replace a dedicated security review.
 
 ## Bilingual documentation
 

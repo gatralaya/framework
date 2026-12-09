@@ -1,25 +1,30 @@
 # AGENTS.md
 
 > **Entry point:** this file points any agent runtime (Codex, Anti-Gravity,
-> GitHub Copilot, Cursor, etc.) to this repo's authoritative feature-build and
-> deployment procedures. It only *points to* documents — it does not duplicate
-> them.
+> GitHub Copilot, Cursor, etc.) to this repo's authoritative feature-building,
+> code-review, and deployment procedures. It only *points to* documents — it
+> does not duplicate them.
 
 ## The rule for building a feature
 
 For **any request to add a feature / module / new page / CRUD / implement /
-extend** something in the Gatra Framework, follow the `feature` skill:
+extend** something in the Gatra Framework, follow the feature workflow and its
+implementation procedure:
 
-1. `.opencode/skills/feature/SKILL.md` — step-by-step procedure (must read first,
-   follow in order).
-2. `.opencode/skills/feature/CONVENTIONS.md` — per-domain conventions (Go,
+1. `.opencode/skills/feature-workflow/SKILL.md` — coordinate approved
+   requirements, Builder/Reviewer handoffs, and the review loop to `PASS` or
+   `BLOCKED`.
+2. `.opencode/skills/feature/SKILL.md` — authoritative implementation procedure
+   (read and follow in order).
+3. `.opencode/skills/feature/CONVENTIONS.md` — per-domain conventions (Go,
    React/TS, i18n id/en, SPA manage vs public SSR, SQLite, tests, quality gate).
-3. `.opencode/skills/module-manual/SKILL.md` — create or sync the module's
+4. `.opencode/skills/module-manual/SKILL.md` — create or sync the module's
    Indonesian and English manual when adding a module or changing
    user/operator-visible behavior.
 
-Those two files are the single source of truth. Do not re-derive the procedure
-from memory or from `AGENTS.md`.
+The feature and review skills remain the source of truth for implementation and
+review criteria; the workflow skill only coordinates them. Do not re-derive
+their procedures from memory or from `AGENTS.md`.
 
 ## How to "load" the skill in this runtime
 
@@ -27,6 +32,8 @@ There is no `skill` tool for repo skills in most runtimes. **Open and follow the
 file** at the path above. Reference the closest existing module as your template:
 `internal/modules/tasks/` (full backend + standalone frontend CRUD) and
 `internal/modules/auth/` (session/cookie + embedding a page into `/app`).
+For feature work, read `.opencode/skills/feature-workflow/SKILL.md` first; it
+coordinates the feature skill, builder, and reviewer handoffs.
 
 ## Non-negotiables (from the skill — do not skip)
 
@@ -45,10 +52,13 @@ file** at the path above. Reference the closest existing module as your template
 
 | Concern | Path |
 |---|---|
+| Feature workflow orchestration | `.opencode/skills/feature-workflow/SKILL.md` |
 | Feature procedure (read first) | `.opencode/skills/feature/SKILL.md` |
 | Conventions | `.opencode/skills/feature/CONVENTIONS.md` |
 | Module manuals (id/en) | `.opencode/skills/module-manual/SKILL.md` |
 | Feature-builder agent plan (OpenCode) | `.opencode/agents/feature-builder.md` |
+| Code-review procedure | `.opencode/skills/review/SKILL.md` |
+| Read-only reviewer agent (OpenCode) | `.opencode/agents/reviewer.md` |
 | GCE deploy procedure (read before deploy) | `.opencode/skills/deploy-gce/SKILL.md` |
 | Mermaid diagram authoring | `.opencode/skills/mermaid-diagrams/SKILL.md` |
 | GitHub Copilot entry point | `.github/copilot-instructions.md` |
@@ -77,6 +87,15 @@ deployment workflow, prerequisites, safety checks, verification, and
 troubleshooting.
 
 Do not write a separate deployment procedure here; keep it in the skill.
+
+## The rule for reviewing code
+
+For code-review requests, follow `.opencode/skills/review/SKILL.md`. It defines
+how to compare a requested change with its approved requirements, verify
+actionable findings, run focused checks, and report results without modifying
+the code. `.opencode/agents/reviewer.md` provides a reusable read-only reviewer
+role when a separate reviewer agent is appropriate. Security reviews must use
+the applicable dedicated security-review procedure.
 
 For adding, editing, translating, or removing documentation in
 `internal/modules/docs/content/{id,en}/`, follow
