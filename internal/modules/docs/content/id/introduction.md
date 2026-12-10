@@ -15,6 +15,21 @@ Aplikasi ini adalah **modular monolith**. Semua modul digabungkan ke satu proses
 Go dan satu binary, serta memakai database SQLite bersama. Modul memberi batas
 logis pada codebase; modul bukan layanan yang dideploy terpisah.
 
+## Mengapa SQLite?
+
+SQLite dipilih agar aplikasi mudah dipasang dan dioperasikan: tidak perlu
+menyiapkan atau menjalankan server database terpisah. Aplikasi dapat dijalankan
+sebagai satu binary, sedangkan data disimpan dalam satu file database yang
+dikelola aplikasi. Ini mengurangi komponen yang perlu dikonfigurasi, dipantau,
+dan dipelihara, serta membuat deployment dan pemindahan data lebih sederhana.
+
+SQLite juga ringan, sudah matang, dan mendukung transaksi, sehingga cocok untuk
+aplikasi yang berjalan sebagai satu instance dengan kebutuhan tulis yang wajar.
+Pilihan ini bukan berarti semua data tertanam di binary: file database tetap
+perlu dipertahankan dan dicadangkan. Untuk beban tulis tinggi, banyak instance
+aplikasi, atau kebutuhan database terdistribusi, server database khusus mungkin
+lebih sesuai.
+
 ## Mengapa kolokasi?
 
 Satu modul fitur memiliki route, handler, akses data, UI React, dan template SSR

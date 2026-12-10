@@ -111,6 +111,8 @@ func (a *App) mountUserNamespace() {
 		http.MethodDelete,
 	} {
 		m := method
+		// Exact routes such as robots.txt must win instead of receiving ServeMux's slash redirect.
+		a.mux.HandleFunc(m+" /{username}", http.NotFound)
 		a.mux.HandleFunc(m+" /{username}/{rest...}", func(w http.ResponseWriter, r *http.Request) {
 			if r.PathValue("username") == "api" {
 				http.NotFound(w, r)

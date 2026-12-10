@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,6 +14,49 @@ import (
 	"testing"
 	"time"
 )
+
+func TestUserNamespaceDoesNotRedirectSingleSegmentPaths(t *testing.T) {
+	app := &App{
+		mux:     http.NewServeMux(),
+		userMux: http.NewServeMux(),
+	}
+	app.mux.HandleFunc("GET /robots.txt", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	app.RegisterUserMount(Group{
+		Routes: []Route{{
+			Method:  http.MethodGet,
+			Path:    "/alice/app",
+			Handler: func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) },
+		}},
+	})
+	app.mountUserNamespace()
+
+	for _, path := range []struct {
+		path       string
+		statusCode int
+	}{
+		{path: "/robots.txt", statusCode: http.StatusNoContent},
+		{path: "/unknown", statusCode: http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(http.MethodGet, path.path, nil)
+		recorder := httptest.NewRecorder()
+		app.mux.ServeHTTP(recorder, req)
+		if recorder.Code != path.statusCode {
+			t.Errorf("GET %s status = %d, want %d", path.path, recorder.Code, path.statusCode)
+		}
+		if location := recorder.Header().Get("Location"); location != "" {
+			t.Errorf("GET %s unexpectedly redirected to %q", path.path, location)
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/alice/app", nil)
+	recorder := httptest.NewRecorder()
+	app.mux.ServeHTTP(recorder, req)
+	if recorder.Code != http.StatusNoContent {
+		t.Fatalf("GET /alice/app status = %d, want %d", recorder.Code, http.StatusNoContent)
+	}
+}
 
 type failingStopModule struct {
 	name string
