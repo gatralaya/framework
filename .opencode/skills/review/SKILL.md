@@ -38,9 +38,23 @@ menggantikan pemeriksaan tersebut.
      Jangan laporkan dugaan tanpa bukti atau masalah yang sudah ada sebelumnya.
    - Abaikan preferensi gaya, saran refaktor, dan nitpick yang tidak menyebabkan
      perilaku salah.
+   - Untuk perubahan database atau konkurensi, verifikasi paling sedikit:
+     atomisitas dan idempotensi operasi lintas request, batas retry/backoff,
+     pembukaan/eviction/penutupan handle, pembukaan tenant in-flight,
+     lease pada operasi aktif, backpressure, dan isolasi antar tenant.
+   - Untuk review sharding, resolver, pool, atau shutdown, pastikan tidak ada
+     satu jalur yang dapat menutup atau menghancurkan resource yang masih dipakai.
+     Context timeout tidak boleh otomatis menjadi penutupan paksa resource
+     berlease kecuali kontrak penutupan paksa memang disetujui secara eksplisit.
+   - Untuk review metrik dan performa, jangan mengubah hasil smoke benchmark
+     menjadi klaim kapasitas produksi. Klaim kapasitas memerlukan host, storage,
+     versi runtime/driver, dataset, profil beban, konkurensi, durasi,
+     p95/p99, error rate, `SQLITE_BUSY`, dan batas resource yang disepakati.
 4. **Validasi secara terarah**
    - Jalankan tes atau pemeriksaan terkecil yang relevan bila tersedia dan aman.
      Jangan mengubah kode selama review.
+   - Untuk perubahan lifecycle/konkurensi, utamakan tes yang memicu keadaan
+     in-flight dan resource berlease, bukan hanya tes deterministik normal.
    - Jika pemeriksaan gagal, laporkan hasil dan apakah kegagalan tampak terkait
      dengan diff. Jangan menyatakan pemeriksaan lulus bila tidak dijalankan.
 5. **Laporkan dan serahkan temuan**
@@ -100,6 +114,7 @@ Temuan:
   Saran: opsional
 Validasi: perintah — hasil
 Blocker: alasan atau "tidak ada"
+Batas review: metrik, beban, atau bukti yang tidak tersedia dan relevan
 ```
 
 Saat review ulang, laporkan status tiap ID lama (`FIXED`, `OPEN`, `DISPUTED`),

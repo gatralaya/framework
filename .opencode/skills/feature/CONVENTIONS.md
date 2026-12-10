@@ -154,13 +154,39 @@ perilaku CRUD yang sama di semua tampilan.
 - Untuk SEO, markup SSR memuat konten utama dan metadata, bukan hanya
   placeholder `#app` yang menunggu bundle client.
 
-## SQLite
+## Persistence: `collectionstore` sebagai default
 
-- Tabel utama selalu punya `id TEXT PRIMARY KEY`, `owner_id TEXT NOT NULL` (bila
-  milik pengguna), `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
-- Indekskan kolom pencarian umum (mis. `idx_<nama>_owner_id`).
-- Migrasi idempoten memakai `CREATE TABLE IF NOT EXISTS` / `CREATE INDEX IF NOT EXISTS`.
-- Jalankan `repo.RunMigrations()` dari `module.go` (panic bila gagal).
+- Untuk fitur baru, gunakan `internal/framework/collectionstore` sebagai API
+  penyimpanan default. Jangan menulis DDL/DML SQL langsung di repository modul
+  untuk fitur baru.
+- Definisikan skema dengan `collectionstore.CollectionSpec`, `Field`, dan
+  `IndexSpec`, lalu buat/validasi secara idempoten memakai
+  `Store.EnsureCollection`. Record sudah menyediakan `id`, `created_at`, dan
+  `updated_at`; jangan membuat ulang field sistem tersebut.
+- Gunakan metadata bertipe untuk field yang perlu difilter, diurutkan,
+  divalidasi, atau diindeks. Simpan konten fleksibel di payload. Tambahkan
+  indeks untuk pola pencarian yang benar-benar dipakai; search hanya dapat
+  memfilter field terindeks.
+- Repository membungkus `*collectionstore.Store` dan memakai operasi
+  `Insert`, `Get`, `Update`, `Delete`, `Search`, atau `WithTransaction` sesuai
+  kebutuhan. Periksa API dan batas collection store sebelum mendesain skema
+  atau query.
+- Koleksi global/control harus menggunakan definisi yang sesuai pada
+  `collectionstore.GlobalCollectionSpecs()` atau menambahkan definisi global
+  di sana. Koleksi tenant/domain didefinisikan oleh modul yang memilikinya dan
+  dibuat saat inisialisasi tenant.
+- Jangan menambahkan migrasi SQL untuk fitur baru. Migrasi data lama yang masih
+  berada di tabel SQL boleh membaca sumber lama dan menulis target melalui
+  collection store; buat migrasi idempoten, verifikasi hasil, dan laporkan
+  konflik tanpa membuang data.
+- SQL langsung hanya untuk kode internal `collectionstore`,
+  migrasi/kompatibilitas terhadap tabel SQL lama, atau kemampuan yang belum
+  didukung collection store. Untuk dua kasus terakhir, jelaskan kebutuhan yang
+  tidak dapat dipenuhi, batasi SQL pada bagian terkecil, dan minta persetujuan
+  bila menambah jalur persistence SQL baru.
+- Jangan mencampur SQL langsung dan collection store sebagai dua jalur tulis
+  aktif untuk data domain yang sama. Ikuti keputusan storage yang sudah
+  disetujui untuk modul tersebut.
 
 ## Tes & quality gate
 

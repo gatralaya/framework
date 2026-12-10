@@ -86,15 +86,18 @@ func Register(a *framework.App) {
 				return err
 			}
 			for _, user := range result.Documents {
-				tenantDB, err := a.TenantDatabases().Open(user.ID)
-				if err != nil {
-					return err
-				}
-				repo := NewRepository(tenantDB.DB).WithUserDB(a.DB().DB)
-				if err := repo.EnsureCollections(); err != nil {
-					return err
-				}
-				archived, err := repo.ArchiveExpiredTasks(ctx, now)
+				archived, err := func() (int64, error) {
+					tenantDB, err := a.TenantDatabases().Open(user.ID)
+					if err != nil {
+						return 0, err
+					}
+					defer tenantDB.Release()
+					repo := NewRepository(tenantDB.DB).WithUserDB(a.DB().DB)
+					if err := repo.EnsureCollections(); err != nil {
+						return 0, err
+					}
+					return repo.ArchiveExpiredTasks(ctx, now)
+				}()
 				if err != nil {
 					return err
 				}

@@ -18,6 +18,13 @@ type Service struct {
 	repo *Repository
 }
 
+// Release mengembalikan pinjaman handle tenant setelah request selesai.
+func (s *Service) Release() {
+	if s != nil && s.repo != nil {
+		s.repo.Release()
+	}
+}
+
 // NewService membuat service workspace.
 func NewService(repo *Repository) *Service {
 	return &Service{repo: repo}

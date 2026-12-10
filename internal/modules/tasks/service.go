@@ -16,6 +16,16 @@ import (
 type Service struct {
 	repo       *Repository
 	workspaces *workspaces.Service
+	release    func()
+}
+
+// Release mengembalikan pinjaman handle tenant setelah request selesai.
+func (s *Service) Release() {
+	if s != nil && s.release != nil {
+		release := s.release
+		s.release = nil
+		release()
+	}
 }
 
 // NewService membuat service tasks.

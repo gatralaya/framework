@@ -13,8 +13,8 @@ import (
 type tenantTestFixture struct {
 	control  *framework.DB
 	resolver *framework.TenantDatabaseResolver
-	owner    *framework.DB
-	member   *framework.DB
+	owner    *framework.TenantHandle
+	member   *framework.TenantHandle
 }
 
 func newTenantTestFixture(t *testing.T) *tenantTestFixture {
@@ -73,10 +73,12 @@ func newTenantTestFixture(t *testing.T) *tenantTestFixture {
 	if err != nil {
 		t.Fatalf("buka tenant owner: %v", err)
 	}
+	t.Cleanup(func() { owner.Release() })
 	member, err := resolver.Open("tenant-member")
 	if err != nil {
 		t.Fatalf("buka tenant member: %v", err)
 	}
+	t.Cleanup(func() { member.Release() })
 
 	return &tenantTestFixture{
 		control:  control,

@@ -89,6 +89,16 @@ type Repository struct {
 	store     *collectionstore.Store
 	userDB    *sql.DB
 	userStore *collectionstore.Store
+	release   func()
+}
+
+// Release mengembalikan pinjaman handle tenant setelah request selesai.
+func (r *Repository) Release() {
+	if r != nil && r.release != nil {
+		release := r.release
+		r.release = nil
+		release()
+	}
 }
 
 // NewRepository membuat repository workspace untuk satu tenant.
@@ -247,7 +257,7 @@ func (r *Repository) ListWorkspacesForUser(userID string) ([]Workspace, error) {
 		if left.Type != right.Type {
 			return left.Type == WorkspaceTypePersonal
 		}
-		if strings.ToLower(left.Name) != strings.ToLower(right.Name) {
+		if !strings.EqualFold(left.Name, right.Name) {
 			return strings.ToLower(left.Name) < strings.ToLower(right.Name)
 		}
 		return left.CreatedAt < right.CreatedAt

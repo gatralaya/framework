@@ -14,6 +14,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/gatralaya/framework/internal/framework/metrics"
 )
 
 // App adalah inti aplikasi yang menampung konfigurasi, database, dan server.
@@ -28,6 +30,7 @@ type App struct {
 	shutdownMu   sync.Mutex
 	shutdownDone chan struct{}
 	shutdownErr  error
+	metricsStop  context.CancelFunc
 }
 
 // New membuat aplikasi baru dari konfigurasi.
@@ -48,6 +51,13 @@ func New(cfg Config) (*App, error) {
 
 	a.mountUserNamespace()
 
+	// Metrik internal dipakai untuk memantau control DB, tenant, resolver, dan
+	// disk tanpa menambah koneksi atau pekerjaan pada jalur request.
+	a.mux.Handle("GET /internal/metrics", metrics.Handler())
+	metricsCtx, metricsCancel := context.WithCancel(context.Background())
+	a.metricsStop = metricsCancel
+	go a.sampleFileSizes(metricsCtx)
+
 	a.server = &http.Server{
 		Addr:              ":" + cfg.Port,
 		Handler:           Logging(Recovery(Security(RequestID(Inject(a.mux))))),
@@ -65,6 +75,20 @@ func New(cfg Config) (*App, error) {
 	}
 
 	return a, nil
+}
+
+// sampleFileSizes memperbarui metrik ukuran database dan WAL secara berkala.
+func (a *App) sampleFileSizes(ctx context.Context) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		metrics.ObserveFileSizes("control", a.cfg.DatabaseURL)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }
 
 // DB mengembalikan koneksi
@@ -198,6 +222,9 @@ func (a *App) beginShutdown(serverCtx context.Context) error {
 func (a *App) beginShutdownWithTimeout(serverCtx, moduleBase context.Context, moduleTimeout time.Duration) error {
 	done := a.shutdownDoneChannel()
 	a.shutdownOnce.Do(func() {
+		if a.metricsStop != nil {
+			a.metricsStop()
+		}
 		var shutdownErr error
 		serverStopped := true
 		if a.server != nil {
@@ -217,7 +244,7 @@ func (a *App) beginShutdownWithTimeout(serverCtx, moduleBase context.Context, mo
 		}
 		if serverStopped && modulesStopped && a.db != nil {
 			if a.tenants != nil {
-				if err := a.tenants.Close(context.Background()); err != nil && shutdownErr == nil {
+				if err := a.tenants.Close(moduleCtx); err != nil && shutdownErr == nil {
 					shutdownErr = fmt.Errorf("close tenant databases: %w", err)
 				}
 			}

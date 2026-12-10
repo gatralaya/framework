@@ -2,18 +2,53 @@
 package auth
 
 import (
+	"context"
+	"log"
 	"net/http"
+	"time"
 
 	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/jobs"
+	"github.com/gatralaya/framework/internal/modules/scheduler"
 )
+
+const otpCleanupJob = "auth.otp.cleanup"
+
+var cleanupRepository *Repository
 
 func init() {
 	framework.RegisterModuleNamed("auth", Register)
+
+	// Pembersihan OTP kedaluwarsa berada di luar jalur request. Job dijalankan
+	// scheduler dengan batch terbatas; kegagalan hanya dilaporkan, tidak
+	// menggagalkan penerbitan kode baru.
+	jobs.RegisterHandler(otpCleanupJob, func(ctx context.Context, _ []byte) error {
+		if cleanupRepository == nil {
+			return nil
+		}
+		removed, err := cleanupRepository.DeleteExpiredOTPs(ctx, 100, 10)
+		if err != nil {
+			otpCleanupTotal.With("error").Inc()
+			log.Printf("auth: cleanup OTP kedaluwarsa gagal: %v", err)
+			return err
+		}
+		otpCleanupTotal.With("success").Inc()
+		if removed > 0 {
+			log.Printf("auth: cleanup OTP kedaluwarsa menghapus %d record", removed)
+		}
+		return nil
+	})
+	scheduler.RegisterSchedule(scheduler.Schedule{
+		Name:    otpCleanupJob,
+		Every:   time.Hour,
+		JobName: otpCleanupJob,
+	})
 }
 
 // Register memasang rute auth, menjalankan migrasi, dan menghubungkan middleware sesi.
 func Register(a *framework.App) {
 	repo := NewRepository(a.DB().DB)
+	cleanupRepository = repo
 	if err := repo.RunMigrations(); err != nil {
 		panic("auth migrations: " + err.Error())
 	}

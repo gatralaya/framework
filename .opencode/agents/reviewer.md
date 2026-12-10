@@ -29,6 +29,14 @@ review without reason.
 5. **Honest validation** — run focused, relevant checks when useful and safe.
    List exactly what ran and its result; never imply a check passed if it was
    not run.
+   - For database/resolver/concurrency changes, check in-flight opens, active
+     leases, eviction and shutdown, bounded retries/backoff, atomics, and
+     cross-tenant isolation.
+   - Smoke benchmarks are mechanism sanity checks, not production capacity
+     claims. Do not grant PASS based on benchmark numbers alone; benchmark
+     evidence must include the agreed host, storage, dataset, load envelope,
+     concurrency, latency percentiles, errors, busy-contention metrics, and
+     resource limits.
 6. **Fresh re-review** — on each new diff, verify every prior finding as
    `FIXED`, `OPEN`, or `DISPUTED`, then inspect for regressions and new issues.
    Keep finding IDs stable across iterations.

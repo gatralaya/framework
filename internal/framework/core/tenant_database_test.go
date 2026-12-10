@@ -22,6 +22,8 @@ func TestTenantDatabaseResolverIsolatesUsers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buka database user-b: %v", err)
 	}
+	defer userA.Release()
+	defer userB.Release()
 	t.Cleanup(func() { _ = resolver.Close(t.Context()) })
 
 	if userA == userB {

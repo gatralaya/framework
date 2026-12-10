@@ -34,6 +34,9 @@ dengan dokumen lain, skill ini yang menang.
    mengubah alur yang terlihat pengguna/operator, ikuti
    `.opencode/skills/module-manual/SKILL.md` dan perbarui pasangan manual dalam
    modul yang sama.
+8. **Persistence baru memakai collection store.** Gunakan
+   `internal/framework/collectionstore` secara default; jangan menulis SQL
+   langsung untuk fitur baru kecuali ada pengecualian yang disetujui.
 
 ## Langkah 1 — Rencanakan modul
 
@@ -50,7 +53,9 @@ Tentukan:
   manage privat hanya untuk mengisi UI React.
 - **Level akses**: `framework.AccessPublic` (tanpa login) vs `framework.AccessPrivate`
   (butuh sesi).
-- **Data/skema tabel** di SQLite.
+- **Data/skema koleksi** melalui `internal/framework/collectionstore`.
+  Collection store adalah API persistence default meskipun backend fisiknya
+  SQLite.
 
 Kalau butuh keputusan desain yang tidak jelas dari permintaan, tulis dulu
 ringkasan singkat ke `docs/<fitur>.md` sebelum ngoding.
@@ -63,7 +68,7 @@ Buat direktori `internal/modules/<nama>/` berisi:
 internal/modules/<nama>/
 ├── module.go            # init() + Register(a *framework.App)
 ├── model.go             # struct data, request/response
-├── repository.go        # SQL + migrasi (const Migrations, RunMigrations)
+├── repository.go        # akses data melalui collectionstore
 ├── service.go           # logika bisnis, validasi
 ├── handler.go           # handler HTTP (decode → service → JSON/SSR)
 ├── routes.go            # func routes(h *Handler) []framework.Route
@@ -114,39 +119,44 @@ type UpdateRequest struct {
 
 ### 3b. repository.go
 ```go
-// Package <nama> — lapisan penyimpanan SQLite.
+// Package <nama> — lapisan penyimpanan.
 package <nama>
 
-import "database/sql"
+import (
+	"context"
 
-// Migrations membuat tabel <nama>.
-const Migrations = `
-CREATE TABLE IF NOT EXISTS <nama> (
-    id TEXT PRIMARY KEY,
-    owner_id TEXT NOT NULL,
-    <field> TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-);
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+)
 
-CREATE INDEX IF NOT EXISTS idx_<nama>_owner_id ON <nama>(owner_id);
-`
+var <nama>Collection = collectionstore.CollectionSpec{
+	Name: "<nama>",
+	Fields: []collectionstore.Field{
+		{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "name", Type: collectionstore.FieldText, Required: true},
+	},
+}
 
-// Repository beroperasi pada database tunggal.
-type Repository struct{ db *sql.DB }
+type Repository struct{ store *collectionstore.Store }
 
-func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
+func NewRepository(store *collectionstore.Store) *Repository {
+	return &Repository{store: store}
+}
 
-// RunMigrations menerapkan skema.
-func (r *Repository) RunMigrations() error {
-	_, err := r.db.Exec(Migrations)
+func (r *Repository) EnsureCollections(ctx context.Context) error {
+	_, err := r.store.EnsureCollection(ctx, <nama>Collection)
 	return err
 }
-// ... method CRUD memakai prepared query dengan placeholder ?.
 ```
 
-- Skema dan query mengikuti pola `internal/modules/tasks/repository.go`.
-- Migrasi dijalankan dari `module.go` lewat `repo.RunMigrations()`.
+- Repository fitur baru memakai `collectionstore.Store`; gunakan operasi
+  collection store untuk CRUD/search dan `WithTransaction` untuk perubahan
+  atomik dalam satu database.
+- Inisialisasi koleksi dijalankan dari `module.go` atau lifecycle tenant lewat
+  `repo.EnsureCollections(ctx)`; propagasikan error secara eksplisit.
+- `database/sql`/SQL langsung bukan default. Lihat
+  `.opencode/skills/feature/CONVENTIONS.md` bagian
+  "Persistence: collectionstore sebagai default" untuk pengecualian dan aturan
+  migrasi dari tabel lama.
 
 ### 3c. service.go
 - `type Service struct{ repo *Repository }`; `NewService(repo)`.
@@ -201,16 +211,21 @@ func routes(h *Handler) []framework.Route {
 ```go
 package <nama>
 
-import "github.com/gatralaya/framework/internal/framework/core"
+import (
+	"context"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/internal/framework/core"
+)
 
 func init() {
 	framework.RegisterModule(Register)
 }
 
 func Register(a *framework.App) {
-	repo := NewRepository(a.DB().DB)
-	if err := repo.RunMigrations(); err != nil {
-		panic("<nama> migrations: " + err.Error())
+	repo := NewRepository(collectionstore.New(a.DB().DB))
+	if err := repo.EnsureCollections(context.Background()); err != nil {
+		panic("<nama> collections: " + err.Error())
 	}
 	service := NewService(repo)
 	handler := NewHandler(service)

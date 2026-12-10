@@ -23,6 +23,16 @@ type DB struct {
 
 // Open membuka koneksi SQLite dengan pengaturan aman untuk satu instance.
 func Open(dsn string) (*DB, error) {
+	// busy_timeout harus berlaku untuk setiap koneksi dalam pool, bukan hanya
+	// koneksi yang dipakai saat PRAGMA dijalankan.
+	if dsn != ":memory:" && !strings.Contains(dsn, "_pragma=busy_timeout") {
+		if strings.Contains(dsn, "?") {
+			dsn += "&_pragma=busy_timeout(5000)"
+		} else {
+			dsn += "?_pragma=busy_timeout(5000)"
+		}
+	}
+
 	// Buat direktori parent agar file database bisa dibuat otomatis.
 	if dsn != ":memory:" && !strings.Contains(dsn, "://") {
 		path := strings.SplitN(dsn, "?", 2)[0]
@@ -57,8 +67,14 @@ func Open(dsn string) (*DB, error) {
 	// SQLite WAL mendukung banyak pembaca paralel. Pool 1 koneksi memaksa
 	// semua request mengantri (gejala "pending" di DevTools); beri ruang
 	// agar konkurensi request tidak saling memblokir.
-	db.SetMaxOpenConns(8)
-	db.SetMaxIdleConns(8)
+	maxConns := 8
+	if dsn == ":memory:" {
+		// Setiap koneksi :memory: adalah database terpisah; batasi satu koneksi
+		// agar semua operasi memakai database yang sama.
+		maxConns = 1
+	}
+	db.SetMaxOpenConns(maxConns)
+	db.SetMaxIdleConns(maxConns)
 	db.SetConnMaxLifetime(time.Hour)
 
 	return &DB{DB: db}, nil

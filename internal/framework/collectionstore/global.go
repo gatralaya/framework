@@ -2,10 +2,11 @@
 package collectionstore
 
 const (
-	UsersCollection     = "users"
-	OTPCollection       = "auth_otps"
-	JobsCollection      = "jobs"
-	SchedulesCollection = "schedules"
+	UsersCollection            = "users"
+	OTPCollection              = "auth_otps"
+	JobsCollection             = "jobs"
+	SchedulesCollection        = "schedules"
+	UserProvisioningCollection = "user_provisioning"
 )
 
 // GlobalCollectionSpecs mengembalikan definisi koleksi yang berada pada database kontrol.
@@ -53,6 +54,20 @@ func GlobalCollectionSpecs() []CollectionSpec {
 			Name: SchedulesCollection,
 			Fields: []Field{
 				{Key: "last_run_at", Type: FieldDatetime, Required: true, Indexed: true},
+			},
+		},
+		{
+			Name: UserProvisioningCollection,
+			Fields: []Field{
+				{Key: "email_norm", Type: FieldText, Required: true, Indexed: true},
+				{Key: "status", Type: FieldText, Required: true},
+				{Key: "step", Type: FieldText, Required: true},
+				{Key: "attempts", Type: FieldInteger, Required: true},
+				{Key: "last_error", Type: FieldText},
+				{Key: "updated_at", Type: FieldDatetime, Required: true, Indexed: true},
+			},
+			Indexes: []IndexSpec{
+				{Fields: []string{"email_norm"}, Unique: true},
 			},
 		},
 	}

@@ -82,8 +82,10 @@ func (h *Handler) repositoryForUser(userID string) (*Repository, error) {
 		repo.WithUserDB(h.controlDB)
 	}
 	if err := repo.EnsureCollections(); err != nil {
+		db.Release()
 		return nil, err
 	}
+	repo.release = db.Release
 	return repo, nil
 }
 
@@ -92,6 +94,7 @@ func (h *Handler) putWorkspaceRef(userID, ownerID, workspaceID string) error {
 	if err != nil {
 		return err
 	}
+	defer repo.Release()
 	return repo.PutWorkspaceRef(userID, ownerID, workspaceID, Now())
 }
 
@@ -100,6 +103,7 @@ func (h *Handler) removeWorkspaceRef(userID, workspaceID string) error {
 	if err != nil {
 		return err
 	}
+	defer repo.Release()
 	return repo.RemoveWorkspaceRef(workspaceID)
 }
 
@@ -195,6 +199,7 @@ func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.workspace_failed"))
 		return
 	}
+	defer service.Release()
 	items, err := service.ListWorkspaces(userID)
 	if err != nil {
 		log.Printf("list workspaces: %v", err)
@@ -207,6 +212,7 @@ func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
 			h.writeWorkspaceError(w, r, err)
 			return
 		}
+		defer repo.Release()
 		refs, err := repo.ListWorkspaceRefs(userID)
 		if err != nil {
 			h.writeWorkspaceError(w, r, err)
@@ -225,6 +231,7 @@ func (h *Handler) listWorkspaces(w http.ResponseWriter, r *http.Request) {
 				h.writeWorkspaceError(w, r, err)
 				return
 			}
+			defer ownerService.Release()
 			workspace, err := ownerService.GetWorkspace(userID, ref.WorkspaceID)
 			if errors.Is(err, ErrWorkspaceNotFound) {
 				continue
@@ -261,6 +268,7 @@ func (h *Handler) createWorkspace(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	workspace, err := service.CreateWorkspace(userID, req.Name)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -281,6 +289,7 @@ func (h *Handler) getWorkspace(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	workspace, err := service.GetWorkspace(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -310,6 +319,7 @@ func (h *Handler) updateWorkspace(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	workspace, err := service.UpdateWorkspace(userID, workspaceID, name)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -330,6 +340,7 @@ func (h *Handler) deleteWorkspace(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	members, err := service.ListWorkspaceMembers(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -366,6 +377,7 @@ func (h *Handler) listMembers(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	members, err := service.ListWorkspaceMembers(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -394,6 +406,7 @@ func (h *Handler) inviteMember(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	invitation, err := service.InviteWorkspaceMember(userID, workspaceID, req.Email)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -419,6 +432,7 @@ func (h *Handler) listInvitations(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	invitations, err := service.ListWorkspaceInvitations(userID, workspaceID)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -442,6 +456,7 @@ func (h *Handler) revokeInvitation(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	if err := service.RevokeWorkspaceInvitation(userID, workspaceID, r.PathValue("invitation_id")); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -461,6 +476,7 @@ func (h *Handler) resendInvitation(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	invitation, err := service.ResendWorkspaceInvitation(userID, workspaceID, r.PathValue("invitation_id"))
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -485,6 +501,7 @@ func (h *Handler) previewInvitation(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	details, err := service.GetInvitationDetails(userID, r.PathValue("id"), r.URL.Query().Get("token"))
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -510,6 +527,7 @@ func (h *Handler) acceptInvitation(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	details, err := service.GetInvitationDetails(userID, invitationID, req.Token)
 	if err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -547,6 +565,7 @@ func (h *Handler) removeMember(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	targetUserID := r.PathValue("user_id")
 	if err := service.RemoveWorkspaceMember(userID, workspaceID, targetUserID); err != nil {
 		h.writeWorkspaceError(w, r, err)
@@ -573,6 +592,7 @@ func (h *Handler) leaveWorkspace(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	if err := service.LeaveWorkspace(userID, workspaceID); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return
@@ -603,6 +623,7 @@ func (h *Handler) transferOwnership(w http.ResponseWriter, r *http.Request) {
 		h.writeWorkspaceError(w, r, err)
 		return
 	}
+	defer service.Release()
 	if err := service.TransferWorkspaceOwnership(userID, workspaceID, req.UserID); err != nil {
 		h.writeWorkspaceError(w, r, err)
 		return

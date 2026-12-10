@@ -74,9 +74,12 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 		repo.WithUserDB(h.controlDB)
 	}
 	if err := repo.EnsureCollections(); err != nil {
+		db.Release()
 		return nil, err
 	}
-	return NewService(repo), nil
+	service := NewService(repo)
+	service.release = db.Release
+	return service, nil
 }
 
 func (h *Handler) serviceForWorkspace(userID, workspaceID string) (*Service, error) {
@@ -140,6 +143,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	items, workspace, err := service.ListTasksInWorkspace(userID, workspaceID)
 	if err != nil {
 		log.Printf("list tasks: %v", err)
@@ -177,6 +181,7 @@ func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	items, workspace, err := service.ListArchivedTasksInWorkspace(userID, workspaceID)
 	if err != nil {
 		log.Printf("list archived: ListArchivedTasksInWorkspace user=%s workspace=%s: %v", userID, workspaceID, err)
@@ -204,6 +209,7 @@ func (h *Handler) archiveSettings(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	settings, err := service.GetArchiveSettingsInWorkspace(userID, workspaceID)
 	if err != nil {
 		log.Printf("get task archive settings: %v", err)
@@ -237,6 +243,7 @@ func (h *Handler) updateArchiveSettings(w http.ResponseWriter, r *http.Request) 
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	settings, err := service.UpdateArchiveSettingsInWorkspace(
 		userID,
 		workspaceID,
@@ -273,6 +280,7 @@ func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	task, err := service.ArchiveTaskByID(userID, id)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotDone) {
@@ -314,6 +322,7 @@ func (h *Handler) restore(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	task, err := service.RestoreTaskByID(userID, id)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
@@ -356,6 +365,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	task, err := service.CreateTaskInWorkspaceWithSchedule(
 		userID, workspaceID, req.Title, req.Details, status, req.AssigneeID,
 		req.StartedAt, req.DueDate,
@@ -410,6 +420,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	task, err := service.UpdateTaskByID(userID, id, req)
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
@@ -457,6 +468,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
+	defer service.Release()
 	if err := service.DeleteTaskByID(userID, id); err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.task_not_found"))
@@ -488,6 +500,7 @@ func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.task_group_failed")
 		return
 	}
+	defer service.Release()
 	groups, err := service.ListTaskGroupsInWorkspace(userID, workspaceID)
 	if err != nil {
 		log.Printf("list task groups: %v", err)
@@ -520,6 +533,7 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskGroupError(w, r, err)
 		return
 	}
+	defer service.Release()
 	group, err := service.CreateTaskGroupInWorkspace(userID, workspaceID, req.Name)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
@@ -553,6 +567,7 @@ func (h *Handler) updateGroup(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskGroupError(w, r, err)
 		return
 	}
+	defer service.Release()
 	group, err := service.UpdateTaskGroupInWorkspace(userID, workspaceID, id, req)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
@@ -581,6 +596,7 @@ func (h *Handler) deleteGroup(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskGroupError(w, r, err)
 		return
 	}
+	defer service.Release()
 	if err := service.DeleteTaskGroupInWorkspace(userID, workspaceID, id); err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return

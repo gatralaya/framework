@@ -226,10 +226,22 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 
 // CollectionSchema membaca definisi koleksi dari PRAGMA SQLite.
 func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*Collection, error) {
+	return collectionSchema(ctx, s.db, collectionName)
+}
+
+// dbQueryer dipenuhi oleh *sql.DB maupun *sql.Tx. Skema yang dibaca di dalam
+// transaksi harus memakai koneksi transaksi yang sama agar tidak memakan
+// koneksi pool lain (dapat menyebabkan deadlock saat pool penuh).
+type dbQueryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
+func collectionSchema(ctx context.Context, q dbQueryer, collectionName string) (*Collection, error) {
 	if err := validateCollectionName(collectionName); err != nil {
 		return nil, err
 	}
-	exists, err := s.collectionExists(ctx, collectionName)
+	exists, err := collectionExists(ctx, q, collectionName)
 	if err != nil {
 		return nil, err
 	}
@@ -237,11 +249,10 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 		return nil, fmt.Errorf("%w: %s", ErrCollectionFound, collectionName)
 	}
 
-	rows, err := s.db.QueryContext(ctx, "PRAGMA table_info("+quoteIdentifier(collectionName)+")")
+	rows, err := q.QueryContext(ctx, "PRAGMA table_info("+quoteIdentifier(collectionName)+")")
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	seenCore := map[string]bool{}
 	fields := []Field{}
 	for rows.Next() {
@@ -249,6 +260,7 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 		var name, typ string
 		var defaultValue any
 		if err := rows.Scan(&cid, &name, &typ, &notNull, &defaultValue, &pk); err != nil {
+			_ = rows.Close()
 			return nil, err
 		}
 		switch name {
@@ -260,6 +272,7 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 				key := strings.TrimPrefix(name, "meta_")
 				fieldType, err := fieldTypeFromSQLite(typ)
 				if err != nil {
+					_ = rows.Close()
 					return nil, err
 				}
 				fields = append(fields, Field{Key: key, Type: fieldType, Required: notNull == 1})
@@ -267,6 +280,10 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 		}
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
 		return nil, err
 	}
 	for _, name := range []string{"id", "payload", "content_type", "created_at", "updated_at"} {
@@ -275,7 +292,7 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 		}
 	}
 
-	indexed, indexes, err := s.readIndexes(ctx, collectionName)
+	indexed, indexes, err := readIndexes(ctx, q, collectionName)
 	if err != nil {
 		return nil, err
 	}
@@ -439,6 +456,16 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 
 // Insert membuat dokumen baru dan menghasilkan ID bila ID kosong.
 func (s *Store) Insert(ctx context.Context, collectionName string, doc Document) (string, error) {
+	var id string
+	err := retryOnBusy(ctx, func() error {
+		var insertErr error
+		id, insertErr = s.insertOnce(ctx, collectionName, doc)
+		return insertErr
+	})
+	return id, err
+}
+
+func (s *Store) insertOnce(ctx context.Context, collectionName string, doc Document) (string, error) {
 	schema, err := s.CollectionSchema(ctx, collectionName)
 	if err != nil {
 		return "", err
@@ -528,6 +555,10 @@ func (s *Store) BatchGet(ctx context.Context, collectionName string, documentIDs
 
 // Update memperbarui payload, content type, atau metadata parsial.
 func (s *Store) Update(ctx context.Context, collectionName, documentID string, patch DocumentPatch) error {
+	return retryOnBusy(ctx, func() error { return s.updateOnce(ctx, collectionName, documentID, patch) })
+}
+
+func (s *Store) updateOnce(ctx context.Context, collectionName, documentID string, patch DocumentPatch) error {
 	schema, err := s.CollectionSchema(ctx, collectionName)
 	if err != nil {
 		return err
@@ -600,6 +631,10 @@ func (s *Store) Update(ctx context.Context, collectionName, documentID string, p
 
 // Delete menghapus satu dokumen.
 func (s *Store) Delete(ctx context.Context, collectionName, documentID string) error {
+	return retryOnBusy(ctx, func() error { return s.deleteOnce(ctx, collectionName, documentID) })
+}
+
+func (s *Store) deleteOnce(ctx context.Context, collectionName, documentID string) error {
 	if _, err := s.CollectionSchema(ctx, collectionName); err != nil {
 		return err
 	}
@@ -619,6 +654,16 @@ func (s *Store) Delete(ctx context.Context, collectionName, documentID string) e
 
 // DeleteMany menghapus semua dokumen yang cocok.
 func (s *Store) DeleteMany(ctx context.Context, collectionName string, filters []Filter) (int64, error) {
+	var deleted int64
+	err := retryOnBusy(ctx, func() error {
+		var deleteErr error
+		deleted, deleteErr = s.deleteManyOnce(ctx, collectionName, filters)
+		return deleteErr
+	})
+	return deleted, err
+}
+
+func (s *Store) deleteManyOnce(ctx context.Context, collectionName string, filters []Filter) (int64, error) {
 	schema, err := s.CollectionSchema(ctx, collectionName)
 	if err != nil {
 		return 0, err
@@ -643,8 +688,13 @@ func (s *Store) Search(ctx context.Context, collectionName string, options Searc
 	return s.searchWithQuerier(ctx, s.db, schema, options)
 }
 
-// WithTransaction menjalankan operasi dokumen pada satu transaksi.
+// WithTransaction menjalankan operasi dokumen pada satu transaksi. Retry hanya
+// terjadi untuk SQLITE_BUSY dan mengulang seluruh callback yang harus idempoten.
 func (s *Store) WithTransaction(ctx context.Context, fn func(tx *Tx) error) error {
+	return retryOnBusy(ctx, func() error { return s.withTransactionOnce(ctx, fn) })
+}
+
+func (s *Store) withTransactionOnce(ctx context.Context, fn func(tx *Tx) error) error {
 	sqlTx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -659,7 +709,7 @@ func (s *Store) WithTransaction(ctx context.Context, fn func(tx *Tx) error) erro
 
 // TxGet mengambil dokumen dalam transaksi.
 func (tx *Tx) Get(ctx context.Context, collectionName, documentID string) (*Record, error) {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return nil, err
 	}
@@ -673,7 +723,7 @@ func (tx *Tx) Get(ctx context.Context, collectionName, documentID string) (*Reco
 
 // BatchGet mengambil beberapa dokumen dalam transaksi.
 func (tx *Tx) BatchGet(ctx context.Context, collectionName string, documentIDs []string) ([]Record, error) {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return nil, err
 	}
@@ -703,7 +753,7 @@ func (tx *Tx) BatchGet(ctx context.Context, collectionName string, documentIDs [
 
 // Insert membuat dokumen dalam transaksi.
 func (tx *Tx) Insert(ctx context.Context, collectionName string, doc Document) (string, error) {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return "", err
 	}
@@ -733,7 +783,7 @@ func (tx *Tx) Insert(ctx context.Context, collectionName string, doc Document) (
 
 // Update memperbarui dokumen dalam transaksi.
 func (tx *Tx) Update(ctx context.Context, collectionName, documentID string, patch DocumentPatch) error {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return err
 	}
@@ -742,7 +792,7 @@ func (tx *Tx) Update(ctx context.Context, collectionName, documentID string, pat
 
 // Delete menghapus dokumen dalam transaksi.
 func (tx *Tx) Delete(ctx context.Context, collectionName, documentID string) error {
-	if _, err := tx.store.CollectionSchema(ctx, collectionName); err != nil {
+	if _, err := collectionSchema(ctx, tx.tx, collectionName); err != nil {
 		return err
 	}
 	result, err := tx.tx.ExecContext(ctx, "DELETE FROM "+quoteIdentifier(collectionName)+" WHERE id = ?", documentID)
@@ -761,7 +811,7 @@ func (tx *Tx) Delete(ctx context.Context, collectionName, documentID string) err
 
 // DeleteMany menghapus dokumen yang cocok dalam transaksi.
 func (tx *Tx) DeleteMany(ctx context.Context, collectionName string, filters []Filter) (int64, error) {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return 0, err
 	}
@@ -778,7 +828,7 @@ func (tx *Tx) DeleteMany(ctx context.Context, collectionName string, filters []F
 
 // Search mencari dokumen dalam transaksi.
 func (tx *Tx) Search(ctx context.Context, collectionName string, options SearchOptions) (SearchResult, error) {
-	schema, err := tx.store.CollectionSchema(ctx, collectionName)
+	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -798,7 +848,7 @@ func (s *Store) FindOneAndUpdate(ctx context.Context, collectionName string, opt
 			return fmt.Errorf("%w: pencarian", ErrDocumentFound)
 		}
 		id := result.Documents[0].ID
-		schema, err := tx.store.CollectionSchema(ctx, collectionName)
+		schema, err := collectionSchema(ctx, tx.tx, collectionName)
 		if err != nil {
 			return err
 		}
@@ -911,8 +961,12 @@ func fieldTypeFromSQLite(sqlType string) (FieldType, error) {
 }
 
 func (s *Store) collectionExists(ctx context.Context, name string) (bool, error) {
+	return collectionExists(ctx, s.db, name)
+}
+
+func collectionExists(ctx context.Context, q dbQueryer, name string) (bool, error) {
 	var exists bool
-	err := s.db.QueryRowContext(ctx,
+	err := q.QueryRowContext(ctx,
 		`SELECT EXISTS (SELECT 1 FROM sqlite_schema WHERE name = ? COLLATE NOCASE)`, name).Scan(&exists)
 	return exists, err
 }
@@ -981,14 +1035,13 @@ func createNamedIndex(ctx context.Context, tx *sql.Tx, collectionName string, po
 	return err
 }
 
-func (s *Store) readIndexes(ctx context.Context, collectionName string) (map[string]bool, []IndexSpec, error) {
+func readIndexes(ctx context.Context, q dbQueryer, collectionName string) (map[string]bool, []IndexSpec, error) {
 	indexed := map[string]bool{}
 	indexes := []IndexSpec{}
-	rows, err := s.db.QueryContext(ctx, "PRAGMA index_list("+quoteIdentifier(collectionName)+")")
+	rows, err := q.QueryContext(ctx, "PRAGMA index_list("+quoteIdentifier(collectionName)+")")
 	if err != nil {
 		return nil, nil, err
 	}
-	defer func() { _ = rows.Close() }()
 	type indexInfo struct {
 		name   string
 		unique bool
@@ -998,15 +1051,22 @@ func (s *Store) readIndexes(ctx context.Context, collectionName string) (map[str
 		var seq, unique, partial int
 		var name, origin string
 		if err := rows.Scan(&seq, &name, &unique, &origin, &partial); err != nil {
+			_ = rows.Close()
 			return nil, nil, err
 		}
 		found = append(found, indexInfo{name: name, unique: unique == 1})
 	}
 	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, nil, err
+	}
+	// Tutup sebelum query berikutnya: *sql.Tx hanya punya satu koneksi dan
+	// result set yang masih terbuka akan memblokir query berikutnya.
+	if err := rows.Close(); err != nil {
 		return nil, nil, err
 	}
 	for _, info := range found {
-		infoRows, err := s.db.QueryContext(ctx, "PRAGMA index_info("+quoteIdentifier(info.name)+")")
+		infoRows, err := q.QueryContext(ctx, "PRAGMA index_info("+quoteIdentifier(info.name)+")")
 		if err != nil {
 			return nil, nil, err
 		}
@@ -1160,6 +1220,36 @@ func validatePatchMetadata(schema *Collection, metadata map[string]any) error {
 
 func newDocumentID() (string, error) {
 	return appid.NewULID()
+}
+
+// retryOnBusy memberi backpressure terukur untuk penulis SQLite yang sedang
+// terkontensi. Retry dibatasi memakai backoff; error tetap dilaporkan bila
+// kontensi tidak selesai, bukan dianggap sukses.
+func retryOnBusy(ctx context.Context, fn func() error) error {
+	const attempts = 12
+	var err error
+	for attempt := 0; attempt < attempts; attempt++ {
+		err = fn()
+		if err == nil || !isSQLiteBusy(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 20 * time.Millisecond):
+		}
+	}
+	return err
+}
+
+func isSQLiteBusy(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "database is locked") ||
+		strings.Contains(message, "database table is locked") ||
+		strings.Contains(message, "sqlite_busy")
 }
 
 func txInsert(ctx context.Context, tx interface {

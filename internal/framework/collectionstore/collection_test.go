@@ -290,7 +290,7 @@ func TestGlobalCollectionSpecs(t *testing.T) {
 	store := testStore(t)
 
 	specs := GlobalCollectionSpecs()
-	if len(specs) != 4 {
+	if len(specs) != 5 {
 		t.Fatalf("jumlah koleksi global = %d", len(specs))
 	}
 	names := map[string]bool{}
@@ -300,7 +300,7 @@ func TestGlobalCollectionSpecs(t *testing.T) {
 			t.Fatalf("Ensure %s: %v", spec.Name, err)
 		}
 	}
-	for _, name := range []string{UsersCollection, OTPCollection, JobsCollection, SchedulesCollection} {
+	for _, name := range []string{UsersCollection, OTPCollection, JobsCollection, SchedulesCollection, UserProvisioningCollection} {
 		if !names[name] {
 			t.Fatalf("koleksi global %s tidak terdefinisi", name)
 		}

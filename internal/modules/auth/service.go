@@ -72,7 +72,21 @@ var (
 )
 
 // RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau log development.
-func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int, err error) {
+func (s *Service) RequestOTP(email, lang string) (string, int, error) {
+	started := time.Now()
+	devCode, retryAfter, err := s.requestOTP(email, lang)
+	result := "success"
+	if errors.Is(err, ErrOTPTooFrequent) {
+		result = "cooldown"
+	} else if err != nil {
+		result = "error"
+	}
+	otpRequestTotal.With(result).Inc()
+	recordDuration(otpRequestDuration, result, started)
+	return devCode, retryAfter, err
+}
+
+func (s *Service) requestOTP(email, lang string) (devCode string, retryAfter int, err error) {
 	email, err = normalizeEmail(email)
 	if err != nil {
 		return "", 0, err
@@ -118,6 +132,27 @@ func (s *Service) RequestOTP(email, lang string) (devCode string, retryAfter int
 
 // VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
 func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
+	started := time.Now()
+	response, err := s.verifyOTPAndLogin(email, code, lang)
+	result := "success"
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrOTPInvalid):
+			result = "invalid"
+		case errors.Is(err, ErrOTPExpired):
+			result = "expired"
+		case errors.Is(err, ErrOTPLocked):
+			result = "locked"
+		default:
+			result = "error"
+		}
+	}
+	otpVerifyTotal.With(result).Inc()
+	recordDuration(otpVerifyDuration, result, started)
+	return response, err
+}
+
+func (s *Service) verifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return nil, err
@@ -172,42 +207,86 @@ func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, er
 		return nil, ErrOTPExpired
 	}
 
-	user, err := s.repo.GetUserByEmail(email)
+	user, err := s.ensureUserAndProvision(email, lang)
 	if err != nil {
 		return nil, err
 	}
-	if user == nil {
-		id, err := mustID()
-		if err != nil {
-			return nil, err
-		}
-		user = &User{ID: id, Email: email, CreatedAt: time.Now().UTC().Format(time.RFC3339)}
-		if err := s.repo.CreateUserFromStore(user.ID, user.Email); err != nil {
-			return nil, err
-		}
-		if s.tenants != nil {
-			tenantDB, err := s.tenants.Open(user.ID)
-			if err != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, err
-			}
-			taskRepo := tasks.NewRepository(tenantDB.DB)
-			if err := taskRepo.WithUserDB(s.repo.db).EnsureCollections(); err != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, err
-			}
-			if err := tasks.SeedStarterTasks(tenantDB.DB, user.ID, lang, user.CreatedAt); err != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, err
-			}
-		} else {
-			if err := tasks.SeedStarterTasks(s.repo.db, user.ID, lang, user.CreatedAt); err != nil {
-				_ = s.repo.DeleteUser(user.ID)
-				return nil, err
-			}
-		}
-	}
 	return s.createSession(user)
+}
+
+func (s *Service) ensureUserAndProvision(email, lang string) (*User, error) {
+	started := time.Now()
+	user, err := s.provisionUser(email, lang)
+	result := "success"
+	if err != nil {
+		result = "error"
+	}
+	provisioningTotal.With(result).Inc()
+	recordDuration(provisioningDuration, result, started)
+	return user, err
+}
+
+// provisionUser membuat akun secara idempoten lalu melanjutkan langkah
+// provisioning yang belum selesai. Akun tidak dihapus sebagai rollback karena
+// tenant mungkin sudah dibuat atau diisi; kegagalan dicatat untuk retry.
+func (s *Service) provisionUser(email, lang string) (*User, error) {
+	id, err := mustID()
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now().UTC()
+	user, err := s.repo.EnsureUserWithProvisioning(id, email, now.Format(time.RFC3339), now)
+	if err != nil {
+		return nil, err
+	}
+
+	state, err := s.repo.GetProvisioning(user.ID)
+	if err != nil {
+		return nil, err
+	}
+	if state == nil {
+		return nil, fmt.Errorf("status provisioning user %s tidak ditemukan", user.ID)
+	}
+	if state.Step == ProvisionStepSeeded && state.Status == ProvisionStatusComplete {
+		return user, nil
+	}
+
+	step := state.Step
+	if step != ProvisionStepTenantReady {
+		step = ProvisionStepUserCreated
+	}
+	seedDB := s.repo.db
+	if s.tenants != nil {
+		tenantDB, err := s.tenants.Open(user.ID)
+		if err != nil {
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan buka tenant %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("buka database tenant: %w", err)
+		}
+		defer tenantDB.Release()
+		taskRepo := tasks.NewRepository(tenantDB.DB)
+		if err := taskRepo.WithUserDB(s.repo.db).EnsureCollections(); err != nil {
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan schema tenant %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("siapkan schema tenant: %w", err)
+		}
+		if err := s.repo.MarkProvisioningStep(user.ID, ProvisionStepTenantReady, ProvisionStatusPending, nil); err != nil {
+			return nil, err
+		}
+		seedDB = tenantDB.DB
+	}
+	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt); err != nil {
+		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
+		}
+		return nil, fmt.Errorf("isi data awal tenant: %w", err)
+	}
+	if err := s.repo.MarkProvisioningStep(user.ID, ProvisionStepSeeded, ProvisionStatusComplete, nil); err != nil {
+		return nil, err
+	}
+	return user, nil
 }
 
 // createSession membuat JWT stateless berisi ID pengguna dan masa berlaku.
@@ -258,7 +337,17 @@ func (s *Service) UserIDFromToken(token string) (string, error) {
 }
 
 func (s *Service) getUserByID(id string) (*User, error) {
-	return s.repo.GetUserByID(id)
+	started := time.Now()
+	user, err := s.repo.GetUserByID(id)
+	result := "invalid"
+	if err != nil {
+		result = "error"
+	} else if user != nil {
+		result = "valid"
+	}
+	sessionLookupTotal.With(result).Inc()
+	recordDuration(sessionLookupDuration, result, started)
+	return user, err
 }
 
 func (s *Service) hashOTP(code string) string {

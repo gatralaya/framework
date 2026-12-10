@@ -135,6 +135,18 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				!strings.Contains(html, `alt="`+test.dashboardAlt+`"`) {
 				t.Fatalf("expected localized dashboard preview as the fifth landing image with alt %q", test.dashboardAlt)
 			}
+			if got := strings.Count(html, `object-fit: cover`); got != 5 {
+				t.Fatalf("expected all five carousel images to fill their frames, got %d", got)
+			}
+			if got := strings.Count(html, `width="1408"`); got != 5 {
+				t.Fatalf("expected all five carousel images to share the frame width, got %d", got)
+			}
+			if got := strings.Count(html, `height="731"`); got != 5 {
+				t.Fatalf("expected all five carousel images to share the frame height, got %d", got)
+			}
+			if got := strings.Count(html, `blur-xl`); got != 5 {
+				t.Fatalf("expected the preview glow to remain on all five slides, got %d", got)
+			}
 			for _, want := range []string{
 				`data-preview-carousel`,
 				`data-preview-slide`,

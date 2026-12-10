@@ -3,22 +3,92 @@ package framework
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	appid "github.com/gatralaya/framework/internal/framework/id"
+	"github.com/gatralaya/framework/internal/framework/metrics"
+)
+
+var (
+	tenantHandlesActive = metrics.Default().Gauge(
+		"gatra_tenant_handles_active", "jumlah handle tenant yang tersimpan di resolver")
+	tenantHandlesIdle = metrics.Default().Gauge(
+		"gatra_tenant_handles_idle", "jumlah handle tenant tanpa operasi aktif")
+	tenantOpensInFlight = metrics.Default().Gauge(
+		"gatra_tenant_opens_in_flight", "jumlah pembukaan tenant yang sedang berlangsung")
+	tenantEvictions = metrics.Default().Counter(
+		"gatra_tenant_evictions_total", "jumlah handle tenant yang dievict karena idle atau batas cache")
+	tenantOpenFailures = metrics.Default().Counter(
+		"gatra_tenant_open_failures_total", "jumlah kegagalan membuka database tenant")
+	tenantOpenDuration = metrics.Default().Histogram(
+		"gatra_tenant_open_duration_seconds", "latensi membuka database tenant",
+		[]float64{0.001, 0.005, 0.01, 0.05, 0.1, 0.5, 1, 2, 5})
 )
 
 // TenantDatabaseResolver membuka satu SQLite database untuk setiap identitas user.
+// Handle dibuka bersama untuk request serentak pada user yang sama, tetapi user
+// berbeda dapat dibuka paralel karena I/O tidak memegang mutex global.
 type TenantDatabaseResolver struct {
 	controlDatabaseURL string
 	root               string
-	mu                 sync.Mutex
-	dbs                map[string]*DB
+
+	maxHandles      int
+	idleTTL         time.Duration
+	maxOpenConns    int
+	maxIdleConns    int
+	connMaxLifetime time.Duration
+	connMaxIdleTime time.Duration
+
+	mu       sync.Mutex
+	closed   bool
+	entries  map[string]*tenantEntry
+	opening  map[string]*tenantOpening
+	idleCh   chan struct{}
+	stop     context.CancelFunc
+	stopDone chan struct{}
+
+	// openHook Dipakai tes untuk menahan pembukaan tenant.
+	openHook func(string)
+}
+
+type tenantEntry struct {
+	db       *DB
+	refs     int64
+	lastUsed time.Time
+	closed   bool
+}
+
+type tenantOpening struct {
+	done  chan struct{}
+	entry *tenantEntry
+	err   error
+}
+
+// TenantHandle adalah pinjaman handle tenant. Pemanggil wajib memanggil Release
+// setelah selesai memakai DB agar handle dapat dievict dengan aman.
+type TenantHandle struct {
+	DB      *sql.DB
+	release func()
+}
+
+func (h *TenantHandle) Exec(query string, args ...any) (sql.Result, error) {
+	return h.DB.Exec(query, args...)
+}
+
+func (h *TenantHandle) Query(query string, args ...any) (*sql.Rows, error) {
+	return h.DB.Query(query, args...)
+}
+
+func (h *TenantHandle) QueryRow(query string, args ...any) *sql.Row {
+	return h.DB.QueryRow(query, args...)
 }
 
 // NewTenantDatabaseResolver membuat resolver database per user.
@@ -33,22 +103,125 @@ func NewTenantDatabaseResolver(controlDatabaseURL, configuredRoot string) *Tenan
 			root = filepath.Join(".", "data", "users")
 		}
 	}
-	return &TenantDatabaseResolver{
+	stopCtx, stop := context.WithCancel(context.Background())
+	r := &TenantDatabaseResolver{
 		controlDatabaseURL: controlDatabaseURL,
 		root:               root,
-		dbs:                make(map[string]*DB),
+		maxHandles:         boundedEnvInt("TENANT_MAX_HANDLES", 64, 1, 4096),
+		idleTTL:            durationEnvMin("TENANT_IDLE_TTL", 5*time.Minute, time.Millisecond),
+		maxOpenConns:       boundedEnvInt("TENANT_MAX_OPEN_CONNS", 8, 1, 64),
+		connMaxLifetime:    durationEnvMin("TENANT_CONN_MAX_LIFETIME", time.Hour, time.Second),
+		stop:               stop,
+		stopDone:           make(chan struct{}),
 	}
+	r.maxIdleConns = boundedEnvInt("TENANT_MAX_IDLE_CONNS", r.maxOpenConns, 1, 64)
+	r.connMaxIdleTime = durationEnvMin("TENANT_CONN_MAX_IDLE_TIME", r.idleTTL, time.Second)
+	r.entries = make(map[string]*tenantEntry)
+	r.opening = make(map[string]*tenantOpening)
+	r.idleCh = make(chan struct{})
+	go r.evictLoop(stopCtx)
+	return r
 }
 
-// Open membuka atau memakai koneksi database tenant untuk userID.
-func (r *TenantDatabaseResolver) Open(userID string) (*DB, error) {
+// Open membuka atau memakai koneksi database tenant untuk userID. Handle yang
+// dikembalikan harus dilepaskan lewat Release setelah selesai dipakai.
+func (r *TenantDatabaseResolver) Open(userID string) (*TenantHandle, error) {
 	if strings.TrimSpace(userID) == "" {
 		return nil, errors.New("user ID wajib diisi")
 	}
+	for attempt := 0; attempt < 3; attempt++ {
+		handle, err := r.tryOpen(userID)
+		if err == nil {
+			return handle, nil
+		}
+		if !errors.Is(err, errTenantClosed) {
+			return nil, err
+		}
+	}
+	return nil, errTenantClosed
+}
+
+var (
+	errTenantClosed   = errors.New("handle tenant ditutup saat akan dipakai")
+	errResolverClosed = errors.New("resolver tenant sudah ditutup")
+)
+
+func (r *TenantDatabaseResolver) tryOpen(userID string) (*TenantHandle, error) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	if db := r.dbs[userID]; db != nil {
-		return db, nil
+	if r.closed {
+		r.mu.Unlock()
+		return nil, errResolverClosed
+	}
+	if opening := r.opening[userID]; opening != nil {
+		r.mu.Unlock()
+		<-opening.done
+		if opening.err != nil {
+			return nil, opening.err
+		}
+		r.mu.Lock()
+		closed := r.closed
+		r.mu.Unlock()
+		if closed {
+			return nil, errResolverClosed
+		}
+		return r.lease(opening.entry)
+	}
+	if entry := r.entries[userID]; entry != nil {
+		r.mu.Unlock()
+		return r.lease(entry)
+	}
+	if len(r.entries)+len(r.opening) >= r.maxHandles && !r.hasIdleLocked() {
+		r.mu.Unlock()
+		return nil, fmt.Errorf("batas handle tenant tercapai (%d); retry setelah handle idle dibebaskan", r.maxHandles)
+	}
+	opening := &tenantOpening{done: make(chan struct{})}
+	r.opening[userID] = opening
+	r.mu.Unlock()
+
+	tenantOpensInFlight.With().Inc()
+	started := time.Now()
+	db, err := r.openDatabase(userID)
+	tenantOpensInFlight.With().Dec()
+	tenantOpenDuration.With("all").Observe(time.Since(started).Seconds())
+
+	r.mu.Lock()
+	delete(r.opening, userID)
+	if r.closed {
+		opening.err = errResolverClosed
+		close(opening.done)
+		r.notifyIdleLocked()
+		r.mu.Unlock()
+		if db != nil {
+			_ = db.Close()
+		}
+		return nil, errResolverClosed
+	}
+	if err != nil {
+		opening.err = err
+		close(opening.done)
+		r.notifyIdleLocked()
+		r.mu.Unlock()
+		tenantOpenFailures.With().Inc()
+		return nil, err
+	}
+	entry := &tenantEntry{db: db, lastUsed: time.Now()}
+	r.entries[userID] = entry
+	opening.entry = entry
+	close(opening.done)
+	r.notifyIdleLocked()
+	r.mu.Unlock()
+	r.updateHandleGauges()
+	return r.lease(entry)
+}
+
+func (r *TenantDatabaseResolver) notifyIdleLocked() {
+	close(r.idleCh)
+	r.idleCh = make(chan struct{})
+}
+
+func (r *TenantDatabaseResolver) openDatabase(userID string) (*DB, error) {
+	if r.openHook != nil {
+		r.openHook(userID)
 	}
 	dsn, err := r.databaseURL(userID)
 	if err != nil {
@@ -58,8 +231,113 @@ func (r *TenantDatabaseResolver) Open(userID string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.dbs[userID] = db
+	db.SetMaxOpenConns(r.maxOpenConns)
+	db.SetMaxIdleConns(r.maxIdleConns)
+	db.SetConnMaxLifetime(r.connMaxLifetime)
+	db.SetConnMaxIdleTime(r.connMaxIdleTime)
 	return db, nil
+}
+
+func (r *TenantDatabaseResolver) lease(entry *tenantEntry) (*TenantHandle, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if entry.closed {
+		return nil, errTenantClosed
+	}
+	entry.refs++
+	entry.lastUsed = time.Now()
+	r.updateHandleGaugesLocked()
+	return &TenantHandle{DB: entry.db.DB, release: func() { r.release(entry) }}, nil
+}
+
+// Release mengembalikan pinjaman handle. Aman dipanggil lebih dari sekali.
+func (h *TenantHandle) Release() {
+	if h == nil || h.release == nil {
+		return
+	}
+	release := h.release
+	h.release = nil
+	release()
+}
+
+func (r *TenantDatabaseResolver) release(entry *tenantEntry) {
+	r.mu.Lock()
+	if entry.refs > 0 {
+		entry.refs--
+	}
+	entry.lastUsed = time.Now()
+	r.notifyIdleLocked()
+	r.mu.Unlock()
+	r.updateHandleGauges()
+}
+
+func (r *TenantDatabaseResolver) hasIdleLocked() bool {
+	for _, entry := range r.entries {
+		if entry.refs == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *TenantDatabaseResolver) evictLoop(ctx context.Context) {
+	defer close(r.stopDone)
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			r.evictIdle()
+		}
+	}
+}
+
+func (r *TenantDatabaseResolver) evictIdle() {
+	r.mu.Lock()
+	now := time.Now()
+	limit := 0
+	if len(r.entries) > r.maxHandles {
+		limit = len(r.entries) - r.maxHandles
+	}
+	var victims []*tenantEntry
+	for userID, entry := range r.entries {
+		expired := now.Sub(entry.lastUsed) > r.idleTTL
+		overLimit := limit > 0 && entry.refs == 0
+		if entry.refs == 0 && (expired || overLimit) {
+			entry.closed = true
+			delete(r.entries, userID)
+			victims = append(victims, entry)
+			if overLimit {
+				limit--
+			}
+		}
+	}
+	r.mu.Unlock()
+	for _, entry := range victims {
+		if err := entry.db.Close(); err == nil {
+			tenantEvictions.With().Inc()
+		}
+	}
+	r.updateHandleGauges()
+}
+
+func (r *TenantDatabaseResolver) updateHandleGauges() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.updateHandleGaugesLocked()
+}
+
+func (r *TenantDatabaseResolver) updateHandleGaugesLocked() {
+	idle := 0
+	for _, entry := range r.entries {
+		if entry.refs == 0 {
+			idle++
+		}
+	}
+	tenantHandlesActive.With().Set(int64(len(r.entries)))
+	tenantHandlesIdle.With().Set(int64(idle))
 }
 
 func (r *TenantDatabaseResolver) databaseURL(userID string) (string, error) {
@@ -79,22 +357,66 @@ func (r *TenantDatabaseResolver) databaseURL(userID string) (string, error) {
 	return filepath.Join(userDir, "main.db"), nil
 }
 
-// Close menutup semua database tenant yang terbuka.
+// Close menghentikan evictor, menolak pembukaan baru, lalu menunggu semua
+// pembukaan in-flight dan lease selesai sebelum menutup handle. Bila context
+// habis lebih dulu, Close mengembalikan error tanpa menutup handle yang masih
+// dipakai: penutupan paksa bukan perilaku default.
 func (r *TenantDatabaseResolver) Close(ctx context.Context) error {
-	r.mu.Lock()
-	dbs := make([]*DB, 0, len(r.dbs))
-	for _, db := range r.dbs {
-		dbs = append(dbs, db)
+	r.stop()
+	select {
+	case <-r.stopDone:
+	case <-ctx.Done():
+		// Tetap lanjut; drainCtx di bawah memberi batas waktu yang jelas.
 	}
-	r.dbs = make(map[string]*DB)
+
+	// t.Context() dibatalkan sebelum t.Cleanup berjalan. Beri jendela tunggu
+	// baru agar cleanup tetap graceful, bukan memaksa menutup lease aktif.
+	drainCtx := ctx
+	if ctx.Err() != nil {
+		var cancel context.CancelFunc
+		drainCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), 500*time.Millisecond)
+		defer cancel()
+	}
+
+	r.mu.Lock()
+	r.closed = true
+	r.notifyIdleLocked()
 	r.mu.Unlock()
-	var joined error
-	for _, db := range dbs {
-		if err := db.Close(); err != nil {
-			joined = errors.Join(joined, err)
+
+	for {
+		r.mu.Lock()
+		busy := len(r.opening) > 0
+		for _, entry := range r.entries {
+			if entry.refs > 0 {
+				busy = true
+				break
+			}
+		}
+		if !busy {
+			entries := r.entries
+			r.entries = make(map[string]*tenantEntry)
+			for _, entry := range entries {
+				entry.closed = true
+			}
+			r.notifyIdleLocked()
+			r.mu.Unlock()
+			var joined error
+			for _, entry := range entries {
+				if err := entry.db.Close(); err != nil {
+					joined = errors.Join(joined, err)
+				}
+			}
+			r.updateHandleGauges()
+			return joined
+		}
+		wait := r.idleCh
+		r.mu.Unlock()
+		select {
+		case <-drainCtx.Done():
+			return fmt.Errorf("%w: pembukaan atau lease tenant masih aktif", drainCtx.Err())
+		case <-wait:
 		}
 	}
-	return joined
 }
 
 // NewULID membuat identifier 26 karakter yang dapat dipakai sebagai nama folder tenant.
@@ -104,4 +426,23 @@ func NewULID() (string, error) {
 
 func urlSafeTenantID(userID string) string {
 	return strings.NewReplacer("/", "-", "\\", "-", ".", "-", " ", "-").Replace(strings.TrimSpace(userID))
+}
+
+func boundedEnvInt(key string, fallback, min, max int) int {
+	value, err := strconv.Atoi(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || value < min {
+		return fallback
+	}
+	if value > max {
+		return max
+	}
+	return value
+}
+
+func durationEnvMin(key string, fallback, min time.Duration) time.Duration {
+	value, err := time.ParseDuration(strings.TrimSpace(os.Getenv(key)))
+	if err != nil || value < min {
+		return fallback
+	}
+	return value
 }
