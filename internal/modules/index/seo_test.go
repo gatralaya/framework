@@ -20,7 +20,7 @@ func TestRobotsListsSitemapAndAllowsCrawling(t *testing.T) {
 	if got, want := recorder.Header().Get("Content-Type"), "text/plain; charset=utf-8"; got != want {
 		t.Fatalf("content type = %q, want %q", got, want)
 	}
-	if got, want := recorder.Body.String(), "User-agent: *\nAllow: /\nSitemap: https://example.test/sitemap.xml\n"; got != want {
+	if got, want := recorder.Body.String(), "User-agent: Google-Extended\nAllow: /\n\nUser-agent: *\nAllow: /\n\nSitemap: https://example.test/sitemap.xml\n"; got != want {
 		t.Fatalf("robots body = %q, want %q", got, want)
 	}
 }

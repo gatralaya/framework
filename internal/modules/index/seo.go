@@ -24,7 +24,7 @@ type sitemapURL struct {
 func (h *Handler) robots(w http.ResponseWriter, _ *http.Request) {
 	baseURL := strings.TrimRight(h.cfg.BaseURL, "/")
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	_, _ = w.Write([]byte("User-agent: *\nAllow: /\nSitemap: " + baseURL + "/sitemap.xml\n"))
+	_, _ = w.Write([]byte("User-agent: Google-Extended\nAllow: /\n\nUser-agent: *\nAllow: /\n\nSitemap: " + baseURL + "/sitemap.xml\n"))
 }
 
 func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
