@@ -64,6 +64,13 @@ func TestDocsPageOK(t *testing.T) {
 	if !strings.Contains(body, `id="app"`) {
 		t.Fatalf("missing app mount")
 	}
+	doc, ok := FindPage("en", slug)
+	if !ok {
+		t.Fatalf("missing docs page for %q", slug)
+	}
+	if !strings.Contains(body, `<article class="docs-prose mt-10">`+string(doc.HTML)+`</article>`) {
+		t.Fatalf("rendered document content is missing from the HTML response")
+	}
 	if !strings.Contains(body, `window.__INITIAL_DATA__`) {
 		t.Fatalf("missing initial data")
 	}

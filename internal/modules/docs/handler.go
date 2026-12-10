@@ -42,7 +42,7 @@ func (h *Handler) docsLegacyPage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, docsPath(language, slug), http.StatusFound)
 }
 
-// docsPage merender halaman dokumentasi (SSR shell + hidrasi React).
+// docsPage merender konten dokumentasi di server sebelum React mengambil alih UI.
 func (h *Handler) docsPage(w http.ResponseWriter, r *http.Request) {
 	language := r.PathValue("lang")
 	if !isDocsLanguage(language) {
