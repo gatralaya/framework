@@ -138,6 +138,7 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			for _, want := range []string{
 				`data-preview-carousel`,
 				`data-preview-slide`,
+				`aspect-ratio: 1408 / 731`,
 				`data-carousel-previous aria-label=`,
 				`data-carousel-next aria-label=`,
 				`data-carousel-toggle`,
