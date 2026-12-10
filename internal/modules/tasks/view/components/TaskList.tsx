@@ -18,7 +18,13 @@ type Props = {
   groups?: TaskGroup[];
   members?: WorkspaceMember[];
   busy: boolean;
-  onAddTask: (title: string, status: TaskStatus, details: string) => Promise<boolean>;
+  onAddTask: (
+    title: string,
+    status: TaskStatus,
+    details: string,
+    startedAt: string | null,
+    dueDate: string | null,
+  ) => Promise<boolean>;
   onStatusChange: (item: TaskItem, status: TaskStatus) => void;
   onMove: (item: TaskItem, position: number) => void;
   onArchive: (id: string) => void;
@@ -26,7 +32,12 @@ type Props = {
   onRemove: (id: string) => void;
   onUpdateTask: (
     item: TaskItem,
-    updates: { title: string; details: string },
+    updates: {
+      title: string;
+      details: string;
+      started_at: string | null;
+      due_date: string | null;
+    },
   ) => Promise<void>;
   onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
 };

@@ -65,6 +65,7 @@ coordinates the feature skill, builder, and reviewer handoffs.
 | Template module (full CRUD) | `internal/modules/tasks/` |
 | Template module (auth/session) | `internal/modules/auth/` |
 | Quality gate | `make lint`, `make test` |
+| E2E (change mayor) | `bun run e2e` / `make e2e`; prosedur di `.opencode/skills/feature/CONVENTIONS.md` |
 
 Do not write new feature procedures in this file. Keep them in the skill so all
 runtimes stay consistent.

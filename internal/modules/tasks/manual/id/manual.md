@@ -15,6 +15,10 @@ terlihat mengikuti workspace tersebut.
 ## Mengelola tugas
 
 - Pilih **+ Add** pada kolom atau grup untuk membuat tugas.
+- Waktu mulai dan tenggat dapat dibiarkan kosong atau diatur saat
+  membuat maupun mengedit tugas. Waktu mulai yang kosong tidak ditampilkan.
+  Tenggat tidak mengubah status tugas; status **Selesai** tetap dikelola
+  terpisah.
 - Pilih judul kartu untuk membuka detail, mengubah judul, atau mengedit detail
   Markdown.
 - Gunakan dropdown status untuk memindahkan tugas ke status lain.

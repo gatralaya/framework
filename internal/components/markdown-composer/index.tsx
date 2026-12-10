@@ -27,6 +27,7 @@ type Props = {
   title: string;
   leading?: ReactNode;
   description?: ReactNode;
+  fields?: ReactNode;
   closeLabel: string;
   titleField?: MarkdownComposerTitleField;
   value: string;
@@ -43,6 +44,7 @@ export function MarkdownComposerModal({
   title,
   leading,
   description,
+  fields,
   closeLabel,
   titleField,
   value,
@@ -108,6 +110,7 @@ export function MarkdownComposerModal({
               controlClassName="h-9 text-sm shadow-none"
             />
           )}
+          {fields}
           <MarkdownComposer
             key={`${id}-${open}`}
             id={id}

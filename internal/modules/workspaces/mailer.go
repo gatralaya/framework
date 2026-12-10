@@ -63,7 +63,12 @@ func buildInvitationEmail(
 
 // sendInvitation mengirim email undangan untuk workspace terkait.
 func (h *Handler) sendInvitation(ctx context.Context, lang string, invitation *WorkspaceInvitation) error {
-	workspace, err := h.service.GetWorkspace(invitation.InvitedByID, invitation.WorkspaceID)
+	// Workspace dan undangan disimpan pada tenant owner, bukan control database.
+	service, err := h.serviceForInvitation(invitation.ID)
+	if err != nil {
+		return err
+	}
+	workspace, err := service.GetWorkspace(invitation.InvitedByID, invitation.WorkspaceID)
 	if err != nil {
 		return err
 	}

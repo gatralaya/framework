@@ -9,6 +9,7 @@
     "build:web": "esbuild internal/modules/index/view/entry.tsx --bundle --outfile=static/js/entry.js --format=esm --jsx=automatic --loader:.md=text --minify --define:process.env.NODE_ENV=\\\"production\\\"",
     "watch:css": "bunx --bun postcss static/css/app.css -o static/css/app.min.css --watch",
     "test:all": "go test ./... && bun run vitest run",
+    "e2e": "node scripts/e2e-workspaces-tasks.cjs",
     "test:generator": "node --test scripts/new-module-validation.mjs",
     "test:go": "go test ./...",
     "test:fe": "bun run vitest run",

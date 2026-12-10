@@ -61,6 +61,8 @@ type Task struct {
 	AssigneeID   *string    `json:"-"`
 	AssignedByID *string    `json:"-"`
 	AssignedAt   *string    `json:"assigned_at"`
+	StartedAt    *string    `json:"started_at"`
+	DueDate      *string    `json:"due_date"`
 	CompletedAt  *string    `json:"completed_at,omitempty"`
 	ArchivedAt   *string    `json:"archived_at,omitempty"`
 	CreatedAt    string     `json:"created_at"`
@@ -108,6 +110,8 @@ type CreateRequest struct {
 	Status      *TaskStatus `json:"status,omitempty"`
 	WorkspaceID string      `json:"workspace_id"`
 	AssigneeID  *string     `json:"assignee_id"`
+	StartedAt   *string     `json:"started_at"`
+	DueDate     *string     `json:"due_date"`
 }
 
 // UpdateRequest adalah body pembaruan tugas.
@@ -118,6 +122,8 @@ type UpdateRequest struct {
 	Position    *int64         `json:"position"`
 	WorkspaceID *string        `json:"workspace_id"`
 	AssigneeID  NullableString `json:"assignee_id"`
+	StartedAt   NullableString `json:"started_at"`
+	DueDate     NullableString `json:"due_date"`
 }
 
 // TaskResponse adalah respons tugas.

@@ -223,9 +223,22 @@ describe("tasks api", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await listTasks(USERNAME, "ws 1");
-    await createTask(USERNAME, "Tugas", "todo", "", "ws-1", "user-1");
-    await createTask(USERNAME, "Tanpa assignee", "todo", "", "ws-1", null);
-    await updateTask(USERNAME, "task/1", { assignee_id: null, workspace_id: "ws-1" });
+    await createTask(
+      USERNAME,
+      "Tugas",
+      "todo",
+      "",
+      "ws-1",
+      "user-1",
+      "2026-12-10T12:15:00Z",
+      "2026-12-12T16:30:00Z",
+    );
+    await createTask(USERNAME, "Tanpa assignee", "todo", "", "ws-1", null, null, null);
+    await updateTask(USERNAME, "task/1", {
+      assignee_id: null,
+      workspace_id: "ws-1",
+      started_at: null,
+    });
 
     expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
       `/${USERNAME}/api/tasks?workspace_id=ws%201`,
@@ -240,6 +253,8 @@ describe("tasks api", () => {
       status: "todo",
       details: "",
       workspace_id: "ws-1",
+      started_at: "2026-12-10T12:15:00Z",
+      due_date: "2026-12-12T16:30:00Z",
       assignee_id: "user-1",
     });
     expect(
@@ -249,11 +264,13 @@ describe("tasks api", () => {
       status: "todo",
       details: "",
       workspace_id: "ws-1",
+      started_at: null,
+      due_date: null,
       assignee_id: null,
     });
     expect(
       JSON.parse((fetchMock.mock.calls[3]?.[1] as RequestInit).body as string),
-    ).toEqual({ assignee_id: null, workspace_id: "ws-1" });
+    ).toEqual({ assignee_id: null, workspace_id: "ws-1", started_at: null });
     vi.unstubAllGlobals();
   });
 

@@ -17,6 +17,7 @@ const task: TaskItem = {
   details: "",
   status: "todo",
   position: 0,
+  started_at: "2026-12-01T10:00:00Z",
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-01T10:00:00Z",
 };
@@ -104,6 +105,8 @@ describe("TaskList", () => {
       expect(onUpdateTask).toHaveBeenCalledWith(task, {
         title: "Rencana mingguan revisi",
         details: "Bahas prioritas dan susun jadwal.",
+        started_at: new Date("2026-12-01T10:00:00Z").toISOString(),
+        due_date: null,
       }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -212,6 +215,14 @@ describe("TaskList", () => {
       within(dialog).getByLabelText(t("tasks.details_label")),
       { target: { value: "## Catatan selesai" } },
     );
+    fireEvent.change(
+      within(dialog).getByLabelText(t("tasks.started_at_label")),
+      { target: { value: "2026-12-10T12:15:00" } },
+    );
+    fireEvent.change(
+      within(dialog).getByLabelText(t("tasks.due_date_label")),
+      { target: { value: "2026-12-12T16:30:00" } },
+    );
     fireEvent.click(
       within(dialog).getByRole("button", { name: t("tasks.add") }),
     );
@@ -221,6 +232,45 @@ describe("TaskList", () => {
         "Tugas selesai",
         "done",
         "## Catatan selesai",
+        new Date("2026-12-10T12:15:00").toISOString(),
+        new Date("2026-12-12T16:30:00").toISOString(),
+      ),
+    );
+  });
+
+  it("membuat task tanpa waktu mulai", async () => {
+    const onAddTask = vi.fn().mockResolvedValue(true);
+    render(
+      <TaskList
+        items={[]}
+        busy={false}
+        onAddTask={onAddTask}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.add_to_status", { status: t("tasks.status.todo") }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
+      target: { value: "Belum dimulai" },
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: t("tasks.add") }));
+
+    await waitFor(() =>
+      expect(onAddTask).toHaveBeenCalledWith(
+        "Belum dimulai",
+        "todo",
+        "",
+        null,
+        null,
       ),
     );
   });

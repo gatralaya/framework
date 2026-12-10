@@ -3,6 +3,7 @@ import { t, getLang } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { CloseButton } from "../../../../components/close-button";
 import { Dropdown } from "../../../../components/dropdown";
+import { TextField } from "../../../../components/text-field";
 import {
   MarkdownComposerModal,
   type MarkdownComposerValue,
@@ -13,6 +14,8 @@ import {
   type TaskItem,
   type TaskStatus,
   type WorkspaceMember,
+  fromDateTimeLocalValue,
+  toDateTimeLocalValue,
 } from "../types";
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
@@ -34,7 +37,12 @@ type Props = {
   onRemove: (id: string) => void;
   onUpdateTask: (
     item: TaskItem,
-    updates: { title: string; details: string },
+    updates: {
+      title: string;
+      details: string;
+      started_at: string | null;
+      due_date: string | null;
+    },
   ) => Promise<void>;
   onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
   onDropTask?: (
@@ -72,6 +80,13 @@ function formatRelativeTime(value: string, now: number) {
     Math.round(differenceInSeconds / seconds),
     unit,
   );
+}
+
+function formatTaskDateTime(value: string) {
+  return new Intl.DateTimeFormat(getLang(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
 }
 
 function AssigneeAvatar({
@@ -145,6 +160,12 @@ export function TaskCard({
   const [now, setNow] = useState(() => Date.now());
   const [titleDraft, setTitleDraft] = useState(item.title);
   const [detailsDraft, setDetailsDraft] = useState(item.details);
+  const [startedAtDraft, setStartedAtDraft] = useState(() =>
+    toDateTimeLocalValue(item.started_at ?? ""),
+  );
+  const [dueDateDraft, setDueDateDraft] = useState(() =>
+    toDateTimeLocalValue(item.due_date ?? ""),
+  );
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
 
@@ -156,13 +177,22 @@ export function TaskCard({
   const openDetails = () => {
     setTitleDraft(item.title);
     setDetailsDraft(item.details);
+    setStartedAtDraft(toDateTimeLocalValue(item.started_at ?? ""));
+    setDueDateDraft(toDateTimeLocalValue(item.due_date ?? ""));
     setIsEditing(true);
   };
 
   const saveTask = ({ title, content }: MarkdownComposerValue) => {
     const trimmedTitle = title?.trim();
     if (!trimmedTitle) throw new Error(t("err.empty_title"));
-    return onUpdateTask(item, { title: trimmedTitle, details: content });
+    return onUpdateTask(item, {
+      title: trimmedTitle,
+      details: content,
+      started_at: startedAtDraft ? fromDateTimeLocalValue(startedAtDraft) : null,
+      due_date: dueDateDraft
+        ? fromDateTimeLocalValue(dueDateDraft)
+        : null,
+    });
   };
 
   const changeAssignee = async (value: string) => {
@@ -352,6 +382,24 @@ export function TaskCard({
             )}
           </div>
         </div>
+        {(item.started_at || item.due_date) && (
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+            {item.started_at && (
+              <time dateTime={item.started_at}>
+                {t("tasks.started_at", {
+                  date: formatTaskDateTime(item.started_at),
+                })}
+              </time>
+            )}
+            {item.due_date && (
+              <time dateTime={item.due_date}>
+                {t("tasks.due_date", {
+                  date: formatTaskDateTime(item.due_date),
+                })}
+              </time>
+            )}
+          </div>
+        )}
         {assignError && !isEditing && (
           <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
             {assignError}
@@ -416,11 +464,38 @@ export function TaskCard({
           required: true,
           onChange: setTitleDraft,
         }}
+        fields={
+          <div className="mb-3 grid gap-3 sm:grid-cols-2">
+            <TextField
+              id={`task-started-at-${item.id}`}
+              type="datetime-local"
+              step="1"
+              label={t("tasks.started_at_label")}
+              value={startedAtDraft}
+              onChange={(event) => setStartedAtDraft(event.target.value)}
+              controlClassName="h-9 text-sm shadow-none"
+            />
+            <TextField
+              id={`task-due-date-${item.id}`}
+              type="datetime-local"
+              step="1"
+              label={t("tasks.due_date_label")}
+              value={dueDateDraft}
+              onChange={(event) => setDueDateDraft(event.target.value)}
+              controlClassName="h-9 text-sm shadow-none"
+            />
+          </div>
+        }
         value={detailsDraft}
         onChange={setDetailsDraft}
         saveDisabled={
           titleDraft.trim() === "" ||
-          (titleDraft === item.title && detailsDraft === item.details)
+          (titleDraft === item.title &&
+            detailsDraft === item.details &&
+            startedAtDraft ===
+              toDateTimeLocalValue(item.started_at ?? "") &&
+            dueDateDraft ===
+              toDateTimeLocalValue(item.due_date ?? ""))
         }
         labels={taskComposerLabels(
           t("tasks.details_save"),

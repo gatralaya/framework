@@ -1,4 +1,4 @@
-.PHONY: dev build test lint tidy run deploy
+.PHONY: dev build test e2e lint tidy run deploy
 
 dev:
 	GATRA_DEV=1 air
@@ -10,6 +10,9 @@ build:
 test:
 	go test -race ./... -count=1
 	bun run vitest run
+
+e2e:
+	bun run e2e
 
 lint:
 	gofmt -l .

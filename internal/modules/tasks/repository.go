@@ -37,6 +37,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "assignee_id", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "assigned_by_id", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "assigned_at", Type: collectionstore.FieldText},
+			{Key: "started_at", Type: collectionstore.FieldText},
+			{Key: "due_date", Type: collectionstore.FieldText},
 			{Key: "completed_at", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "archived_at", Type: collectionstore.FieldText},
 			{Key: "is_archived", Type: collectionstore.FieldBoolean, Required: true, Indexed: true},
@@ -108,8 +110,46 @@ func (r *Repository) EnsureCollections() error {
 	}
 	ctx := context.Background()
 	for _, spec := range taskCollectionSpecs {
+		if spec.Name == taskItemsCollection {
+			if err := r.ensureTaskScheduleFields(ctx); err != nil {
+				return err
+			}
+		}
 		if _, err := r.store.EnsureCollection(ctx, spec); err != nil {
 			return fmt.Errorf("ensure collection %s: %w", spec.Name, err)
+		}
+	}
+	return nil
+}
+
+func (r *Repository) ensureTaskScheduleFields(ctx context.Context) error {
+	schema, err := r.store.CollectionSchema(ctx, taskItemsCollection)
+	if errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	fields := make(map[string]bool, len(schema.Fields))
+	for _, field := range schema.Fields {
+		fields[field.Key] = true
+	}
+	if fields["planned_end_at"] && !fields["due_date"] {
+		if err := r.store.RenameField(ctx, taskItemsCollection, "planned_end_at", "due_date"); err != nil {
+			return fmt.Errorf("rename task field planned_end_at to due_date: %w", err)
+		}
+		delete(fields, "planned_end_at")
+		fields["due_date"] = true
+	}
+	for _, key := range []string{"started_at", "due_date"} {
+		if fields[key] {
+			continue
+		}
+		if err := r.store.AddField(ctx, taskItemsCollection, collectionstore.Field{
+			Key:  key,
+			Type: collectionstore.FieldText,
+		}); err != nil {
+			return fmt.Errorf("add task field %s: %w", key, err)
 		}
 	}
 	return nil
@@ -278,7 +318,7 @@ func (r *Repository) enrichTasks(items []Task) error {
 // CreateTask menyimpan tugas baru dalam workspace.
 func (r *Repository) CreateTask(
 	id, workspaceID, actorID, title, details string,
-	status TaskStatus, assigneeID *string, now string,
+	status TaskStatus, assigneeID, startedAt, dueDate *string, now string,
 ) (*Task, error) {
 	ctx := context.Background()
 	task := &Task{
@@ -290,6 +330,8 @@ func (r *Repository) CreateTask(
 		Details:     details,
 		Status:      status,
 		AssigneeID:  assigneeID,
+		StartedAt:   startedAt,
+		DueDate:     dueDate,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -451,6 +493,12 @@ func (r *Repository) UpdateTaskInWorkspace(
 		}
 		if req.Details != nil {
 			task.Details = *req.Details
+		}
+		if req.StartedAt.Set {
+			task.StartedAt = req.StartedAt.Value
+		}
+		if req.DueDate.Set {
+			task.DueDate = req.DueDate.Value
 		}
 		if req.AssigneeID.Set {
 			task.AssigneeID = req.AssigneeID.Value
@@ -1189,6 +1237,8 @@ func taskMetadata(task *Task) map[string]any {
 		"assignee_id":    pointerValue(task.AssigneeID),
 		"assigned_by_id": pointerValue(task.AssignedByID),
 		"assigned_at":    pointerValue(task.AssignedAt),
+		"started_at":     pointerValue(task.StartedAt),
+		"due_date":       pointerValue(task.DueDate),
 		"completed_at":   pointerValue(task.CompletedAt),
 		"archived_at":    archivedAt,
 		"is_archived":    task.ArchivedAt != nil,
@@ -1216,6 +1266,9 @@ func decodeTask(record *collectionstore.Record) (*Task, error) {
 	task.AssigneeID = metadataStringPointer(record.Metadata["assignee_id"])
 	task.AssignedByID = metadataStringPointer(record.Metadata["assigned_by_id"])
 	task.AssignedAt = metadataStringPointer(record.Metadata["assigned_at"])
+	if task.DueDate == nil {
+		task.DueDate = metadataStringPointer(record.Metadata["due_date"])
+	}
 	return &task, nil
 }
 

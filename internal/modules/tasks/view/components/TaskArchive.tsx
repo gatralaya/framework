@@ -12,7 +12,7 @@ type Props = {
   onDelete: (id: string) => void;
 };
 
-function formatArchivedAt(value: string) {
+function formatTaskDateTime(value: string) {
   return new Intl.DateTimeFormat(getLang(), {
     dateStyle: "medium",
     timeStyle: "short",
@@ -56,7 +56,7 @@ export function TaskArchive({
                   className="shrink-0 text-[11px] leading-4 text-slate-400 dark:text-slate-500"
                 >
                   {t("tasks.archive.archived_at", {
-                    date: formatArchivedAt(item.archived_at),
+                    date: formatTaskDateTime(item.archived_at),
                   })}
                 </time>
               )}
@@ -65,6 +65,24 @@ export function TaskArchive({
               <p className="mt-0.5 line-clamp-1 whitespace-pre-wrap text-xs leading-4 text-slate-500 dark:text-slate-400">
                 {item.details}
               </p>
+            )}
+            {(item.started_at || item.due_date) && (
+              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+                {item.started_at && (
+                  <time dateTime={item.started_at}>
+                    {t("tasks.started_at", {
+                      date: formatTaskDateTime(item.started_at),
+                    })}
+                  </time>
+                )}
+                {item.due_date && (
+                  <time dateTime={item.due_date}>
+                    {t("tasks.due_date", {
+                      date: formatTaskDateTime(item.due_date),
+                    })}
+                  </time>
+                )}
+              </div>
             )}
           </div>
           <div className="flex shrink-0 items-center gap-1">

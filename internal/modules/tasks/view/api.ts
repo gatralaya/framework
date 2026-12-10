@@ -158,6 +158,8 @@ export async function createTask(
   details = "",
   workspaceID?: string,
   assigneeID?: string | null,
+  startedAt?: string | null,
+  dueDate?: string | null,
 ): Promise<TaskResponse> {
   return request(baseURL(username), {
     method: "POST",
@@ -166,6 +168,8 @@ export async function createTask(
       status,
       details,
       workspace_id: workspaceID,
+      ...(startedAt === undefined ? {} : { started_at: startedAt }),
+      ...(dueDate === undefined ? {} : { due_date: dueDate }),
       ...(assigneeID === undefined ? {} : { assignee_id: assigneeID }),
     }),
   }) as Promise<TaskResponse>;
@@ -181,6 +185,8 @@ export async function updateTask(
     position?: number;
     workspace_id?: string;
     assignee_id?: string | null;
+    started_at?: string | null;
+    due_date?: string | null;
   },
 ): Promise<TaskResponse> {
   return request(`${baseURL(username)}/${encodeURIComponent(id)}`, {

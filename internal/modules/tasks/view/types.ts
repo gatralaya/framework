@@ -32,6 +32,8 @@ export type TaskItem = {
   details: string;
   status: TaskStatus;
   position: number;
+  started_at: string | null;
+  due_date?: string | null;
   completed_at?: string | null;
   archived_at?: string | null;
   created_at: string;
@@ -41,6 +43,18 @@ export type TaskItem = {
   assigned_by?: UserRef | null;
   assigned_at?: string | null;
 };
+
+export function toDateTimeLocalValue(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 19);
+}
+
+export function fromDateTimeLocalValue(value: string) {
+  return new Date(value).toISOString();
+}
 
 export type TaskGroup = {
   id: string;

@@ -74,13 +74,37 @@ func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 	}
 }
 
-func TestLandingShowsLocalizedWorkspacePreviewBelowCenteredHero(t *testing.T) {
+func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 	tests := []struct {
-		lang string
-		alt  string
+		lang          string
+		alt           string
+		archiveAlt    string
+		listAlt       string
+		workspacesAlt string
+		dashboardAlt  string
+		carouselRole  string
+		slideRole     string
 	}{
-		{lang: "id", alt: "Pratinjau board Tasks Gatra dalam workspace"},
-		{lang: "en", alt: "Preview of the Gatra Tasks board in a workspace"},
+		{
+			lang:          "id",
+			alt:           "Pratinjau board Tasks Gatra dalam workspace",
+			archiveAlt:    "Pratinjau arsip Tasks Gatra dalam workspace",
+			listAlt:       "Pratinjau tampilan daftar Tasks Gatra dalam workspace",
+			workspacesAlt: "Pratinjau halaman Workspaces Gatra",
+			dashboardAlt:  "Pratinjau dashboard workspace Gatra",
+			carouselRole:  "karusel",
+			slideRole:     "slide",
+		},
+		{
+			lang:          "en",
+			alt:           "Preview of the Gatra Tasks board in a workspace",
+			archiveAlt:    "Preview of the Gatra Tasks archive in a workspace",
+			listAlt:       "Preview of the Gatra Tasks list in a workspace",
+			workspacesAlt: "Preview of the Gatra Workspaces page",
+			dashboardAlt:  "Preview of the Gatra workspace dashboard",
+			carouselRole:  "carousel",
+			slideRole:     "slide",
+		},
 	}
 
 	for _, test := range tests {
@@ -90,10 +114,47 @@ func TestLandingShowsLocalizedWorkspacePreviewBelowCenteredHero(t *testing.T) {
 				!strings.Contains(html, `alt="`+test.alt+`"`) {
 				t.Fatalf("expected localized landing preview image with alt %q", test.alt)
 			}
+			firstPreview := strings.Index(html, `src="/static/images/tasks-board-preview.webp"`)
+			secondPreview := strings.Index(html, `src="/static/images/tasks-archive-preview.webp"`)
+			thirdPreview := strings.Index(html, `src="/static/images/tasks-list-preview.webp"`)
+			fourthPreview := strings.Index(html, `src="/static/images/workspaces-preview.webp"`)
+			fifthPreview := strings.Index(html, `src="/static/images/dashboard-preview.webp"`)
+			if secondPreview == -1 || secondPreview < firstPreview ||
+				!strings.Contains(html, `alt="`+test.archiveAlt+`"`) {
+				t.Fatalf("expected localized archive preview as the second landing image with alt %q", test.archiveAlt)
+			}
+			if thirdPreview == -1 || thirdPreview < secondPreview ||
+				!strings.Contains(html, `alt="`+test.listAlt+`"`) {
+				t.Fatalf("expected localized list preview as the third landing image with alt %q", test.listAlt)
+			}
+			if fourthPreview == -1 || fourthPreview < thirdPreview ||
+				!strings.Contains(html, `alt="`+test.workspacesAlt+`"`) {
+				t.Fatalf("expected localized Workspaces preview as the fourth landing image with alt %q", test.workspacesAlt)
+			}
+			if fifthPreview == -1 || fifthPreview < fourthPreview ||
+				!strings.Contains(html, `alt="`+test.dashboardAlt+`"`) {
+				t.Fatalf("expected localized dashboard preview as the fifth landing image with alt %q", test.dashboardAlt)
+			}
+			for _, want := range []string{
+				`data-preview-carousel`,
+				`data-preview-slide`,
+				`data-carousel-previous aria-label=`,
+				`data-carousel-next aria-label=`,
+				`data-carousel-toggle`,
+				`data-interval="6000"`,
+				`aria-roledescription="` + test.carouselRole + `"`,
+				`aria-roledescription="` + test.slideRole + `"`,
+				`prefers-reduced-motion: reduce`,
+				`transition: opacity 500ms ease-in-out`,
+			} {
+				if !strings.Contains(html, want) {
+					t.Errorf("expected landing preview carousel to include %q", want)
+				}
+			}
 			if !strings.Contains(html, "text-center") {
 				t.Fatal("expected landing hero content to be centered")
 			}
-			if !strings.Contains(html, `figure class="relative mx-auto mt-10 w-full max-w-4xl`) {
+			if !strings.Contains(html, `class="relative mx-auto mt-10 w-full max-w-4xl sm:mt-12"`) {
 				t.Fatal("expected landing preview to be centered below the hero content")
 			}
 			if !strings.Contains(html, "max-w-screen-2xl") {

@@ -17,6 +17,7 @@ const task: TaskItem = {
   details: "",
   status: "todo",
   position: 0,
+  started_at: "2026-12-01T10:00:00Z",
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-01T10:00:00Z",
 };
@@ -193,6 +194,14 @@ describe("TaskBoard", () => {
       within(dialog).getByLabelText(t("tasks.details_label")),
       { target: { value: "**Detail Markdown**" } },
     );
+    fireEvent.change(
+      within(dialog).getByLabelText(t("tasks.started_at_label")),
+      { target: { value: "2026-12-10T12:15:00" } },
+    );
+    fireEvent.change(
+      within(dialog).getByLabelText(t("tasks.due_date_label")),
+      { target: { value: "2026-12-12T16:30:00" } },
+    );
     fireEvent.click(
       within(dialog).getByRole("button", { name: t("tasks.add") }),
     );
@@ -202,6 +211,8 @@ describe("TaskBoard", () => {
         "Tugas Board",
         "in_progress",
         "**Detail Markdown**",
+        new Date("2026-12-10T12:15:00").toISOString(),
+        new Date("2026-12-12T16:30:00").toISOString(),
       ),
     );
   });

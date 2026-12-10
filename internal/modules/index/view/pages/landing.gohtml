@@ -140,22 +140,279 @@
         </p>
       </div>
 
-      <figure class="relative mx-auto mt-10 w-full max-w-4xl sm:mt-12">
-        <div
-          aria-hidden="true"
-          class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
-        ></div>
-        <img
-          src="/static/images/tasks-board-preview.webp"
-          alt="{{ .T "landing.hero.preview_alt" }}"
-          width="1376"
-          height="735"
-          loading="eager"
-          fetchpriority="high"
-          decoding="async"
-          class="relative block h-auto w-full rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
-        />
-      </figure>
+      <div
+        class="relative mx-auto mt-10 w-full max-w-4xl sm:mt-12"
+        data-preview-carousel
+        data-interval="6000"
+        role="region"
+        aria-roledescription="{{ .T "landing.hero.preview_carousel_role" }}"
+        aria-label="{{ .T "landing.hero.preview_carousel" }}"
+      >
+        <div class="relative" style="aspect-ratio: 1408 / 727;">
+          <figure
+            class="absolute inset-0"
+            style="opacity: 1; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            aria-hidden="false"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <img
+              src="/static/images/tasks-board-preview.webp"
+              alt="{{ .T "landing.hero.preview_alt" }}"
+              width="1376"
+              height="735"
+              loading="eager"
+              fetchpriority="high"
+              decoding="async"
+              class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+              style="width: 100%; height: 100%; object-fit: contain;"
+            />
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.archive_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <img
+              src="/static/images/tasks-archive-preview.webp"
+              alt="{{ .T "landing.hero.archive_preview_alt" }}"
+              width="1367"
+              height="704"
+              loading="lazy"
+              decoding="async"
+              class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+              style="width: 100%; height: 100%; object-fit: contain;"
+            />
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.list_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <img
+              src="/static/images/tasks-list-preview.webp"
+              alt="{{ .T "landing.hero.list_preview_alt" }}"
+              width="1363"
+              height="704"
+              loading="lazy"
+              decoding="async"
+              class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+              style="width: 100%; height: 100%; object-fit: contain;"
+            />
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.workspaces_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <img
+              src="/static/images/workspaces-preview.webp"
+              alt="{{ .T "landing.hero.workspaces_preview_alt" }}"
+              width="1368"
+              height="704"
+              loading="lazy"
+              decoding="async"
+              class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+              style="width: 100%; height: 100%; object-fit: contain;"
+            />
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.dashboard_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <img
+              src="/static/images/dashboard-preview.webp"
+              alt="{{ .T "landing.hero.dashboard_preview_alt" }}"
+              width="1408"
+              height="727"
+              loading="lazy"
+              decoding="async"
+              class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+              style="width: 100%; height: 100%; object-fit: contain;"
+            />
+          </figure>
+        </div>
+
+        <div class="mt-4 flex items-center justify-center gap-3 hidden" data-preview-controls>
+          <button type="button" class="btn" data-carousel-previous aria-label="{{ .T "landing.hero.preview_previous" }}">
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <button type="button" class="btn" data-carousel-toggle data-pause-label="{{ .T "landing.hero.preview_pause" }}" data-resume-label="{{ .T "landing.hero.preview_resume" }}" aria-label="{{ .T "landing.hero.preview_pause" }}">
+            <svg data-carousel-pause-icon aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4"><path d="M8 5h3v14H8zM15 5h3v14h-3z" /></svg>
+            <svg data-carousel-play-icon hidden aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4"><path d="M7 4.5v15l12-7.5z" /></svg>
+          </button>
+          <button type="button" class="btn" data-carousel-next aria-label="{{ .T "landing.hero.preview_next" }}">
+            <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <script>
+        (() => {
+          const carousel = document.querySelector("[data-preview-carousel]");
+          if (!carousel) return;
+
+          const slides = Array.from(carousel.querySelectorAll("[data-preview-slide]"));
+          const controls = carousel.querySelector("[data-preview-controls]");
+          const previousButton = carousel.querySelector("[data-carousel-previous]");
+          const nextButton = carousel.querySelector("[data-carousel-next]");
+          const toggleButton = carousel.querySelector("[data-carousel-toggle]");
+          const pauseIcon = carousel.querySelector("[data-carousel-pause-icon]");
+          const playIcon = carousel.querySelector("[data-carousel-play-icon]");
+          if (slides.length < 2 || !controls || !previousButton || !nextButton || !toggleButton || !pauseIcon || !playIcon) return;
+
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+          const interval = Number(carousel.dataset.interval) || 6000;
+          let activeSlide = 0;
+          let userPaused = reducedMotion.matches;
+          let hovered = false;
+          let timer;
+          let transitionTimeout;
+
+          const render = () => {
+            pauseIcon.hidden = userPaused;
+            playIcon.hidden = !userPaused;
+            toggleButton.setAttribute("aria-label", userPaused ? toggleButton.dataset.resumeLabel : toggleButton.dataset.pauseLabel);
+          };
+
+          const updateTimer = () => {
+            window.clearInterval(timer);
+            if (userPaused || hovered || document.hidden) return;
+            timer = window.setInterval(() => {
+              showSlide(activeSlide + 1);
+            }, interval);
+          };
+
+          const showSlide = (index) => {
+            const nextIndex = (index + slides.length) % slides.length;
+            if (nextIndex === activeSlide) {
+              updateTimer();
+              return;
+            }
+
+            window.clearTimeout(transitionTimeout);
+            const previousIndex = activeSlide;
+            const previousSlide = slides[previousIndex];
+            const nextSlide = slides[nextIndex];
+            slides.forEach((slide, slideIndex) => {
+              if (slideIndex !== previousIndex && slideIndex !== nextIndex) {
+                slide.hidden = true;
+                slide.style.opacity = "0";
+                slide.setAttribute("aria-hidden", "true");
+              }
+            });
+            nextSlide.hidden = false;
+            nextSlide.setAttribute("aria-hidden", "false");
+
+            if (reducedMotion.matches) {
+              previousSlide.hidden = true;
+              previousSlide.style.opacity = "0";
+              previousSlide.setAttribute("aria-hidden", "true");
+              nextSlide.style.opacity = "1";
+            } else {
+              nextSlide.style.opacity = "0";
+              void nextSlide.offsetWidth;
+              nextSlide.style.opacity = "1";
+              previousSlide.style.opacity = "0";
+              previousSlide.setAttribute("aria-hidden", "true");
+              transitionTimeout = window.setTimeout(() => {
+                if (activeSlide === nextIndex) previousSlide.hidden = true;
+              }, 500);
+            }
+
+            activeSlide = nextIndex;
+            updateTimer();
+          };
+
+          previousButton.addEventListener("click", () => showSlide(activeSlide - 1));
+          nextButton.addEventListener("click", () => showSlide(activeSlide + 1));
+          toggleButton.addEventListener("click", () => {
+            userPaused = !userPaused;
+            render();
+            updateTimer();
+          });
+          carousel.addEventListener("mouseenter", () => {
+            hovered = true;
+            updateTimer();
+          });
+          carousel.addEventListener("mouseleave", () => {
+            hovered = false;
+            updateTimer();
+          });
+          carousel.addEventListener("focusin", () => {
+            if (!userPaused) {
+              userPaused = true;
+              render();
+            }
+            updateTimer();
+          });
+          document.addEventListener("visibilitychange", updateTimer);
+          reducedMotion.addEventListener("change", (event) => {
+            if (event.matches) {
+              userPaused = true;
+              window.clearTimeout(transitionTimeout);
+              slides.forEach((slide, index) => {
+                slide.hidden = index !== activeSlide;
+                slide.style.opacity = index === activeSlide ? "1" : "0";
+                slide.setAttribute("aria-hidden", String(index !== activeSlide));
+              });
+              render();
+            }
+            updateTimer();
+          });
+
+          controls.classList.remove("hidden");
+          render();
+          updateTimer();
+        })();
+      </script>
     </section>
 
     <!-- Fitur -->

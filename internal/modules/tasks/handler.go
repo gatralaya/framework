@@ -356,13 +356,17 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
 	}
-	task, err := service.CreateTaskInWorkspace(userID, workspaceID, req.Title, req.Details, status, req.AssigneeID)
+	task, err := service.CreateTaskInWorkspaceWithSchedule(
+		userID, workspaceID, req.Title, req.Details, status, req.AssigneeID,
+		req.StartedAt, req.DueDate,
+	)
 	if err != nil {
 		if errors.Is(err, ErrEmptyTitle) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.empty_title"))
 			return
 		}
-		if errors.Is(err, ErrInvalidStatus) || errors.Is(err, ErrAssigneeNotMember) {
+		if errors.Is(err, ErrInvalidStatus) || errors.Is(err, ErrAssigneeNotMember) ||
+			errors.Is(err, ErrInvalidTaskDateTime) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 			return
 		}
@@ -416,7 +420,9 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.empty_title"))
 			return
 		}
-		if errors.Is(err, ErrInvalidStatus) || errors.Is(err, ErrInvalidPosition) || errors.Is(err, ErrAssigneeNotMember) || errors.Is(err, ErrWorkspaceMismatch) {
+		if errors.Is(err, ErrInvalidStatus) || errors.Is(err, ErrInvalidPosition) ||
+			errors.Is(err, ErrAssigneeNotMember) || errors.Is(err, ErrWorkspaceMismatch) ||
+			errors.Is(err, ErrInvalidTaskDateTime) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 			return
 		}

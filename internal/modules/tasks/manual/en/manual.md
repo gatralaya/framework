@@ -15,6 +15,9 @@ see belong to that workspace.
 ## Managing tasks
 
 - Select **+ Add** in a column or group to create a task.
+- The start date and time and due date can be left blank or set when
+  creating or editing a task. An empty start time is not displayed. A due date
+  does not change the task status; **Done** remains managed separately.
 - Select a card title to open its details, change its title, or edit its
   Markdown details.
 - Use the status dropdown to move a task to another status.

@@ -18,6 +18,7 @@ const baseTask: TaskItem = {
   details: "",
   status: "todo",
   position: 0,
+  started_at: "2026-12-01T10:00:00Z",
   created_at: "2026-12-01T10:00:00Z",
   updated_at: "2026-12-01T10:00:00Z",
 };

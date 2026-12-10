@@ -87,6 +87,14 @@ func (s *Service) CreateTaskWithDetailsInStatus(ownerID, title, details string, 
 func (s *Service) CreateTaskInWorkspace(
 	actorID, workspaceID, title, details string, status TaskStatus, assigneeID *string,
 ) (*Task, error) {
+	return s.CreateTaskInWorkspaceWithSchedule(actorID, workspaceID, title, details, status, assigneeID, nil, nil)
+}
+
+// CreateTaskInWorkspaceWithSchedule membuat tugas dengan waktu mulai dan tenggat.
+func (s *Service) CreateTaskInWorkspaceWithSchedule(
+	actorID, workspaceID, title, details string, status TaskStatus, assigneeID *string,
+	startedAt, dueDate *string,
+) (*Task, error) {
 	workspace, err := s.requireMembership(workspaceID, actorID)
 	if err != nil {
 		return nil, err
@@ -97,6 +105,21 @@ func (s *Service) CreateTaskInWorkspace(
 	}
 	if !status.Valid() {
 		return nil, ErrInvalidStatus
+	}
+	now := Now()
+	if startedAt != nil {
+		normalized, err := normalizeTaskDateTime(*startedAt)
+		if err != nil {
+			return nil, err
+		}
+		startedAt = &normalized
+	}
+	if dueDate != nil {
+		normalized, err := normalizeTaskDateTime(*dueDate)
+		if err != nil {
+			return nil, err
+		}
+		dueDate = &normalized
 	}
 	if err := s.repo.EnsureWorkspaceTaskGroups(workspace.ID, workspace.CreatedByID, Now()); err != nil {
 		return nil, err
@@ -111,7 +134,10 @@ func (s *Service) CreateTaskInWorkspace(
 	if err := s.validateAssignee(workspace.ID, assigneeID); err != nil {
 		return nil, err
 	}
-	task, err := s.repo.CreateTask(mustID(), workspace.ID, actorID, title, details, status, assigneeID, Now())
+	task, err := s.repo.CreateTask(
+		mustID(), workspace.ID, actorID, title, details, status, assigneeID,
+		startedAt, dueDate, now,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +472,20 @@ func (s *Service) UpdateTaskByID(userID, taskID string, req UpdateRequest) (*Tas
 	if req.Position != nil && *req.Position < 0 {
 		return nil, ErrInvalidPosition
 	}
+	if req.StartedAt.Set && req.StartedAt.Value != nil {
+		normalized, err := normalizeTaskDateTime(*req.StartedAt.Value)
+		if err != nil {
+			return nil, err
+		}
+		req.StartedAt.Value = &normalized
+	}
+	if req.DueDate.Set && req.DueDate.Value != nil {
+		normalized, err := normalizeTaskDateTime(*req.DueDate.Value)
+		if err != nil {
+			return nil, err
+		}
+		req.DueDate.Value = &normalized
+	}
 	if req.AssigneeID.Set {
 		if err := s.validateAssignee(task.WorkspaceID, req.AssigneeID.Value); err != nil {
 			return nil, err
@@ -516,6 +556,14 @@ func (s *Service) validateAssignee(workspaceID string, assigneeID *string) error
 	return nil
 }
 
+func normalizeTaskDateTime(value string) (string, error) {
+	parsed, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return "", ErrInvalidTaskDateTime
+	}
+	return parsed.UTC().Format(time.RFC3339), nil
+}
+
 var (
 	// ErrEmptyTitle dikembalikan saat judul kosong.
 	ErrEmptyTitle = errors.New("judul wajib diisi")
@@ -549,6 +597,8 @@ var (
 	ErrAssigneeNotMember = errors.New("assignee harus anggota workspace")
 	// ErrWorkspaceMismatch dikembalikan saat body workspace_id tidak cocok dengan task.
 	ErrWorkspaceMismatch = errors.New("workspace task tidak cocok")
+	// ErrInvalidTaskDateTime dikembalikan saat waktu mulai atau tenggat tidak valid.
+	ErrInvalidTaskDateTime = errors.New("tanggal dan waktu tugas tidak valid")
 	// ErrWorkspaceNotFound adalah alias error modul workspaces.
 	ErrWorkspaceNotFound = workspaces.ErrWorkspaceNotFound
 	// ErrForbidden adalah alias error modul workspaces.

@@ -449,7 +449,13 @@ export function TasksPage({
     }
   };
 
-  const add = async (title: string, status: TaskStatus, details: string) => {
+  const add = async (
+    title: string,
+    status: TaskStatus,
+    details: string,
+    startedAt: string | null,
+    dueDate: string | null,
+  ) => {
     setError("");
     setBusy(true);
     try {
@@ -459,6 +465,9 @@ export function TasksPage({
         status,
         details,
         activeWorkspaceID || undefined,
+        undefined,
+        startedAt,
+        dueDate,
       );
       setItems((current) => sortTasks([...current, data.task], groups));
       return true;
@@ -611,7 +620,12 @@ export function TasksPage({
 
   const saveTask = async (
     item: TaskItem,
-    updates: { title: string; details: string },
+    updates: {
+      title: string;
+      details: string;
+      started_at: string | null;
+      due_date: string | null;
+    },
   ) => {
     setError("");
     try {

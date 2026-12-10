@@ -318,6 +318,71 @@ func TestCreateTaskWithMarkdownDetails(t *testing.T) {
 	}
 }
 
+func TestTaskScheduleCreateUpdateAndValidation(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	originalNow := Now
+	Now = func() string { return "2026-12-10T00:00:00Z" }
+	t.Cleanup(func() { Now = originalNow })
+
+	startedAt := "2026-12-09T10:30:00+07:00"
+	dueDate := "2026-12-11T12:00:00+07:00"
+	task, err := service.CreateTaskInWorkspaceWithSchedule(
+		"user-1", mustPersonalWorkspaceID(t, service, "user-1"),
+		"Scheduled task", "", TaskStatusTodo, nil, &startedAt, &dueDate,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if task.StartedAt == nil || *task.StartedAt != "2026-12-09T03:30:00Z" ||
+		task.DueDate == nil || *task.DueDate != "2026-12-11T05:00:00Z" {
+		t.Fatalf("created schedule = started %v, due date %v", task.StartedAt, task.DueDate)
+	}
+
+	newStartedAt := "2026-12-10T06:00:00Z"
+	updated, err := service.UpdateTask(task.ID, "user-1", UpdateRequest{
+		StartedAt: NullableString{Set: true, Value: &newStartedAt},
+		DueDate:   NullableString{Set: true},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.StartedAt == nil || *updated.StartedAt != newStartedAt || updated.DueDate != nil {
+		t.Fatalf("updated schedule = started %v, due date %v", updated.StartedAt, updated.DueDate)
+	}
+
+	taskWithoutStart, err := service.CreateTaskInWorkspaceWithSchedule(
+		"user-1", task.WorkspaceID, "Not started", "", TaskStatusTodo, nil, nil, nil,
+	)
+	if err != nil || taskWithoutStart.StartedAt != nil {
+		t.Fatalf("task without start = %+v, err=%v; want nil start", taskWithoutStart, err)
+	}
+	cleared, err := service.UpdateTask(task.ID, "user-1", UpdateRequest{
+		StartedAt: NullableString{Set: true},
+	})
+	if err != nil || cleared.StartedAt != nil {
+		t.Fatalf("cleared start = %+v, err=%v; want nil start", cleared, err)
+	}
+
+	if _, err := service.CreateTaskInWorkspaceWithSchedule(
+		"user-1", task.WorkspaceID, "Invalid date", "", TaskStatusTodo, nil, strPtr("not-a-date"), nil,
+	); !errorsIs(err, ErrInvalidTaskDateTime) {
+		t.Fatalf("invalid create date error = %v; want ErrInvalidTaskDateTime", err)
+	}
+	invalidEnd := "not-a-date"
+	if _, err := service.CreateTaskInWorkspaceWithSchedule(
+		"user-1", task.WorkspaceID, "Invalid end", "", TaskStatusTodo, nil, &startedAt, &invalidEnd,
+	); !errorsIs(err, ErrInvalidTaskDateTime) {
+		t.Fatalf("invalid due date error = %v; want ErrInvalidTaskDateTime", err)
+	}
+	invalidStart := "invalid"
+	if _, err := service.UpdateTask(task.ID, "user-1", UpdateRequest{
+		StartedAt: NullableString{Set: true, Value: &invalidStart},
+	}); !errorsIs(err, ErrInvalidTaskDateTime) {
+		t.Fatalf("invalid update start error = %v; want ErrInvalidTaskDateTime", err)
+	}
+}
+
 func TestDeleteTaskCompactsStatusPositions(t *testing.T) {
 	db := testDB(t)
 	service := NewService(NewRepository(db))
@@ -577,6 +642,15 @@ func errorsIs(err, target error) bool {
 
 func strPtr(s string) *string            { return &s }
 func statusPtr(s TaskStatus) *TaskStatus { return &s }
+
+func mustPersonalWorkspaceID(t *testing.T, service *Service, userID string) string {
+	t.Helper()
+	workspace, err := service.PersonalWorkspace(userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return workspace.ID
+}
 
 func TestArchiveExpiredTasksHonorsCanceledContext(t *testing.T) {
 	db := testDB(t)

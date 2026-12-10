@@ -438,14 +438,20 @@ Setiap fitur wajib punya tes regresi.
   bun run tsc --noEmit
   ```
 - **Change mayor** (lintas modul, mengubah data/auth, alur inti): wajib tes
-  integrasi + E2E. Unit test saja tidak cukup.
+  integrasi + E2E. Unit test saja tidak cukup. Jalankan `bun run e2e`
+  (atau `make e2e`); cara kerja runner, kontrak rute, dan cara menambah skenario
+  ada di `CONVENTIONS.md` bagian "E2E (server sungguhan, HTTP API)".
 
 ## Langkah 8 — Quality gate (sebelum selesai)
 
 ```bash
 make lint   # gofmt, go vet, golangci-lint, tsc, eslint
 make test   # go test ./... + vitest run
+bun run e2e # wajib untuk change mayor; harus exit 0
 ```
+
+E2E bukan pengganti `make test`: keduanya dijalankan. Runner memakai database
+sementara dan menutup server sendiri, sehingga aman dijalankan berulang.
 
 Verifikasi hasil akhir:
 - Modul jalan: `make dev`; uji direct load/refresh dan navigasi SPA pada route
@@ -462,4 +468,5 @@ Verifikasi hasil akhir:
 - [ ] Tes Go + Vitest ditulis dan lulus
 - [ ] `bun run tsc --noEmit` lulus
 - [ ] `make lint` dan `make test` lulus
+- [ ] `bun run e2e` lulus bila perubahan termasuk change mayor
 - [ ] Route manage berjalan sebagai SPA, termasuk direct load/refresh; route detail publik dirender SSR hanya bila dibutuhkan

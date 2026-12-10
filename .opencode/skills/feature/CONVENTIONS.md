@@ -178,8 +178,77 @@ perilaku CRUD yang sama di semua tampilan.
   - Build frontend modul: `bun run --cwd internal/modules/<nama> build`, pastikan
     `static/js/<nama>.js` dihasilkan.
 - Sebelum lapor selesai: `make lint` dan `make test`.
+- Untuk change mayor, E2E juga merupakan bagian quality gate; lihat bagian
+  "E2E (server sungguhan, HTTP API)" di bawah.
 - Saat mengganti nama route, template, key, atau kelas bersama, pakai `rg` untuk
   menemukan semua konsumen (test, skeleton, snapshot).
+
+## E2E (server sungguhan, HTTP API)
+
+E2E memverifikasi alur lintas lapisan dengan server Go yang benar-benar
+berjalan, bukan `httptest`. Dipakai untuk perubahan mayor (lintas modul,
+data/auth, alur inti, perubahan rute); unit test dan Vitest tidak menggantikan
+E2E. Runner kanoniknya satu saja:
+
+- `scripts/e2e-workspaces-tasks.cjs` — alur workspaces + tasks, sekaligus
+  referensi pola untuk skenario lain.
+- Entry point: `bun run e2e` (`package.json`) atau `make e2e` (`Makefile`).
+
+Cara menjalankan:
+
+```bash
+bun run e2e                       # atau: make e2e
+E2E_PORT=3213 bun run e2e         # ganti port bila bentrok
+GATRA_BIN=/path/ke/gatra bun run e2e  # pakai biner yang sudah dibangun
+```
+
+Yang dilakukan runner:
+
+- build `./cmd/gatra` ke direktori sementara (bisa dilewati lewat `GATRA_BIN`);
+- menjalankan server dengan `DATABASE_URL` dan `USER_DATABASE_DIR` sementara,
+  `GATRA_DEV=1`, `APP_ENV=development`, mailer/scheduler/jobs dimatikan;
+- menunggu `/health`, lalu memakai `fetch` Node untuk request HTTP sungguhan;
+- membuat dua user melalui OTP dan menyimpan cookie `gatra_session` dari header
+  `set-cookie`;
+- mematikan server dan menghapus direktori sementara di `finally`, serta keluar
+  dengan kode 1 bila ada assertion yang gagal.
+
+Kontrak rute yang sering tertukar:
+
+- API tasks/workspaces hanya ter-mount di `/{username}/api/...`, **bukan**
+  `/api/...`. `{username}` adalah email user, biasanya diawali `@`, misalnya
+  `/@owner@example.test/api/tasks`. Path `/api/tasks` dan `/api/workspaces`
+  sengaja mengembalikan 404.
+- Endpoint auth (`/api/auth/otp/request`, `/api/auth/otp/verify`,
+  `/api/auth/me`) tetap di root tanpa username.
+- `dev_code` pada respons OTP hanya tersedia bila `GATRA_DEV=1`; inilah yang
+  dipakai untuk login tanpa SMTP.
+- Endpoint task membutuhkan `workspace_id` lewat query atau body. Kecuali:
+  `PATCH`/`DELETE /api/tasks/groups/{id}` memakai `?workspace_id=...`, sedangkan
+  `POST /api/tasks/groups` memakai field `workspace_id` di body.
+- Undangan workspace: `POST /{username}/api/workspaces/{id}/invitations`
+  mengembalikan `token` hanya sekali; terima lewat
+  `POST /{username}/api/workspace-invitations/{id}/accept` dengan body
+  `{ "token": "..." }`.
+
+Menambah skenario:
+
+- Tambahkan langkah di `scripts/e2e-workspaces-tasks.cjs` memakai helper yang
+  sudah ada: `call()`, `assert()`, `signIn()`, `step()`. Jangan membuat runner
+  baru untuk setiap modul.
+- Pakai email unik (mis. `Date.now()`) agar menjalankan ulang tidak bentrok
+  dengan data lama.
+- Validasi status HTTP **dan** isi JSON, bukan hanya status 200.
+- Sertakan kasus negatif: 401 tanpa cookie, 403/404 untuk akses lintas user, dan
+  404 setelah resource dihapus.
+- Tutup setiap skenario dengan state bersih (hapus resource yang dibuat) agar
+  skenario berikutnya tidak terpengaruh.
+
+Verifikasi wajib:
+
+```bash
+bun run e2e    # harus exit 0 dan mencetak "E2E ... OK"
+```
 
 ## Registrasi & rute
 
