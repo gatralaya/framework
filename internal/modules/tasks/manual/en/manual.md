@@ -19,13 +19,42 @@ see belong to that workspace.
   creating or editing a task. An empty start time is not displayed. A due date
   does not change the task status; **Done** remains managed separately.
 - Select a card title to open its details, change its title, or edit its
-  Markdown details.
+  Markdown details. If nothing has changed, **Save details** is disabled and
+  the dialog explains that there are no changes to save.
 - Use the status dropdown to move a task to another status.
 - Select the avatar beside the status to assign the task to a workspace member.
   Select **Unassigned** to clear the assignment.
 - Use the up and down arrows to order tasks. In Board view, you can also drag
   cards to move them.
-- The **×** button deletes a task. Completed tasks can also be archived.
+- The **×** button deletes a task. A parent task cannot be deleted while it
+  still has subtasks, active or archived; delete the subtasks one by one first.
+  Subtasks are never deleted automatically.
+- Completed tasks can also be archived. Archiving and restoring apply to each
+  task on its own; other tasks are not archived or restored along with it.
+
+## Subtasks
+
+- Create a subtask from the **Subtasks** section of a task's details. That
+  section and the add action are not available on a task that is itself a
+  subtask.
+- A subtask is a full task of its own, with a title, Markdown details, status,
+  start and due dates, and its own assignee. A new subtask always starts in
+  **To do** with no assignee until you choose one during creation or later. It
+  does not inherit the parent's status or assignee.
+- Subtasks appear as regular cards or rows on the Board and in the List, in
+  their own status group and marked with the parent's title. Their status,
+  order, assignee, deletion, and archiving are managed like any other task.
+  Changing a subtask never changes the parent's status.
+- A parent card shows its active subtask count beside the title.
+- A parent's details list its active subtasks and show a **done/total** progress
+  count from the subtasks in a done status. A task without subtasks shows no
+  progress indicator. Archived subtasks remain in the Archive and keep their
+  link to the parent.
+- Archiving the parent does not archive its subtasks, and archiving a subtask
+  does not archive its parent. Archive and restore stay independent for each
+  task; automatic archiving by retention does not change these rules.
+- Subtasks follow the same workspace access and Tasks role rules. A subtask
+  assignee must be a member of the same workspace.
 
 ## Managing status groups
 

@@ -20,13 +20,41 @@ terlihat mengikuti workspace tersebut.
   Tenggat tidak mengubah status tugas; status **Selesai** tetap dikelola
   terpisah.
 - Pilih judul kartu untuk membuka detail, mengubah judul, atau mengedit detail
-  Markdown.
+  Markdown. Jika belum ada perubahan, tombol **Simpan detail** dinonaktifkan
+  dan modal menjelaskan bahwa belum ada perubahan untuk disimpan.
 - Gunakan dropdown status untuk memindahkan tugas ke status lain.
 - Pilih avatar di samping status untuk menetapkan tugas kepada anggota workspace.
   Pilih **Unassigned** untuk menghapus penetapan.
 - Gunakan panah atas dan bawah untuk mengurutkan tugas. Pada Board, kartu juga
   dapat dipindahkan dengan menyeretnya.
-- Tombol **×** menghapus tugas. Tugas berstatus selesai juga dapat diarsipkan.
+- Tombol **×** menghapus tugas. Tugas induk tidak dapat dihapus selama masih
+  memiliki subtask, aktif maupun terarsip; hapus subtask satu per satu terlebih
+  dahulu. Subtask tidak ikut terhapus otomatis.
+- Tugas berstatus selesai juga dapat diarsipkan. Arsip dan pemulihan berlaku
+  mandiri untuk setiap tugas; tugas lain tidak ikut diarsipkan atau dipulihkan.
+
+## Subtask
+
+- Buat subtask dari bagian **Subtasks** pada detail tugas. Bagian dan aksi
+  tambah subtask tidak tersedia pada tugas yang sudah menjadi subtask.
+- Subtask adalah tugas mandiri dengan judul, detail Markdown, status, jadwal
+  mulai/tenggat, dan penanggung jawab sendiri. Status awalnya selalu **Belum
+  dikerjakan**; penanggung jawab kosong sampai dipilih saat pembuatan atau
+  setelahnya. Subtask tidak mewarisi status maupun penanggung jawab tugas induk.
+- Subtask tampil sebagai kartu atau baris biasa di Board dan List pada statusnya
+  sendiri, dengan penanda judul tugas induk. Status, urutan, penetapan
+  penanggung jawab, penghapusan, dan pengarsipan subtask dikelola seperti tugas
+  lain. Mengubah subtask tidak mengubah status tugas induk.
+- Kartu tugas induk menampilkan jumlah subtask aktif di samping judul.
+- Detail tugas induk menampilkan daftar subtask aktif dan progres
+  **selesai/total** dari subtask yang berstatus selesai. Tugas tanpa subtask
+  tidak menampilkan progres. Subtask yang diarsipkan tetap ada di Archive dan
+  hubungannya dengan induk tetap tersimpan.
+- Mengarsipkan tugas induk tidak mengarsipkan subtask, dan mengarsipkan subtask
+  tidak mengarsipkan induknya. Arsip dan pemulihan berlaku mandiri untuk tiap
+  tugas; pengarsipan otomatis oleh retensi tidak mengubah aturan ini.
+- Subtask mengikuti aturan akses workspace dan peran Tasks yang berlaku.
+  Penanggung jawab subtask harus anggota workspace yang sama.
 
 ## Mengelola grup status
 

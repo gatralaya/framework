@@ -42,6 +42,10 @@ export type TaskItem = {
   assignee?: UserRef | null;
   assigned_by?: UserRef | null;
   assigned_at?: string | null;
+  /** ID induk bila task ini adalah subtask; kosong untuk task biasa. */
+  parent_task_id?: string;
+  /** Metadata tampilan induk, tetap tersedia walau induk diarsipkan. */
+  parent?: { id: string; title: string } | null;
 };
 
 export function toDateTimeLocalValue(value: string) {

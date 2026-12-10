@@ -160,17 +160,20 @@ export async function createTask(
   assigneeID?: string | null,
   startedAt?: string | null,
   dueDate?: string | null,
+  parentTaskID?: string | null,
 ): Promise<TaskResponse> {
   return request(baseURL(username), {
     method: "POST",
     body: JSON.stringify({
       title,
-      status,
+      // Status awal subtask ditentukan server; jangan kirim status untuk subtask.
+      ...(parentTaskID ? {} : { status }),
       details,
       workspace_id: workspaceID,
       ...(startedAt === undefined ? {} : { started_at: startedAt }),
       ...(dueDate === undefined ? {} : { due_date: dueDate }),
       ...(assigneeID === undefined ? {} : { assignee_id: assigneeID }),
+      ...(parentTaskID ? { parent_task_id: parentTaskID } : {}),
     }),
   }) as Promise<TaskResponse>;
 }

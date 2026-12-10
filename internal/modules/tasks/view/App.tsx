@@ -479,6 +479,36 @@ export function TasksPage({
     }
   };
 
+  const addSubtask = async (
+    parent: TaskItem,
+    title: string,
+    assigneeID: string | null,
+  ) => {
+    setError("");
+    setBusy(true);
+    try {
+      // Status awal dan relasi ditentukan server; argumen status tidak dikirim.
+      const data = await createTask(
+        username,
+        title,
+        "todo",
+        "",
+        activeWorkspaceID || undefined,
+        assigneeID,
+        undefined,
+        undefined,
+        parent.id,
+      );
+      setItems((current) => sortTasks([...current, data.task], groups));
+      return true;
+    } catch (err: unknown) {
+      setError(errorMessage(err, t("tasks.subtasks.error_add")));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const moveTask = async (
     item: TaskItem,
     status: TaskStatus,
@@ -634,7 +664,16 @@ export function TasksPage({
         workspace_id: activeWorkspaceID || undefined,
       });
       setItems((current) =>
-        current.map((task) => (task.id === item.id ? data.task : task)),
+        current.map((task) => {
+          if (task.id === item.id) return data.task;
+          if (task.parent_task_id === item.id) {
+            return {
+              ...task,
+              parent: { id: data.task.id, title: data.task.title },
+            };
+          }
+          return task;
+        }),
       );
     } catch (err: unknown) {
       setError(errorMessage(err, t("tasks.error_update")));
@@ -803,6 +842,9 @@ export function TasksPage({
             onRenameGroup={renameGroup}
             onMoveGroup={moveGroup}
             onDeleteGroup={removeGroup}
+            allTasks={items}
+            onAddSubtask={addSubtask}
+            loadingSubtasks={loadingTasks}
           />
         ) : view === "list" ? (
           <TaskList
@@ -820,6 +862,9 @@ export function TasksPage({
             onArchive={(id) => void archive(id)}
             onUpdateTask={saveTask}
             onAssign={assign}
+            allTasks={items}
+            onAddSubtask={addSubtask}
+            loadingSubtasks={loadingTasks}
           />
         ) : (
           <TaskArchive

@@ -48,6 +48,12 @@ func (n *NullableString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// TaskParent adalah ringkasan induk yang dipakai hanya sebagai metadata tampilan.
+type TaskParent struct {
+	ID    string `json:"id"`
+	Title string `json:"title"`
+}
+
 // Task merekam satu tugas dalam workspace.
 type Task struct {
 	ID           string     `json:"id"`
@@ -67,6 +73,11 @@ type Task struct {
 	ArchivedAt   *string    `json:"archived_at,omitempty"`
 	CreatedAt    string     `json:"created_at"`
 	UpdatedAt    string     `json:"updated_at"`
+
+	// ParentTaskID kosong untuk task biasa; relasi ditetapkan saat pembuatan.
+	ParentTaskID string `json:"parent_task_id"`
+	// Parent hanya metadata tampilan dan tidak disimpan ke collection.
+	Parent *TaskParent `json:"parent,omitempty"`
 
 	CreatedBy  *UserRef `json:"created_by,omitempty"`
 	Assignee   *UserRef `json:"assignee"`
@@ -105,13 +116,14 @@ type UpdateTaskGroupRequest struct {
 
 // CreateRequest adalah body pembuatan tugas.
 type CreateRequest struct {
-	Title       string      `json:"title"`
-	Details     string      `json:"details,omitempty"`
-	Status      *TaskStatus `json:"status,omitempty"`
-	WorkspaceID string      `json:"workspace_id"`
-	AssigneeID  *string     `json:"assignee_id"`
-	StartedAt   *string     `json:"started_at"`
-	DueDate     *string     `json:"due_date"`
+	Title        string      `json:"title"`
+	Details      string      `json:"details,omitempty"`
+	Status       *TaskStatus `json:"status,omitempty"`
+	WorkspaceID  string      `json:"workspace_id"`
+	AssigneeID   *string     `json:"assignee_id"`
+	StartedAt    *string     `json:"started_at"`
+	DueDate      *string     `json:"due_date"`
+	ParentTaskID *string     `json:"parent_task_id,omitempty"`
 }
 
 // UpdateRequest adalah body pembaruan tugas.

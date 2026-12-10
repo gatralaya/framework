@@ -622,4 +622,45 @@ describe("TaskList", () => {
     );
     expect(assignee.contains(assignedAvatar)).toBe(true);
   });
+
+  it("meneruskan penanda parent ke baris subtask di list", () => {
+    const subtask: TaskItem = {
+      ...task,
+      id: "subtask-1",
+      title: "Perbarui catatan rilis",
+      parent_task_id: task.id,
+      parent: { id: task.id, title: task.title },
+    };
+    render(
+      <TaskList
+        items={[task, subtask]}
+        allTasks={[task, subtask]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const label = t("tasks.subtasks.parent_label", { title: task.title });
+    const parentRow = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle_subtasks", {
+          title: task.title,
+          count: "1",
+        }),
+      })
+      .closest("article") as HTMLElement;
+    const subtaskRow = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: subtask.title }),
+      })
+      .closest("article") as HTMLElement;
+
+    expect(within(subtaskRow).getByText(label)).toBeTruthy();
+    expect(within(parentRow).queryByText(label)).toBeNull();
+  });
 });

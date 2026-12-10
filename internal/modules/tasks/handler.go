@@ -368,9 +368,13 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	defer service.Release()
 	task, err := service.CreateTaskInWorkspaceWithSchedule(
 		userID, workspaceID, req.Title, req.Details, status, req.AssigneeID,
-		req.StartedAt, req.DueDate,
+		req.StartedAt, req.DueDate, req.ParentTaskID,
 	)
 	if err != nil {
+		if errors.Is(err, ErrInvalidParentTask) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.tasks_invalid_parent"))
+			return
+		}
 		if errors.Is(err, ErrEmptyTitle) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.empty_title"))
 			return
@@ -476,6 +480,10 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, ErrForbidden) {
 			framework.ErrorJSON(w, http.StatusForbidden, framework.T(framework.Resolve(r), "err.forbidden"))
+			return
+		}
+		if errors.Is(err, ErrParentHasSubtasks) {
+			framework.ErrorJSON(w, http.StatusConflict, framework.T(framework.Resolve(r), "err.tasks_parent_has_subtasks"))
 			return
 		}
 		log.Printf("delete task: %v", err)

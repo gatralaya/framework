@@ -88,6 +88,7 @@ afterEach(() => {
 function renderCard(
   item: TaskItem,
   onAssign = vi.fn().mockResolvedValue(undefined),
+  extra: Partial<Parameters<typeof TaskCard>[0]> = {},
 ) {
   render(
     <TaskCard
@@ -105,6 +106,7 @@ function renderCard(
       onRemove={vi.fn()}
       onUpdateTask={vi.fn().mockResolvedValue(undefined)}
       onAssign={onAssign}
+      {...extra}
     />,
   );
   return onAssign;
@@ -120,6 +122,105 @@ async function openDetails() {
 }
 
 describe("TaskCard assignment", () => {
+  it("mengutamakan judul parent terbaru untuk label subtask", () => {
+    const subtask: TaskItem = {
+      ...baseTask,
+      id: "subtask-1",
+      title: "Tulis catatan rilis",
+      parent_task_id: "parent-1",
+      parent: { id: "parent-1", title: "Judul lama" },
+    };
+    renderCard(subtask, undefined, {
+      allTasks: [{ ...baseTask, id: "parent-1", title: "Judul terbaru" }],
+    });
+
+    expect(
+      screen.getByText(
+        t("tasks.subtasks.parent_label", { title: "Judul terbaru" }),
+      ),
+    ).toBeTruthy();
+  });
+
+  it("menampilkan jumlah subtask di samping judul parent", () => {
+    const children: TaskItem[] = [
+      { ...baseTask, id: "child-1", parent_task_id: baseTask.id },
+      { ...baseTask, id: "child-2", parent_task_id: baseTask.id },
+    ];
+    renderCard(baseTask, undefined, { allTasks: children });
+
+    expect(
+      screen.getByText(
+        t("tasks.subtasks.card_count_many", {
+          count: String(children.length),
+        }),
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: t("tasks.details_toggle_subtasks", {
+          title: baseTask.title,
+          count: String(children.length),
+        }),
+      }),
+    ).toBeTruthy();
+  });
+
+  it("menjelaskan saat simpan dinonaktifkan karena belum ada perubahan", async () => {
+    renderCard(baseTask);
+    const dialog = await openDetails();
+    const save = within(dialog).getByRole("button", {
+      name: t("tasks.details_save"),
+    }) as HTMLButtonElement;
+
+    expect(save.disabled).toBe(true);
+    expect(
+      within(dialog).getByRole("status").textContent,
+    ).toBe(t("tasks.details_no_changes"));
+
+    fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
+      target: { value: "Rencana mingguan terbaru" },
+    });
+
+    expect(save.disabled).toBe(false);
+    expect(
+      within(dialog).queryByText(t("tasks.details_no_changes")),
+    ).toBeNull();
+  });
+
+  it("menambah subtask tanpa mengirim form edit parent", async () => {
+    const onAddSubtask = vi.fn().mockResolvedValue(true);
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined);
+    renderCard(baseTask, undefined, {
+      onAddSubtask,
+      onUpdateTask,
+    });
+
+    const dialog = await openDetails();
+    const addTitle = within(dialog).getByLabelText(
+      t("tasks.subtasks.new_title"),
+    );
+    fireEvent.change(addTitle, { target: { value: "Tulis catatan rilis" } });
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.subtasks.add"),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(onAddSubtask).toHaveBeenCalledWith(
+        baseTask,
+        "Tulis catatan rilis",
+        null,
+      ),
+    );
+    expect(onUpdateTask).not.toHaveBeenCalled();
+
+    const forms = dialog.querySelectorAll("form");
+    expect(
+      Array.from(forms).every((form) => !form.parentElement?.closest("form")),
+    ).toBe(true);
+  });
+
   it("menyembunyikan caret avatar sampai hover atau fokus", () => {
     renderCard(baseTask);
     const trigger = screen.getByRole("button", {
@@ -467,5 +568,93 @@ describe("TaskCard shared card layout", () => {
     expect(title.parentElement?.contains(avatar)).toBe(false);
     expect(deleteButton.parentElement).toBe(title.parentElement?.parentElement);
     expect(controls.contains(deleteButton)).toBe(false);
+  });
+});
+
+describe("TaskCard subtasks", () => {
+  const parentLabel = t("tasks.subtasks.parent_label", {
+    title: "Siapkan rilis",
+  });
+
+  it("menampilkan penanda dan judul parent pada kartu subtask", async () => {
+    const addSubtask = vi.fn().mockResolvedValue(true);
+    renderCard(
+      {
+        ...baseTask,
+        id: "subtask-1",
+        title: "Perbarui catatan rilis",
+        parent_task_id: "parent-1",
+        parent: { id: "parent-1", title: "Siapkan rilis" },
+      },
+      vi.fn().mockResolvedValue(undefined),
+      { allTasks: [], onAddSubtask: addSubtask },
+    );
+
+    const article = document.querySelector<HTMLElement>(
+      '[data-task-id="subtask-1"]',
+    );
+    if (!article) throw new Error("subtask card not rendered");
+    expect(within(article).getByText(parentLabel)).toBeTruthy();
+    expect(article.querySelector("[data-task-parent]")?.getAttribute("data-task-parent")).toBe(
+      "parent-1",
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.details_toggle", { title: "Perbarui catatan rilis" }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: t("tasks.edit_task"),
+    });
+    expect(within(dialog).queryByText(t("tasks.subtasks.title"))).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: t("tasks.subtasks.add") }),
+    ).toBeNull();
+    expect(addSubtask).not.toHaveBeenCalled();
+  });
+
+  it("tidak menampilkan penanda parent pada task biasa", () => {
+    renderCard(baseTask, vi.fn().mockResolvedValue(undefined), {
+      allTasks: [],
+      onAddSubtask: vi.fn().mockResolvedValue(true),
+    });
+
+    expect(screen.queryByText(parentLabel)).toBeNull();
+    expect(document.querySelector("[data-task-parent]")).toBeNull();
+  });
+
+  it("menyediakan bagian subtask hanya pada modal parent", async () => {
+    const addSubtask = vi.fn().mockResolvedValue(true);
+    renderCard(baseTask, vi.fn().mockResolvedValue(undefined), {
+      allTasks: [
+        baseTask,
+        {
+          ...baseTask,
+          id: "subtask-1",
+          title: "Perbarui catatan rilis",
+          parent_task_id: baseTask.id,
+          parent: { id: baseTask.id, title: baseTask.title },
+        },
+      ],
+      onAddSubtask: addSubtask,
+    });
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.details_toggle_subtasks", {
+          title: baseTask.title,
+          count: "1",
+        }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: t("tasks.edit_task"),
+    });
+    expect(within(dialog).getByText(t("tasks.subtasks.title"))).toBeTruthy();
+    expect(within(dialog).getByText("Perbarui catatan rilis")).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", { name: t("tasks.subtasks.add") }),
+    ).toBeTruthy();
   });
 });

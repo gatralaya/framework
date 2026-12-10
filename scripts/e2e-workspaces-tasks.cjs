@@ -355,6 +355,131 @@ async function run() {
     { cookie: owner.cookie, expected: 204 },
   );
 
+  // ---------- SUBTASKS ----------
+  step("subtasks: create, relasi, validasi, lifecycle, dan hapus");
+  const parentTask = await call("POST", `${ownerScope}/api/tasks`, {
+    cookie: owner.cookie,
+    body: { title: `Parent subtask E2E ${stamp}`, workspace_id: personal.id },
+    expected: 201,
+  });
+  assert(parentTask.json.task.id, `create parent gagal: ${parentTask.text}`);
+  const parentID = parentTask.json.task.id;
+
+  const subtask = await call("POST", `${ownerScope}/api/tasks`, {
+    cookie: owner.cookie,
+    body: {
+      title: `Subtask E2E ${stamp}`,
+      workspace_id: personal.id,
+      parent_task_id: parentID,
+      status: "in_progress",
+      assignee_id: owner.userID,
+    },
+    expected: 201,
+  });
+  const child = subtask.json.task;
+  assert(
+    child.id && child.parent_task_id === parentID && child.parent &&
+      child.parent.id === parentID && child.parent.title === parentTask.json.task.title,
+    `create subtask/relasi gagal: ${subtask.text}`,
+  );
+  assert(child.status === "todo", `status awal subtask bukan todo: ${child.status}`);
+  assert(child.assignee && child.assignee.id === owner.userID, `assignee subtask tidak tersimpan: ${subtask.text}`);
+
+  const tasksWithSubtask = await call(
+    "GET",
+    `${ownerScope}/api/tasks?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  const listedChild = tasksWithSubtask.json.tasks.find((item) => item.id === child.id);
+  assert(
+    listedChild && listedChild.parent_task_id === parentID &&
+      listedChild.parent && listedChild.parent.title === parentTask.json.task.title,
+    `list tidak memuat relasi/metadata subtask: ${tasksWithSubtask.text.slice(0, 500)}`,
+  );
+
+  const nested = await call("POST", `${ownerScope}/api/tasks`, {
+    cookie: owner.cookie,
+    body: {
+      title: `Nested E2E ${stamp}`,
+      workspace_id: personal.id,
+      parent_task_id: child.id,
+    },
+    expected: 400,
+  });
+  assert(nested.json && typeof nested.json.error === "string" && nested.json.error.length > 0,
+    `nested subtask tidak ditolak eksplisit: ${nested.text}`);
+
+  const crossWorkspace = await call("POST", `${ownerScope}/api/tasks`, {
+    cookie: owner.cookie,
+    body: {
+      title: `Cross workspace E2E ${stamp}`,
+      workspace_id: shared.id,
+      parent_task_id: parentID,
+    },
+    expected: 400,
+  });
+  assert(crossWorkspace.json && typeof crossWorkspace.json.error === "string",
+    `parent lintas workspace tidak ditolak eksplisit: ${crossWorkspace.text}`);
+
+  const patchedChild = await call("PATCH", `${ownerScope}/api/tasks/${child.id}`, {
+    cookie: owner.cookie,
+    body: { parent_task_id: "", title: `Subtask E2E Ubah ${stamp}`, workspace_id: personal.id },
+    expected: 200,
+  });
+  assert(
+    patchedChild.json.task.parent_task_id === parentID &&
+      patchedChild.json.task.title === `Subtask E2E Ubah ${stamp}`,
+    `PATCH mengubah relasi subtask: ${patchedChild.text}`,
+  );
+
+  const blockedDelete = await call(
+    "DELETE",
+    `${ownerScope}/api/tasks/${parentID}?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 409 },
+  );
+  assert(blockedDelete.json && typeof blockedDelete.json.error === "string",
+    `hapus parent beranak tidak ditolak eksplisit: ${blockedDelete.text}`);
+
+  const childDone = await call("PATCH", `${ownerScope}/api/tasks/${child.id}`, {
+    cookie: owner.cookie,
+    body: { status: "done", workspace_id: personal.id },
+    expected: 200,
+  });
+  assert(childDone.json.task.status === "done", `update subtask done gagal: ${childDone.text}`);
+  const childArchived = await call(
+    "POST",
+    `${ownerScope}/api/tasks/${child.id}/archive?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  assert(
+    childArchived.json.task.archived_at && childArchived.json.task.parent_task_id === parentID,
+    `arsip subtask merusak relasi: ${childArchived.text}`,
+  );
+  const archivedSubtasks = await call(
+    "GET",
+    `${ownerScope}/api/tasks/archived?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  const archivedChild = archivedSubtasks.json.tasks.find((item) => item.id === child.id);
+  assert(
+    archivedChild && archivedChild.parent && archivedChild.parent.id === parentID,
+    `subtask terarsip kehilangan metadata parent: ${archivedSubtasks.text.slice(0, 500)}`,
+  );
+
+  await call(
+    "POST",
+    `${ownerScope}/api/tasks/${child.id}/restore?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  await call("DELETE", `${ownerScope}/api/tasks/${child.id}?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 204,
+  });
+  await call("DELETE", `${ownerScope}/api/tasks/${parentID}?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 204,
+  });
+
   step("tasks + workspaces: task workspace bersama terlihat anggota");
   const sharedTask = await call("POST", `${ownerScope}/api/tasks`, {
     cookie: owner.cookie,

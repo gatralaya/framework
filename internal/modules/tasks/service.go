@@ -97,13 +97,22 @@ func (s *Service) CreateTaskWithDetailsInStatus(ownerID, title, details string, 
 func (s *Service) CreateTaskInWorkspace(
 	actorID, workspaceID, title, details string, status TaskStatus, assigneeID *string,
 ) (*Task, error) {
-	return s.CreateTaskInWorkspaceWithSchedule(actorID, workspaceID, title, details, status, assigneeID, nil, nil)
+	return s.CreateTaskInWorkspaceWithSchedule(actorID, workspaceID, title, details, status, assigneeID, nil, nil, nil)
 }
 
-// CreateTaskInWorkspaceWithSchedule membuat tugas dengan waktu mulai dan tenggat.
+// CreateTaskInWorkspaceWithParent membuat tugas atau subtask pada workspace yang dapat diakses pemanggil.
+func (s *Service) CreateTaskInWorkspaceWithParent(
+	actorID, workspaceID, title, details string, status TaskStatus, assigneeID, parentTaskID *string,
+) (*Task, error) {
+	return s.CreateTaskInWorkspaceWithSchedule(
+		actorID, workspaceID, title, details, status, assigneeID, nil, nil, parentTaskID,
+	)
+}
+
+// CreateTaskInWorkspaceWithSchedule membuat tugas dengan waktu mulai, tenggat, dan parent opsional.
 func (s *Service) CreateTaskInWorkspaceWithSchedule(
 	actorID, workspaceID, title, details string, status TaskStatus, assigneeID *string,
-	startedAt, dueDate *string,
+	startedAt, dueDate *string, parentTaskID *string,
 ) (*Task, error) {
 	workspace, err := s.requireMembership(workspaceID, actorID)
 	if err != nil {
@@ -112,6 +121,18 @@ func (s *Service) CreateTaskInWorkspaceWithSchedule(
 	title = strings.TrimSpace(title)
 	if title == "" {
 		return nil, ErrEmptyTitle
+	}
+	parentID := ""
+	if parentTaskID != nil {
+		parentID = strings.TrimSpace(*parentTaskID)
+	}
+	if parentID != "" {
+		if err := s.validateParentTask(workspace.ID, parentID); err != nil {
+			return nil, err
+		}
+		// Subtask selalu dimulai di todo; assignee tetap mengikuti request
+		// yang sudah divalidasi terhadap keanggotaan workspace.
+		status = TaskStatusTodo
 	}
 	if !status.Valid() {
 		return nil, ErrInvalidStatus
@@ -146,7 +167,7 @@ func (s *Service) CreateTaskInWorkspaceWithSchedule(
 	}
 	task, err := s.repo.CreateTask(
 		mustID(), workspace.ID, actorID, title, details, status, assigneeID,
-		startedAt, dueDate, now,
+		startedAt, dueDate, parentID, now,
 	)
 	if err != nil {
 		return nil, err
@@ -566,6 +587,21 @@ func (s *Service) validateAssignee(workspaceID string, assigneeID *string) error
 	return nil
 }
 
+// validateParentTask memeriksa parent dari record tersimpan.
+// Parent tidak ada atau berada di workspace lain sengaja diberi error yang sama
+// agar keberadaan task lintas workspace tidak bocor.
+func (s *Service) validateParentTask(workspaceID, parentTaskID string) error {
+	parent, err := s.repo.GetTaskAnyByID(parentTaskID)
+	if err != nil {
+		return err
+	}
+	if parent == nil || parent.ArchivedAt != nil ||
+		parent.WorkspaceID != workspaceID || parent.ParentTaskID != "" {
+		return ErrInvalidParentTask
+	}
+	return nil
+}
+
 func normalizeTaskDateTime(value string) (string, error) {
 	parsed, err := time.Parse(time.RFC3339, value)
 	if err != nil {
@@ -609,6 +645,10 @@ var (
 	ErrWorkspaceMismatch = errors.New("workspace task tidak cocok")
 	// ErrInvalidTaskDateTime dikembalikan saat waktu mulai atau tenggat tidak valid.
 	ErrInvalidTaskDateTime = errors.New("tanggal dan waktu tugas tidak valid")
+	// ErrInvalidParentTask dikembalikan saat parent tidak ada, diarsipkan, lintas workspace, atau berupa subtask.
+	ErrInvalidParentTask = errors.New("parent task tidak valid")
+	// ErrParentHasSubtasks dikembalikan saat parent masih memiliki subtask aktif maupun terarsip.
+	ErrParentHasSubtasks = errors.New("parent masih memiliki subtask")
 	// ErrWorkspaceNotFound adalah alias error modul workspaces.
 	ErrWorkspaceNotFound = workspaces.ErrWorkspaceNotFound
 	// ErrForbidden adalah alias error modul workspaces.

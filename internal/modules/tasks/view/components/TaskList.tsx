@@ -40,6 +40,14 @@ type Props = {
     },
   ) => Promise<void>;
   onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
+  /** Semua task aktif di workspace untuk turunan subtask pada baris. */
+  allTasks?: TaskItem[];
+  onAddSubtask?: (
+    parent: TaskItem,
+    title: string,
+    assigneeID: string | null,
+  ) => boolean | void | Promise<boolean | void>;
+  loadingSubtasks?: boolean;
 };
 
 export function TaskList({
@@ -63,6 +71,9 @@ export function TaskList({
   onUpdateTask,
   members = [],
   onAssign,
+  allTasks = [],
+  onAddSubtask,
+  loadingSubtasks = false,
 }: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
@@ -186,6 +197,9 @@ export function TaskList({
                     onRemove={onRemove}
                     onUpdateTask={onUpdateTask}
                     onAssign={onAssign}
+                    allTasks={allTasks}
+                    onAddSubtask={onAddSubtask}
+                    loadingSubtasks={loadingSubtasks}
                   />
                 ))
               )}

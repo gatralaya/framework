@@ -519,4 +519,46 @@ describe("TaskBoard", () => {
       .closest("article");
     expect(within(card as HTMLElement).queryByText(details)).toBeNull();
   });
+
+  it("meneruskan penanda parent ke kartu subtask di board", () => {
+    const subtask: TaskItem = {
+      ...task,
+      id: "subtask-1",
+      title: "Perbarui catatan rilis",
+      parent_task_id: task.id,
+      parent: { id: task.id, title: task.title },
+    };
+    render(
+      <TaskBoard
+        items={[task, subtask]}
+        allTasks={[task, subtask]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const label = t("tasks.subtasks.parent_label", { title: task.title });
+    const parentCard = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle_subtasks", {
+          title: task.title,
+          count: "1",
+        }),
+      })
+      .closest("article") as HTMLElement;
+    const subtaskCard = screen
+      .getByRole("button", {
+        name: t("tasks.details_toggle", { title: subtask.title }),
+      })
+      .closest("article") as HTMLElement;
+
+    expect(within(subtaskCard).getByText(label)).toBeTruthy();
+    expect(within(parentCard).queryByText(label)).toBeNull();
+  });
 });

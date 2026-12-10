@@ -130,6 +130,66 @@ describe("tasks api", () => {
     vi.unstubAllGlobals();
   });
 
+  it("createTask dengan parent mengirim parent_task_id tanpa mengirim status", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          task: {
+            id: "subtask-1",
+            title: "Subtask",
+            details: "",
+            status: "todo",
+            position: 0,
+            parent_task_id: "parent-1",
+          },
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createTask(
+      USERNAME,
+      "Subtask",
+      "todo",
+      "",
+      "ws-1",
+      "user-1",
+      undefined,
+      undefined,
+      "parent-1",
+    );
+
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]?.[1] as RequestInit).body as string,
+    ) as Record<string, unknown>;
+    expect(body).toEqual({
+      title: "Subtask",
+      details: "",
+      workspace_id: "ws-1",
+      assignee_id: "user-1",
+      parent_task_id: "parent-1",
+    });
+    expect(body).not.toHaveProperty("status");
+    vi.unstubAllGlobals();
+  });
+
+  it("createTask tanpa parent tidak mengirim parent_task_id", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ task: { id: "1" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createTask(USERNAME, "Tugas biasa", "in_progress");
+
+    const body = JSON.parse(
+      (fetchMock.mock.calls[0]?.[1] as RequestInit).body as string,
+    ) as Record<string, unknown>;
+    expect(body).not.toHaveProperty("parent_task_id");
+    expect(body.status).toBe("in_progress");
+    vi.unstubAllGlobals();
+  });
+
   it("updateTask dan deleteTask memakai /{username}/api/tasks/{id}", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

@@ -19,6 +19,7 @@ import {
 } from "../types";
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
+import { TaskSubtasks } from "./TaskSubtasks";
 
 type Props = {
   item: TaskItem;
@@ -50,6 +51,14 @@ type Props = {
     status: TaskStatus,
     position: number,
   ) => void;
+  /** Semua task aktif di workspace; dipakai untuk menghitung subtask parent. */
+  allTasks?: TaskItem[];
+  onAddSubtask?: (
+    parent: TaskItem,
+    title: string,
+    assigneeID: string | null,
+  ) => boolean | void | Promise<boolean | void>;
+  loadingSubtasks?: boolean;
 };
 
 function formatRelativeTime(value: string, now: number) {
@@ -155,6 +164,9 @@ export function TaskCard({
   onUpdateTask,
   onAssign,
   onDropTask,
+  allTasks = [],
+  onAddSubtask,
+  loadingSubtasks = false,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -168,6 +180,16 @@ export function TaskCard({
   );
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
+
+  // Subtask adalah task biasa: relasinya berasal dari data workspace, bukan state duplikat.
+  const subtasks = item.parent_task_id
+    ? []
+    : allTasks.filter((task) => task.parent_task_id === item.id);
+  const parentTitle = item.parent_task_id
+    ? allTasks.find((task) => task.id === item.parent_task_id)?.title ??
+      item.parent?.title ??
+      t("tasks.subtasks.parent_unknown")
+    : "";
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -194,6 +216,12 @@ export function TaskCard({
         : null,
     });
   };
+
+  const detailsUnchanged =
+    titleDraft === item.title &&
+    detailsDraft === item.details &&
+    startedAtDraft === toDateTimeLocalValue(item.started_at ?? "") &&
+    dueDateDraft === toDateTimeLocalValue(item.due_date ?? "");
 
   const changeAssignee = async (value: string) => {
     if (!onAssign) return;
@@ -274,11 +302,31 @@ export function TaskCard({
     <button
       type="button"
       onClick={openDetails}
-      aria-label={t("tasks.details_toggle", { title: item.title })}
+      aria-label={
+        subtasks.length > 0
+          ? t("tasks.details_toggle_subtasks", {
+              title: item.title,
+              count: String(subtasks.length),
+            })
+          : t("tasks.details_toggle", { title: item.title })
+      }
       aria-haspopup="dialog"
       className="inline-block max-w-full min-w-0 break-words text-left text-sm font-medium leading-5 text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-100"
     >
       {item.title}
+      {subtasks.length > 0 && (
+        <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
+          <span aria-hidden="true"> · </span>
+          {t(
+            subtasks.length === 1
+              ? "tasks.subtasks.card_count_one"
+              : "tasks.subtasks.card_count_many",
+            {
+            count: String(subtasks.length),
+            },
+          )}
+        </span>
+      )}
       <span className="whitespace-nowrap font-normal text-[11px] leading-4 text-slate-400 dark:text-slate-500">
         <span aria-hidden="true"> · </span>
         {timestamp}
@@ -333,6 +381,16 @@ export function TaskCard({
             </div>
             {deleteButton}
           </div>
+          {item.parent_task_id && (
+            <p
+              data-task-parent={item.parent_task_id}
+              className="mt-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400"
+            >
+              {t("tasks.subtasks.parent_label", {
+                title: parentTitle,
+              })}
+            </p>
+          )}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -465,37 +523,55 @@ export function TaskCard({
           onChange: setTitleDraft,
         }}
         fields={
-          <div className="mb-3 grid gap-3 sm:grid-cols-2">
-            <TextField
-              id={`task-started-at-${item.id}`}
-              type="datetime-local"
-              step="1"
-              label={t("tasks.started_at_label")}
-              value={startedAtDraft}
-              onChange={(event) => setStartedAtDraft(event.target.value)}
-              controlClassName="h-9 text-sm shadow-none"
+          <>
+            <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              <TextField
+                id={`task-started-at-${item.id}`}
+                type="datetime-local"
+                step="1"
+                label={t("tasks.started_at_label")}
+                value={startedAtDraft}
+                onChange={(event) => setStartedAtDraft(event.target.value)}
+                controlClassName="h-9 text-sm shadow-none"
+              />
+              <TextField
+                id={`task-due-date-${item.id}`}
+                type="datetime-local"
+                step="1"
+                label={t("tasks.due_date_label")}
+                value={dueDateDraft}
+                onChange={(event) => setDueDateDraft(event.target.value)}
+                controlClassName="h-9 text-sm shadow-none"
+              />
+            </div>
+          </>
+        }
+        afterForm={
+          !item.parent_task_id && onAddSubtask ? (
+            <TaskSubtasks
+              parent={item}
+              subtasks={subtasks}
+              groups={groups}
+              members={members}
+              busy={busy}
+              loading={loadingSubtasks}
+              onAdd={onAddSubtask}
+              onUpdate={onUpdateTask}
+              onStatusChange={onStatusChange}
+              onAssign={onAssign}
+              onRemove={onRemove}
             />
-            <TextField
-              id={`task-due-date-${item.id}`}
-              type="datetime-local"
-              step="1"
-              label={t("tasks.due_date_label")}
-              value={dueDateDraft}
-              onChange={(event) => setDueDateDraft(event.target.value)}
-              controlClassName="h-9 text-sm shadow-none"
-            />
-          </div>
+          ) : undefined
         }
         value={detailsDraft}
         onChange={setDetailsDraft}
         saveDisabled={
-          titleDraft.trim() === "" ||
-          (titleDraft === item.title &&
-            detailsDraft === item.details &&
-            startedAtDraft ===
-              toDateTimeLocalValue(item.started_at ?? "") &&
-            dueDateDraft ===
-              toDateTimeLocalValue(item.due_date ?? ""))
+          titleDraft.trim() === "" || detailsUnchanged
+        }
+        saveDisabledMessage={
+          titleDraft.trim() !== "" && detailsUnchanged
+            ? t("tasks.details_no_changes")
+            : undefined
         }
         labels={taskComposerLabels(
           t("tasks.details_save"),

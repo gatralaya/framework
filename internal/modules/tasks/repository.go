@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
@@ -44,10 +46,12 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "is_archived", Type: collectionstore.FieldBoolean, Required: true, Indexed: true},
 			{Key: "created_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+			{Key: "parent_task_id", Type: collectionstore.FieldText, Indexed: true},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "status", "is_archived"}},
 			{Fields: []string{"workspace_id", "assignee_id"}},
+			{Fields: []string{"workspace_id", "parent_task_id"}},
 		},
 	},
 	{
@@ -103,20 +107,36 @@ func (r *Repository) WithUserDB(db *sql.DB) *Repository {
 	return r
 }
 
+// taskCollectionsMu menyerialisasi seluruh migrasi skema Tasks pada satu proses.
+// Operasi DDL collection store (CREATE TABLE/ALTER TABLE) tidak punya retry busy.
+var taskCollectionsMu sync.Mutex
+
 // EnsureCollections memastikan collections workspace dan Tasks tersedia.
 func (r *Repository) EnsureCollections() error {
-	if err := workspaces.NewRepository(r.db).EnsureCollections(); err != nil {
+	taskCollectionsMu.Lock()
+	defer taskCollectionsMu.Unlock()
+
+	ctx := context.Background()
+	if err := retryTaskSchemaChange(ctx, func() error {
+		return workspaces.NewRepository(r.db).EnsureCollections()
+	}); err != nil {
 		return err
 	}
-	ctx := context.Background()
 	for _, spec := range taskCollectionSpecs {
 		if spec.Name == taskItemsCollection {
 			if err := r.ensureTaskScheduleFields(ctx); err != nil {
 				return err
 			}
+			if err := r.ensureTaskParentField(ctx); err != nil {
+				return err
+			}
 		}
-		if _, err := r.store.EnsureCollection(ctx, spec); err != nil {
-			return fmt.Errorf("ensure collection %s: %w", spec.Name, err)
+		current := spec
+		if err := retryTaskSchemaChange(ctx, func() error {
+			_, err := r.store.EnsureCollection(ctx, current)
+			return err
+		}); err != nil {
+			return fmt.Errorf("ensure collection %s: %w", current.Name, err)
 		}
 	}
 	return nil
@@ -135,7 +155,9 @@ func (r *Repository) ensureTaskScheduleFields(ctx context.Context) error {
 		fields[field.Key] = true
 	}
 	if fields["planned_end_at"] && !fields["due_date"] {
-		if err := r.store.RenameField(ctx, taskItemsCollection, "planned_end_at", "due_date"); err != nil {
+		if err := retryTaskSchemaChange(ctx, func() error {
+			return r.store.RenameField(ctx, taskItemsCollection, "planned_end_at", "due_date")
+		}); err != nil {
 			return fmt.Errorf("rename task field planned_end_at to due_date: %w", err)
 		}
 		delete(fields, "planned_end_at")
@@ -145,14 +167,110 @@ func (r *Repository) ensureTaskScheduleFields(ctx context.Context) error {
 		if fields[key] {
 			continue
 		}
-		if err := r.store.AddField(ctx, taskItemsCollection, collectionstore.Field{
-			Key:  key,
-			Type: collectionstore.FieldText,
+		current := key
+		if err := retryTaskSchemaChange(ctx, func() error {
+			return r.store.AddField(ctx, taskItemsCollection, collectionstore.Field{
+				Key:  current,
+				Type: collectionstore.FieldText,
+			})
 		}); err != nil {
-			return fmt.Errorf("add task field %s: %w", key, err)
+			return fmt.Errorf("add task field %s: %w", current, err)
 		}
 	}
 	return nil
+}
+
+type taskParentFieldState struct {
+	collectionExists bool
+	exists           bool
+	indexed          bool
+}
+
+// ensureTaskParentField menambahkan field relasi ke collection lama secara idempoten.
+func (r *Repository) ensureTaskParentField(ctx context.Context) error {
+	state, err := r.taskParentFieldState(ctx)
+	if err != nil || !state.collectionExists || (state.exists && state.indexed) {
+		return err
+	}
+	if !state.exists {
+		err = retryTaskSchemaChange(ctx, func() error {
+			return r.store.AddField(ctx, taskItemsCollection, collectionstore.Field{
+				Key:     "parent_task_id",
+				Type:    collectionstore.FieldText,
+				Indexed: true,
+			})
+		})
+		if err != nil {
+			// Proses lain dapat menang race setelah pemeriksaan skema pertama.
+			after, checkErr := r.taskParentFieldState(ctx)
+			if checkErr != nil || !after.exists {
+				return fmt.Errorf("add task field parent_task_id: %w", err)
+			}
+		}
+	}
+	return r.ensureTaskParentIndexed(ctx)
+}
+
+// ensureTaskParentIndexed memastikan field hasil migrasi tetap terindeks.
+func (r *Repository) ensureTaskParentIndexed(ctx context.Context) error {
+	state, err := r.taskParentFieldState(ctx)
+	if err != nil || !state.exists || state.indexed {
+		return err
+	}
+	err = retryTaskSchemaChange(ctx, func() error {
+		return r.store.SetFieldIndexed(ctx, taskItemsCollection, "parent_task_id", true)
+	})
+	if err != nil {
+		after, checkErr := r.taskParentFieldState(ctx)
+		if checkErr != nil || !after.indexed {
+			return fmt.Errorf("index task field parent_task_id: %w", err)
+		}
+	}
+	return nil
+}
+
+func (r *Repository) taskParentFieldState(ctx context.Context) (taskParentFieldState, error) {
+	schema, err := r.store.CollectionSchema(ctx, taskItemsCollection)
+	if errors.Is(err, collectionstore.ErrCollectionFound) {
+		return taskParentFieldState{}, nil
+	}
+	if err != nil {
+		return taskParentFieldState{}, err
+	}
+	for _, field := range schema.Fields {
+		if field.Key == "parent_task_id" {
+			return taskParentFieldState{collectionExists: true, exists: true, indexed: field.Indexed}, nil
+		}
+	}
+	return taskParentFieldState{collectionExists: true}, nil
+}
+
+// retryTaskSchemaChange mengulang perubahan skema yang terkunci SQLite, mengikuti pola collection store.
+func retryTaskSchemaChange(ctx context.Context, fn func() error) error {
+	const attempts = 12
+	var err error
+	for attempt := 0; attempt < attempts; attempt++ {
+		err = fn()
+		if err == nil || !isTaskSchemaBusy(err) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Duration(attempt+1) * 20 * time.Millisecond):
+		}
+	}
+	return err
+}
+
+func isTaskSchemaBusy(err error) bool {
+	if err == nil {
+		return false
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "database is locked") ||
+		strings.Contains(message, "database table is locked") ||
+		strings.Contains(message, "sqlite_busy")
 }
 
 // SeedStarterTasks menambahkan workspace personal, grup, dan sepuluh tugas awal.
@@ -265,13 +383,13 @@ func (r *Repository) usersByIDs(ids []string) (map[string]UserRef, error) {
 	return refs, nil
 }
 
-// EnrichTask mengisi identitas created_by, assignee, dan assigned_by.
+// EnrichTask mengisi identitas pengguna dan ringkasan parent untuk tampilan.
 func (r *Repository) EnrichTask(task *Task) error {
-	refs, err := r.taskUserRefs([]Task{*task})
-	if err != nil {
+	items := []Task{*task}
+	if err := r.enrichTasks(items); err != nil {
 		return err
 	}
-	applyTaskUserRefs(task, refs)
+	*task = items[0]
 	return nil
 }
 
@@ -312,28 +430,81 @@ func (r *Repository) enrichTasks(items []Task) error {
 	for i := range items {
 		applyTaskUserRefs(&items[i], refs)
 	}
+	return r.enrichTaskParents(items)
+}
+
+// enrichTaskParents mengisi ringkasan induk dari workspace yang sama.
+// Parent yang sudah diarsipkan tetap dibaca; parent dari workspace lain diabaikan.
+func (r *Repository) enrichTaskParents(items []Task) error {
+	type parentKey struct {
+		workspaceID string
+		taskID      string
+	}
+	ids := make([]string, 0, len(items))
+	seen := make(map[parentKey]bool, len(items))
+	for _, item := range items {
+		if item.ParentTaskID == "" {
+			continue
+		}
+		key := parentKey{workspaceID: item.WorkspaceID, taskID: item.ParentTaskID}
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		ids = append(ids, item.ParentTaskID)
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	records, err := r.store.BatchGet(context.Background(), taskItemsCollection, ids)
+	if errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	parents := make(map[parentKey]*TaskParent, len(records))
+	for i := range records {
+		parent, err := decodeTask(&records[i])
+		if err != nil {
+			return err
+		}
+		key := parentKey{workspaceID: parent.WorkspaceID, taskID: parent.ID}
+		if !seen[key] {
+			continue
+		}
+		parents[key] = &TaskParent{ID: parent.ID, Title: parent.Title}
+	}
+	for i := range items {
+		if items[i].ParentTaskID == "" {
+			continue
+		}
+		key := parentKey{workspaceID: items[i].WorkspaceID, taskID: items[i].ParentTaskID}
+		items[i].Parent = parents[key]
+	}
 	return nil
 }
 
 // CreateTask menyimpan tugas baru dalam workspace.
 func (r *Repository) CreateTask(
 	id, workspaceID, actorID, title, details string,
-	status TaskStatus, assigneeID, startedAt, dueDate *string, now string,
+	status TaskStatus, assigneeID, startedAt, dueDate *string, parentTaskID, now string,
 ) (*Task, error) {
 	ctx := context.Background()
 	task := &Task{
-		ID:          id,
-		OwnerID:     actorID,
-		WorkspaceID: workspaceID,
-		CreatedByID: actorID,
-		Title:       title,
-		Details:     details,
-		Status:      status,
-		AssigneeID:  assigneeID,
-		StartedAt:   startedAt,
-		DueDate:     dueDate,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		ID:           id,
+		OwnerID:      actorID,
+		WorkspaceID:  workspaceID,
+		CreatedByID:  actorID,
+		Title:        title,
+		Details:      details,
+		Status:       status,
+		AssigneeID:   assigneeID,
+		StartedAt:    startedAt,
+		DueDate:      dueDate,
+		ParentTaskID: parentTaskID,
+		CreatedAt:    now,
+		UpdatedAt:    now,
 	}
 	if status == TaskStatusDone {
 		task.CompletedAt = stringPointer(now)
@@ -343,6 +514,16 @@ func (r *Repository) CreateTask(
 		task.AssignedAt = stringPointer(now)
 	}
 	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		if parentTaskID != "" {
+			parent, err := getTaskTx(ctx, tx, parentTaskID)
+			if err != nil {
+				return err
+			}
+			if parent == nil || parent.WorkspaceID != workspaceID ||
+				parent.ArchivedAt != nil || parent.ParentTaskID != "" {
+				return ErrInvalidParentTask
+			}
+		}
 		active, err := tasksByGroupTx(ctx, tx, workspaceID, status, false)
 		if err != nil {
 			return err
@@ -428,6 +609,35 @@ func (r *Repository) ListWorkspaceArchivedTasks(workspaceID string) ([]Task, err
 			return left.CreatedAt > right.CreatedAt
 		}
 		return left.ID < right.ID
+	})
+	return tasks, nil
+}
+
+// ListSubtasksByParent mencari subtask pada workspace berdasarkan parent.
+// Filter memakai field terindeks; pemanggil dapat menyaring status arsip sesuai kebutuhan.
+func (r *Repository) ListSubtasksByParent(workspaceID, parentTaskID string) ([]Task, error) {
+	if workspaceID == "" || parentTaskID == "" {
+		return []Task{}, nil
+	}
+	records, err := r.search(context.Background(), taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "parent_task_id", Op: collectionstore.OpEqual, Value: parentTaskID},
+	})
+	if err != nil {
+		return nil, err
+	}
+	tasks, err := decodeTasks(records)
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(tasks, func(i, j int) bool {
+		if tasks[i].Position != tasks[j].Position {
+			return tasks[i].Position < tasks[j].Position
+		}
+		if tasks[i].CreatedAt != tasks[j].CreatedAt {
+			return tasks[i].CreatedAt < tasks[j].CreatedAt
+		}
+		return tasks[i].ID < tasks[j].ID
 	})
 	return tasks, nil
 }
@@ -526,6 +736,8 @@ func (r *Repository) UpdateTaskInWorkspace(
 }
 
 // DeleteTaskInWorkspace menghapus tugas dan merapatkan posisi workspace.
+// Parent ditolak selama masih memiliki subtask; pengecekan dan penghapusan
+// berada dalam satu transaksi agar aman terhadap perubahan konkuren.
 func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 	ctx := context.Background()
 	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
@@ -535,6 +747,18 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 		}
 		if task == nil || task.WorkspaceID != workspaceID {
 			return ErrTaskNotFound
+		}
+		// Sengaja tidak memfilter is_archived: subtask terarsip tetap merupakan
+		// record yang harus dihapus satu per satu sebelum parent dihapus.
+		children, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+			{Field: "parent_task_id", Op: collectionstore.OpEqual, Value: id},
+		})
+		if err != nil {
+			return err
+		}
+		if len(children) > 0 {
+			return ErrParentHasSubtasks
 		}
 		if err := tx.Delete(ctx, taskItemsCollection, id); err != nil {
 			return err
@@ -1185,8 +1409,15 @@ func getTaskTx(ctx context.Context, tx *collectionstore.Tx, id string) (*Task, e
 	return decodeTask(record)
 }
 
+// taskPayload mengecualikan metadata tampilan dari payload tersimpan.
+func taskPayload(task *Task) ([]byte, error) {
+	stored := *task
+	stored.Parent = nil
+	return json.Marshal(&stored)
+}
+
 func insertTask(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
-	payload, err := json.Marshal(task)
+	payload, err := taskPayload(task)
 	if err != nil {
 		return err
 	}
@@ -1200,7 +1431,7 @@ func insertTask(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
 }
 
 func updateTaskTx(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
-	payload, err := json.Marshal(task)
+	payload, err := taskPayload(task)
 	if err != nil {
 		return err
 	}
@@ -1211,7 +1442,7 @@ func updateTaskTx(ctx context.Context, tx *collectionstore.Tx, task *Task) error
 }
 
 func (r *Repository) setTask(task *Task) error {
-	payload, err := json.Marshal(task)
+	payload, err := taskPayload(task)
 	if err != nil {
 		return err
 	}
@@ -1244,6 +1475,7 @@ func taskMetadata(task *Task) map[string]any {
 		"is_archived":    task.ArchivedAt != nil,
 		"created_at":     task.CreatedAt,
 		"updated_at":     task.UpdatedAt,
+		"parent_task_id": task.ParentTaskID,
 	}
 }
 
@@ -1268,6 +1500,9 @@ func decodeTask(record *collectionstore.Record) (*Task, error) {
 	task.AssignedAt = metadataStringPointer(record.Metadata["assigned_at"])
 	if task.DueDate == nil {
 		task.DueDate = metadataStringPointer(record.Metadata["due_date"])
+	}
+	if task.ParentTaskID == "" {
+		task.ParentTaskID, _ = record.Metadata["parent_task_id"].(string)
 	}
 	return &task, nil
 }

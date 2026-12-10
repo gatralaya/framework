@@ -38,6 +38,11 @@
     @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-sky-400;
   }
 
+  html.dark input[type="date"],
+  html.dark input[type="datetime-local"] {
+    color-scheme: dark;
+  }
+
   .card {
     @apply rounded-2xl border border-slate-200 bg-white/85 p-6 shadow-xl shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80;
   }

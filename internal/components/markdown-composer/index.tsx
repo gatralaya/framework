@@ -28,11 +28,13 @@ type Props = {
   leading?: ReactNode;
   description?: ReactNode;
   fields?: ReactNode;
+  afterForm?: ReactNode;
   closeLabel: string;
   titleField?: MarkdownComposerTitleField;
   value: string;
   onChange: (value: string) => void;
   saveDisabled?: boolean;
+  saveDisabledMessage?: string;
   labels: MarkdownComposerLabels;
   onSave: (value: MarkdownComposerValue) => Promise<void>;
   onClose: () => void;
@@ -45,11 +47,13 @@ export function MarkdownComposerModal({
   leading,
   description,
   fields,
+  afterForm,
   closeLabel,
   titleField,
   value,
   onChange,
   saveDisabled = false,
+  saveDisabledMessage,
   labels,
   onSave,
   onClose,
@@ -95,37 +99,51 @@ export function MarkdownComposerModal({
       closeDisabled={saving}
       onClose={close}
     >
-      <form onSubmit={save} className="flex min-h-full flex-col">
-        <div className="px-3 py-3 sm:px-4">
-          {titleField && (
-            <TextField
-              id={titleField.id}
-              label={titleField.label}
-              value={titleField.value}
-              onChange={(event) => titleField.onChange(event.target.value)}
-              placeholder={titleField.placeholder}
-              required={titleField.required}
+      <div className="flex min-h-full flex-col">
+        <form id={`${id}-form`} onSubmit={save}>
+          <div className="px-3 py-3 sm:px-4">
+            {titleField && (
+              <TextField
+                id={titleField.id}
+                label={titleField.label}
+                value={titleField.value}
+                onChange={(event) => titleField.onChange(event.target.value)}
+                placeholder={titleField.placeholder}
+                required={titleField.required}
+                disabled={saving}
+                className="mb-3"
+                controlClassName="h-9 text-sm shadow-none"
+              />
+            )}
+            {fields}
+            <MarkdownComposer
+              key={`${id}-${open}`}
+              id={id}
+              value={value}
+              onChange={onChange}
+              labels={labels}
               disabled={saving}
-              className="mb-3"
-              controlClassName="h-9 text-sm shadow-none"
             />
-          )}
-          {fields}
-          <MarkdownComposer
-            key={`${id}-${open}`}
-            id={id}
-            value={value}
-            onChange={onChange}
-            labels={labels}
-            disabled={saving}
-          />
-          {saveError && (
-            <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
-              {saveError}
+            {saveError && (
+              <p
+                role="alert"
+                className="mt-2 text-sm text-red-600 dark:text-red-400"
+              >
+                {saveError}
+              </p>
+            )}
+          </div>
+        </form>
+        {afterForm && <div className="px-3 pb-4 sm:px-4">{afterForm}</div>}
+        <footer className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:pb-2">
+          {saveDisabled && saveDisabledMessage && !saving && (
+            <p
+              role="status"
+              className="mr-auto text-xs text-slate-500 dark:text-slate-400"
+            >
+              {saveDisabledMessage}
             </p>
           )}
-        </div>
-        <footer className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:pb-2">
           <Button
             variant="bare"
             disabled={saving}
@@ -136,13 +154,14 @@ export function MarkdownComposerModal({
           </Button>
           <Button
             type="submit"
+            form={`${id}-form`}
             disabled={saving || saveDisabled}
             className="px-3 py-1.5 text-sm"
           >
             {saving ? labels.saving : labels.save}
           </Button>
         </footer>
-      </form>
+      </div>
     </Modal>
   );
 }

@@ -329,7 +329,7 @@ func TestTaskScheduleCreateUpdateAndValidation(t *testing.T) {
 	dueDate := "2026-12-11T12:00:00+07:00"
 	task, err := service.CreateTaskInWorkspaceWithSchedule(
 		"user-1", mustPersonalWorkspaceID(t, service, "user-1"),
-		"Scheduled task", "", TaskStatusTodo, nil, &startedAt, &dueDate,
+		"Scheduled task", "", TaskStatusTodo, nil, &startedAt, &dueDate, nil,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -352,7 +352,7 @@ func TestTaskScheduleCreateUpdateAndValidation(t *testing.T) {
 	}
 
 	taskWithoutStart, err := service.CreateTaskInWorkspaceWithSchedule(
-		"user-1", task.WorkspaceID, "Not started", "", TaskStatusTodo, nil, nil, nil,
+		"user-1", task.WorkspaceID, "Not started", "", TaskStatusTodo, nil, nil, nil, nil,
 	)
 	if err != nil || taskWithoutStart.StartedAt != nil {
 		t.Fatalf("task without start = %+v, err=%v; want nil start", taskWithoutStart, err)
@@ -365,13 +365,13 @@ func TestTaskScheduleCreateUpdateAndValidation(t *testing.T) {
 	}
 
 	if _, err := service.CreateTaskInWorkspaceWithSchedule(
-		"user-1", task.WorkspaceID, "Invalid date", "", TaskStatusTodo, nil, strPtr("not-a-date"), nil,
+		"user-1", task.WorkspaceID, "Invalid date", "", TaskStatusTodo, nil, strPtr("not-a-date"), nil, nil,
 	); !errorsIs(err, ErrInvalidTaskDateTime) {
 		t.Fatalf("invalid create date error = %v; want ErrInvalidTaskDateTime", err)
 	}
 	invalidEnd := "not-a-date"
 	if _, err := service.CreateTaskInWorkspaceWithSchedule(
-		"user-1", task.WorkspaceID, "Invalid end", "", TaskStatusTodo, nil, &startedAt, &invalidEnd,
+		"user-1", task.WorkspaceID, "Invalid end", "", TaskStatusTodo, nil, &startedAt, &invalidEnd, nil,
 	); !errorsIs(err, ErrInvalidTaskDateTime) {
 		t.Fatalf("invalid due date error = %v; want ErrInvalidTaskDateTime", err)
 	}

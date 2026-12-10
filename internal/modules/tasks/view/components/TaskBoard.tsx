@@ -44,6 +44,14 @@ type Props = {
   onRenameGroup?: (id: string, name: string) => Promise<boolean>;
   onMoveGroup?: (id: string, position: number) => void;
   onDeleteGroup?: (id: string) => void;
+  /** Semua task aktif di workspace untuk turunan subtask pada kartu. */
+  allTasks?: TaskItem[];
+  onAddSubtask?: (
+    parent: TaskItem,
+    title: string,
+    assigneeID: string | null,
+  ) => boolean | void | Promise<boolean | void>;
+  loadingSubtasks?: boolean;
 };
 
 const TASK_GROUP_DRAG_TYPE = "application/x-gatra-task-group";
@@ -72,6 +80,9 @@ export function TaskBoard({
   onRenameGroup = async () => false,
   onMoveGroup = () => {},
   onDeleteGroup = () => {},
+  allTasks = [],
+  onAddSubtask,
+  loadingSubtasks = false,
 }: Props) {
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
@@ -264,6 +275,9 @@ export function TaskBoard({
                   onRemove={onRemove}
                   onUpdateTask={onUpdateTask}
                   onAssign={onAssign}
+                  allTasks={allTasks}
+                  onAddSubtask={onAddSubtask}
+                  loadingSubtasks={loadingSubtasks}
                 />
               ))}
             </div>
