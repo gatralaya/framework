@@ -77,7 +77,6 @@
   "common.theme.dark": "Mode gelap",
   "common.theme.toggle": "Ganti tema",
   "app.title": "Gatra — Ruang Kerja",
-  "app.heading_prefix": "Ruang kerja",
   "app.subtitle": "Autentikasi dan tugas Anda, dalam satu tempat yang lega.",
   "app.tab_auth": "Autentikasi",
   "app.tab_tasks": "Tugas",

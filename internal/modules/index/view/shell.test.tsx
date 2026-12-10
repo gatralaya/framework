@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppShell, SiteShell, ThemeSwitch } from "./shell";
+import { AppShell, PageTitle, SiteShell, ThemeSwitch } from "./shell";
 import { t } from "./i18n";
 import { SiteNav } from "../../../components/nav";
 
@@ -19,6 +19,15 @@ const closeDescriptor = Object.getOwnPropertyDescriptor(
   HTMLDialogElement.prototype,
   "close",
 );
+
+describe("PageTitle", () => {
+  it("renders the page title without a workspace prefix", () => {
+    const { container } = render(<PageTitle>Dashboard</PageTitle>);
+
+    expect(screen.getByRole("heading", { name: "Dashboard" }).tagName).toBe("H1");
+    expect(container.textContent).toBe("Dashboard");
+  });
+});
 
 beforeEach(() => {
   Object.defineProperty(HTMLDialogElement.prototype, "showModal", {

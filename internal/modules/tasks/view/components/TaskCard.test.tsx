@@ -383,6 +383,7 @@ describe("TaskCard kanban header", () => {
 
     expect(deleteButton.parentElement).toBe(title.parentElement?.parentElement);
     expect(deleteButton.parentElement?.className).toContain("items-start");
+    expect(deleteButton.className).toContain("-mt-1");
   });
 
   it("menampilkan waktu relatif dan memperbaruinya saat berlalu satu menit", () => {

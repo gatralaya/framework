@@ -93,19 +93,12 @@ export function ThemeSwitch() {
 
 const LANGS: Lang[] = ["id", "en"];
 
-// PageTitle adalah judul halaman di header panel tengah: label kecil "Ruang
-// kerja" + nama halaman aktif. Dipakai AppShell dan SiteShell agar header
-// halaman fitur seragam dengan /app.
+// PageTitle adalah judul halaman di header panel tengah.
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-w-0 items-baseline gap-2">
-      <span className="shrink-0 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-        {t("app.heading_prefix")}
-      </span>
-      <h1 className="truncate text-base font-semibold tracking-tight">
-        {children}
-      </h1>
-    </div>
+    <h1 className="min-w-0 truncate text-base font-semibold tracking-tight">
+      {children}
+    </h1>
   );
 }
 

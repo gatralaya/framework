@@ -275,7 +275,7 @@ export function TaskCard({
       disabled={busy}
       onClick={() => onRemove(item.id)}
       aria-label={t("tasks.delete_aria", { title: item.title })}
-      className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+      className="-mt-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400"
     />
   );
 

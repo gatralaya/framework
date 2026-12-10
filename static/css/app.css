@@ -224,12 +224,41 @@
   background: #161b22;
   color: #e6edf3;
 }
-/* Scrollbar tipis yang menyatu dengan latar konten. */
-.docs-prose pre,
-.docs-prose table,
-.tasks-scroll {
+/* Scrollbar tipis yang konsisten untuk seluruh halaman dan elemen scroll. */
+:root,
+body,
+* {
   scrollbar-width: thin;
   scrollbar-color: #d0d7de transparent;
+}
+.dark * {
+  scrollbar-color: #3d444d transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #d0d7de;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: #8c959f;
+  background-clip: content-box;
+}
+.dark *::-webkit-scrollbar-thumb {
+  background: #3d444d;
+  background-clip: content-box;
+}
+.dark *::-webkit-scrollbar-thumb:hover {
+  background: #6e7681;
+  background-clip: content-box;
 }
 .docs-prose pre,
 .docs-prose table {
@@ -237,55 +266,6 @@
 }
 .tasks-scroll {
   overscroll-behavior: contain;
-}
-.dark .docs-prose pre,
-.dark .docs-prose table,
-.dark .tasks-scroll {
-  scrollbar-color: #3d444d transparent;
-}
-.docs-prose pre::-webkit-scrollbar,
-.docs-prose table::-webkit-scrollbar,
-.tasks-scroll::-webkit-scrollbar {
-  width: 8px;
-}
-.docs-prose pre::-webkit-scrollbar,
-.docs-prose table::-webkit-scrollbar,
-.tasks-scroll::-webkit-scrollbar {
-  height: 8px;
-}
-.docs-prose pre::-webkit-scrollbar-track,
-.docs-prose pre::-webkit-scrollbar-corner,
-.docs-prose table::-webkit-scrollbar-track,
-.docs-prose table::-webkit-scrollbar-corner,
-.tasks-scroll::-webkit-scrollbar-track,
-.tasks-scroll::-webkit-scrollbar-corner {
-  background: transparent;
-}
-.docs-prose pre::-webkit-scrollbar-thumb,
-.docs-prose table::-webkit-scrollbar-thumb,
-.tasks-scroll::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: #d0d7de;
-  background-clip: content-box;
-}
-.docs-prose pre::-webkit-scrollbar-thumb:hover,
-.docs-prose table::-webkit-scrollbar-thumb:hover,
-.tasks-scroll::-webkit-scrollbar-thumb:hover {
-  background: #8c959f;
-  background-clip: content-box;
-}
-.dark .docs-prose pre::-webkit-scrollbar-thumb,
-.dark .docs-prose table::-webkit-scrollbar-thumb,
-.dark .tasks-scroll::-webkit-scrollbar-thumb {
-  background: #3d444d;
-  background-clip: content-box;
-}
-.dark .docs-prose pre::-webkit-scrollbar-thumb:hover,
-.dark .docs-prose table::-webkit-scrollbar-thumb:hover,
-.dark .tasks-scroll::-webkit-scrollbar-thumb:hover {
-  background: #6e7681;
-  background-clip: content-box;
 }
 #docs-sidebar {
   scrollbar-width: thin;

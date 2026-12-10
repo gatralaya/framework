@@ -77,7 +77,6 @@
   "common.theme.dark": "Dark mode",
   "common.theme.toggle": "Toggle theme",
   "app.title": "Gatra — Workspace",
-  "app.heading_prefix": "Workspace",
   "app.subtitle": "Your auth and tasks, in one airy place.",
   "app.tab_auth": "Authentication",
   "app.tab_tasks": "Tasks",
