@@ -12,23 +12,25 @@ Gatra is a fullstack framework built with Go, React, and TypeScript. It follows
 `internal/modules/<name>/`.
 
 The application is a **modular monolith**. All modules are composed into one Go
-process and one binary, and use the shared SQLite database. Modules provide
-logical boundaries in the codebase; they are not separately deployed services.
+process and one binary. The main database stores accounts and application
+control data, while each user's tenant data is stored in a separate SQLite
+database file. Modules provide logical boundaries in the codebase; they are not
+separately deployed services.
 
 ## Why SQLite?
 
 SQLite makes the application easier to install and operate: there is no separate
-database server to set up or run. The application can run as one binary, while
-its data is stored in a single database file managed by the application. This
-reduces the components that need configuration, monitoring, and maintenance,
-and makes deployment and data migration simpler.
+database server to set up or run. The application can run as one binary, with a
+main database for control data and separate SQLite files for each user's tenant
+data. This reduces the components that need configuration, monitoring, and
+maintenance, and makes deployment and data migration simpler.
 
 SQLite is also lightweight, mature, and supports transactions, making it a good
 fit for a single application instance with moderate write requirements. This
-does not mean all data is embedded in the binary: the database file still needs
-to be retained and backed up. A dedicated database server may be a better fit
-for heavy write workloads, many application instances, or distributed database
-requirements.
+does not mean data is embedded in the binary: the main database and all user
+database files need to be retained and backed up. A dedicated database server
+may be a better fit for heavy write workloads, many application instances, or
+distributed database requirements.
 
 ## Why colocation?
 
@@ -43,7 +45,8 @@ primitives belong in `internal/components/`.
 ## Architecture at a glance
 
 ```text
-Browser → SPA manage → JSON API → Go handler → service → repository → SQLite
+Browser → SPA manage → JSON API → Go handler → service → repository → per-user SQLite
+Auth + application control data → main SQLite
 Public detail → .gohtml SSR → browser
 
 cmd/gatra → framework + registered modules → one process / one binary

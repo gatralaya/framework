@@ -12,23 +12,26 @@ Gatra menerapkan **kolokasi**: backend dan frontend suatu fitur hidup bersama di
 `internal/modules/<name>/`.
 
 Aplikasi ini adalah **modular monolith**. Semua modul digabungkan ke satu proses
-Go dan satu binary, serta memakai database SQLite bersama. Modul memberi batas
-logis pada codebase; modul bukan layanan yang dideploy terpisah.
+Go dan satu binary. Database utama menyimpan akun dan data kontrol aplikasi,
+sedangkan data tenant tiap pengguna disimpan dalam file database SQLite
+tersendiri. Modul memberi batas logis pada codebase; modul bukan layanan yang
+dideploy terpisah.
 
 ## Mengapa SQLite?
 
 SQLite dipilih agar aplikasi mudah dipasang dan dioperasikan: tidak perlu
 menyiapkan atau menjalankan server database terpisah. Aplikasi dapat dijalankan
-sebagai satu binary, sedangkan data disimpan dalam satu file database yang
-dikelola aplikasi. Ini mengurangi komponen yang perlu dikonfigurasi, dipantau,
-dan dipelihara, serta membuat deployment dan pemindahan data lebih sederhana.
+sebagai satu binary, dengan database utama untuk data kontrol dan file SQLite
+terpisah untuk data tenant setiap pengguna. Ini mengurangi komponen yang perlu
+dikonfigurasi, dipantau, dan dipelihara, serta membuat deployment dan pemindahan
+data lebih sederhana.
 
 SQLite juga ringan, sudah matang, dan mendukung transaksi, sehingga cocok untuk
 aplikasi yang berjalan sebagai satu instance dengan kebutuhan tulis yang wajar.
-Pilihan ini bukan berarti semua data tertanam di binary: file database tetap
-perlu dipertahankan dan dicadangkan. Untuk beban tulis tinggi, banyak instance
-aplikasi, atau kebutuhan database terdistribusi, server database khusus mungkin
-lebih sesuai.
+Pilihan ini bukan berarti data tertanam di binary: database utama dan semua file
+database pengguna tetap perlu dipertahankan dan dicadangkan. Untuk beban tulis
+tinggi, banyak instance aplikasi, atau kebutuhan database terdistribusi, server
+database khusus mungkin lebih sesuai.
 
 ## Mengapa kolokasi?
 
@@ -44,7 +47,8 @@ sedangkan primitif UI yang dapat dipakai ulang ditempatkan di
 ## Gambaran arsitektur
 
 ```text
-Browser → SPA manajemen → JSON API → handler Go → service → repository → SQLite
+Browser → SPA manajemen → JSON API → handler Go → service → repository → SQLite per pengguna
+Auth + data kontrol aplikasi → SQLite utama
 Detail publik → SSR .gohtml → browser
 
 cmd/gatra → framework + modul terdaftar → satu proses / satu binary

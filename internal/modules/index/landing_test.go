@@ -269,10 +269,11 @@ func TestLandingFeatureIconsAreCenteredAboveText(t *testing.T) {
 	}
 }
 
-func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
+func TestLandingHighlightsPerUserSQLiteAndAgenticDevelopment(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
-		"Hot reload development",
+		"One user, one SQLite database",
+		"Each user's tenant data lives in its own SQLite file",
 		"Ready for agentic development",
 		`href="/docs/en/agentic-development"`,
 		"feature-builder",
@@ -288,7 +289,8 @@ func TestLandingShowsAgenticAndHotReloadFeatures(t *testing.T) {
 
 	htmlID := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
-		"Hot reload development",
+		"Satu pengguna, satu database SQLite",
+		"Data tenant tiap pengguna disimpan dalam file SQLite tersendiri",
 		"Siap untuk agentic development",
 		`href="/docs/id/agentic-development"`,
 		"Generator modul",
