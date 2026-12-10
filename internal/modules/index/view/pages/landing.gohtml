@@ -739,7 +739,7 @@
       <!-- Bar bawah: hak cipta + teknologi -->
       <div class="mt-12 flex flex-col gap-4 border-t border-slate-200 pt-8 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
         <p>© {{ .Year }} {{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}. {{ .T "landing.footer.rights" }} <span aria-hidden="true">·</span> <a href="https://github.com/gatralaya/framework#lisensi" target="_blank" rel="noreferrer noopener" class="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-white">{{ .T "landing.footer.license" }}</a></p>
-        <p class="font-mono">{{ .T "landing.footer.built_with" }} {{ .T "landing.footer.stack" }}</p>
+        <p>{{ .T "landing.footer.note" }}</p>
       </div>
     </div>
   </footer>
