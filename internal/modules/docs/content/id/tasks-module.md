@@ -125,15 +125,20 @@ dialihkan ke `/login`; seluruh endpoint API memerlukan sesi.
 
 ## Data
 
-| Tabel | Kolom utama | Fungsi |
+| Koleksi | Field utama | Fungsi |
 | --- | --- | --- |
-| `tasks` | `id`, `owner_id`, `workspace_id`, `created_by_id`, `title`, `details`, `status`, `position`, `assignee_id`, `assigned_by_id`, `assigned_at`, `completed_at`, `archived_at`, `created_at`, `updated_at` | Tugas per workspace. |
-| `task_groups` | `workspace_id`, `id`, `owner_id`, `name`, `position`, `is_done`, `is_default`, `created_at`, `updated_at` | Grup status milik workspace. |
-| `task_settings` | `workspace_id`, `archive_after_days`, `updated_at` | Retensi arsip per workspace. |
+| `task_items` | `workspace_id`, `owner_id`, `created_by_id`, `title`, `details`, `status`, `position`, `assignee_id`, `assigned_by_id`, `assigned_at`, `started_at`, `due_date`, `completed_at`, `archived_at`, `is_archived`, `created_at`, `updated_at` | Tugas per workspace. |
+| `task_groups_v2` | `workspace_id`, `owner_id`, `name`, `position`, `is_done`, `is_default`, `created_at`, `updated_at` | Grup status milik workspace. |
+| `task_settings_v2` | `workspace_id`, `archive_after_days`, `updated_at` | Retensi arsip per workspace. |
 
-Saat migrasi berjalan, skema workspace diterapkan lebih dulu, lalu tugas dan grup
-lama per pengguna dipindahkan ke workspace personal pemiliknya dengan ID yang
-tetap stabil.
+Pada jalur request normal, handler menentukan pemilik workspace lalu membuka
+database tenant milik pemilik itu untuk menyimpan dan membaca koleksi Tasks di
+atas. Karena itu, anggota workspace bersama mengakses data Tasks di database
+tenant pemilik workspace, bukan database tenant masing-masing anggota.
+`tasks.Register` juga memberikan database utama kepada handler untuk lookup
+akun; antrean job Tasks juga menggunakan database utama. Service awal yang
+dibuat dengan database utama menjadi fallback bila handler dibuat tanpa
+`TenantDatabaseResolver`.
 
 ## Pekerjaan latar belakang
 

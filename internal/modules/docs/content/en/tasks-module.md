@@ -121,14 +121,20 @@ redirected to `/login`; every API endpoint requires a session.
 
 ## Data
 
-| Table | Main columns | Purpose |
+| Collection | Main fields | Purpose |
 | --- | --- | --- |
-| `tasks` | `id`, `owner_id`, `workspace_id`, `created_by_id`, `title`, `details`, `status`, `position`, `assignee_id`, `assigned_by_id`, `assigned_at`, `completed_at`, `archived_at`, `created_at`, `updated_at` | Tasks per workspace. |
-| `task_groups` | `workspace_id`, `id`, `owner_id`, `name`, `position`, `is_done`, `is_default`, `created_at`, `updated_at` | Status groups owned by the workspace. |
-| `task_settings` | `workspace_id`, `archive_after_days`, `updated_at` | Archive retention per workspace. |
+| `task_items` | `workspace_id`, `owner_id`, `created_by_id`, `title`, `details`, `status`, `position`, `assignee_id`, `assigned_by_id`, `assigned_at`, `started_at`, `due_date`, `completed_at`, `archived_at`, `is_archived`, `created_at`, `updated_at` | Tasks per workspace. |
+| `task_groups_v2` | `workspace_id`, `owner_id`, `name`, `position`, `is_done`, `is_default`, `created_at`, `updated_at` | Status groups owned by the workspace. |
+| `task_settings_v2` | `workspace_id`, `archive_after_days`, `updated_at` | Archive retention per workspace. |
 
-During migration, the workspace schema is applied first, then legacy per-user
-tasks and groups move into the owner's personal workspace with stable IDs.
+On the normal request path, the handler determines the workspace owner and
+opens that owner's tenant database to store and read the Tasks collections
+above. As a result, members of a shared workspace access Tasks data in the
+workspace owner's tenant database, not their individual tenant databases.
+`tasks.Register` also provides the main database to the handler for account
+lookups; the Tasks job queue also uses the main database. The initial service
+created with the main database is a fallback when a handler is created without
+a `TenantDatabaseResolver`.
 
 ## Background work
 
