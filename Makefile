@@ -9,6 +9,7 @@ build:
 
 test:
 	go test -race ./... -count=1
+	bun run tsc --noEmit
 	bun run vitest run
 
 e2e:

@@ -228,9 +228,13 @@ describe("LangSwitch", () => {
 
     expect(languageGroups.length).toBeGreaterThan(0);
     expect(themeButtons.length).toBe(languageGroups.length);
-    for (let index = 0; index < languageGroups.length; index++) {
+    for (const [index, languageGroup] of languageGroups.entries()) {
+      const themeButton = themeButtons[index];
+      if (!themeButton) {
+        throw new Error(`Missing theme button for language group ${index}`);
+      }
       expect(
-        languageGroups[index].compareDocumentPosition(themeButtons[index]) &
+        languageGroup.compareDocumentPosition(themeButton) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).not.toBe(0);
     }
