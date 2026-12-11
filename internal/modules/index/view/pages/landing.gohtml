@@ -84,7 +84,7 @@
           data-theme-toggle
           aria-pressed="false"
           aria-label="{{ .T "common.theme.toggle" }}"
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+          class="inline-flex h-8 w-8 shrink-0 items-center justify-center border-0 bg-transparent shadow-none text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
         >
           <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
@@ -95,9 +95,9 @@
           </svg>
         </button>
         <!-- Ganti bahasa tanpa JS: link menulis cookie lalu render ulang. -->
-        <div class="inline-flex h-8 items-center gap-0.5 rounded-none border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
-          <a href="/?lang=id" hreflang="id" class="inline-flex h-full items-center justify-center rounded-none px-2.5 {{if eq .Lang "id"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">ID</a>
-          <a href="/?lang=en" hreflang="en" class="inline-flex h-full items-center justify-center rounded-none px-2.5 {{if eq .Lang "en"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">EN</a>
+        <div class="inline-flex h-6 items-center gap-0.25 rounded-none border border-slate-200 bg-white/70 p-0.25 text-[10px] font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
+          <a href="/?lang=id" hreflang="id" class="inline-flex h-full items-center justify-center rounded-none px-1.5 {{if eq .Lang "id"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">ID</a>
+          <a href="/?lang=en" hreflang="en" class="inline-flex h-full items-center justify-center rounded-none px-1.5 {{if eq .Lang "en"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">EN</a>
         </div>
         {{if .User}}
           <!-- User sudah login: tampilkan avatar -->

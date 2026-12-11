@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppShell, PageTitle, SiteShell, ThemeSwitch } from "./shell";
+import { AppShell, LangSwitch, PageTitle, SiteShell, ThemeSwitch } from "./shell";
 import { t } from "./i18n";
 import { SiteNav } from "../../../components/nav";
 
@@ -199,11 +199,26 @@ describe("SiteShell right panel", () => {
   });
 });
 
+describe("LangSwitch", () => {
+  it("uses compact ID/EN controls", () => {
+    render(<LangSwitch />);
+    const group = screen.getByRole("group", { name: "Bahasa / Language" });
+    expect(group.className).toContain("h-6");
+    expect(group.className).toContain("text-[10px]");
+    expect(within(group).getByRole("button", { name: "ID" }).className).toContain("px-1.5");
+  });
+});
+
 describe("ThemeSwitch", () => {
   it("default terang: menampilkan ikon bulan dan aria-pressed=false", () => {
     render(<ThemeSwitch />);
     const btn = screen.getByRole("button", { name: t("common.theme.dark") });
     expect(btn.getAttribute("aria-pressed")).toBe("false");
+    expect(btn.className).toContain("border-0");
+    expect(btn.className).not.toContain("border-slate");
+    expect(btn.className).not.toContain("bg-white");
+    expect(btn.className).not.toContain("bg-slate");
+    expect(btn.className).not.toContain("shadow-sm");
     expect(btn.querySelector("svg")).toBeTruthy();
     expect(screen.queryByText(/mode/i)).toBeNull();
   });

@@ -917,6 +917,9 @@
   .gap-0\.5 {
     gap: calc(var(--spacing) * 0.5);
   }
+  .gap-0\.25 {
+    gap: calc(var(--spacing) * 0.25);
+  }
   .gap-1 {
     gap: var(--spacing);
   }
@@ -1443,6 +1446,9 @@
   .p-0\.5 {
     padding: calc(var(--spacing) * 0.5);
   }
+  .p-0\.25 {
+    padding: calc(var(--spacing) * 0.25);
+  }
   .p-1 {
     padding: var(--spacing);
   }
@@ -1620,6 +1626,9 @@
   }
   .text-\[0\.85em\] {
     font-size: 0.85em;
+  }
+  .text-\[10px\] {
+    font-size: 10px;
   }
   .text-\[11px\] {
     font-size: 11px;

@@ -49,6 +49,39 @@ func TestLandingLinksToQuickstart(t *testing.T) {
 	}
 }
 
+func TestLandingThemeToggleIsPlain(t *testing.T) {
+	html := renderLanding(t)
+
+	start := strings.Index(html, "data-theme-toggle")
+	if start < 0 {
+		t.Fatal("landing theme toggle is missing")
+	}
+	end := strings.Index(html[start:], "</button>")
+	if end < 0 {
+		t.Fatal("landing theme toggle button is unclosed")
+	}
+	toggle := html[start : start+end]
+	if !strings.Contains(toggle, `border-0 bg-transparent shadow-none`) {
+		t.Fatal("landing theme toggle is not plain")
+	}
+	for _, old := range []string{"border-slate-200", "bg-white/70", "shadow-sm", "backdrop-blur"} {
+		if strings.Contains(toggle, old) {
+			t.Fatalf("landing theme toggle still contains old style %q", old)
+		}
+	}
+}
+
+func TestLandingLanguageSwitchIsCompact(t *testing.T) {
+	html := renderLanding(t)
+
+	if !strings.Contains(html, `inline-flex h-6 items-center gap-0.25`) {
+		t.Fatal("landing language switch is not compact")
+	}
+	if strings.Count(html, `class="inline-flex h-full items-center justify-center rounded-none px-1.5`) != 2 {
+		t.Fatal("landing language switch buttons do not have compact padding")
+	}
+}
+
 func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 	html := renderLanding(t)
 

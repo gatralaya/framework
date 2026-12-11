@@ -80,7 +80,7 @@ export function ThemeSwitch() {
       onClick={toggle}
       aria-pressed={theme === "dark"}
       aria-label={label}
-      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center border-0 bg-transparent shadow-none text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
     >
       {theme === "dark" ? (
         <SunIcon className="h-4 w-4" />
@@ -114,7 +114,7 @@ export function LangSwitch({
     <div
       role="group"
       aria-label="Bahasa / Language"
-      className="inline-flex h-8 items-center gap-0.5 rounded-none border border-slate-200 bg-white/70 p-0.5 text-xs font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
+      className="inline-flex h-6 items-center gap-0.25 rounded-none border border-slate-200 bg-white/70 p-0.25 text-[10px] font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
     >
       {LANGS.map((l) => (
         <Button
@@ -125,8 +125,8 @@ export function LangSwitch({
           onClick={() => (onSelect ? onSelect(l) : setLang(l))}
           className={
             current === l
-              ? "inline-flex h-full items-center justify-center px-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
-              : "inline-flex h-full items-center justify-center px-2.5 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              ? "inline-flex h-full items-center justify-center px-1.5 bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25"
+              : "inline-flex h-full items-center justify-center px-1.5 text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
           }
         >
           {l.toUpperCase()}
