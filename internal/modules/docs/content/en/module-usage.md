@@ -1,6 +1,6 @@
 ---
 title: Module usage example
-description: A complete pattern for using jobs, the scheduler, and mailer inside a Gatra module.
+description: A complete pattern for using jobs, the scheduler, and mailer inside a Gatra Framework module.
 section: Features
 order: 6
 ---

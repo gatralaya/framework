@@ -1,6 +1,6 @@
 # Panduan Dasbor
 
-Dasbor adalah titik awal untuk ruang kerja Gatra. Gunakan halaman ini untuk
+Dasbor adalah titik awal untuk ruang kerja Gatra Framework. Gunakan halaman ini untuk
 menemukan modul yang tersedia dan membuka area yang ingin Anda gunakan.
 
 ## Membuka modul
@@ -16,4 +16,4 @@ menemukan modul yang tersedia dan membuka area yang ingin Anda gunakan.
 - Gunakan kontrol tema untuk beralih antara tampilan gelap dan terang.
 - Gunakan kontrol bahasa untuk memilih Bahasa Indonesia atau English.
 
-Dasbor menyesuaikan diri dengan modul yang diaktifkan pada instalasi Gatra ini.
+Dasbor menyesuaikan diri dengan modul yang diaktifkan pada instalasi Gatra Framework ini.

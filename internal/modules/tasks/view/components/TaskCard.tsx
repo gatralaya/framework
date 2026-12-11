@@ -20,6 +20,8 @@ import {
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
 import { TaskSubtasks } from "./TaskSubtasks";
+import { TaskComments } from "./TaskComments";
+import { AssigneeAvatar } from "./AssigneeAvatar";
 
 type Props = {
   item: TaskItem;
@@ -59,6 +61,10 @@ type Props = {
     assigneeID: string | null,
   ) => boolean | void | Promise<boolean | void>;
   loadingSubtasks?: boolean;
+  username?: string;
+  workspaceID?: string;
+  currentUserID?: string;
+  isWorkspaceOwner?: boolean;
 };
 
 function formatRelativeTime(value: string, now: number) {
@@ -98,46 +104,6 @@ function formatTaskDateTime(value: string) {
   }).format(new Date(value));
 }
 
-function AssigneeAvatar({
-  email,
-  size = 20,
-}: {
-  email?: string;
-  size?: number;
-}) {
-  const label = email ?? t("tasks.assignment.none");
-
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
-      className={`flex shrink-0 items-center justify-center rounded-full font-bold ${
-        email
-          ? "bg-gradient-to-br from-sky-500 to-indigo-600 text-white"
-          : "bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300"
-      }`}
-    >
-      {email ? (
-        email.charAt(0).toUpperCase()
-      ) : (
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className="h-3.5 w-3.5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.4"
-        >
-          <circle cx="8" cy="5" r="2.5" />
-          <path d="M3.5 13c.3-2.2 2.1-3.5 4.5-3.5s4.2 1.3 4.5 3.5" />
-        </svg>
-      )}
-    </span>
-  );
-}
-
 export function TaskCard({
   item,
   groups = TASK_STATUSES.map((id, position) => ({
@@ -167,6 +133,10 @@ export function TaskCard({
   allTasks = [],
   onAddSubtask,
   loadingSubtasks = false,
+  username = "",
+  workspaceID = "",
+  currentUserID,
+  isWorkspaceOwner = false,
 }: Props) {
   const [isEditing, setIsEditing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
@@ -547,21 +517,32 @@ export function TaskCard({
           </>
         }
         afterForm={
-          !item.parent_task_id && onAddSubtask ? (
-            <TaskSubtasks
-              parent={item}
-              subtasks={subtasks}
-              groups={groups}
-              members={members}
-              busy={busy}
-              loading={loadingSubtasks}
-              onAdd={onAddSubtask}
-              onUpdate={onUpdateTask}
-              onStatusChange={onStatusChange}
-              onAssign={onAssign}
-              onRemove={onRemove}
+          <>
+            {!item.parent_task_id && onAddSubtask && (
+              <TaskSubtasks
+                parent={item}
+                subtasks={subtasks}
+                groups={groups}
+                members={members}
+                busy={busy}
+                loading={loadingSubtasks}
+                onAdd={onAddSubtask}
+                onUpdate={onUpdateTask}
+                onStatusChange={onStatusChange}
+                onAssign={onAssign}
+                onRemove={onRemove}
+              />
+            )}
+            <TaskComments
+              taskID={item.id}
+              taskTitle={item.title}
+              username={username}
+              workspaceID={workspaceID || item.workspace_id || ""}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={isWorkspaceOwner}
+              open={isEditing}
             />
-          ) : undefined
+          </>
         }
         value={detailsDraft}
         onChange={setDetailsDraft}

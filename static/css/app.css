@@ -340,12 +340,19 @@ body,
   border-radius: 6px;
   background: #fff;
   padding: 1rem;
+  box-shadow: none;
 }
 .docs-prose .mermaid svg {
   display: block;
   height: auto;
   max-width: 100%;
   margin-inline: auto;
+  filter: none;
+  box-shadow: none;
+}
+.docs-prose .mermaid svg * {
+  filter: none !important;
+  box-shadow: none !important;
 }
 .docs-prose .mermaid svg .node,
 .docs-prose .mermaid svg .node rect,
@@ -360,6 +367,12 @@ body,
 .docs-prose .mermaid svg .node ellipse,
 .docs-prose .mermaid svg .node polygon,
 .docs-prose .mermaid svg .node path {
+  fill: #f6f8fa !important;
+  stroke: #d1d9e0 !important;
+  stroke-width: 1px !important;
+}
+.docs-prose .mermaid svg .cluster rect {
+  fill: #fff !important;
   stroke: #d1d9e0 !important;
   stroke-width: 1px !important;
 }
@@ -410,6 +423,11 @@ body,
 .dark .docs-prose .mermaid svg .node ellipse,
 .dark .docs-prose .mermaid svg .node polygon,
 .dark .docs-prose .mermaid svg .node path {
+  fill: #21262d !important;
+  stroke: #3d444d !important;
+}
+.dark .docs-prose .mermaid svg .cluster rect {
+  fill: #161b22 !important;
   stroke: #3d444d !important;
 }
 .dark .docs-prose .mermaid-error {
@@ -616,4 +634,38 @@ body,
 .docs-prose li.task-list-item input[type="checkbox"] {
   margin: 0 0.45rem 0 0;
   vertical-align: middle;
+}
+
+:root {
+  --field-focus-border: rgb(14 165 233 / 0.62);
+  --field-focus-ring: rgb(14 165 233 / 0.18);
+}
+html.dark {
+  --field-focus-border: rgb(56 189 248 / 0.68);
+  --field-focus-ring: rgb(56 189 248 / 0.24);
+}
+:where(
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+  textarea:not(.markdown-composer-control),
+  select
+):not(:disabled):focus {
+  border-color: var(--field-focus-border);
+  outline: none;
+  box-shadow: 0 0 0 2px var(--field-focus-ring), var(--tw-shadow, 0 0 #0000);
+}
+.markdown-composer-control:focus {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+@media (forced-colors: active) {
+  :where(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+    textarea:not(.markdown-composer-control),
+    select
+  ):not(:disabled):focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
 }

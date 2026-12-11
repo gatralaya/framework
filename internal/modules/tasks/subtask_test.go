@@ -668,6 +668,64 @@ func TestDeleteSubtaskIndividuallyAndChildlessParent(t *testing.T) {
 	}
 }
 
+func TestHardDeleteTaskAndSubtaskAlsoDeletesComments(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	workspaceID := mustPersonalWorkspaceID(t, service, "user-1")
+
+	parent, err := service.CreateTask("user-1", "Induk komentar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	child, err := service.CreateTaskInWorkspaceWithParent(
+		"user-1", workspaceID, "Anak komentar", "", TaskStatusTodo, nil, &parent.ID,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateTaskComment("user-1", child.ID, CreateTaskCommentRequest{
+		WorkspaceID: workspaceID,
+		Body:        "komentar subtask",
+	}); err != nil {
+		t.Fatalf("buat komentar subtask: %v", err)
+	}
+	if err := service.DeleteTaskByID("user-1", child.ID); err != nil {
+		t.Fatalf("hapus subtask: %v", err)
+	}
+	childComments, err := service.repo.ListTaskComments(workspaceID, child.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(childComments) != 0 {
+		t.Fatalf("komentar subtask yatim setelah hapus: %+v", childComments)
+	}
+
+	plain, err := service.CreateTask("user-1", "Task biasa komentar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.CreateTaskComment("user-1", plain.ID, CreateTaskCommentRequest{
+		WorkspaceID: workspaceID,
+		Body:        "komentar task",
+	}); err != nil {
+		t.Fatalf("buat komentar task: %v", err)
+	}
+	if err := service.DeleteTaskByID("user-1", plain.ID); err != nil {
+		t.Fatalf("hapus task biasa: %v", err)
+	}
+	plainComments, err := service.repo.ListTaskComments(workspaceID, plain.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plainComments) != 0 {
+		t.Fatalf("komentar task yatim setelah hapus: %+v", plainComments)
+	}
+
+	if err := service.DeleteTaskByID("user-1", parent.ID); err != nil {
+		t.Fatalf("hapus parent setelah anak: %v", err)
+	}
+}
+
 func TestConcurrentParentDeletesAllRejected(t *testing.T) {
 	db := testDB(t)
 	service := NewService(NewRepository(db))

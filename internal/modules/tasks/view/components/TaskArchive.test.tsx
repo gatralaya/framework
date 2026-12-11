@@ -1,7 +1,65 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/index/view/i18n";
+import { listTaskComments } from "../api";
 import { TaskArchive } from "./TaskArchive";
+
+vi.mock("../api", () => ({
+  createTaskComment: vi.fn(),
+  deleteTaskComment: vi.fn(),
+  listTaskComments: vi.fn(),
+  updateTaskComment: vi.fn(),
+}));
+
+const showModalDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  "showModal",
+);
+const closeDescriptor = Object.getOwnPropertyDescriptor(
+  HTMLDialogElement.prototype,
+  "close",
+);
+
+beforeEach(() => {
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.setAttribute("open", "");
+    },
+  });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", {
+    configurable: true,
+    value(this: HTMLDialogElement) {
+      this.removeAttribute("open");
+      this.dispatchEvent(new Event("close"));
+    },
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  if (showModalDescriptor) {
+    Object.defineProperty(
+      HTMLDialogElement.prototype,
+      "showModal",
+      showModalDescriptor,
+    );
+  } else {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "showModal");
+  }
+  if (closeDescriptor) {
+    Object.defineProperty(HTMLDialogElement.prototype, "close", closeDescriptor);
+  } else {
+    Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
+  }
+});
 
 describe("TaskArchive", () => {
   it("menampilkan skeleton arsip saat data masih dimuat", () => {
@@ -36,5 +94,99 @@ describe("TaskArchive", () => {
     );
 
     expect(screen.getByText(t("tasks.archive.empty"))).toBeTruthy();
+  });
+
+  it("membuka komentar arsip dengan balasan tanpa kontrol mutasi", async () => {
+    vi.mocked(listTaskComments).mockResolvedValue({
+      comments: [
+        {
+          id: "archived-root",
+          workspace_id: "ws-1",
+          task_id: "archived-task",
+          parent_comment_id: null,
+          reply_to_comment_id: null,
+          body: "Archived root comment",
+          commented_at: "2026-12-10T10:00:00Z",
+          edited_at: null,
+          author: { id: "user-1", email: "author@example.com" },
+          reply_count: 1,
+          replies: [
+            {
+              id: "archived-reply",
+              workspace_id: "ws-1",
+              task_id: "archived-task",
+              parent_comment_id: "archived-root",
+              reply_to_comment_id: "archived-root",
+              body: "Archived reply",
+              commented_at: "2026-12-10T11:00:00Z",
+              edited_at: null,
+              author: { id: "user-1", email: "author@example.com" },
+            },
+          ],
+          has_more_replies: false,
+        },
+      ],
+      next_cursor: null,
+    });
+
+    render(
+      <TaskArchive
+        items={[
+          {
+            id: "archived-task",
+            workspace_id: "ws-1",
+            title: "Archived task",
+            details: "Archived details",
+            status: "done",
+            position: 0,
+            started_at: null,
+            archived_at: "2026-12-10T12:00:00Z",
+            created_at: "2026-12-01T10:00:00Z",
+            updated_at: "2026-12-10T12:00:00Z",
+          },
+        ]}
+        loading={false}
+        busy={false}
+        username="member@example.com"
+        workspaceID="ws-1"
+        currentUserID="user-1"
+        isWorkspaceOwner
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.archive.view_task", { title: "Archived task" }),
+      }),
+    );
+
+    expect(await screen.findByText("Archived root comment")).toBeTruthy();
+    expect(await screen.findByText("Archived reply")).toBeTruthy();
+    expect(await screen.findByText(t("tasks.comments.read_only"))).toBeTruthy();
+    expect(listTaskComments).toHaveBeenCalledWith(
+      "member@example.com",
+      "archived-task",
+      "ws-1",
+      undefined,
+    );
+    expect(screen.queryByLabelText(t("tasks.comments.new_label"))).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: t("tasks.comments.reply_to", { author: "author@example.com" }),
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: t("tasks.comments.edit_for", { author: "author@example.com" }),
+      }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", {
+        name: t("tasks.comments.delete_for", { author: "author@example.com" }),
+      }),
+    ).toBeNull();
+    await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy());
   });
 });

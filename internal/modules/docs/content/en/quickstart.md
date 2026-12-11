@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: Install dependencies and run Gatra locally.
+description: Install dependencies and run Gatra Framework locally.
 section: Getting started
 order: 2
 ---

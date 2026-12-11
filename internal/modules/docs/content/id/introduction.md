@@ -1,14 +1,14 @@
 ---
 title: Pendahuluan
-description: Apa itu Gatra dan cara kerja arsitektur modular monolith-nya.
+description: Apa itu Gatra Framework dan cara kerja arsitektur modular monolith-nya.
 section: Memulai
 order: 1
 ---
 
-## Apa itu Gatra?
+## Apa itu Gatra Framework?
 
-Gatra adalah framework fullstack yang dibangun dengan Go, React, dan TypeScript.
-Gatra menerapkan **kolokasi**: backend dan frontend suatu fitur hidup bersama di
+Gatra Framework adalah framework fullstack yang dibangun dengan Go, React, dan TypeScript.
+Gatra Framework menerapkan **kolokasi**: backend dan frontend suatu fitur hidup bersama di
 `internal/modules/<name>/`.
 
 Aplikasi ini adalah **modular monolith**. Semua modul digabungkan ke satu proses
@@ -46,12 +46,22 @@ sedangkan primitif UI yang dapat dipakai ulang ditempatkan di
 
 ## Gambaran arsitektur
 
-```text
-Browser → SPA manajemen → JSON API → handler Go → service → repository → SQLite per pengguna
-Auth + data kontrol aplikasi → SQLite utama
-Detail publik → SSR .gohtml → browser
+```mermaid
+flowchart TD
+    Browser["Browser"] --> Manage["SPA manajemen"]
+    Browser --> Public["Detail publik"]
 
-cmd/gatra → framework + modul terdaftar → satu proses / satu binary
+    subgraph Runtime["Gatra Framework"]
+        Manage --> API["JSON API"]
+        API --> Core["Handler + Service"]
+        Core --> Repository["Repository"]
+        Public --> SSR["SSR .gohtml"]
+    end
+
+    Repository --> Tenant[("SQLite per pengguna")]
+    Auth["Data kontrol"] --> Main[("SQLite utama")]
+    Modules["Modul terdaftar"] -.-> Runtime
+    SSR --> Browser
 ```
 
 Modul melakukan registrasi melalui `framework.RegisterModule` dan di-import oleh
@@ -69,6 +79,6 @@ Go.
 
 ## Langkah berikutnya
 
-Gunakan [Mulai cepat](quickstart) untuk menjalankan Gatra secara lokal, lalu baca
+Gunakan [Mulai cepat](quickstart) untuk menjalankan Gatra Framework secara lokal, lalu baca
 [Struktur proyek](project-structure) dan [Modul](modules) untuk mengetahui
 lokasi kode dan cara modul disusun.

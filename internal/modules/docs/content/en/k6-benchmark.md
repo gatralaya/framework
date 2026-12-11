@@ -1,20 +1,20 @@
 ---
 title: k6 benchmark
-description: How to run k6 benchmarks for Gatra and the local baseline results per endpoint.
+description: How to run k6 benchmarks for Gatra Framework and the local baseline results per endpoint.
 section: Guides
 order: 8
 ---
 
 ## Purpose
 
-This page documents how to measure Gatra's baseline performance with
+This page documents how to measure Gatra Framework's baseline performance with
 [k6](https://k6.io/) across public endpoints. These are **not** production SLO
 numbers; results are strongly influenced by the machine, data, configuration,
 and network.
 
 ## Prerequisites
 
-- The Gatra binary is built (`go build -o /tmp/gatra-bench ./cmd/gatra`).
+- The Gatra Framework binary is built (`go build -o /tmp/gatra-bench ./cmd/gatra`).
 - `k6` is installed (`k6 version`).
 - Run the server on a separate port/database so local data is not disturbed.
 

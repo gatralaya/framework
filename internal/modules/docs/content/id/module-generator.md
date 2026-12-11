@@ -7,7 +7,7 @@ order: 2
 
 ## Gambaran umum
 
-Gatra memiliki generator yang membuat scaffold lengkap siap kolokasi pada
+Gatra Framework memiliki generator yang membuat scaffold lengkap siap kolokasi pada
 `internal/modules/<name>/`. Generator membuat backend Go, halaman React, key
 lokalisasi, dan menghubungkan modul ke aplikasi.
 

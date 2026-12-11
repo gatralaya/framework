@@ -52,6 +52,10 @@ type Props = {
     assigneeID: string | null,
   ) => boolean | void | Promise<boolean | void>;
   loadingSubtasks?: boolean;
+  username?: string;
+  workspaceID?: string;
+  currentUserID?: string;
+  isWorkspaceOwner?: boolean;
 };
 
 const TASK_GROUP_DRAG_TYPE = "application/x-gatra-task-group";
@@ -83,6 +87,10 @@ export function TaskBoard({
   allTasks = [],
   onAddSubtask,
   loadingSubtasks = false,
+  username,
+  workspaceID,
+  currentUserID,
+  isWorkspaceOwner,
 }: Props) {
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
@@ -278,6 +286,10 @@ export function TaskBoard({
                   allTasks={allTasks}
                   onAddSubtask={onAddSubtask}
                   loadingSubtasks={loadingSubtasks}
+                  username={username}
+                  workspaceID={workspaceID}
+                  currentUserID={currentUserID}
+                  isWorkspaceOwner={isWorkspaceOwner}
                 />
               ))}
             </div>

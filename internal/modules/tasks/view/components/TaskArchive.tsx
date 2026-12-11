@@ -1,13 +1,20 @@
+import { useState } from "react";
 import { t, getLang } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { CloseButton } from "../../../../components/close-button";
+import { Modal } from "../../../../components/modal";
 import type { TaskItem } from "../types";
 import { TaskLoadingSkeleton } from "./TaskLoadingSkeleton";
+import { TaskComments } from "./TaskComments";
 
 type Props = {
   items: TaskItem[];
   loading: boolean;
   busy: boolean;
+  username?: string;
+  workspaceID?: string;
+  currentUserID?: string;
+  isWorkspaceOwner?: boolean;
   onRestore: (item: TaskItem) => void;
   onDelete: (id: string) => void;
 };
@@ -23,9 +30,15 @@ export function TaskArchive({
   items,
   loading,
   busy,
+  username = "",
+  workspaceID = "",
+  currentUserID,
+  isWorkspaceOwner = false,
   onRestore,
   onDelete,
 }: Props) {
+  const [selectedTask, setSelectedTask] = useState<TaskItem | null>(null);
+
   if (loading) {
     return <TaskLoadingSkeleton view="archive" />;
   }
@@ -88,8 +101,19 @@ export function TaskArchive({
           <div className="flex shrink-0 items-center gap-1">
             <Button
               variant="bare"
+              onClick={() => setSelectedTask(item)}
+              aria-label={t("tasks.archive.view_task", { title: item.title })}
+              className="h-7 px-2 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
+            >
+              {t("tasks.archive.details")}
+            </Button>
+            <Button
+              variant="bare"
               disabled={busy}
-              onClick={() => onRestore(item)}
+              onClick={() => {
+                if (selectedTask?.id === item.id) setSelectedTask(null);
+                onRestore(item);
+              }}
               aria-label={t("tasks.archive.restore_task", {
                 title: item.title,
               })}
@@ -99,13 +123,63 @@ export function TaskArchive({
             </Button>
             <CloseButton
               disabled={busy}
-              onClick={() => onDelete(item.id)}
+              onClick={() => {
+                if (selectedTask?.id === item.id) setSelectedTask(null);
+                onDelete(item.id);
+              }}
               aria-label={t("tasks.delete_aria", { title: item.title })}
               className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
             />
           </div>
         </article>
       ))}
+      <Modal
+        open={selectedTask !== null}
+        title={selectedTask?.title ?? ""}
+        description={
+          selectedTask?.archived_at
+            ? t("tasks.archive.archived_at", {
+                date: formatTaskDateTime(selectedTask.archived_at),
+              })
+            : undefined
+        }
+        closeLabel={t("tasks.details_close", {
+          title: selectedTask?.title ?? "",
+        })}
+        onClose={() => setSelectedTask(null)}
+        size="wide"
+      >
+        {selectedTask && (
+          <div className="px-3 py-3 sm:px-4">
+            {selectedTask.details && (
+              <section
+                aria-labelledby={`archived-task-details-${selectedTask.id}`}
+                className="mb-4"
+              >
+                <h3
+                  id={`archived-task-details-${selectedTask.id}`}
+                  className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                >
+                  {t("tasks.details_label")}
+                </h3>
+                <p className="whitespace-pre-wrap break-words text-sm text-slate-700 dark:text-slate-300">
+                  {selectedTask.details}
+                </p>
+              </section>
+            )}
+            <TaskComments
+              taskID={selectedTask.id}
+              taskTitle={selectedTask.title}
+              username={username}
+              workspaceID={workspaceID || selectedTask.workspace_id || ""}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={isWorkspaceOwner}
+              open={selectedTask !== null}
+              readOnly
+            />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

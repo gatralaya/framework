@@ -1,19 +1,19 @@
 ---
 title: Benchmark k6
-description: Cara menjalankan benchmark k6 untuk Gatra dan hasil baseline lokal per endpoint.
+description: Cara menjalankan benchmark k6 untuk Gatra Framework dan hasil baseline lokal per endpoint.
 section: Panduan
 order: 8
 ---
 
 ## Tujuan
 
-Halaman ini mendokumentasikan cara mengukur performa dasar Gatra dengan
+Halaman ini mendokumentasikan cara mengukur performa dasar Gatra Framework dengan
 [k6](https://k6.io/) pada endpoint publik. Ini **bukan** angka SLO produksi;
 hasil sangat dipengaruhi mesin, data, konfigurasi, dan jaringan.
 
 ## Prasyarat
 
-- Binary Gatra sudah dibangun (`go build -o /tmp/gatra-bench ./cmd/gatra`).
+- Binary Gatra Framework sudah dibangun (`go build -o /tmp/gatra-bench ./cmd/gatra`).
 - `k6` terpasang (`k6 version`).
 - Jalankan server pada port/DB terpisah agar tidak mengganggu data lokal.
 

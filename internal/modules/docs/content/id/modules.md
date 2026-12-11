@@ -61,7 +61,7 @@ yang dipilih dan tampilkan di panel manual modul. Ikuti
 
 ## Pekerjaan latar belakang
 
-Beberapa fitur membutuhkan pekerjaan di luar jalur request. Gatra menyediakan
+Beberapa fitur membutuhkan pekerjaan di luar jalur request. Gatra Framework menyediakan
 modul runtime opsional untuk antrean job persisten, penjadwalan interval, dan
 pengiriman email. Modul-modul itu tetap tidak aktif—tanpa goroutine atau
 koneksi jaringan—hingga diaktifkan. Lihat [Job](job), [Scheduler](scheduler),

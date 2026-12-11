@@ -1,6 +1,6 @@
 ---
 title: Penyimpanan koleksi SQLite
-description: Cara kerja document store internal Gatra di atas SQLite.
+description: Cara kerja document store internal Gatra Framework di atas SQLite.
 section: Panduan
 order: 10
 ---
@@ -8,7 +8,7 @@ order: 10
 ## Ringkasan
 
 `internal/framework/collectionstore` adalah lapisan penyimpanan dokumen internal
-Gatra. Package ini memetakan sebuah koleksi ke tabel SQLite dan menyediakan
+Gatra Framework. Package ini memetakan sebuah koleksi ke tabel SQLite dan menyediakan
 operasi schema, CRUD, pencarian metadata, serta transaksi. Ini adalah detail
 implementasi internal, bukan API publik yang stabil untuk aplikasi di luar repo.
 
@@ -20,7 +20,7 @@ store := collectionstore.New(db)
 
 `collectionstore` tidak memilih file database dan tidak menerapkan isolasi
 tenant atau otorisasi baris. Batas database ditentukan oleh pemanggil. Misalnya,
-runtime Gatra dapat memberikan database kontrol untuk koleksi global atau
+runtime Gatra Framework dapat memberikan database kontrol untuk koleksi global atau
 database SQLite pengguna dari `TenantDatabaseResolver` untuk data tenant.
 
 ## Model penyimpanan

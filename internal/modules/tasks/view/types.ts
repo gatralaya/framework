@@ -89,3 +89,26 @@ export type WorkspaceMember = {
   role: WorkspaceRole;
   joined_at: string;
 };
+
+export type TaskComment = {
+  id: string;
+  workspace_id: string;
+  task_id: string;
+  parent_comment_id: string | null;
+  reply_to_comment_id: string | null;
+  body: string;
+  commented_at: string;
+  edited_at: string | null;
+  author?: UserRef | null;
+};
+
+export type TaskCommentThread = TaskComment & {
+  reply_count: number;
+  replies: TaskComment[];
+  has_more_replies: boolean;
+};
+
+export type TaskCommentThreadsResponse = {
+  comments: TaskCommentThread[];
+  next_cursor: string | null;
+};

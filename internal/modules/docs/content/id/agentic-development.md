@@ -1,6 +1,6 @@
 ---
 title: Pengembangan berbantuan agen
-description: Cara instruksi repo, feature workflow, builder, dan reviewer mengoordinasikan pengembangan berbantuan agent di Gatra.
+description: Cara instruksi repo, feature workflow, builder, dan reviewer mengoordinasikan pengembangan berbantuan agent di Gatra Framework.
 section: Panduan
 order: 3
 ---
@@ -11,12 +11,12 @@ menjalankan pemeriksaan. Agar hasilnya sesuai dengan karakter sebuah
 repository, agent membutuhkan lebih dari sekadar prompt: ia perlu memahami
 aturan proyek, langkah kerja, pola yang harus diikuti, dan kriteria selesai.
 
-Gatra sudah menyediakan fondasi itu. Ada entrypoint instruksi untuk beberapa
+Gatra Framework sudah menyediakan fondasi itu. Ada entrypoint instruksi untuk beberapa
 agent runtime, feature workflow skill untuk mengoordinasikan pekerjaan, feature
 skill dan conventions sebagai prosedur implementasi, `feature-builder` untuk
 menulis kode, serta review skill dan reviewer untuk memeriksa hasilnya.
 
-> Panduan ini membantu coding agent yang bekerja pada source code Gatra. Agen,
+> Panduan ini membantu coding agent yang bekerja pada source code Gatra Framework. Agen,
 > skill, dan instruksi tersebut bukan bagian dari binary aplikasi dan tidak
 > menjalankan tugas secara otonom di production.
 
@@ -74,7 +74,7 @@ dokumen sumbernya.
 
 Skill `feature` mengarahkan agent untuk memahami kebutuhan sebelum mulai
 mengubah kode, memilih modul yang paling dekat sebagai contoh, lalu membangun
-fitur mengikuti struktur Gatra. Cakupannya meliputi:
+fitur mengikuti struktur Gatra Framework. Cakupannya meliputi:
 
 - **Colocation dan registrasi modul:** menempatkan kode fitur di
   `internal/modules/<name>/`, mendaftarkan modul, dan menghubungkannya ke
@@ -95,7 +95,7 @@ keputusan tersebut mengikuti kebutuhan dan kebiasaan repository.
 ## Konvensi dan contoh sebagai konteks kerja
 
 Conventions mengubah prinsip umum menjadi rujukan yang bisa langsung dipakai.
-Agent dapat melihat bagaimana Gatra mengelola sesi di modul `auth`, bagaimana
+Agent dapat melihat bagaimana Gatra Framework mengelola sesi di modul `auth`, bagaimana
 fitur CRUD disusun di `tasks`, bagaimana teks UI diterjemahkan, dan bagaimana
 tes serta pemeriksaan kualitas dijalankan.
 
@@ -160,13 +160,13 @@ tetap berperan.
 
 | Manfaat | Batasan yang tetap perlu dipahami |
 |---|---|
-| Mengurangi prompt berulang tentang struktur Gatra | Agent tetap dapat salah memahami kebutuhan atau melewatkan konteks |
+| Mengurangi prompt berulang tentang struktur Gatra Framework | Agent tetap dapat salah memahami kebutuhan atau melewatkan konteks |
 | Menjaga implementasi fitur lebih dekat ke conventions | Konvensi adalah panduan; keberadaan dokumen tidak otomatis menegakkan aturan saat compile |
 | Mengingatkan langkah tes dan quality gate serta menyediakan prosedur review yang terpisah | Perintah harus benar-benar dijalankan dan hasilnya diperiksa |
 | Memudahkan agent menemukan modul rujukan | Contoh perlu diperbarui ketika pola repository berubah |
 | Memungkinkan prosedur dipakai oleh beberapa coding agent melalui entrypoint | Dukungan dan cara memuat instruksi berbeda antar-tool |
 
-Karena itu, setup agentic Gatra sebaiknya dipahami sebagai **workflow bantuan
+Karena itu, setup agentic Gatra Framework sebaiknya dipahami sebagai **workflow bantuan
 pengembangan yang sudah dipersiapkan**, bukan autopilot yang menggantikan
 pengembang. Agent dapat mempercepat eksplorasi dan implementasi, sedangkan
 pengembang tetap bertanggung jawab atas ruang lingkup, penilaian hasil, dan

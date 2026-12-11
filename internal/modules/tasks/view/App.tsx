@@ -54,6 +54,7 @@ type Props = {
     workspaces: Workspace[];
     active?: Workspace;
   }) => void;
+  currentUserID?: string;
 };
 
 const TASK_VIEWS = ["board", "list", "archive"] as const;
@@ -188,6 +189,7 @@ export function TasksPage({
   workspaceID,
   onWorkspaceChange = () => {},
   onWorkspaceContextChange,
+  currentUserID,
 }: Props = {}) {
   const [items, setItems] = useState<TaskItem[]>([]);
   const [groups, setGroups] = useState<TaskGroup[]>([]);
@@ -845,6 +847,10 @@ export function TasksPage({
             allTasks={items}
             onAddSubtask={addSubtask}
             loadingSubtasks={loadingTasks}
+            username={username}
+            workspaceID={activeWorkspaceID}
+            currentUserID={currentUserID}
+            isWorkspaceOwner={activeWorkspace?.role === "owner"}
           />
         ) : view === "list" ? (
           <TaskList
@@ -865,12 +871,20 @@ export function TasksPage({
             allTasks={items}
             onAddSubtask={addSubtask}
             loadingSubtasks={loadingTasks}
+            username={username}
+            workspaceID={activeWorkspaceID}
+            currentUserID={currentUserID}
+            isWorkspaceOwner={activeWorkspace?.role === "owner"}
           />
         ) : (
           <TaskArchive
             items={archivedItems}
             loading={loadingArchive}
             busy={busy}
+            username={username}
+            workspaceID={activeWorkspaceID}
+            currentUserID={currentUserID}
+            isWorkspaceOwner={activeWorkspace?.role === "owner"}
             onRestore={(item) => void restore(item)}
             onDelete={(id) => void deleteArchived(id)}
           />
@@ -1000,6 +1014,7 @@ export function TasksApp() {
         workspaceID={route.workspace}
         onWorkspaceChange={changeWorkspace}
         onWorkspaceContextChange={handleWorkspaceContext}
+        currentUserID={user.id}
       />
     </SiteShell>
   );

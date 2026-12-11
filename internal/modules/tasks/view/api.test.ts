@@ -3,18 +3,22 @@ import {
   archiveTask,
   createTaskGroup,
   createTask,
+  createTaskComment,
   createWorkspace,
   deleteTask,
   deleteTaskGroup,
+  deleteTaskComment,
   getArchiveSettings,
   listArchivedTasks,
   listTasks,
+  listTaskComments,
   listWorkspaceMembers,
   listWorkspaces,
   restoreTask,
   updateArchiveSettings,
   updateTaskGroup,
   updateTask,
+  updateTaskComment,
 } from "./api";
 
 const USERNAME = "test@example.com";
@@ -358,6 +362,62 @@ describe("tasks api", () => {
     expect(
       JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
     ).toEqual({ name: "Tim" });
+    vi.unstubAllGlobals();
+  });
+
+  it("menggunakan task id, workspace, cursor, dan root pagination untuk komentar", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ comments: [], next_cursor: "20" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await listTaskComments(USERNAME, "sub/task", "ws 1");
+    await listTaskComments(USERNAME, "sub/task", "ws 1", "20");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      `/${USERNAME}/api/tasks/sub%2Ftask/comments?workspace_id=ws+1&limit=20`,
+      `/${USERNAME}/api/tasks/sub%2Ftask/comments?workspace_id=ws+1&limit=20&cursor=20`,
+    ]);
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
+      method: "GET",
+      credentials: "include",
+    });
+    vi.unstubAllGlobals();
+  });
+
+  it("mengirim konteks root/reply dan mengedit atau menghapus komentar", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ comment: { id: "comment-1" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await createTaskComment(USERNAME, "subtask-1", "balasan", "ws-1", "root-1", "reply-1");
+    await updateTaskComment(USERNAME, "subtask-1", "reply-1", "ubah", "ws-1");
+    await deleteTaskComment(USERNAME, "subtask-1", "reply-1", "ws-1");
+
+    expect(fetchMock.mock.calls.map(([path]) => path)).toEqual([
+      `/${USERNAME}/api/tasks/subtask-1/comments`,
+      `/${USERNAME}/api/tasks/subtask-1/comments/reply-1`,
+      `/${USERNAME}/api/tasks/subtask-1/comments/reply-1?workspace_id=ws-1`,
+    ]);
+    expect(fetchMock.mock.calls.map(([, init]) => (init as RequestInit).method)).toEqual([
+      "POST",
+      "PATCH",
+      "DELETE",
+    ]);
+    expect(
+      JSON.parse((fetchMock.mock.calls[0]?.[1] as RequestInit).body as string),
+    ).toEqual({
+      workspace_id: "ws-1",
+      body: "balasan",
+      parent_comment_id: "root-1",
+      reply_to_comment_id: "reply-1",
+    });
+    expect(
+      JSON.parse((fetchMock.mock.calls[1]?.[1] as RequestInit).body as string),
+    ).toEqual({ workspace_id: "ws-1", body: "ubah" });
     vi.unstubAllGlobals();
   });
 });

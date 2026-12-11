@@ -202,15 +202,36 @@ describe("TaskSubtasks", () => {
   it("menambah subtask lewat judul dan assignee tanpa mengirim status", async () => {
     const callbacks = renderSubtasks();
 
+    const newAssigneeTrigger = screen.getByRole("button", {
+      name: t("tasks.subtasks.new_assignee"),
+    });
+    expect(
+      within(newAssigneeTrigger).getByRole("img", {
+        name: t("tasks.assignment.none"),
+      }),
+    ).toBeTruthy();
+    expect(
+      within(rowFor("sub-1")).getByRole("img", {
+        name: t("tasks.assignment.none"),
+      }),
+    ).toBeTruthy();
+
     fireEvent.change(screen.getByLabelText(t("tasks.subtasks.new_title")), {
       target: { value: "Perbarui screenshot" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("tasks.subtasks.new_assignee") }),
+    fireEvent.click(newAssigneeTrigger);
+    const newAssigneeMenu = document.getElementById(
+      `${newAssigneeTrigger.id}-menu`,
     );
+    expect(newAssigneeMenu?.className).toContain("right-0");
     fireEvent.click(
       screen.getByRole("menuitemradio", { name: "other@example.com" }),
     );
+    expect(
+      within(newAssigneeTrigger).getByRole("img", {
+        name: "other@example.com",
+      }).textContent,
+    ).toBe("O");
     fireEvent.click(
       screen.getByRole("button", { name: t("tasks.subtasks.add") }),
     );

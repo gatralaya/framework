@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/gatralaya/framework/internal/framework/core"
@@ -619,6 +620,159 @@ func (h *Handler) deleteGroup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) listTaskComments(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID, ok := h.resolveWorkspace(w, r, userID, "")
+	if !ok {
+		return
+	}
+	limit := 0
+	if rawLimit := strings.TrimSpace(r.URL.Query().Get("limit")); rawLimit != "" {
+		var err error
+		limit, err = strconv.Atoi(rawLimit)
+		if err != nil {
+			h.writeTaskCommentError(w, r, ErrInvalidTaskCommentLimit)
+			return
+		}
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	defer service.Release()
+	result, err := service.ListTaskComments(
+		userID, workspaceID, r.PathValue("task_id"), r.URL.Query().Get("cursor"), limit,
+	)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) createTaskComment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	var req CreateTaskCommentRequest
+	if err := decodeTaskCommentBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	if strings.TrimSpace(req.WorkspaceID) == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, strings.TrimSpace(req.WorkspaceID))
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	defer service.Release()
+	comment, err := service.CreateTaskComment(userID, r.PathValue("task_id"), req)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusCreated, map[string]any{"comment": comment})
+}
+
+func (h *Handler) updateTaskComment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	var req UpdateTaskCommentRequest
+	if err := decodeTaskCommentBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	workspaceID := strings.TrimSpace(req.WorkspaceID)
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	defer service.Release()
+	comment, err := service.UpdateTaskComment(
+		userID, workspaceID, r.PathValue("task_id"), r.PathValue("comment_id"), req,
+	)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"comment": comment})
+}
+
+func (h *Handler) deleteTaskComment(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	service, err := h.serviceForWorkspace(userID, workspaceID)
+	if err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	defer service.Release()
+	if err := service.DeleteTaskComment(
+		userID, workspaceID, r.PathValue("task_id"), r.PathValue("comment_id"),
+	); err != nil {
+		h.writeTaskCommentError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) writeTaskCommentError(w http.ResponseWriter, r *http.Request, err error) {
+	lang := framework.Resolve(r)
+	switch {
+	case errors.Is(err, ErrTaskNotFound), errors.Is(err, ErrTaskCommentNotFound),
+		errors.Is(err, ErrWorkspaceNotFound), errors.Is(err, ErrWorkspaceMismatch):
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.task_comment_not_found"))
+	case errors.Is(err, ErrForbidden):
+		framework.ErrorJSON(w, http.StatusForbidden, framework.T(lang, "err.forbidden"))
+	case errors.Is(err, ErrEmptyTaskComment):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.task_comment_empty"))
+	case errors.Is(err, ErrTaskCommentTooLong):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.task_comment_too_long"))
+	case errors.Is(err, ErrTaskCommentInvalidParent), errors.Is(err, ErrTaskCommentInvalidReply):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.task_comment_invalid_thread"))
+	case errors.Is(err, ErrInvalidTaskCommentLimit), errors.Is(err, ErrInvalidTaskCommentCursor):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.task_comment_invalid_pagination"))
+	case errors.Is(err, ErrTaskCommentsArchived):
+		framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.task_comment_archived"))
+	case errors.Is(err, ErrTaskCommentHasReplies):
+		framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.task_comment_has_replies"))
+	default:
+		log.Printf("task comment operation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.task_comment_failed"))
+	}
+}
+
+func decodeTaskCommentBody(w http.ResponseWriter, r *http.Request, v any) error {
+	r.Body = http.MaxBytesReader(w, r.Body, 16<<10)
+	return decodeBody(r, v)
 }
 
 func (h *Handler) writeTaskGroupError(w http.ResponseWriter, r *http.Request, err error) {

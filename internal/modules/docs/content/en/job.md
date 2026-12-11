@@ -9,7 +9,7 @@ order: 3
 
 The `jobs` module provides a persistent SQLite job queue and an in-process
 worker. The module is optional and **disabled by default**: while
-`JOBS_ENABLED=false`, Gatra does not run a worker, perform polling, or open
+`JOBS_ENABLED=false`, Gatra Framework does not run a worker, perform polling, or open
 additional connections.
 
 Use `jobs` when work:

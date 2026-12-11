@@ -433,7 +433,7 @@ export function DocsPage({ lang, sections, page }: Props) {
       const element = document.createElement("div");
       element.className = "mermaid is-loading";
       // Reserve space before async rendering so the article doesn't jump.
-      element.style.minHeight = `${Math.max(256, nodeCount * 72 + labelBreaks * 24 + 32)}px`;
+      element.style.minHeight = `${Math.max(224, nodeCount * 36 + labelBreaks * 16 + 24)}px`;
       element.setAttribute("aria-busy", "true");
 
       const loader = document.createElement("span");
@@ -486,7 +486,7 @@ export function DocsPage({ lang, sections, page }: Props) {
               fontSize: proseStyle.fontSize,
             },
             flowchart: {
-              nodeSpacing: 28,
+              nodeSpacing: 26,
               rankSpacing: 32,
               curve: "linear",
             },
@@ -549,7 +549,7 @@ export function DocsPage({ lang, sections, page }: Props) {
               )}
             </svg>
           </button>
-          <a href="/" aria-label={brand?.name || "Gatra"} className="flex items-center gap-2">
+          <a href="/" aria-label={brand?.name || "Gatra Framework"} className="flex items-center gap-2">
             {brand?.icon ? (
               <BrandIcon src={brand.icon} className="h-8 w-8 shrink-0" />
             ) : (

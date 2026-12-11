@@ -61,9 +61,11 @@ flowchart TD
   Mermaid.
 - Jangan menambahkan CDN, import Mermaid baru, SVG manual, loader sendiri, atau
   arahan tema `%%{init: ...}%%` di konten. Gunakan renderer yang sudah ada.
-- Jangan menetapkan warna, stroke, atau shadow pada node kecuali ada kebutuhan
-  khusus yang sudah diperiksa pada kedua tema. CSS aplikasi mengatur background
-  dan border container, memberi border tipis pada shape, serta menghapus shadow.
+- Jangan menetapkan warna, stroke, shadow, atau drop-shadow pada node. Diagram
+  harus tampil datar tanpa bayangan pada shape, cluster, edge, teks, maupun
+  container. CSS aplikasi mengatur background dan border container, memberi
+  border tipis pada shape, serta mematikan `filter` dan `box-shadow` secara
+  eksplisit pada SVG Mermaid dan elemennya.
 - Diagram berada di container yang dipusatkan dan dapat di-scroll horizontal.
   Utamakan tata letak kompak daripada mengandalkan scrolling untuk diagram yang
   terlalu lebar.

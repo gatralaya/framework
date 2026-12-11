@@ -299,7 +299,7 @@ export function MarkdownComposer({
       >
         {labels.contentLabel}
       </label>
-      <div className="overflow-hidden border border-slate-300 bg-white transition-colors focus-within:border-sky-500 focus-within:ring-1 focus-within:ring-sky-500/30 dark:border-slate-700 dark:bg-slate-950/20">
+      <div className="overflow-hidden border border-slate-300 bg-white transition-colors focus-within:border-slate-400 focus-within:ring-1 focus-within:ring-slate-400/20 dark:border-slate-700 dark:bg-slate-950/20 dark:focus-within:border-slate-500 dark:focus-within:ring-slate-400/15">
         <div className="flex min-w-0 flex-col border-b border-slate-300 bg-slate-50 dark:border-slate-700 dark:bg-slate-950/50 sm:flex-row sm:items-center">
           <div
             role="tablist"
@@ -407,7 +407,7 @@ export function MarkdownComposer({
             rows={6}
             disabled={disabled}
             textareaRef={textareaRef}
-            controlClassName="min-h-36 max-h-[40dvh] resize-y rounded-none border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent sm:min-h-48 sm:max-h-[45vh]"
+            controlClassName="markdown-composer-control min-h-36 max-h-[40dvh] resize-y rounded-none border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent sm:min-h-48 sm:max-h-[45vh]"
           />
         </div>
         <div

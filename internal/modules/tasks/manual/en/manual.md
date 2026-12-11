@@ -56,6 +56,22 @@ see belong to that workspace.
 - Subtasks follow the same workspace access and Tasks role rules. A subtask
   assignee must be a member of the same workspace.
 
+## Comments
+
+- Open a task or subtask's details to read the discussion and add a comment.
+  Root comments and replies are ordered oldest first.
+- Select **Reply** to respond to a comment. A reply to another reply remains in
+  the same root comment thread.
+- Comments are plain text and limited to 2,000 characters. Line breaks are
+  preserved; Markdown is not rendered.
+- Authors can edit or delete their own comments. Workspace owners can also
+  delete comments by other members. A root comment cannot be deleted while it
+  has replies; delete the replies first.
+- Comments on archived tasks remain readable, but new comments cannot be added
+  until the task is restored. Deleting a task or subtask also deletes all of
+  its comments.
+- If a thread has more than 50 replies, only the first 50 are displayed.
+
 ## Managing status groups
 
 - Select **Add group** to create a status.

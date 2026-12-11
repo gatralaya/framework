@@ -303,6 +303,76 @@ async function run() {
   });
   const task = newTask.json.task;
   assert(task && task.id && task.status === "todo", `create task gagal: ${newTask.text}`);
+
+  step("task comments: root, balasan, izin workspace, edit, dan arsip");
+  const rootCommentResult = await call(
+    "POST",
+    `${ownerScope}/api/tasks/${task.id}/comments`,
+    {
+      cookie: owner.cookie,
+      body: { workspace_id: personal.id, body: `Root komentar ${stamp}` },
+      expected: 201,
+    },
+  );
+  const rootComment = rootCommentResult.json.comment;
+  assert(rootComment && rootComment.id, `create root comment gagal: ${rootCommentResult.text}`);
+  const replyResult = await call(
+    "POST",
+    `${ownerScope}/api/tasks/${task.id}/comments`,
+    {
+      cookie: owner.cookie,
+      body: {
+        workspace_id: personal.id,
+        body: `Balasan komentar ${stamp}`,
+        parent_comment_id: rootComment.id,
+        reply_to_comment_id: rootComment.id,
+      },
+      expected: 201,
+    },
+  );
+  const reply = replyResult.json.comment;
+  assert(reply && reply.parent_comment_id === rootComment.id, `create reply gagal: ${replyResult.text}`);
+  const commentList = await call(
+    "GET",
+    `${ownerScope}/api/tasks/${task.id}/comments?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  const listedRoot = commentList.json.comments && commentList.json.comments[0];
+  assert(
+    listedRoot && listedRoot.id === rootComment.id && listedRoot.reply_count === 1 &&
+      listedRoot.replies && listedRoot.replies[0].id === reply.id,
+    `list thread komentar tidak sesuai: ${commentList.text}`,
+  );
+  const blockedRootDelete = await call(
+    "DELETE",
+    `${ownerScope}/api/tasks/${task.id}/comments/${rootComment.id}?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 409 },
+  );
+  assert(blockedRootDelete.json.error, `root berbalasan tidak ditolak: ${blockedRootDelete.text}`);
+  const memberCommentRead = await call(
+    "GET",
+    `${memberScope}/api/tasks/${task.id}/comments?workspace_id=${personal.id}`,
+    { cookie: member.cookie },
+  );
+  assert(
+    memberCommentRead.status === 403 || memberCommentRead.status === 404,
+    `non-member bisa membaca komentar: HTTP ${memberCommentRead.status}`,
+  );
+  const updatedRoot = await call(
+    "PATCH",
+    `${ownerScope}/api/tasks/${task.id}/comments/${rootComment.id}`,
+    {
+      cookie: owner.cookie,
+      body: { workspace_id: personal.id, body: `Komentar diubah ${stamp}` },
+      expected: 200,
+    },
+  );
+  assert(
+    updatedRoot.json.comment.body === `Komentar diubah ${stamp}` &&
+      updatedRoot.json.comment.edited_at && updatedRoot.json.comment.commented_at === rootComment.commented_at,
+    `edit komentar tidak sesuai: ${updatedRoot.text}`,
+  );
+
   const done = await call("PATCH", `${ownerScope}/api/tasks/${task.id}`, {
     cookie: owner.cookie,
     body: { status: "done", workspace_id: personal.id },
@@ -315,6 +385,27 @@ async function run() {
     { cookie: owner.cookie, expected: 200 },
   );
   assert(archived.json.task.archived_at, "archive task gagal");
+  const archivedComments = await call(
+    "GET",
+    `${ownerScope}/api/tasks/${task.id}/comments?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  assert(
+    archivedComments.json.comments.some((item) => item.id === rootComment.id),
+    `komentar task terarsip tidak dapat dibaca: ${archivedComments.text}`,
+  );
+  const archivedCommentCreate = await call(
+    "POST",
+    `${ownerScope}/api/tasks/${task.id}/comments`,
+    {
+      cookie: owner.cookie,
+      body: { workspace_id: personal.id, body: "Komentar pada task arsip" },
+    },
+  );
+  assert(
+    archivedCommentCreate.status === 409,
+    `komentar baru pada task arsip tidak ditolak: HTTP ${archivedCommentCreate.status}`,
+  );
   const archivedList = await call(
     "GET",
     `${ownerScope}/api/tasks/archived?workspace_id=${personal.id}`,
@@ -331,6 +422,11 @@ async function run() {
     cookie: owner.cookie,
     expected: 204,
   });
+  await call(
+    "GET",
+    `${ownerScope}/api/tasks/${task.id}/comments?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 404 },
+  );
 
   step("tasks: grup task");
   const group = await call("POST", `${ownerScope}/api/tasks/groups`, {
@@ -384,6 +480,28 @@ async function run() {
   );
   assert(child.status === "todo", `status awal subtask bukan todo: ${child.status}`);
   assert(child.assignee && child.assignee.id === owner.userID, `assignee subtask tidak tersimpan: ${subtask.text}`);
+
+  step("subtask comments: create, list, and cleanup");
+  const subtaskComment = await call(
+    "POST",
+    `${ownerScope}/api/tasks/${child.id}/comments`,
+    {
+      cookie: owner.cookie,
+      body: { workspace_id: personal.id, body: `Komentar subtask ${stamp}` },
+      expected: 201,
+    },
+  );
+  assert(subtaskComment.json.comment && subtaskComment.json.comment.id,
+    `create komentar subtask gagal: ${subtaskComment.text}`);
+  const subtaskCommentList = await call(
+    "GET",
+    `${ownerScope}/api/tasks/${child.id}/comments?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  assert(
+    subtaskCommentList.json.comments.some((item) => item.id === subtaskComment.json.comment.id),
+    `komentar subtask tidak muncul: ${subtaskCommentList.text}`,
+  );
 
   const tasksWithSubtask = await call(
     "GET",
@@ -475,6 +593,11 @@ async function run() {
     cookie: owner.cookie,
     expected: 204,
   });
+  await call(
+    "GET",
+    `${ownerScope}/api/tasks/${child.id}/comments?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 404 },
+  );
   await call("DELETE", `${ownerScope}/api/tasks/${parentID}?workspace_id=${personal.id}`, {
     cookie: owner.cookie,
     expected: 204,

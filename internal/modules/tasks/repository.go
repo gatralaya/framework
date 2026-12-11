@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,7 +23,15 @@ const (
 	taskItemsCollection    = "task_items"
 	taskGroupsCollection   = "task_groups_v2"
 	taskSettingsCollection = "task_settings_v2"
+	taskCommentsCollection = "task_comments"
 	taskJSONContentType    = "application/json"
+)
+
+var (
+	ErrTaskCommentNotFound      = errors.New("task comment not found")
+	ErrTaskCommentInvalidParent = errors.New("task comment parent must be a root in the same task and workspace")
+	ErrTaskCommentInvalidReply  = errors.New("task comment reply target must be in the same thread")
+	ErrTaskCommentHasReplies    = errors.New("task comment cannot be deleted while replies exist")
 )
 
 var taskCollectionSpecs = []collectionstore.CollectionSpec{
@@ -78,9 +87,27 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
 		},
 	},
+	{
+		Name: taskCommentsCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "author_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "parent_comment_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "reply_to_comment_id", Type: collectionstore.FieldText},
+			{Key: "commented_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "edited_at", Type: collectionstore.FieldText},
+			{Key: "body", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "task_id", "commented_at"}},
+			{Fields: []string{"workspace_id", "task_id", "parent_comment_id", "commented_at"}},
+			{Fields: []string{"workspace_id", "author_id", "commented_at"}},
+		},
+	},
 }
 
-// Repository mengakses task, group, dan settings melalui collection store.
+// Repository mengakses task, komentar, group, dan settings melalui collection store.
 type Repository struct {
 	db        *sql.DB
 	store     *collectionstore.Store
@@ -140,6 +167,252 @@ func (r *Repository) EnsureCollections() error {
 		}
 	}
 	return nil
+}
+
+// CreateTaskComment inserts a root comment or a reply after validating its thread.
+func (r *Repository) CreateTaskComment(comment *TaskComment) error {
+	if comment == nil {
+		return ErrTaskCommentInvalidParent
+	}
+	comment.ParentCommentID = nonEmptyStringPointer(comment.ParentCommentID)
+	comment.ReplyToCommentID = nonEmptyStringPointer(comment.ReplyToCommentID)
+	if comment.ParentCommentID == nil && comment.ReplyToCommentID != nil {
+		return ErrTaskCommentInvalidReply
+	}
+	ctx := context.Background()
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, comment.TaskID)
+		if err != nil {
+			return err
+		}
+		if task != nil && task.ArchivedAt != nil {
+			return ErrTaskCommentsArchived
+		}
+		var parent *TaskComment
+		if comment.ParentCommentID != nil {
+			parentComment, err := getTaskCommentTx(ctx, tx, *comment.ParentCommentID)
+			if err != nil {
+				return err
+			}
+			if parentComment == nil ||
+				parentComment.WorkspaceID != comment.WorkspaceID ||
+				parentComment.TaskID != comment.TaskID ||
+				parentComment.ParentCommentID != nil {
+				return ErrTaskCommentInvalidParent
+			}
+			parent = parentComment
+		}
+		if comment.ReplyToCommentID != nil {
+			target, err := getTaskCommentTx(ctx, tx, *comment.ReplyToCommentID)
+			if err != nil {
+				return err
+			}
+			if target == nil ||
+				target.ID == comment.ID ||
+				target.WorkspaceID != comment.WorkspaceID ||
+				target.TaskID != comment.TaskID {
+				return ErrTaskCommentInvalidReply
+			}
+			targetRootID := target.ID
+			if target.ParentCommentID != nil {
+				targetRootID = *target.ParentCommentID
+			}
+			if parent == nil || targetRootID != parent.ID {
+				return ErrTaskCommentInvalidReply
+			}
+		}
+		return insertTaskComment(ctx, tx, comment)
+	})
+}
+
+// GetTaskComment returns a comment only when it belongs to the requested task scope.
+func (r *Repository) GetTaskComment(id, workspaceID, taskID string) (*TaskComment, error) {
+	record, err := r.store.Get(context.Background(), taskCommentsCollection, id)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil, ErrTaskCommentNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	comment, err := decodeTaskComment(record)
+	if err != nil {
+		return nil, err
+	}
+	if comment.WorkspaceID != workspaceID || comment.TaskID != taskID {
+		return nil, ErrTaskCommentNotFound
+	}
+	return comment, nil
+}
+
+// ListTaskComments lists comments for one task in chronological order.
+func (r *Repository) ListTaskComments(workspaceID, taskID string) ([]TaskComment, error) {
+	ctx := context.Background()
+	records, err := searchTaskComments(ctx, r.store, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "task_id", Op: collectionstore.OpEqual, Value: taskID},
+	})
+	if err != nil {
+		return nil, err
+	}
+	comments := make([]TaskComment, 0, len(records))
+	for i := range records {
+		comment, err := decodeTaskComment(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		comments = append(comments, *comment)
+	}
+	return comments, nil
+}
+
+// ListTaskCommentThreads returns ordered roots with their replies and counts.
+func (r *Repository) ListTaskCommentThreads(workspaceID, taskID string) ([]TaskCommentThread, error) {
+	comments, err := r.ListTaskComments(workspaceID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	return taskCommentThreads(comments)
+}
+
+// ListTaskCommentThreadsPage returns a bounded page of chronological root threads.
+func (r *Repository) ListTaskCommentThreadsPage(
+	workspaceID, taskID, cursor string, limit int,
+) ([]TaskCommentThread, string, error) {
+	ctx := context.Background()
+	var roots collectionstore.SearchResult
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		var err error
+		roots, err = tx.Search(ctx, taskCommentsCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{
+				{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+				{Field: "task_id", Op: collectionstore.OpEqual, Value: taskID},
+				{Field: "parent_comment_id", Op: collectionstore.OpEqual, Value: ""},
+			},
+			SortBy: "commented_at",
+			Limit:  limit + 1,
+			Cursor: cursor,
+		})
+		if err != nil {
+			return err
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	nextCursor := ""
+	if len(roots.Documents) > limit {
+		offset, _ := strconv.Atoi(cursor)
+		nextCursor = strconv.Itoa(offset + limit)
+		roots.Documents = roots.Documents[:limit]
+	}
+
+	threads := make([]TaskCommentThread, 0, len(roots.Documents))
+	for i := range roots.Documents {
+		root, err := decodeTaskComment(&roots.Documents[i])
+		if err != nil {
+			return nil, "", err
+		}
+		replies, err := searchTaskComments(ctx, r.store, []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: taskID},
+			{Field: "parent_comment_id", Op: collectionstore.OpEqual, Value: root.ID},
+		})
+		if err != nil {
+			return nil, "", err
+		}
+		thread := TaskCommentThread{TaskComment: *root, ReplyCount: len(replies), Replies: []TaskComment{}}
+		for i := 0; i < len(replies) && i < maxTaskCommentRepliesPerThread; i++ {
+			reply, err := decodeTaskComment(&replies[i])
+			if err != nil {
+				return nil, "", err
+			}
+			thread.Replies = append(thread.Replies, *reply)
+		}
+		thread.HasMoreReplies = len(replies) > len(thread.Replies)
+		threads = append(threads, thread)
+	}
+	return threads, nextCursor, nil
+}
+
+const maxTaskCommentRepliesPerThread = 50
+
+func taskCommentThreads(comments []TaskComment) ([]TaskCommentThread, error) {
+	threads := make([]TaskCommentThread, 0, len(comments))
+	threadIndexes := make(map[string]int, len(comments))
+	for _, comment := range comments {
+		if comment.ParentCommentID != nil {
+			continue
+		}
+		threadIndexes[comment.ID] = len(threads)
+		threads = append(threads, TaskCommentThread{
+			TaskComment: comment,
+			Replies:     []TaskComment{},
+		})
+	}
+	for _, comment := range comments {
+		if comment.ParentCommentID == nil {
+			continue
+		}
+		index, ok := threadIndexes[*comment.ParentCommentID]
+		if !ok {
+			return nil, ErrTaskCommentInvalidParent
+		}
+		threads[index].Replies = append(threads[index].Replies, comment)
+		threads[index].ReplyCount++
+	}
+	return threads, nil
+}
+
+// UpdateTaskComment changes only a comment's body and edit timestamp.
+func (r *Repository) UpdateTaskComment(id, workspaceID, taskID, body, editedAt string) (*TaskComment, error) {
+	ctx := context.Background()
+	var updated *TaskComment
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		comment, err := getTaskCommentTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if comment == nil || comment.WorkspaceID != workspaceID || comment.TaskID != taskID {
+			return ErrTaskCommentNotFound
+		}
+		comment.Body = body
+		comment.EditedAt = &editedAt
+		if err := updateTaskCommentTx(ctx, tx, comment); err != nil {
+			return err
+		}
+		updated = comment
+		return nil
+	})
+	return updated, err
+}
+
+// DeleteTaskComment deletes a comment in its task scope, rejecting roots with replies.
+func (r *Repository) DeleteTaskComment(id, workspaceID, taskID string) error {
+	ctx := context.Background()
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		comment, err := getTaskCommentTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if comment == nil || comment.WorkspaceID != workspaceID || comment.TaskID != taskID {
+			return ErrTaskCommentNotFound
+		}
+		if comment.ParentCommentID == nil {
+			replies, err := searchAllTx(ctx, tx, taskCommentsCollection, []collectionstore.Filter{
+				{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+				{Field: "task_id", Op: collectionstore.OpEqual, Value: taskID},
+				{Field: "parent_comment_id", Op: collectionstore.OpEqual, Value: id},
+			})
+			if err != nil {
+				return err
+			}
+			if len(replies) != 0 {
+				return ErrTaskCommentHasReplies
+			}
+		}
+		return tx.Delete(ctx, taskCommentsCollection, id)
+	})
 }
 
 func (r *Repository) ensureTaskScheduleFields(ctx context.Context) error {
@@ -391,6 +664,46 @@ func (r *Repository) EnrichTask(task *Task) error {
 	}
 	*task = items[0]
 	return nil
+}
+
+// EnrichTaskCommentThreads adds author references to already-authorized threads.
+func (r *Repository) EnrichTaskCommentThreads(threads []TaskCommentThread) error {
+	ids := make([]string, 0, len(threads))
+	for i := range threads {
+		ids = append(ids, threads[i].AuthorID)
+		for j := range threads[i].Replies {
+			ids = append(ids, threads[i].Replies[j].AuthorID)
+		}
+	}
+	refs, err := r.usersByIDs(ids)
+	if err != nil {
+		return err
+	}
+	for i := range threads {
+		threads[i].Author = userRefPointer(refs, threads[i].AuthorID)
+		for j := range threads[i].Replies {
+			threads[i].Replies[j].Author = userRefPointer(refs, threads[i].Replies[j].AuthorID)
+		}
+	}
+	return nil
+}
+
+// EnrichTaskComment adds the author reference after the caller has authorized the task.
+func (r *Repository) EnrichTaskComment(comment *TaskComment) error {
+	if comment == nil {
+		return nil
+	}
+	refs, err := r.usersByIDs([]string{comment.AuthorID})
+	if err != nil {
+		return err
+	}
+	comment.Author = userRefPointer(refs, comment.AuthorID)
+	return nil
+}
+
+func userRefPointer(refs map[string]UserRef, id string) *UserRef {
+	ref := refs[id]
+	return &UserRef{ID: id, Email: ref.Email}
 }
 
 func (r *Repository) taskUserRefs(items []Task) (map[string]UserRef, error) {
@@ -759,6 +1072,12 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 		}
 		if len(children) > 0 {
 			return ErrParentHasSubtasks
+		}
+		if _, err := tx.DeleteMany(ctx, taskCommentsCollection, []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: id},
+		}); err != nil {
+			return err
 		}
 		if err := tx.Delete(ctx, taskItemsCollection, id); err != nil {
 			return err
@@ -1477,6 +1796,134 @@ func taskMetadata(task *Task) map[string]any {
 		"updated_at":     task.UpdatedAt,
 		"parent_task_id": task.ParentTaskID,
 	}
+}
+
+func taskCommentMetadata(comment *TaskComment) map[string]any {
+	parentCommentID := ""
+	if comment.ParentCommentID != nil {
+		parentCommentID = *comment.ParentCommentID
+	}
+	return map[string]any{
+		"workspace_id":        comment.WorkspaceID,
+		"task_id":             comment.TaskID,
+		"author_id":           comment.AuthorID,
+		"parent_comment_id":   parentCommentID,
+		"reply_to_comment_id": pointerValue(comment.ReplyToCommentID),
+		"commented_at":        comment.CommentedAt,
+		"edited_at":           pointerValue(comment.EditedAt),
+		"body":                comment.Body,
+	}
+}
+
+func insertTaskComment(ctx context.Context, tx *collectionstore.Tx, comment *TaskComment) error {
+	payload, err := taskCommentPayload(comment)
+	if err != nil {
+		return err
+	}
+	id, err := tx.Insert(ctx, taskCommentsCollection, collectionstore.Document{
+		ID:          comment.ID,
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata:    taskCommentMetadata(comment),
+	})
+	if err != nil {
+		return err
+	}
+	comment.ID = id
+	return nil
+}
+
+func updateTaskCommentTx(ctx context.Context, tx *collectionstore.Tx, comment *TaskComment) error {
+	payload, err := taskCommentPayload(comment)
+	if err != nil {
+		return err
+	}
+	return tx.Update(ctx, taskCommentsCollection, comment.ID, collectionstore.DocumentPatch{
+		Payload:  &payload,
+		Metadata: taskCommentMetadata(comment),
+	})
+}
+
+func taskCommentPayload(comment *TaskComment) ([]byte, error) {
+	stored := *comment
+	stored.Author = nil
+	return json.Marshal(&stored)
+}
+
+func getTaskCommentTx(ctx context.Context, tx *collectionstore.Tx, id string) (*TaskComment, error) {
+	record, err := tx.Get(ctx, taskCommentsCollection, id)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return decodeTaskComment(record)
+}
+
+func decodeTaskComment(record *collectionstore.Record) (*TaskComment, error) {
+	var comment TaskComment
+	if err := json.Unmarshal(record.Payload, &comment); err != nil {
+		return nil, err
+	}
+	comment.ID = record.ID
+	comment.WorkspaceID, _ = record.Metadata["workspace_id"].(string)
+	comment.TaskID, _ = record.Metadata["task_id"].(string)
+	comment.AuthorID, _ = record.Metadata["author_id"].(string)
+	comment.ParentCommentID = nonEmptyStringPointer(metadataStringPointer(record.Metadata["parent_comment_id"]))
+	comment.ReplyToCommentID = nonEmptyStringPointer(metadataStringPointer(record.Metadata["reply_to_comment_id"]))
+	comment.CommentedAt, _ = record.Metadata["commented_at"].(string)
+	comment.EditedAt = metadataStringPointer(record.Metadata["edited_at"])
+	if body, ok := record.Metadata["body"].(string); ok {
+		comment.Body = body
+	}
+	return &comment, nil
+}
+
+func searchTaskComments(
+	ctx context.Context,
+	store *collectionstore.Store,
+	filters []collectionstore.Filter,
+) ([]collectionstore.Record, error) {
+	var records []collectionstore.Record
+	err := store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		var err error
+		records, err = searchTaskCommentsTx(ctx, tx, filters)
+		return err
+	})
+	return records, err
+}
+
+func searchTaskCommentsTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	filters []collectionstore.Filter,
+) ([]collectionstore.Record, error) {
+	var records []collectionstore.Record
+	cursor := ""
+	for {
+		result, err := tx.Search(ctx, taskCommentsCollection, collectionstore.SearchOptions{
+			Filters: filters,
+			SortBy:  "commented_at",
+			Limit:   collectionstore.MaxSearchLimit,
+			Cursor:  cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, result.Documents...)
+		if result.NextCursor == "" {
+			return records, nil
+		}
+		cursor = result.NextCursor
+	}
+}
+
+func nonEmptyStringPointer(value *string) *string {
+	if value == nil || *value == "" {
+		return nil
+	}
+	return value
 }
 
 func pointerValue(value *string) any {

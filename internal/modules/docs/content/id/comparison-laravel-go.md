@@ -12,7 +12,7 @@ Halaman ini membandingkan Gatra Framework di repo ini dengan
 yang dipublikasikan di halaman instalasi Laravel Go (diakses 2026-12-06).
 Laravel Go adalah produk resmi Laravel untuk Go dan saat ini berstatus
 **beta** (rilis sebelum 1.0 dapat mengandung perubahan yang merusak API dan
-konfigurasi). Gatra adalah framework modular monolith di repo ini dengan fokus
+konfigurasi). Gatra Framework adalah framework modular monolith di repo ini dengan fokus
 pada kolokasi fitur Go + React.
 
 Perbandingan ini bukan klaim fitur lengkap; untuk detail Laravel Go lihat
@@ -32,13 +32,13 @@ dokumentasi resminya.
 | Migrasi | Migrasi SQL dijalankan oleh modul (`RunMigrations`/skema di repo). | Perintah `laravel migrate` (CLI) untuk membuat tabel aplikasi (users, sessions, queue, dll.). |
 | CLI / tooling dev | `make`/Go/Bun (`go run ./cmd/gatra`, build frontend per modul). Tidak ada installer CLI khusus. | Laravel CLI: `laravel new`, `laravel dev`, `laravel migrate`, `laravel route:list`, `laravel list`, dsb. |
 | Fitur bawaan | Modul/framework internal: routing, auth/session, docs, jobs/scheduler/mailer (opsional), i18n id/en, komponen UI bersama. | Mencakup routing, middleware, sessions, database tools, queues, testing helpers, auth, validation, mail, notifications, broadcasting, encryption, health check. |
-| Health check | Endpoint health aplikasi (mis. `/health` pada deploy Gatra). | Route health bawaan `/up` (dapat diubah di `bootstrap/app.go`). |
+| Health check | Endpoint health aplikasi (mis. `/health` pada deploy Gatra Framework). | Route health bawaan `/up` (dapat diubah di `bootstrap/app.go`). |
 | Deploy | Script deploy ke VM GCE existing via Cloudflare (`scripts/deploy-gce.sh`), systemd. | Build binary (`go build -o app .`); panduan deployment umum; opsi deploy ke Laravel Cloud. |
 | Testing | `go test` + `vitest`/testing frontend sesuai modul; quality gate `make lint`/`make test`. | Menyediakan testing helpers (bagian dari framework); workflow test mengikuti ekosistem Laravel Go. |
 
 ## Kapan memilih yang mana
 
-- **Pilih Gatra** bila Anda ingin codebase Go yang ringan, eksplisit, dan
+- **Pilih Gatra Framework** bila Anda ingin codebase Go yang ringan, eksplisit, dan
   terkolokasi per fitur (backend/frontend/i18n dalam satu modul), dengan
   kontrol penuh atas konvensi repo dan deploy sederhana ke VM.
 - **Pilih Laravel Go** bila Anda ingin pengalaman Laravel yang lebih lengkap

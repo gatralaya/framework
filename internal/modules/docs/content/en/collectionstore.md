@@ -1,13 +1,13 @@
 ---
 title: SQLite collection store
-description: How Gatra's internal document store works on top of SQLite.
+description: How Gatra Framework's internal document store works on top of SQLite.
 section: Guides
 order: 10
 ---
 
 ## Overview
 
-`internal/framework/collectionstore` is Gatra's internal document-storage
+`internal/framework/collectionstore` is Gatra Framework's internal document-storage
 layer. It maps a collection to a SQLite table and provides schema, CRUD,
 metadata-search, and transaction operations. This is an internal
 implementation detail, not a stable public API for applications outside this
@@ -21,7 +21,7 @@ store := collectionstore.New(db)
 
 `collectionstore` does not choose a database file or enforce tenant isolation or
 row-level authorization. The caller determines the database boundary. For
-example, Gatra's runtime can provide the control database for global
+example, Gatra Framework's runtime can provide the control database for global
 collections or a user's SQLite database from `TenantDatabaseResolver` for
 tenant data.
 

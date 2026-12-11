@@ -19,7 +19,7 @@ vi.mock("mermaid", () => ({
 }));
 
 const headings: DocHeading[] = [
-  { id: "what-is-gatra", title: "What is Gatra", level: 2 },
+  { id: "what-is-gatra", title: "What is Gatra Framework", level: 2 },
   { id: "core-ideas", title: "Core ideas", level: 2 },
   { id: "whats-next", title: "What's next", level: 2 },
 ];
@@ -113,7 +113,7 @@ describe("Mermaid diagrams", () => {
   it("renders Mermaid code fences as diagrams", async () => {
     const page: DocPage = {
       slug: "review",
-      title: "Review arsitektur Gatra",
+      title: "Review arsitektur Gatra Framework",
       description: "",
       section: "Review",
       html: '<pre><code class="language-mermaid">flowchart TD\n  A --&gt; B</code></pre>',

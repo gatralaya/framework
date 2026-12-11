@@ -12,7 +12,7 @@ This page compares Gatra Framework in this repository with
 published on the Laravel Go installation page (accessed 2026-12-06).
 Laravel Go is an official Laravel product for Go and is currently in
 **beta** (pre-1.0 releases may include breaking API and configuration changes).
-Gatra is a modular monolith framework in this repository with a focus on
+Gatra Framework is a modular monolith framework in this repository with a focus on
 colocation of Go and React features.
 
 This comparison is not a claim of complete feature parity; for Laravel Go
@@ -32,13 +32,13 @@ details, refer to its official documentation.
 | Migrations | SQL migrations are run by modules (`RunMigrations`/schemas in the repository). | `laravel migrate` CLI command for application tables (users, sessions, queues, etc.). |
 | CLI / development tooling | `make`/Go/Bun (`go run ./cmd/gatra`, frontend builds per module). No dedicated CLI installer. | Laravel CLI: `laravel new`, `laravel dev`, `laravel migrate`, `laravel route:list`, `laravel list`, etc. |
 | Built-in features | Internal modules/framework: routing, auth/session, docs, jobs/scheduler/mailer (optional), i18n id/en, shared UI components. | Includes routing, middleware, sessions, database tools, queues, testing helpers, auth, validation, mail, notifications, broadcasting, encryption, health checks. |
-| Health check | Application health endpoint (for example, `/health` in Gatra deployments). | Built-in `/up` health route (can be changed in `bootstrap/app.go`). |
+| Health check | Application health endpoint (for example, `/health` in Gatra Framework deployments). | Built-in `/up` health route (can be changed in `bootstrap/app.go`). |
 | Deployment | Deployment script for an existing GCE VM through Cloudflare (`scripts/deploy-gce.sh`), systemd. | Build a binary (`go build -o app .`); general deployment guide; option to deploy to Laravel Cloud. |
 | Testing | `go test` + `vitest`/module-specific frontend tests; quality gate `make lint`/`make test`. | Testing helpers included as part of the Laravel Go framework; test workflow follows the Laravel Go ecosystem. |
 
 ## When to choose each
 
-- **Choose Gatra** if you want a lightweight, explicit Go codebase with
+- **Choose Gatra Framework** if you want a lightweight, explicit Go codebase with
   feature-oriented colocation (backend/frontend/i18n in one module), full
   control over repository conventions, and straightforward deployment to a VM.
 - **Choose Laravel Go** if you want a more complete Laravel experience

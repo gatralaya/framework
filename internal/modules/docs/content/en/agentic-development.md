@@ -1,6 +1,6 @@
 ---
 title: Agent-assisted development
-description: How repository instructions, feature workflow, builder, and reviewer coordinate agent-assisted development in Gatra.
+description: How repository instructions, feature workflow, builder, and reviewer coordinate agent-assisted development in Gatra Framework.
 section: Guides
 order: 3
 ---
@@ -11,12 +11,12 @@ checks. To align the output with the character of a repository, an agent needs
 more than a prompt: it must understand project rules, work procedures, patterns
 to follow, and completion criteria.
 
-Gatra already provides that foundation. It has instruction entrypoints for
+Gatra Framework already provides that foundation. It has instruction entrypoints for
 several agent runtimes, a feature workflow skill to coordinate work, the feature
 skill and conventions for implementation, `feature-builder` to write code, and
 a review skill and reviewer role to check the result.
 
-> This guide helps coding agents work on Gatra's source code. The agents,
+> This guide helps coding agents work on Gatra Framework's source code. The agents,
 > skills, and instructions are not part of the application binary and do not
 > perform tasks autonomously in production.
 
@@ -72,7 +72,7 @@ source documents.
 
 The `feature` skill directs an agent to understand requirements before changing
 code, choose the closest module as an example, and then build the feature
-according to Gatra's structure. Its scope includes:
+according to Gatra Framework's structure. Its scope includes:
 
 - **Colocation and module registration:** placing feature code in
   `internal/modules/<name>/`, registering the module, and connecting it to the
@@ -93,7 +93,7 @@ those decisions follow repository needs and conventions.
 ## Conventions and examples as working context
 
 Conventions turn general principles into references that can be used directly.
-An agent can inspect how Gatra manages sessions in the `auth` module, how CRUD
+An agent can inspect how Gatra Framework manages sessions in the `auth` module, how CRUD
 features are organized in `tasks`, how UI text is translated, and how tests and
 quality checks are run.
 
@@ -157,13 +157,13 @@ that every tool loads them automatically; runtime configuration still matters.
 
 | Benefit | Limitation to keep in mind |
 |---|---|
-| Reduces repeated prompts about Gatra's structure | Agents can still misunderstand requirements or miss context |
+| Reduces repeated prompts about Gatra Framework's structure | Agents can still misunderstand requirements or miss context |
 | Keeps feature implementations closer to conventions | Conventions are guidance; a document does not enforce rules at compile time |
 | Reminds agents to run tests and quality gates, and provides a separate review procedure | Commands must actually be executed and the results checked |
 | Makes it easier for agents to find reference modules | Examples need updating when repository patterns change |
 | Enables a shared procedure across coding agents through entrypoints | Tool support and instruction-loading methods differ |
 
-Gatra's agentic setup should therefore be understood as a
+Gatra Framework's agentic setup should therefore be understood as a
 **development-assistance workflow that is prepared in advance**, not an
 autopilot that replaces developers. Agents can accelerate exploration and
 implementation, while developers remain responsible for scope, evaluation of

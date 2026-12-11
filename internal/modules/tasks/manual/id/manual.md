@@ -56,6 +56,23 @@ terlihat mengikuti workspace tersebut.
 - Subtask mengikuti aturan akses workspace dan peran Tasks yang berlaku.
   Penanggung jawab subtask harus anggota workspace yang sama.
 
+## Komentar
+
+- Buka detail task atau subtask untuk membaca diskusi dan menambahkan komentar.
+  Komentar utama dan balasannya diurutkan dari yang paling lama.
+- Pilih **Balas** untuk menanggapi komentar. Balasan ke sebuah balasan tetap
+  berada di thread komentar utama yang sama.
+- Komentar berupa teks biasa dengan batas 2.000 karakter. Baris baru tetap
+  ditampilkan; Markdown tidak dirender.
+- Author dapat mengubah atau menghapus komentarnya. Owner workspace juga dapat
+  menghapus komentar anggota lain. Komentar utama tidak dapat dihapus selama
+  masih memiliki balasan; hapus balasannya terlebih dahulu.
+- Pada task terarsip, komentar lama tetap dapat dibaca tetapi komentar baru
+  tidak dapat ditambahkan sampai task dipulihkan. Menghapus task atau subtask
+  juga menghapus semua komentarnya.
+- Jika sebuah thread memiliki lebih dari 50 balasan, hanya 50 balasan pertama
+  yang ditampilkan.
+
 ## Mengelola grup status
 
 - Pilih **Add group** untuk membuat status baru.

@@ -1,6 +1,6 @@
 ---
 title: Mulai cepat
-description: Pasang dependensi dan jalankan Gatra secara lokal.
+description: Pasang dependensi dan jalankan Gatra Framework secara lokal.
 section: Memulai
 order: 2
 ---

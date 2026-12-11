@@ -1,6 +1,8 @@
 import type {
   ArchiveSettings,
   TaskGroup,
+  TaskComment,
+  TaskCommentThreadsResponse,
   TaskItem,
   TaskStatus,
   Workspace,
@@ -38,6 +40,7 @@ type ArchiveSettingsResponse = { settings: ArchiveSettings };
 type WorkspaceListResponse = { workspaces: Workspace[] };
 type WorkspaceResponse = { workspace: Workspace };
 type WorkspaceMemberListResponse = { members: WorkspaceMember[] };
+type TaskCommentResponse = { comment: TaskComment };
 
 function scoped(base: string, workspaceID?: string) {
   if (!workspaceID) return base;
@@ -228,4 +231,68 @@ export async function listWorkspaceMembers(
     `${workspacesURL(username)}/${encodeURIComponent(workspaceID)}/members`,
     { method: "GET" },
   ) as Promise<WorkspaceMemberListResponse>;
+}
+
+export async function listTaskComments(
+  username: string,
+  taskID: string,
+  workspaceID: string,
+  cursor?: string,
+): Promise<TaskCommentThreadsResponse> {
+  const params = new URLSearchParams({ workspace_id: workspaceID, limit: "20" });
+  if (cursor) params.set("cursor", cursor);
+  return request(
+    `${baseURL(username)}/${encodeURIComponent(taskID)}/comments?${params.toString()}`,
+    { method: "GET" },
+  ) as Promise<TaskCommentThreadsResponse>;
+}
+
+export async function createTaskComment(
+  username: string,
+  taskID: string,
+  body: string,
+  workspaceID: string,
+  parentCommentID?: string,
+  replyToCommentID?: string,
+): Promise<TaskCommentResponse> {
+  return request(`${baseURL(username)}/${encodeURIComponent(taskID)}/comments`, {
+    method: "POST",
+    body: JSON.stringify({
+      workspace_id: workspaceID,
+      body,
+      ...(parentCommentID ? { parent_comment_id: parentCommentID } : {}),
+      ...(replyToCommentID ? { reply_to_comment_id: replyToCommentID } : {}),
+    }),
+  }) as Promise<TaskCommentResponse>;
+}
+
+export async function updateTaskComment(
+  username: string,
+  taskID: string,
+  commentID: string,
+  body: string,
+  workspaceID: string,
+): Promise<TaskCommentResponse> {
+  return request(
+    `${baseURL(username)}/${encodeURIComponent(taskID)}/comments/${encodeURIComponent(commentID)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ workspace_id: workspaceID, body }),
+    },
+  ) as Promise<TaskCommentResponse>;
+}
+
+export async function deleteTaskComment(
+  username: string,
+  taskID: string,
+  commentID: string,
+  workspaceID: string,
+) {
+  return request(
+    scoped(
+      `${baseURL(username)}/${encodeURIComponent(taskID)}/comments/${encodeURIComponent(commentID)}`,
+      workspaceID,
+    ),
+    { method: "DELETE" },
+  );
 }

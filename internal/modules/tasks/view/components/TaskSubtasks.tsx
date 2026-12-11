@@ -19,6 +19,7 @@ import {
 } from "../types";
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
+import { AssigneeAvatar } from "./AssigneeAvatar";
 
 export type TaskSubtaskUpdates = {
   title: string;
@@ -266,10 +267,10 @@ export function TaskSubtasks({
                     options={memberOptions}
                     disabled={isBusy || assigningID === item.id}
                     onChange={(value) => void changeAssignee(item, value)}
+                    align="right"
+                    triggerClassName="w-14 !justify-end !gap-1 !px-1.5"
                     renderTrigger={(option) => (
-                      <span className="max-w-32 truncate">
-                        {option?.label ?? t("tasks.assignment.none")}
-                      </span>
+                      <AssigneeAvatar email={option?.value ? option.label : undefined} />
                     )}
                   />
                 )}
@@ -319,11 +320,10 @@ export function TaskSubtasks({
             options={memberOptions}
             disabled={isBusy}
             onChange={setNewAssignee}
-            triggerClassName="h-8 max-w-28 shrink-0 px-1.5"
+            align="right"
+            triggerClassName="h-8 w-14 shrink-0 !justify-end !gap-1 !px-1.5"
             renderTrigger={(option) => (
-              <span className="max-w-20 truncate">
-                {option?.label ?? t("tasks.assignment.none")}
-              </span>
+              <AssigneeAvatar email={option?.value ? option.label : undefined} />
             )}
           />
           <Button

@@ -1,22 +1,22 @@
 ---
-title: Review arsitektur Gatra
-description: Tinjauan menyeluruh atas colocation, modular monolith, lifecycle modul, pekerjaan latar belakang opsional, frontend, dokumentasi, developer experience, dan deployment Gatra.
+title: Review arsitektur Gatra Framework
+description: Tinjauan menyeluruh atas colocation, modular monolith, lifecycle modul, pekerjaan latar belakang opsional, frontend, dokumentasi, developer experience, dan deployment Gatra Framework.
 section: Panduan
 order: 9
 ---
 
-Review ini merangkum Gatra sebagai framework fullstack yang menggabungkan Go
-untuk server dengan React dan TypeScript untuk antarmuka. Gatra memilih
+Review ini merangkum Gatra Framework sebagai framework fullstack yang menggabungkan Go
+untuk server dengan React dan TypeScript untuk antarmuka. Gatra Framework memilih
 **colocation**: kode yang membentuk suatu fitur tinggal bersama di
 `internal/modules/<name>/`, bukan tersebar ke direktori global berdasarkan
 jenis teknologinya.
 
-Di atas fondasi itu, Gatra kini memiliki lifecycle modul yang eksplisit serta
+Di atas fondasi itu, Gatra Framework kini memiliki lifecycle modul yang eksplisit serta
 tiga modul pekerjaan latar belakang opsional: job queue, scheduler interval, dan
 mailer. Ketiganya memperluas kemampuan aplikasi tanpa mengubah bentuk
 deployment: tetap satu proses dan satu binary.
 
-Pilihan struktur ini memberi Gatra identitas yang jelas: satu aplikasi yang
+Pilihan struktur ini memberi Gatra Framework identitas yang jelas: satu aplikasi yang
 tetap sederhana untuk dijalankan, tetapi kode fiturnya disusun dalam modul
 yang punya tanggung jawab masing-masing. Berikut gambaran arsitekturnya,
 keunggulannya, dan hal-hal yang perlu dipertimbangkan ketika aplikasi tumbuh.
@@ -26,7 +26,7 @@ keunggulannya, dan hal-hal yang perlu dipertimbangkan ketika aplikasi tumbuh.
 Pada struktur layer-based tradisional, semua handler, model, template, dan
 komponen UI biasanya dikelompokkan di tempat berbeda. Pola tersebut bisa
 berjalan baik, tetapi saat mengubah satu fitur, pengembang perlu melompat
-antara beberapa direktori. Gatra membalik sudut pandang itu: fitur menjadi
+antara beberapa direktori. Gatra Framework membalik sudut pandang itu: fitur menjadi
 unit utama, dan lapisan teknisnya tinggal di dalam rumah fitur tersebut.
 
 ```text
@@ -63,7 +63,7 @@ adalah menjaga kode khusus fitur berdekatan, sementara kemampuan lintas fitur
 berada di tempat bersama seperti `internal/framework/` atau
 `internal/components/`.
 
-| Aspek | Struktur layer-based | Colocation Gatra |
+| Aspek | Struktur layer-based | Colocation Gatra Framework |
 |---|---|---|
 | Pengelompokan utama | Jenis teknis, seperti `handlers/` atau `models/` | Fitur, seperti `auth/` atau `tasks/` |
 | Mengubah satu fitur | Bisa melibatkan banyak direktori global | Umumnya dimulai dari satu direktori modul |
@@ -74,9 +74,9 @@ Colocation mengurangi konteks yang harus diingat saat mengerjakan fitur, tetapi
 tidak otomatis menjamin arsitektur selalu rapi. Modul besar tetap perlu dibagi
 secara internal dengan batas yang jelas.
 
-## Apakah Gatra termasuk modular monolith?
+## Apakah Gatra Framework termasuk modular monolith?
 
-Ya. Gatra memiliki ciri utama **monolith** pada cara aplikasi dibangun dan
+Ya. Gatra Framework memiliki ciri utama **monolith** pada cara aplikasi dibangun dan
 dijalankan: modul-modul dikompilasi bersama ke satu aplikasi Go, berjalan
 dalam satu proses, dan dirilis sebagai satu unit. Modul menggunakan runtime
 bersama dan koneksi ke database SQLite aplikasi. Pemisahan modulnya bersifat
@@ -104,7 +104,7 @@ diimpor secara blank oleh `internal/framework/builtins/modules.go`; facade
 komposisi aplikasi tetap sederhana, tetapi bukan sistem plugin yang membuat
 modul dapat dipasang dan dilepas secara mandiri setelah aplikasi dibangun.
 
-| Karakteristik | Monolith tradisional | Gatra: modular monolith | Microservices |
+| Karakteristik | Monolith tradisional | Gatra Framework: modular monolith | Microservices |
 |---|---|---|---|
 | Unit deployment | Satu aplikasi | Satu aplikasi | Banyak layanan |
 | Unit proses | Umumnya satu proses | Satu proses Go | Proses terpisah per layanan |
@@ -114,7 +114,7 @@ modul dapat dipasang dan dilepas secara mandiri setelah aplikasi dibangun.
 | Operasional | Sederhana di awal | Tetap relatif sederhana | Lebih banyak komponen untuk dioperasikan |
 | Skalabilitas independen | Tidak | Tidak | Bisa, jika dirancang dan dioperasikan demikian |
 
-Modularitas Gatra memberi fondasi yang lebih tertata daripada monolith tanpa
+Modularitas Gatra Framework memberi fondasi yang lebih tertata daripada monolith tanpa
 batas yang jelas. Namun, batas ini terutama dijaga oleh struktur dan konvensi
 tim; ia bukan isolasi teknis sekuat proses atau layanan terpisah. Jika suatu
 modul kelak perlu menjadi layanan mandiri, batas modul akan membantu
@@ -283,7 +283,7 @@ versi aplikasi yang dikirim dan tidak menambah layanan eksternal.
 
 ## Developer experience dan kualitas
 
-Gatra menyediakan beberapa kebiasaan kerja yang membantu siklus pengembangan.
+Gatra Framework menyediakan beberapa kebiasaan kerja yang membantu siklus pengembangan.
 Saat mode development aktif, live reload dapat menyegarkan browser setelah
 perubahan aplikasi. Teks UI dikelola dalam `locales/id.json` dan
 `locales/en.json`, sehingga template Go dan React dapat menggunakan sumber
@@ -381,7 +381,7 @@ cloud atau platform.
 | Toolchain dan quality gate terdokumentasi | Frontend membutuhkan Bun dan pemeriksaan runtime tetap diperlukan |
 | Batas fitur membantu perubahan terarah | Memisahkan modul menjadi microservice tetap membutuhkan desain dan pekerjaan tambahan |
 
-Gatra paling sesuai untuk tim yang ingin mengembangkan aplikasi Go dan React
+Gatra Framework paling sesuai untuk tim yang ingin mengembangkan aplikasi Go dan React
 sebagai satu kesatuan, tetapi tetap menginginkan struktur berorientasi fitur.
 Untuk aplikasi internal atau SaaS yang belum membutuhkan deployment dan
 scaling per layanan, pendekatan ini dapat menghindari kompleksitas jaringan
@@ -391,7 +391,7 @@ karena modul sudah memiliki direktori tersendiri.
 
 ## Kesimpulan
 
-Gatra adalah **modular monolith yang feature-oriented**: satu aplikasi Go
+Gatra Framework adalah **modular monolith yang feature-oriented**: satu aplikasi Go
 dengan modul yang mengelompokkan backend dan frontend per fitur. Colocation,
 komposisi modul, lifecycle yang eksplisit, pekerjaan latar belakang opsional,
 SSR shell, toolchain frontend, serta quality gate membentuk pengalaman yang

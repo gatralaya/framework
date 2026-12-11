@@ -145,7 +145,7 @@ const HEADER = `flex h-16 shrink-0 items-center border-b ${COLUMN} bg-white/60 b
 
 function BrandMark() {
   const brand = readBrand();
-  const name = brand?.name || "Gatra";
+  const name = brand?.name || "Gatra Framework";
   return (
     <a href="/" aria-label={name} className="flex items-center text-slate-900 dark:text-white">
       {brand?.icon ? (

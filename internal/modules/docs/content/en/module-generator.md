@@ -7,7 +7,7 @@ order: 2
 
 ## Overview
 
-Gatra includes a generator that scaffolds a complete, colocation-ready module
+Gatra Framework includes a generator that scaffolds a complete, colocation-ready module
 under `internal/modules/<name>/`. It creates the Go backend, a React page,
 localization keys, and wires the module into the application.
 

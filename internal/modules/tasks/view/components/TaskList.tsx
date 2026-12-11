@@ -48,6 +48,10 @@ type Props = {
     assigneeID: string | null,
   ) => boolean | void | Promise<boolean | void>;
   loadingSubtasks?: boolean;
+  username?: string;
+  workspaceID?: string;
+  currentUserID?: string;
+  isWorkspaceOwner?: boolean;
 };
 
 export function TaskList({
@@ -74,6 +78,10 @@ export function TaskList({
   allTasks = [],
   onAddSubtask,
   loadingSubtasks = false,
+  username,
+  workspaceID,
+  currentUserID,
+  isWorkspaceOwner,
 }: Props) {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
@@ -200,6 +208,10 @@ export function TaskList({
                     allTasks={allTasks}
                     onAddSubtask={onAddSubtask}
                     loadingSubtasks={loadingSubtasks}
+                    username={username}
+                    workspaceID={workspaceID}
+                    currentUserID={currentUserID}
+                    isWorkspaceOwner={isWorkspaceOwner}
                   />
                 ))
               )}

@@ -1,22 +1,22 @@
 ---
-title: Gatra architecture review
-description: A comprehensive review of Gatra's colocation, modular monolith, module lifecycle, optional background work, frontend, documentation, developer experience, and deployment.
+title: Gatra Framework architecture review
+description: A comprehensive review of Gatra Framework's colocation, modular monolith, module lifecycle, optional background work, frontend, documentation, developer experience, and deployment.
 section: Guides
 order: 9
 ---
 
-This review summarizes Gatra as a full-stack framework that combines Go for the
-server with React and TypeScript for the interface. Gatra chooses
+This review summarizes Gatra Framework as a full-stack framework that combines Go for the
+server with React and TypeScript for the interface. Gatra Framework chooses
 **colocation**: code that makes up a feature lives together in
 `internal/modules/<name>/`, rather than being scattered across global directories
 by technical type.
 
-On that foundation, Gatra now has an explicit module lifecycle and three
+On that foundation, Gatra Framework now has an explicit module lifecycle and three
 optional background-work modules: a job queue, interval scheduler, and mailer.
 Together they expand application capabilities without changing the deployment
 shape: it remains one process and one binary.
 
-This structural choice gives Gatra a clear identity: a single application that
+This structural choice gives Gatra Framework a clear identity: a single application that
 is simple to run, while feature code is organized into modules with distinct
 responsibilities. The following describes the architecture, strengths, and
 considerations that arise as the application grows.
@@ -26,7 +26,7 @@ considerations that arise as the application grows.
 In a traditional layer-based structure, all handlers, models, templates, and UI
 components are usually grouped in separate places. That pattern can work well,
 but changing one feature requires developers to jump among several directories.
-Gatra reverses that perspective: the feature becomes the primary unit, and its
+Gatra Framework reverses that perspective: the feature becomes the primary unit, and its
 technical layers live inside the feature's home.
 
 ```text
@@ -62,7 +62,7 @@ example, does not need to create a repository. Runtime modules such as `jobs`,
 to keep feature-specific code close by, while cross-feature capabilities stay
 together in places such as `internal/framework/` or `internal/components/`.
 
-| Aspect | Layer-based structure | Gatra colocation |
+| Aspect | Layer-based structure | Gatra Framework colocation |
 |---|---|---|
 | Primary grouping | Technical type, such as `handlers/` or `models/` | Feature, such as `auth/` or `tasks/` |
 | Changing one feature | May involve several global directories | Usually starts in one module directory |
@@ -73,9 +73,9 @@ Colocation reduces the context that must be remembered while working on a
 feature, but it does not automatically guarantee that the architecture stays
 clean. Large modules still need internal organization with clear boundaries.
 
-## Is Gatra a modular monolith?
+## Is Gatra Framework a modular monolith?
 
-Yes. Gatra has the primary **monolith** characteristics in how the application
+Yes. Gatra Framework has the primary **monolith** characteristics in how the application
 is built and run: modules are compiled together into one Go application,
 execute in one process, and are released as one unit. Modules use a shared
 runtime and connection to the application's SQLite database. Their separation
@@ -103,7 +103,7 @@ import cycle. This pattern keeps application composition simple, but it is not
 a plugin system that allows modules to be installed and removed independently
 after the application is built.
 
-| Characteristic | Traditional monolith | Gatra modular monolith | Microservices |
+| Characteristic | Traditional monolith | Gatra Framework modular monolith | Microservices |
 |---|---|---|---|
 | Deployment unit | One application | One application | Many services |
 | Process unit | Usually one process | One Go process | Separate process per service |
@@ -113,7 +113,7 @@ after the application is built.
 | Operations | Simple at first | Still relatively simple | More components to operate |
 | Independent scalability | No | No | Possible if designed and operated accordingly |
 
-Gatra's modularity provides a more organized foundation than a monolith with
+Gatra Framework's modularity provides a more organized foundation than a monolith with
 no clear boundaries. However, those boundaries are maintained primarily by
 team structure and conventions; they are not as strong as isolation between
 separate processes or services. If a module later needs to become an
@@ -283,7 +283,7 @@ with the application version shipped and does not add an external service.
 
 ## Developer experience and quality
 
-Gatra provides several working habits that help the development cycle. When
+Gatra Framework provides several working habits that help the development cycle. When
 development mode is active, live reload refreshes the browser after application
 changes. UI text is managed in `locales/id.json` and `locales/en.json`, so Go
 templates and React can use the same translation sources.
@@ -378,7 +378,7 @@ deployment abstraction that fits every cloud or platform immediately.
 | Toolchain and quality gates are documented | Frontend requires Bun and runtime checks remain necessary |
 | Feature boundaries direct changes | Splitting modules into microservices still requires design and additional work |
 
-Gatra is best suited to teams that want to develop Go and React applications as
+Gatra Framework is best suited to teams that want to develop Go and React applications as
 a cohesive whole but still want feature-oriented structure. For internal or
 SaaS applications that do not need per-service deployment and scaling, this
 approach can avoid network complexity between services. As scale or
@@ -387,7 +387,7 @@ real needs, not merely because modules already have separate directories.
 
 ## Conclusion
 
-Gatra is a **feature-oriented modular monolith**: one Go application with
+Gatra Framework is a **feature-oriented modular monolith**: one Go application with
 modules that group backend and frontend code by feature. Colocation, module
 composition, an explicit lifecycle, optional background work, SSR shells,
 frontend toolchain, and quality gates create a focused experience without

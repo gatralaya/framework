@@ -5,9 +5,12 @@ import (
 	"context"
 	"errors"
 	"log"
+	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -573,6 +576,175 @@ func (s *Service) loadAccessibleTask(userID, taskID string) (*Task, error) {
 	return task, nil
 }
 
+// ListTaskComments returns a chronological page after verifying active workspace access.
+func (s *Service) ListTaskComments(
+	userID, workspaceID, taskID, cursor string, limit int,
+) (*TaskCommentThreadsResponse, error) {
+	workspaceID = strings.TrimSpace(workspaceID)
+	taskID = strings.TrimSpace(taskID)
+	if limit == 0 {
+		limit = defaultTaskCommentLimit
+	}
+	if limit < 1 || limit > maxTaskCommentLimit {
+		return nil, ErrInvalidTaskCommentLimit
+	}
+	if cursor != "" {
+		offset, err := strconv.Atoi(cursor)
+		if err != nil || offset < 0 {
+			return nil, ErrInvalidTaskCommentCursor
+		}
+	}
+	if _, err := s.loadTaskForComments(userID, workspaceID, taskID); err != nil {
+		return nil, err
+	}
+	threads, nextCursor, err := s.repo.ListTaskCommentThreadsPage(workspaceID, taskID, cursor, limit)
+	if err != nil {
+		if errors.Is(err, collectionstore.ErrInvalidCursor) {
+			return nil, ErrInvalidTaskCommentCursor
+		}
+		return nil, err
+	}
+	if err := s.repo.EnrichTaskCommentThreads(threads); err != nil {
+		return nil, err
+	}
+	var next *string
+	if nextCursor != "" {
+		next = &nextCursor
+	}
+	return &TaskCommentThreadsResponse{Comments: threads, NextCursor: next}, nil
+}
+
+// CreateTaskComment creates a root comment or a reply in an authorized task.
+func (s *Service) CreateTaskComment(
+	userID, taskID string, req CreateTaskCommentRequest,
+) (*TaskComment, error) {
+	workspaceID := strings.TrimSpace(req.WorkspaceID)
+	taskID = strings.TrimSpace(taskID)
+	task, err := s.loadTaskForComments(userID, workspaceID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if task.ArchivedAt != nil {
+		return nil, ErrTaskCommentsArchived
+	}
+	body, err := normalizeTaskCommentBody(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	comment := &TaskComment{
+		ID:               mustID(),
+		WorkspaceID:      workspaceID,
+		TaskID:           task.ID,
+		AuthorID:         userID,
+		ParentCommentID:  nonEmptyStringPointer(req.ParentCommentID),
+		ReplyToCommentID: nonEmptyStringPointer(req.ReplyToCommentID),
+		Body:             body,
+		CommentedAt:      Now(),
+	}
+	if err := s.repo.CreateTaskComment(comment); err != nil {
+		return nil, err
+	}
+	if err := s.repo.EnrichTaskComment(comment); err != nil {
+		return nil, err
+	}
+	return comment, nil
+}
+
+// UpdateTaskComment edits a comment only when the authenticated user authored it.
+func (s *Service) UpdateTaskComment(
+	userID, workspaceID, taskID, commentID string, req UpdateTaskCommentRequest,
+) (*TaskComment, error) {
+	workspaceID = strings.TrimSpace(workspaceID)
+	taskID = strings.TrimSpace(taskID)
+	commentID = strings.TrimSpace(commentID)
+	if strings.TrimSpace(req.WorkspaceID) != workspaceID {
+		return nil, ErrWorkspaceMismatch
+	}
+	if _, err := s.loadTaskForComments(userID, workspaceID, taskID); err != nil {
+		return nil, err
+	}
+	comment, err := s.repo.GetTaskComment(commentID, workspaceID, taskID)
+	if err != nil {
+		return nil, err
+	}
+	if comment.AuthorID != userID {
+		return nil, ErrForbidden
+	}
+	body, err := normalizeTaskCommentBody(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	updated, err := s.repo.UpdateTaskComment(commentID, workspaceID, taskID, body, Now())
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.EnrichTaskComment(updated); err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// DeleteTaskComment deletes an authored comment or one moderated by the workspace owner.
+func (s *Service) DeleteTaskComment(userID, workspaceID, taskID, commentID string) error {
+	workspaceID = strings.TrimSpace(workspaceID)
+	taskID = strings.TrimSpace(taskID)
+	commentID = strings.TrimSpace(commentID)
+	workspace, _, err := s.loadTaskForCommentsWithWorkspace(userID, workspaceID, taskID)
+	if err != nil {
+		return err
+	}
+	comment, err := s.repo.GetTaskComment(commentID, workspaceID, taskID)
+	if err != nil {
+		return err
+	}
+	if comment.AuthorID != userID && workspace.Role != workspaces.RoleOwner {
+		return ErrForbidden
+	}
+	return s.repo.DeleteTaskComment(commentID, workspaceID, taskID)
+}
+
+func (s *Service) loadTaskForComments(userID, workspaceID, taskID string) (*Task, error) {
+	_, task, err := s.loadTaskForCommentsWithWorkspace(userID, workspaceID, taskID)
+	return task, err
+}
+
+func (s *Service) loadTaskForCommentsWithWorkspace(
+	userID, workspaceID, taskID string,
+) (*workspaces.Workspace, *Task, error) {
+	if workspaceID == "" || taskID == "" {
+		return nil, nil, ErrTaskNotFound
+	}
+	workspace, err := s.requireMembership(workspaceID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	task, err := s.repo.GetTaskInWorkspace(taskID, workspace.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	if task == nil {
+		return nil, nil, ErrTaskNotFound
+	}
+	return workspace, task, nil
+}
+
+func normalizeTaskCommentBody(body string) (string, error) {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return "", ErrEmptyTaskComment
+	}
+	if utf8.RuneCountInString(body) > maxTaskCommentBodyLength {
+		return "", ErrTaskCommentTooLong
+	}
+	return body, nil
+}
+
+const (
+	defaultTaskCommentLimit  = 20
+	maxTaskCommentLimit      = 50
+	maxTaskCommentBodyLength = 2000
+)
+
 func (s *Service) validateAssignee(workspaceID string, assigneeID *string) error {
 	if assigneeID == nil || *assigneeID == "" {
 		return nil
@@ -643,6 +815,16 @@ var (
 	ErrAssigneeNotMember = errors.New("assignee harus anggota workspace")
 	// ErrWorkspaceMismatch dikembalikan saat body workspace_id tidak cocok dengan task.
 	ErrWorkspaceMismatch = errors.New("workspace task tidak cocok")
+	// ErrEmptyTaskComment menandai body komentar kosong setelah di-trim.
+	ErrEmptyTaskComment = errors.New("komentar wajib diisi")
+	// ErrTaskCommentTooLong menandai body komentar yang melampaui batas karakter.
+	ErrTaskCommentTooLong = errors.New("komentar terlalu panjang")
+	// ErrTaskCommentsArchived menandai penambahan komentar pada task terarsip.
+	ErrTaskCommentsArchived = errors.New("komentar pada task terarsip tidak dapat ditambah")
+	// ErrInvalidTaskCommentLimit menandai batas pagination komentar yang tidak valid.
+	ErrInvalidTaskCommentLimit = errors.New("batas komentar tidak valid")
+	// ErrInvalidTaskCommentCursor menandai cursor pagination komentar yang tidak valid.
+	ErrInvalidTaskCommentCursor = errors.New("cursor komentar tidak valid")
 	// ErrInvalidTaskDateTime dikembalikan saat waktu mulai atau tenggat tidak valid.
 	ErrInvalidTaskDateTime = errors.New("tanggal dan waktu tugas tidak valid")
 	// ErrInvalidParentTask dikembalikan saat parent tidak ada, diarsipkan, lintas workspace, atau berupa subtask.

@@ -27,6 +27,48 @@ type UserRef struct {
 	Email string `json:"email"`
 }
 
+// TaskComment merekam komentar root atau balasan pada satu task.
+type TaskComment struct {
+	ID               string   `json:"id"`
+	WorkspaceID      string   `json:"workspace_id"`
+	TaskID           string   `json:"task_id"`
+	AuthorID         string   `json:"-"`
+	ParentCommentID  *string  `json:"parent_comment_id"`
+	ReplyToCommentID *string  `json:"reply_to_comment_id"`
+	Body             string   `json:"body"`
+	CommentedAt      string   `json:"commented_at"`
+	EditedAt         *string  `json:"edited_at"`
+	Author           *UserRef `json:"author,omitempty"`
+}
+
+// TaskCommentThread berisi komentar root beserta seluruh balasannya.
+type TaskCommentThread struct {
+	TaskComment
+	ReplyCount     int           `json:"reply_count"`
+	Replies        []TaskComment `json:"replies"`
+	HasMoreReplies bool          `json:"has_more_replies"`
+}
+
+// TaskCommentThreadsResponse membungkus halaman thread komentar.
+type TaskCommentThreadsResponse struct {
+	Comments   []TaskCommentThread `json:"comments"`
+	NextCursor *string             `json:"next_cursor"`
+}
+
+// CreateTaskCommentRequest adalah body pembuatan komentar atau balasan.
+type CreateTaskCommentRequest struct {
+	WorkspaceID      string  `json:"workspace_id"`
+	Body             string  `json:"body"`
+	ParentCommentID  *string `json:"parent_comment_id"`
+	ReplyToCommentID *string `json:"reply_to_comment_id"`
+}
+
+// UpdateTaskCommentRequest adalah body perubahan isi komentar.
+type UpdateTaskCommentRequest struct {
+	WorkspaceID string `json:"workspace_id"`
+	Body        string `json:"body"`
+}
+
 // NullableString membedakan field JSON yang tidak dikirim dari nilai null.
 type NullableString struct {
 	Set   bool

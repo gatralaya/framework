@@ -62,7 +62,7 @@ workflow.
 
 ## Background work
 
-Some features need work outside the request path. Gatra provides optional
+Some features need work outside the request path. Gatra Framework provides optional
 runtime modules for a persistent job queue, interval scheduling, and email
 delivery. They stay inactive—without goroutines or network connections—until
 enabled. See [Job](job), [scheduler](scheduler), and [mailer](mailer) when a

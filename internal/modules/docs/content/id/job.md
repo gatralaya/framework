@@ -9,7 +9,7 @@ order: 3
 
 Modul `jobs` menyediakan antrean job persisten di SQLite dan worker in-process.
 Modul ini opsional dan **nonaktif secara default**: selama `JOBS_ENABLED=false`,
-Gatra tidak menjalankan worker, tidak melakukan polling, dan tidak membuka
+Gatra Framework tidak menjalankan worker, tidak melakukan polling, dan tidak membuka
 koneksi tambahan.
 
 Gunakan `jobs` ketika pekerjaan:

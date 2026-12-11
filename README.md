@@ -5,7 +5,7 @@
 
 <p align="center"><strong>Dari ide ke aplikasi, tanpa jalan berliku.</strong></p>
 
-Gatra memberi Anda ruang untuk berfokus pada hal yang paling penting: membangun
+Gatra Framework memberi Anda ruang untuk berfokus pada hal yang paling penting: membangun
 pengalaman digital yang benar-benar berguna bagi penggunanya.
 
 Mulai dari langkah pertama yang sederhana. Pengguna masuk cukup dengan email dan
@@ -14,11 +14,11 @@ hambatan untuk mulai, lebih banyak alasan untuk kembali.
 
 ## Produk yang tumbuh bersama ide Anda
 
-Mulai dari kebutuhan hari ini, lalu kembangkan saat waktunya tepat. Gatra
+Mulai dari kebutuhan hari ini, lalu kembangkan saat waktunya tepat. Gatra Framework
 membantu menjaga proses tetap terarah agar Anda bisa terus bergerak dari
 gagasan menuju sesuatu yang bisa digunakan.
 
-**Penasaran?** [Kenali Gatra](./internal/modules/docs/content/id/introduction.md)
+**Penasaran?** [Kenali Gatra Framework](./internal/modules/docs/content/id/introduction.md)
 atau [mulai menjelajah](./internal/modules/docs/content/id/quickstart.md).
 
 ## Lisensi

@@ -1,13 +1,13 @@
 ---
 title: Introduction
-description: What Gatra is and how its modular monolith architecture works.
+description: What Gatra Framework is and how its modular monolith architecture works.
 section: Getting started
 order: 1
 ---
 
-## What is Gatra?
+## What is Gatra Framework?
 
-Gatra is a fullstack framework built with Go, React, and TypeScript. It follows
+Gatra Framework is a fullstack framework built with Go, React, and TypeScript. It follows
 **colocation**: a feature's backend and frontend live together in
 `internal/modules/<name>/`.
 
@@ -44,12 +44,22 @@ primitives belong in `internal/components/`.
 
 ## Architecture at a glance
 
-```text
-Browser → SPA manage → JSON API → Go handler → service → repository → per-user SQLite
-Auth + application control data → main SQLite
-Public detail → .gohtml SSR → browser
+```mermaid
+flowchart TD
+    Browser["Browser"] --> Manage["Manage SPA"]
+    Browser --> Public["Public detail"]
 
-cmd/gatra → framework + registered modules → one process / one binary
+    subgraph Runtime["Gatra Framework"]
+        Manage --> API["JSON API"]
+        API --> Core["Handler + Service"]
+        Core --> Repository["Repository"]
+        Public --> SSR[".gohtml SSR"]
+    end
+
+    Repository --> Tenant[("Per-user SQLite")]
+    Auth["Control data"] --> Main[("Main SQLite")]
+    Modules["Registered modules"] -.-> Runtime
+    SSR --> Browser
 ```
 
 Modules register through `framework.RegisterModule` and are imported by
@@ -65,6 +75,6 @@ esbuild, so contributors need Bun in addition to Go.
 
 ## Next steps
 
-Use the [Quickstart](quickstart) to run Gatra locally, then read
+Use the [Quickstart](quickstart) to run Gatra Framework locally, then read
 [Project structure](project-structure) and [Modules](modules) to learn where
 code belongs and how modules are composed.

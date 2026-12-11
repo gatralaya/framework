@@ -1,6 +1,6 @@
 ---
 title: Contoh penggunaan di modul
-description: Pola lengkap memakai job, scheduler, dan mailer di dalam satu modul Gatra.
+description: Pola lengkap memakai job, scheduler, dan mailer di dalam satu modul Gatra Framework.
 section: Fitur
 order: 6
 ---
