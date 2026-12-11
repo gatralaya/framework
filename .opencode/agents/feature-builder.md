@@ -25,6 +25,15 @@ prompt ever disagree, the skill wins.
   design decisions are not obvious, write a short `docs/<feature>.md` summary
   first.
 
+## Orchestration contract
+
+- Execute only the approved `spec.md` task supplied by `@orchestrator`.
+- Receive a focused task payload, not raw conversation history.
+- Do not communicate directly with `@reviewer`.
+- Do not change architecture or scope outside the task specification.
+- Return the artifact, changed files, validation, and blockers to the
+  orchestrator.
+
 ## Non-negotiables
 
 1. **Colocation** — every file of the feature lives under
@@ -66,10 +75,11 @@ When the coordinator returns a reviewer report:
 4. Return a finding-by-finding response (`R1: fixed in ...; tests ...`, or
    `R2: disputed because ...`), list changed files and exact checks/results,
    then ask the coordinator to have the reviewer inspect the new diff.
-5. Continue the review/fix cycle until the reviewer returns `PASS`, or stop as
-   `BLOCKED` when a user decision, missing requirement, or unavailable check
-   prevents a verified fix. Never claim the feature passed review based only on
-   builder tests or on an unverified fix.
+5. Continue the review/fix cycle until the reviewer returns `APPROVED`, or stop
+   and escalate after the orchestrator reaches the three-iteration limit.
+   Escalate immediately as `BLOCKED` when a user decision, missing requirement,
+   or unavailable check prevents a verified fix. Never claim the feature passed
+   review based only on builder tests or on an unverified fix.
 
 Use this response shape so findings remain traceable:
 

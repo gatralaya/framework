@@ -68,7 +68,10 @@ menggantikan pemeriksaan tersebut.
      meneruskan laporan lengkap ke feature-builder agar kedua agent bekerja
      dari kriteria dan temuan yang sama. Jangan mengandalkan komunikasi agent
      langsung kecuali runtime memang menyediakannya.
-   - Jika tidak ada masalah yang terbukti, nyatakan `PASS`, checklist spek/plan
+   - Status protokol baru adalah `APPROVED` atau `FINDINGS`. Untuk kompatibilitas
+     format lama, `PASS` ekuivalen `APPROVED`, `CHANGES_REQUESTED` ekuivalen
+     `FINDINGS`, dan `BLOCKED` berarti eskalasi ke manusia.
+   - Jika tidak ada masalah yang terbukti, nyatakan `APPROVED`, checklist spek/plan
      yang terpenuhi, tes yang dijalankan, dan batas review yang tersisa.
 6. **Tinjau ulang sampai keputusan akhir**
    - Saat menerima diff baru, periksa ulang setiap ID temuan sebelumnya dan
@@ -76,7 +79,7 @@ menggantikan pemeriksaan tersebut.
      kode dan tes; klaim builder saja tidak cukup untuk menutup temuan.
    - Tinjau diff terbaru untuk regresi baru, lalu jalankan pemeriksaan relevan
      lagi. Temuan baru mendapat ID berikutnya.
-   - Beri `PASS` hanya bila tidak ada temuan actionable terbuka, seluruh
+   - Beri `APPROVED` hanya bila tidak ada temuan actionable terbuka, seluruh
      checklist spek/plan terverifikasi, dan semua pemeriksaan wajib lulus.
      Pengecualian hanya dapat diterima dengan keputusan eksplisit dari pengguna;
      catat sebagai risiko yang diterima, bukan temuan yang telah diperbaiki.
@@ -102,7 +105,7 @@ temuan spekulatif tampak layak dilaporkan.
 Laporan review awal:
 
 ```text
-Review: CHANGES_REQUESTED | PASS | BLOCKED
+Review: APPROVED | FINDINGS | BLOCKED
 Basis: spek/plan yang ditinjau
 Checklist: [x] kriteria terverifikasi; [ ] kriteria belum terpenuhi
 Temuan:
@@ -118,7 +121,8 @@ Batas review: metrik, beban, atau bukti yang tidak tersedia dan relevan
 ```
 
 Saat review ulang, laporkan status tiap ID lama (`FIXED`, `OPEN`, `DISPUTED`),
-temuan baru, checklist, dan validasi terbaru. `PASS` berarti fitur memenuhi
-kriteria dan pemeriksaan wajib; `BLOCKED` berarti perlu keputusan atau bukti
+temuan baru, checklist, dan validasi terbaru. `APPROVED` berarti fitur memenuhi
+kriteria dan pemeriksaan wajib; `FINDINGS` berarti ada ketidaksesuaian yang harus
+diperbaiki; `BLOCKED` berarti perlu keputusan atau bukti
 tambahan. Jangan menghilangkan temuan lama dari laporan sebelum statusnya
 terverifikasi atau pengecualiannya diterima pengguna.

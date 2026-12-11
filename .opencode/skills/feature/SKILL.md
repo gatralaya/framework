@@ -9,6 +9,14 @@ Skill ini adalah **satu-satunya sumber prosedur** untuk menambah fitur pada repo
 `gatraframework`. Ikuti langkah berurutan, jangan lompati. Kalau bertentangan
 dengan dokumen lain, skill ini yang menang.
 
+## Entry kontrak orkestrasi
+
+Eksekusi fitur harus dimulai dari `spec.md` yang disetujui manusia melalui
+`.opencode/skills/feature-workflow/SKILL.md`. Eksekusi dilarang jika spek masih
+Draft, belum disetujui, atau tidak menyertakan acceptance criteria dan task
+backlog. Pada mode agen, gunakan `@orchestrator` sebagai hub; builder dan
+reviewer tidak berkomunikasi langsung.
+
 ## Prinsip dasar (ingat selalu)
 
 1. **Kolokasi penuh.** Semua kode sebuah fitur hidup di

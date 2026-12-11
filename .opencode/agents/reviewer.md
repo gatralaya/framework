@@ -33,19 +33,28 @@ review without reason.
      leases, eviction and shutdown, bounded retries/backoff, atomics, and
      cross-tenant isolation.
    - Smoke benchmarks are mechanism sanity checks, not production capacity
-     claims. Do not grant PASS based on benchmark numbers alone; benchmark
+     claims. Do not grant APPROVED based on benchmark numbers alone; benchmark
      evidence must include the agreed host, storage, dataset, load envelope,
      concurrency, latency percentiles, errors, busy-contention metrics, and
      resource limits.
 6. **Fresh re-review** — on each new diff, verify every prior finding as
    `FIXED`, `OPEN`, or `DISPUTED`, then inspect for regressions and new issues.
    Keep finding IDs stable across iterations.
-7. **Explicit exit status** — return `PASS` only when there are no actionable
+7. **Explicit exit status** — return `APPROVED` only when there are no actionable
    open findings, all approved criteria are verified, and required checks pass.
-   Return `BLOCKED` for unresolved disputes, missing criteria/evidence, or
+   Return `FINDINGS` for concrete mismatches. Return `BLOCKED` to the
+   orchestrator for unresolved disputes, missing criteria/evidence, or
    unavailable required checks. Only the user may accept an exception.
 8. **Security scope** — this general reviewer does not replace a dedicated
    security review.
+
+## Orchestration contract
+
+- Return `APPROVED` or `FINDINGS` to `@orchestrator`.
+- When using the existing Gatra status format, map
+  `PASS -> APPROVED`, `CHANGES_REQUESTED -> FINDINGS`, and
+  `BLOCKED -> escalated blocker`.
+- On re-review, verify every prior finding as `FIXED`, `OPEN`, or `DISPUTED`.
 
 ## Deliverable
 
