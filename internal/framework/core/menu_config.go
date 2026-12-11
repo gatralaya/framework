@@ -4,8 +4,11 @@ import (
 	"encoding/json"
 	"log"
 	"os"
+	"strings"
 	"sync"
 )
+
+const defaultOGImage = "/static/og-image.png"
 
 // BrandConfig menyimpan konfigurasi identitas brand (nama & ikon).
 // Icon adalah URL/path gambar; kosong berarti memakai ikon bawaan.
@@ -14,9 +17,9 @@ type BrandConfig struct {
 	Icon string `json:"icon"`
 }
 
-// SEOConfig menyimpan metadata SEO untuk landing page.
+// SEOConfig menyimpan metadata SEO landing page dan gambar Open Graph bersama.
 // Title/Description kosong berarti fallback ke teks i18n bawaan;
-// Image kosong berarti fallback ke ikon brand.
+// Image kosong berarti memakai gambar Open Graph bawaan untuk SSR.
 type SEOConfig struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
@@ -96,6 +99,21 @@ func SEO() SEOConfig {
 	menuCfgMu.RLock()
 	defer menuCfgMu.RUnlock()
 	return seoCfg
+}
+
+// OGImageURL mengembalikan URL absolut gambar Open Graph yang dikonfigurasi.
+func OGImageURL(baseURL string) string {
+	image := SEO().Image
+	if image == "" {
+		image = defaultOGImage
+	}
+	if strings.HasPrefix(image, "https://") || strings.HasPrefix(image, "http://") {
+		return image
+	}
+	if baseURL == "" {
+		return image
+	}
+	return strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(image, "/")
 }
 
 // IsMenuExcluded melaporkan apakah key menu disembunyikan dari navigasi.

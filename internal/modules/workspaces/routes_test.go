@@ -1,6 +1,13 @@
 package workspaces
 
-import "testing"
+import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gatralaya/framework/internal/framework/core"
+)
 
 func TestRoutes(t *testing.T) {
 	want := map[string]bool{
@@ -33,5 +40,22 @@ func TestRoutes(t *testing.T) {
 	}
 	for key := range want {
 		t.Errorf("rute hilang: %s", key)
+	}
+}
+
+func TestWorkspacesPageIncludesOpenGraphImage(t *testing.T) {
+	previousCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
+
+	handler := NewHandler(nil, "https://example.test")
+	recorder := httptest.NewRecorder()
+	handler.workspacesPage(recorder, httptest.NewRequest(http.MethodGet, "/workspaces", nil))
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("workspaces page is missing the Open Graph image")
 	}
 }

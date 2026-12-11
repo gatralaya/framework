@@ -15,7 +15,7 @@ func Register(a *framework.App) {
 		DescKey:  "app.dashboard.docs_desc",
 	})
 
-	handler := NewHandler()
+	handler := NewHandler().WithBaseURL(a.Config().BaseURL)
 	a.RegisterMount(framework.Group{
 		Prefix: "",
 		Routes: routes(handler),

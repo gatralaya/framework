@@ -124,6 +124,23 @@ func TestLoadMenuConfigSEO(t *testing.T) {
 	}
 }
 
+func TestOGImageURLUsesConfiguredImageAndBaseURL(t *testing.T) {
+	resetMenuConfig(t)
+	LoadMenuConfig(writeTempMenuCfg(t, `{"seo":{"image":"/static/custom-og.png"}}`))
+
+	if got, want := OGImageURL("https://example.test/"), "https://example.test/static/custom-og.png"; got != want {
+		t.Fatalf("OGImageURL() = %q, want %q", got, want)
+	}
+}
+
+func TestOGImageURLDefaultsToSharedImage(t *testing.T) {
+	resetMenuConfig(t)
+
+	if got, want := OGImageURL("https://example.test"), "https://example.test/static/og-image.png"; got != want {
+		t.Fatalf("OGImageURL() = %q, want %q", got, want)
+	}
+}
+
 func TestLoadMenuConfigSEOResetOnMissing(t *testing.T) {
 	resetMenuConfig(t)
 	p := writeTempMenuCfg(t, `{"seo":{"title":"X","description":"Y"}}`)

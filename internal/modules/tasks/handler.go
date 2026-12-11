@@ -19,6 +19,7 @@ import (
 type Handler struct {
 	service     *Service
 	page        *template.Template
+	baseURL     string
 	tenants     *framework.TenantDatabaseResolver
 	controlDB   *sql.DB
 	lookupUser  func(email string) (string, bool)
@@ -38,6 +39,12 @@ func NewHandler(service *Service, tenants ...*framework.TenantDatabaseResolver) 
 		resolver = tenants[0]
 	}
 	return &Handler{service: service, page: parsePage(), tenants: resolver}
+}
+
+// WithBaseURL configures absolute URLs used by rendered page metadata.
+func (h *Handler) WithBaseURL(baseURL string) *Handler {
+	h.baseURL = baseURL
+	return h
 }
 
 // resolveUserID mengembalikan ID pengguna dari path {username} atau sesi.
@@ -118,9 +125,11 @@ func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
+		OGImage     string
 		framework.PageData
 	}{
 		InitialData: template.JS(data),
+		OGImage:     framework.OGImageURL(h.baseURL),
 		PageData:    framework.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {

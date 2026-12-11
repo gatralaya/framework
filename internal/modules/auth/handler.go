@@ -19,11 +19,18 @@ import (
 type Handler struct {
 	service *Service
 	page    *template.Template
+	baseURL string
 }
 
 // NewHandler membuat handler auth.
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, page: parsePage()}
+}
+
+// WithBaseURL configures absolute URLs used by rendered page metadata.
+func (h *Handler) WithBaseURL(baseURL string) *Handler {
+	h.baseURL = baseURL
+	return h
 }
 
 // authPage menampilkan halaman auth (view/pages/auth.gohtml) untuk pengguna yang sudah login.
@@ -48,9 +55,11 @@ func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
+		OGImage     string
 		framework.PageData
 	}{
 		InitialData: template.JS(data),
+		OGImage:     framework.OGImageURL(h.baseURL),
 		PageData:    framework.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "auth.gohtml", page); err != nil {
@@ -68,9 +77,11 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
+		OGImage     string
 		framework.PageData
 	}{
 		InitialData: template.JS(data),
+		OGImage:     framework.OGImageURL(h.baseURL),
 		PageData:    framework.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "login.gohtml", page); err != nil {

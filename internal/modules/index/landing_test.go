@@ -19,6 +19,9 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	if strings.Contains(html, `<img src="/static/favicon.svg"`) {
 		t.Errorf("expected configured brand icons to render as masks, not images")
 	}
+	if !strings.Contains(html, `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("landing page is missing the Open Graph image")
+	}
 }
 
 func TestAppLayoutIncludesFavicon(t *testing.T) {
@@ -32,6 +35,7 @@ func TestAppLayoutIncludesFavicon(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	if err := framework.RenderLayout(recorder, tmpl, framework.Page{
 		Title:       "App",
+		OGImage:     "https://example.test/static/og-image.png",
 		PageData:    framework.PageData{Lang: "en"},
 		InitialData: framework.InitialData{},
 	}); err != nil {
@@ -39,6 +43,9 @@ func TestAppLayoutIncludesFavicon(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
 		t.Fatal("app layout is missing favicon")
+	}
+	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("app layout is missing the configured Open Graph image")
 	}
 }
 
@@ -425,6 +432,7 @@ func renderLandingWithLocales(t *testing.T, lang string) string {
 		PageData: framework.PageData{Lang: lang},
 		Brand:    framework.BrandConfig{Name: "Gatra", Icon: "/static/favicon.svg"},
 		BaseURL:  "https://example.test",
+		OGImage:  framework.OGImageURL("https://example.test"),
 		Year:     2026,
 	}
 

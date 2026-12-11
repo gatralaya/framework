@@ -161,7 +161,7 @@ func TestTasksPageIncludesFavicon(t *testing.T) {
 	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
 	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
 
-	handler := NewHandler(nil)
+	handler := NewHandler(nil).WithBaseURL("https://example.test")
 	recorder := httptest.NewRecorder()
 	handler.tasksPage(recorder, httptest.NewRequest(http.MethodGet, "/tasks", nil))
 
@@ -170,5 +170,8 @@ func TestTasksPageIncludesFavicon(t *testing.T) {
 	}
 	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
 		t.Fatal("tasks page is missing favicon")
+	}
+	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("tasks page is missing the Open Graph image")
 	}
 }

@@ -12,6 +12,7 @@
   </script>
   <title>{{ .Title }}</title>
   <meta name="description" content="{{ .Description }}" />
+  <meta property="og:image" content="{{ .OGImage }}" />
   {{if .Brand.Icon}}<link rel="icon" type="image/svg+xml" href="{{ .Brand.Icon }}" />{{else}}<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />{{end}}
   <link rel="canonical" href="/docs/{{ .Language }}/{{ .Slug }}" />
   <link rel="alternate" hreflang="id" href="/docs/id/{{ .Slug }}" />

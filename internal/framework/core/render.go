@@ -10,7 +10,8 @@ type InitialData map[string]any
 
 // Page adalah argumen rendering halaman.
 type Page struct {
-	Title string
+	Title   string
+	OGImage string
 	PageData
 	Body        template.HTML
 	InitialData InitialData
@@ -25,6 +26,9 @@ func RenderLayout(w http.ResponseWriter, tmpl *template.Template, page Page) err
 	}
 	if page.Lang == "" {
 		page.Lang = DefaultLang
+	}
+	if page.OGImage == "" {
+		page.OGImage = OGImageURL("")
 	}
 	if _, ok := page.InitialData["lang"]; !ok {
 		page.InitialData["lang"] = page.Lang

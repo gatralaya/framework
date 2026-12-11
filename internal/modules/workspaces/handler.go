@@ -178,9 +178,11 @@ func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	page := struct {
 		InitialData template.JS
+		OGImage     string
 		framework.PageData
 	}{
 		InitialData: template.JS(data),
+		OGImage:     framework.OGImageURL(h.baseURL),
 		PageData:    framework.PageData{Lang: lang},
 	}
 	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {

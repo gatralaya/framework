@@ -51,12 +51,7 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 	if seoDesc == "" {
 		seoDesc = framework.T(lang, "landing.meta_desc")
 	}
-	// og:image: pakai seo.image bila di-set, jika tidak fallback ke ikon brand.
-	seoImage := seo.Image
 	brand := framework.Brand()
-	if seoImage == "" {
-		seoImage = brand.Icon
-	}
 
 	data := struct {
 		Title   string
@@ -72,7 +67,7 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 	}{
 		Title:    seoTitle,
 		Desc:     seoDesc,
-		OGImage:  seoImage,
+		OGImage:  framework.OGImageURL(h.cfg.BaseURL),
 		PageData: framework.PageData{Lang: lang},
 		User:     user,
 		Brand:    brand,
@@ -100,6 +95,7 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	}
 	page := framework.Page{
 		Title:    framework.T(lang, "app.title"),
+		OGImage:  framework.OGImageURL(h.cfg.BaseURL),
 		PageData: framework.PageData{Lang: lang},
 		Body:     template.HTML(navSkeleton(appSkeleton)),
 		InitialData: framework.InitialData{

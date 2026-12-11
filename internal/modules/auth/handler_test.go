@@ -15,7 +15,7 @@ func TestAuthenticatedAuthPageIncludesFavicon(t *testing.T) {
 	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
 	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
 
-	handler := NewHandler(nil)
+	handler := NewHandler(nil).WithBaseURL("https://example.test")
 	recorder := httptest.NewRecorder()
 	handler.authPage(recorder, httptest.NewRequest(http.MethodGet, "/auth", nil))
 
@@ -25,10 +25,13 @@ func TestAuthenticatedAuthPageIncludesFavicon(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
 		t.Fatal("authenticated auth page is missing favicon")
 	}
+	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("authenticated auth page is missing the Open Graph image")
+	}
 }
 
 func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
-	handler := NewHandler(nil)
+	handler := NewHandler(nil).WithBaseURL("https://example.test")
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/login", nil)
 
@@ -57,6 +60,9 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	}
 	if !strings.Contains(body, `src="/static/js/auth.js?v=dev"`) {
 		t.Fatal("login page does not load the auth bundle")
+	}
+	if !strings.Contains(body, `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("login page is missing the Open Graph image")
 	}
 	if !strings.Contains(body, `/static/css/app.min.css?v=dev`) {
 		t.Fatal("login page does not version its stylesheet URL")

@@ -20,7 +20,9 @@ func init() {
 // Register memasang rute tasks dan menjalankan migrasi.
 func Register(a *framework.App) {
 	controlService := NewService(NewRepository(a.DB().DB))
-	handler := NewHandler(controlService, a.TenantDatabases()).WithControlDB(a.DB().DB)
+	handler := NewHandler(controlService, a.TenantDatabases()).
+		WithBaseURL(a.Config().BaseURL).
+		WithControlDB(a.DB().DB)
 
 	// Resolve {username} dari path URL ke ID pengguna via email.
 	store := collectionstore.New(a.DB().DB)

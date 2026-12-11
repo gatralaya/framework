@@ -49,7 +49,7 @@ func TestDocsPageNotFound(t *testing.T) {
 }
 
 func TestDocsPageOK(t *testing.T) {
-	h := NewHandler()
+	h := NewHandler().WithBaseURL("https://example.test")
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /docs/{lang}/{slug}", h.docsPage)
 	slug := DefaultSlug("en")
@@ -82,6 +82,9 @@ func TestDocsPageOK(t *testing.T) {
 	}
 	if !strings.Contains(body, `<link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />`) {
 		t.Fatalf("missing favicon")
+	}
+	if !strings.Contains(body, `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+		t.Fatal("missing Open Graph image")
 	}
 	if !strings.Contains(body, `hreflang="id" href="/docs/id/`+slug+`"`) {
 		t.Fatalf("missing Indonesian alternate URL")

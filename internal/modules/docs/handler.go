@@ -11,12 +11,19 @@ import (
 
 // Handler menangani halaman dokumentasi.
 type Handler struct {
-	page *template.Template
+	page    *template.Template
+	baseURL string
 }
 
 // NewHandler membuat handler docs.
 func NewHandler() *Handler {
 	return &Handler{page: parsePage()}
+}
+
+// WithBaseURL configures absolute URLs used by rendered page metadata.
+func (h *Handler) WithBaseURL(baseURL string) *Handler {
+	h.baseURL = baseURL
+	return h
 }
 
 // docsIndex meredirect ke halaman docs bawaan.
@@ -94,6 +101,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string
 		Language    string
 		Slug        string
 		Brand       framework.BrandConfig
+		OGImage     string
 		InitialData template.JS
 		framework.PageData
 	}{
@@ -104,6 +112,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string
 		Language:    language,
 		Slug:        doc.Slug,
 		Brand:       framework.Brand(),
+		OGImage:     framework.OGImageURL(h.baseURL),
 		InitialData: template.JS(data),
 		PageData:    framework.PageData{Lang: language},
 	}
