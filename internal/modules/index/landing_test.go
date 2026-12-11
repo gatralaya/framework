@@ -71,6 +71,12 @@ func TestLandingThemeToggleIsPlain(t *testing.T) {
 	if !strings.Contains(toggle, `border-0 bg-transparent shadow-none`) {
 		t.Fatal("landing theme toggle is not plain")
 	}
+	if got := strings.Count(toggle, `fill="currentColor"`); got != 2 || strings.Contains(toggle, `stroke="currentColor"`) {
+		t.Fatal("theme toggle should use filled icons")
+	}
+	if !strings.Contains(toggle, `class="h-4 w-4 dark:hidden"`) || !strings.Contains(toggle, `class="hidden h-4 w-4 dark:block"`) {
+		t.Fatal("theme toggle icons should both be 16 by 16 pixels")
+	}
 	for _, old := range []string{"border-slate-200", "bg-white/70", "shadow-sm", "backdrop-blur"} {
 		if strings.Contains(toggle, old) {
 			t.Fatalf("landing theme toggle still contains old style %q", old)
@@ -351,6 +357,24 @@ func TestLandingHeaderDoesNotContainDocumentation(t *testing.T) {
 	}
 }
 
+func TestLandingHeaderNavigationUsesFilledTablerIcons(t *testing.T) {
+	html := renderLanding(t)
+	headerStart := strings.Index(html, "<header")
+	headerEnd := strings.Index(html, "</header>")
+	if headerStart == -1 || headerEnd == -1 {
+		t.Fatal("expected landing header")
+	}
+	header := html[headerStart:headerEnd]
+	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 4 {
+		t.Fatalf("expected 4 filled navigation icons, got %d", got)
+	}
+	for _, href := range []string{`href="#fitur"`, `href="#modul"`, `href="#mulai"`, `href="/pricing"`} {
+		if !strings.Contains(header, href) {
+			t.Errorf("landing header missing navigation link %q", href)
+		}
+	}
+}
+
 func TestLandingHeaderLoginUsesPersonIcon(t *testing.T) {
 	html := renderLanding(t)
 	loginStart := strings.Index(html, `href="/login"`)
@@ -362,8 +386,8 @@ func TestLandingHeaderLoginUsesPersonIcon(t *testing.T) {
 		t.Fatal("expected login link to be closed")
 	}
 	loginTag := html[loginStart : loginStart+loginTagEnd+4]
-	if !strings.Contains(loginTag, `<svg`) {
-		t.Error("expected login link to contain a person icon")
+	if !strings.Contains(loginTag, `<svg`) || !strings.Contains(loginTag, `fill="currentColor"`) || !strings.Contains(loginTag, `class="h-4 w-4"`) {
+		t.Error("expected login link to contain a filled person icon")
 	}
 	if strings.Contains(loginTag, ">Sign in</a>") {
 		t.Error("expected Sign in text to be replaced by an icon")
