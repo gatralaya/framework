@@ -32,6 +32,12 @@ func TestPricingHandlerSupportsLocalesAndSetsCookie(t *testing.T) {
 			if recorder.Code != http.StatusOK {
 				t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 			}
+			serverTiming := recorder.Header().Get("Server-Timing")
+			for _, metric := range []string{"app;dur=", "session;dur=", "template;dur="} {
+				if !strings.Contains(serverTiming, metric) {
+					t.Errorf("Server-Timing missing %q: %q", metric, serverTiming)
+				}
+			}
 			cookies := recorder.Result().Cookies()
 			found := false
 			for _, cookie := range cookies {

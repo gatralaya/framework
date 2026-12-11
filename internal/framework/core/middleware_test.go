@@ -1,11 +1,42 @@
 package framework
 
 import (
+	"bytes"
 	"errors"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
+
+func TestLoggingIncludesCloudflareRayAndRequestID(t *testing.T) {
+	var output bytes.Buffer
+	previousOutput := log.Writer()
+	log.SetOutput(&output)
+	t.Cleanup(func() {
+		log.SetOutput(previousOutput)
+	})
+
+	handler := Logging(RequestID(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})))
+	request := httptest.NewRequest(http.MethodGet, "/", nil)
+	request.Header.Set("CF-Ray", "ray-123-SIN")
+	recorder := httptest.NewRecorder()
+
+	handler.ServeHTTP(recorder, request)
+
+	if got := recorder.Header().Get("X-Request-ID"); got == "" {
+		t.Fatal("expected a request ID response header")
+	}
+	if !strings.Contains(output.String(), "cf_ray=ray-123-SIN") {
+		t.Fatalf("request log missing Cloudflare ray: %s", output.String())
+	}
+	if !strings.Contains(output.String(), "request_id="+recorder.Header().Get("X-Request-ID")) {
+		t.Fatalf("request log missing response request ID: %s", output.String())
+	}
+}
 
 func TestPrivateKeepsSessionCookieWhenLookupFails(t *testing.T) {
 	previousCurrentUser := CurrentUser

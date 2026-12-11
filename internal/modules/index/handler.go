@@ -1,6 +1,8 @@
 package index
 
 import (
+	"bytes"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -28,13 +30,16 @@ func (h *Handler) Health(w http.ResponseWriter, _ *http.Request) {
 // Landing merender halaman depan statis (tanpa JS). Ganti bahasa lewat
 // ?lang=<id|en> yang menulis cookie lalu render ulang.
 func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
+	handlerStarted := time.Now()
 	lang := framework.Resolve(r)
 	if q := r.URL.Query().Get("lang"); framework.IsSupported(q) {
 		lang = q
 		framework.SetCookie(w, lang)
 	}
 	// Cek apakah user sudah login; User nil saat tamu agar {{if .User}} falsy.
+	sessionStarted := time.Now()
 	_, loggedIn := framework.CurrentUser(r)
+	sessionDuration := time.Since(sessionStarted)
 	var user *struct{ Email string }
 	if loggedIn {
 		// Placeholder inisial "U" (detail user ada di dashboard /app).
@@ -76,21 +81,22 @@ func (h *Handler) Landing(w http.ResponseWriter, r *http.Request) {
 		BaseURL:  h.cfg.BaseURL,
 		Year:     time.Now().Year(),
 	}
-	if err := h.tmpl.ExecuteTemplate(w, "landing.gohtml", data); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-	}
+	h.renderTimedPage(w, "landing.gohtml", data, handlerStarted, sessionDuration)
 }
 
 // Pricing merender halaman harga publik dalam SSR tanpa hydration React.
 // Query lang=<id|en> menulis cookie bahasa lalu merender ulang halaman.
 func (h *Handler) Pricing(w http.ResponseWriter, r *http.Request) {
+	handlerStarted := time.Now()
 	lang := framework.Resolve(r)
 	if q := r.URL.Query().Get("lang"); framework.IsSupported(q) {
 		lang = q
 		framework.SetCookie(w, lang)
 	}
 
+	sessionStarted := time.Now()
 	_, loggedIn := framework.CurrentUser(r)
+	sessionDuration := time.Since(sessionStarted)
 	var user *struct{ Email string }
 	if loggedIn {
 		user = &struct{ Email string }{Email: "u"}
@@ -119,8 +125,26 @@ func (h *Handler) Pricing(w http.ResponseWriter, r *http.Request) {
 		BaseURL:  h.cfg.BaseURL,
 		Year:     time.Now().Year(),
 	}
-	if err := h.tmpl.ExecuteTemplate(w, "pricing.gohtml", data); err != nil {
+	h.renderTimedPage(w, "pricing.gohtml", data, handlerStarted, sessionDuration)
+}
+
+func (h *Handler) renderTimedPage(w http.ResponseWriter, name string, data any, handlerStarted time.Time, sessionDuration time.Duration) {
+	var body bytes.Buffer
+	templateStarted := time.Now()
+	err := h.tmpl.ExecuteTemplate(&body, name, data)
+	templateDuration := time.Since(templateStarted)
+	w.Header().Set("Server-Timing", fmt.Sprintf(
+		"app;dur=%.3f, session;dur=%.3f, template;dur=%.3f",
+		float64(time.Since(handlerStarted))/float64(time.Millisecond),
+		float64(sessionDuration)/float64(time.Millisecond),
+		float64(templateDuration)/float64(time.Millisecond),
+	))
+	if err != nil {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	if _, err := w.Write(body.Bytes()); err != nil {
+		log.Printf("write %s response: %v", name, err)
 	}
 }
 

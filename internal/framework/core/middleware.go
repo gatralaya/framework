@@ -13,7 +13,15 @@ func Logging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s %v", r.Method, r.URL.Path, r.RemoteAddr, time.Since(start))
+		requestID := w.Header().Get("X-Request-ID")
+		if requestID == "" {
+			requestID = "-"
+		}
+		cfRay := r.Header.Get("CF-Ray")
+		if cfRay == "" {
+			cfRay = "-"
+		}
+		log.Printf("%s %s %s request_id=%s cf_ray=%s %v", r.Method, r.URL.Path, r.RemoteAddr, requestID, cfRay, time.Since(start))
 	})
 }
 
