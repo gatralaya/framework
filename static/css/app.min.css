@@ -2388,11 +2388,17 @@
     .md\:inline-flex {
       display: inline-flex;
     }
+    .md\:h-8 {
+      height: calc(var(--spacing) * 8);
+    }
     .md\:min-h-0 {
       min-height: 0px;
     }
     .md\:min-h-64 {
       min-height: calc(var(--spacing) * 64);
+    }
+    .md\:w-8 {
+      width: calc(var(--spacing) * 8);
     }
     .md\:w-full {
       width: 100%;
@@ -2443,6 +2449,9 @@
     }
     .md\:px-4 {
       padding-inline: calc(var(--spacing) * 4);
+    }
+    .md\:px-6 {
+      padding-inline: calc(var(--spacing) * 6);
     }
     .md\:px-8 {
       padding-inline: calc(var(--spacing) * 8);
@@ -2657,6 +2666,12 @@
     background-color: color-mix(in srgb, oklch(12.9% 0.042 264.695) 90%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-slate-950) 90%, transparent);
+    }
+  }
+  .dark\:bg-slate-950\/95:where(.dark, .dark *) {
+    background-color: color-mix(in srgb, oklch(12.9% 0.042 264.695) 95%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-slate-950) 95%, transparent);
     }
   }
   .dark\:bg-transparent:where(.dark, .dark *) {

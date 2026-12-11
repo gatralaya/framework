@@ -136,6 +136,18 @@ func TestPricingComparisonTablesUseCompactAspectColumns(t *testing.T) {
 	}
 }
 
+func TestPricingComparisonTablesConstrainHorizontalScrollContainers(t *testing.T) {
+	html := renderPricing(t, "en")
+	for _, want := range []string{
+		`grid min-w-0 grid-cols-1 gap-8`,
+		`card block w-full min-w-0 overflow-x-auto rounded-none p-0`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("pricing comparison missing constrained horizontal scroll layout %q", want)
+		}
+	}
+}
+
 func TestPricingHeaderUsesSectionLinks(t *testing.T) {
 	html := renderPricing(t, "en")
 	headerStart := strings.Index(html, "<header")
@@ -158,6 +170,20 @@ func TestPricingHeaderUsesSectionLinks(t *testing.T) {
 	for _, want := range []string{`id="paket"`, `id="perbandingan"`, `id="faq"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("pricing page missing section anchor %q", want)
+		}
+	}
+	navStart := strings.Index(html, `<nav id="mobile-navigation"`)
+	if navStart == -1 {
+		t.Fatal("expected mobile pricing navigation")
+	}
+	navEnd := strings.Index(html[navStart:], "</nav>")
+	if navEnd == -1 {
+		t.Fatal("expected mobile pricing navigation")
+	}
+	mobileNav := html[navStart : navStart+navEnd]
+	for _, want := range []string{`href="#paket"`, `href="#perbandingan"`, `href="#faq"`} {
+		if !strings.Contains(mobileNav, want) {
+			t.Errorf("mobile pricing navigation missing %q", want)
 		}
 	}
 }

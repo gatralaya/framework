@@ -116,10 +116,10 @@
     <section id="perbandingan" class="border-y border-slate-200 bg-slate-50/70 py-12 scroll-mt-24 dark:border-slate-800 dark:bg-slate-900/30">
       <div class="mx-auto max-w-6xl px-6">
         <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.compare.title" }}</h2>
-        <div class="mt-6 grid gap-8">
-          <div>
+        <div class="mt-6 grid min-w-0 grid-cols-1 gap-8">
+          <div class="min-w-0">
             <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.cloud" }}</h3>
-            <div class="card overflow-x-auto rounded-none p-0">
+            <div class="card block w-full min-w-0 overflow-x-auto rounded-none p-0">
               <table class="w-full min-w-[600px] border-collapse text-left text-sm">
                 <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.free" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.payg" }}</th></tr></thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
@@ -132,9 +132,9 @@
               </table>
             </div>
           </div>
-          <div>
+          <div class="min-w-0">
             <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.self_hosted" }}</h3>
-            <div class="card overflow-x-auto rounded-none p-0">
+            <div class="card block w-full min-w-0 overflow-x-auto rounded-none p-0">
               <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
                 <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.community" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.internal" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.resale" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.saas" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.enterprise" }}</th></tr></thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">

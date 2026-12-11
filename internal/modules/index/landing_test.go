@@ -375,6 +375,34 @@ func TestLandingHeaderNavigationUsesFilledTablerIcons(t *testing.T) {
 	}
 }
 
+func TestLandingMobileNavigationIncludesAllPrimaryLinks(t *testing.T) {
+	html := renderLanding(t)
+	if !strings.Contains(html, `data-mobile-nav-toggle`) ||
+		!strings.Contains(html, `aria-controls="mobile-navigation"`) ||
+		!strings.Contains(html, `aria-expanded="false"`) {
+		t.Fatal("expected an accessible mobile navigation toggle")
+	}
+	toggleIndex := strings.Index(html, `data-mobile-nav-toggle`)
+	brandIndex := strings.Index(html, `<a href="/" aria-label=`)
+	if brandIndex == -1 || toggleIndex > brandIndex {
+		t.Fatal("expected the mobile navigation toggle to appear before the brand")
+	}
+	navStart := strings.Index(html, `<nav id="mobile-navigation"`)
+	if navStart == -1 {
+		t.Fatal("expected mobile navigation")
+	}
+	navEnd := strings.Index(html[navStart:], "</nav>")
+	if navEnd == -1 {
+		t.Fatal("expected mobile navigation to be closed")
+	}
+	nav := html[navStart : navStart+navEnd]
+	for _, href := range []string{`href="#fitur"`, `href="#modul"`, `href="#mulai"`, `href="/pricing"`} {
+		if !strings.Contains(nav, href) {
+			t.Errorf("mobile navigation missing link %q", href)
+		}
+	}
+}
+
 func TestLandingHeaderLoginUsesPersonIcon(t *testing.T) {
 	html := renderLanding(t)
 	loginStart := strings.Index(html, `href="/login"`)
