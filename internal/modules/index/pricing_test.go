@@ -212,6 +212,8 @@ func TestPricingLandingNavigationAndFooter(t *testing.T) {
 		`aria-labelledby="footer-account"`,
 		`href="/pricing"`,
 		`href="/docs/en/licensing-commercial-use"`,
+		`href="mailto:commercial@gatralaya.com?subject=Gatra%20Sponsorship"`,
+		"Become a sponsor",
 	} {
 		if !strings.Contains(pricingHTML, want) {
 			t.Errorf("pricing shared footer missing %q", want)

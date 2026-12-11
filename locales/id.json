@@ -441,6 +441,7 @@
   "landing.tree.scheduler": "penjadwal interval",
   "landing.tree.mailer": "email transaksional",
   "landing.footer.pricing": "Harga",
+  "landing.footer.sponsor": "Jadi sponsor",
   "pricing.title": "Gatra Framework — Harga",
   "pricing.meta_desc": "Pilih Gatra Cloud atau lisensi self-hosted untuk aplikasi Go + React/TypeScript Anda.",
   "pricing.eyebrow": "Harga",

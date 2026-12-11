@@ -441,6 +441,7 @@
   "landing.tree.scheduler": "interval scheduler",
   "landing.tree.mailer": "transactional email",
   "landing.footer.pricing": "Pricing",
+  "landing.footer.sponsor": "Become a sponsor",
   "pricing.title": "Gatra Framework — Pricing",
   "pricing.meta_desc": "Choose Gatra Cloud or a self-hosted license for your Go + React/TypeScript application.",
   "pricing.eyebrow": "Pricing",
