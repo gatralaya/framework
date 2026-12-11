@@ -68,7 +68,7 @@
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300">
               <li>• {{ .T "pricing.payg.b1" }}</li><li>• {{ .T "pricing.payg.b2" }}</li><li>• {{ .T "pricing.payg.b3" }}</li>
             </ul>
-            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Cloud" class="btn mt-6 w-full border border-slate-300 py-2.5 text-center text-sm dark:border-slate-700">{{ .T "pricing.payg.cta" }}</a>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Cloud" class="btn btn-primary mt-6 w-full py-2.5 text-center text-sm">{{ .T "pricing.payg.cta" }}</a>
           </article>
         </div>
       </div>
@@ -89,25 +89,25 @@
             <h3 class="text-xl font-semibold">{{ .T "pricing.internal.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.internal.desc" }}</p>
             <strong class="mt-5 text-2xl">{{ .T "pricing.internal.price" }}</strong>
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.internal.b1" }}</li><li>• {{ .T "pricing.internal.b2" }}</li><li>• {{ .T "pricing.internal.b3" }}</li></ul>
-            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Commercial%20Internal" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.internal.cta" }}</a>
+            <div class="mt-auto pt-6"><a href="mailto:commercial@gatralaya.com?subject=Gatra%20Commercial%20Internal" class="btn btn-primary w-full py-2.5 text-center text-sm">{{ .T "pricing.internal.cta" }}</a></div>
           </article>
           <article class="card flex flex-col rounded-none p-5 text-left">
             <h3 class="text-xl font-semibold">{{ .T "pricing.resale.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.resale.desc" }}</p>
             <strong class="mt-5 text-2xl">{{ .T "pricing.resale.price" }}</strong>
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.resale.b1" }}</li><li>• {{ .T "pricing.resale.b2" }}</li><li>• {{ .T "pricing.resale.b3" }}</li></ul>
-            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Resale%20OEM" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.resale.cta" }}</a>
+            <div class="mt-auto pt-6"><a href="mailto:commercial@gatralaya.com?subject=Gatra%20Resale%20OEM" class="btn btn-primary w-full py-2.5 text-center text-sm">{{ .T "pricing.resale.cta" }}</a></div>
           </article>
           <article class="card flex flex-col rounded-none p-5 text-left">
             <h3 class="text-xl font-semibold">{{ .T "pricing.saas.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.saas.desc" }}</p>
             <strong class="mt-5 text-2xl">{{ .T "pricing.saas.price" }}</strong>
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.saas.b1" }}</li><li>• {{ .T "pricing.saas.b2" }}</li><li>• {{ .T "pricing.saas.b3" }}</li></ul>
-            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20SaaS" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.saas.cta" }}</a>
+            <div class="mt-auto pt-6"><a href="mailto:commercial@gatralaya.com?subject=Gatra%20SaaS" class="btn btn-primary w-full py-2.5 text-center text-sm">{{ .T "pricing.saas.cta" }}</a></div>
           </article>
           <article class="card flex flex-col rounded-none p-5 text-left md:col-span-2 xl:col-span-1">
             <h3 class="text-xl font-semibold">{{ .T "pricing.enterprise.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.enterprise.desc" }}</p>
             <strong class="mt-5 text-2xl">{{ .T "pricing.enterprise.price" }}</strong><p class="text-sm text-slate-500">{{ .T "pricing.enterprise.quote" }}</p>
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.enterprise.b1" }}</li><li>• {{ .T "pricing.enterprise.b2" }}</li><li>• {{ .T "pricing.enterprise.b3" }}</li></ul>
-            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Enterprise" class="btn btn-primary mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.enterprise.cta" }}</a>
+            <div class="mt-auto pt-6"><a href="mailto:commercial@gatralaya.com?subject=Gatra%20Enterprise" class="btn btn-primary w-full py-2.5 text-center text-sm">{{ .T "pricing.enterprise.cta" }}</a></div>
           </article>
         </div>
       </div>
@@ -155,13 +155,13 @@
     <section id="faq" class="scroll-mt-24 px-6 py-14">
       <div class="mx-auto max-w-4xl">
         <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.faq.title" }}</h2>
-        <div class="mt-6 grid gap-3">
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q1" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a1" }}</p></details>
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q2" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a2" }}</p></details>
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q3" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a3" }}</p></details>
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q4" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a4" }}</p></details>
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q5" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a5" }}</p></details>
-          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q6" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a6" }}</p></details>
+        <div class="card mt-5 overflow-hidden rounded-none p-0">
+          <details class="group border-b border-slate-200 last:border-b-0 dark:border-slate-800"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q1" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a1" }}</p></details>
+          <details class="group border-b border-slate-200 last:border-b-0 dark:border-slate-800"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q2" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a2" }}</p></details>
+          <details class="group border-b border-slate-200 last:border-b-0 dark:border-slate-800"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q3" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a3" }}</p></details>
+          <details class="group border-b border-slate-200 last:border-b-0 dark:border-slate-800"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q4" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a4" }}</p></details>
+          <details class="group border-b border-slate-200 last:border-b-0 dark:border-slate-800"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q5" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a5" }}</p></details>
+          <details class="group"><summary class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium">{{ .T "pricing.faq.q6" }}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p class="px-5 pb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a6" }}</p></details>
         </div>
       </div>
     </section>
@@ -170,7 +170,7 @@
       <div class="card mx-auto max-w-4xl rounded-none p-6 text-center sm:p-8">
         <h2 class="text-2xl font-semibold">{{ .T "pricing.bottom.title" }}</h2>
         <p class="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.bottom.desc" }}</p>
-        <div class="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
+        <div class="mt-8 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
           <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Pricing" class="btn btn-primary px-5 py-2.5 text-sm">{{ .T "pricing.bottom.sales" }}</a>
           <a href="/docs/{{ .Lang }}/licensing-commercial-use" class="btn border border-slate-300 bg-white/80 px-5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900/70">{{ .T "pricing.bottom.docs" }}</a>
           <a href="/docs/{{ .Lang }}/quickstart" class="btn border border-slate-300 bg-white/80 px-5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900/70">{{ .T "pricing.bottom.quickstart" }}</a>

@@ -874,6 +874,9 @@
   .list-disc {
     list-style-type: disc;
   }
+  .list-none {
+    list-style-type: none;
+  }
   .grid-flow-col {
     grid-auto-flow: column;
   }
@@ -2019,6 +2022,9 @@
   .outline-none {
     --tw-outline-style: none;
     outline-style: none;
+  }
+  :is(:where(.group):is([open], :popover-open, :open) .group-open\:rotate-180) {
+    rotate: 180deg;
   }
   @media (hover: hover) {
     :is(:where(.group):hover .group-hover\:translate-x-1) {

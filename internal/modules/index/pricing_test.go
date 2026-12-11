@@ -95,6 +95,26 @@ func TestPricingContainsCloudAndSelfHostedPlans(t *testing.T) {
 	}
 }
 
+func TestCloudPlanPricesDoNotRepeatPlanNames(t *testing.T) {
+	html := renderPricing(t, "en")
+	for _, duplicated := range []string{
+		`<strong class="text-3xl">Free</strong>`,
+		`<strong class="text-3xl">Pay as you go</strong>`,
+	} {
+		if strings.Contains(html, duplicated) {
+			t.Errorf("cloud price should not repeat plan name: %q", duplicated)
+		}
+	}
+	for _, want := range []string{
+		`<strong class="text-3xl">No charge</strong>`,
+		`<strong class="text-3xl">Usage-based</strong>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("cloud pricing missing distinct price label %q", want)
+		}
+	}
+}
+
 func TestPricingComparisonTablesUseCompactAspectColumns(t *testing.T) {
 	html := renderPricing(t, "en")
 	if !strings.Contains(html, `scope="col">Aspect</th>`) {
@@ -157,8 +177,11 @@ func TestPricingFAQAndBottomCardShareWidth(t *testing.T) {
 
 func TestPricingFAQAndFinePrint(t *testing.T) {
 	html := renderPricing(t, "en")
-	if got := strings.Count(html, "<details "); got != 6 {
+	if got := strings.Count(html, "<details"); got != 6 {
 		t.Fatalf("expected 6 FAQ details, got %d", got)
+	}
+	if got := strings.Count(html, `d="m6 9 6 6 6-6"`); got != 6 {
+		t.Fatalf("expected Tabler-style chevron icon for each FAQ, got %d", got)
 	}
 	for _, want := range []string{
 		"Is there Gatra Cloud?",
