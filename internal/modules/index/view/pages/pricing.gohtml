@@ -83,7 +83,7 @@
             <h3 class="text-xl font-semibold">{{ .T "pricing.community.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.community.desc" }}</p>
             <strong class="mt-5 text-2xl">{{ .T "pricing.community.price" }}</strong>
             <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.community.b1" }}</li><li>• {{ .T "pricing.community.b2" }}</li><li>• {{ .T "pricing.community.b3" }}</li></ul>
-            <div class="mt-auto flex flex-col gap-2 pt-6"><a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary py-2.5 text-center text-sm">{{ .T "pricing.community.cta" }}</a><a href="/docs/{{ .Lang }}/licensing-commercial-use" class="text-center text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ .T "pricing.community.license" }}</a></div>
+            <div class="mt-auto flex flex-col gap-2 pt-6"><a href="/docs/{{ .Lang }}/licensing-commercial-use" class="text-center text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ .T "pricing.community.license" }}</a><a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary py-2.5 text-center text-sm">{{ .T "pricing.community.cta" }}</a></div>
           </article>
           <article class="card flex flex-col rounded-none p-5 text-left">
             <h3 class="text-xl font-semibold">{{ .T "pricing.internal.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.internal.desc" }}</p>
@@ -119,9 +119,9 @@
         <div class="mt-6 grid min-w-0 grid-cols-1 gap-8">
           <div class="min-w-0">
             <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.cloud" }}</h3>
-            <div class="card block w-full min-w-0 overflow-x-auto rounded-none p-0">
+            <div class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80">
               <table class="w-full min-w-[600px] border-collapse text-left text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.free" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.payg" }}</th></tr></thead>
+                <thead class="bg-slate-200 dark:bg-slate-700"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.free" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.payg" }}</th></tr></thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                   <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.price" }}</th><td class="px-3 py-2">{{ .T "pricing.free.price" }}</td><td class="px-3 py-2">{{ .T "pricing.payg.price" }}</td></tr>
                   <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.tokens" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
@@ -134,9 +134,9 @@
           </div>
           <div class="min-w-0">
             <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.self_hosted" }}</h3>
-            <div class="card block w-full min-w-0 overflow-x-auto rounded-none p-0">
+            <div class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80">
               <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
-                <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.community" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.internal" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.resale" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.saas" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.enterprise" }}</th></tr></thead>
+                <thead class="bg-slate-200 dark:bg-slate-700"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.community" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.internal" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.resale" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.saas" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.enterprise" }}</th></tr></thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
                   <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.license" }}</th><td class="px-3 py-2">{{ .T "pricing.community.price" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.price" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.price" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.price" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.price" }} · {{ .T "pricing.enterprise.quote" }}</td></tr>
                   <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.users" }}</th><td class="px-3 py-2">AGPLv3</td><td class="px-3 py-2">{{ .T "pricing.internal.b1" }}</td><td class="px-3 py-2">Vendor / OEM</td><td class="px-3 py-2">Hosted vendor</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b3" }}</td></tr>

@@ -97,10 +97,21 @@ func TestLandingLanguageSwitchIsLeftOfThemeToggle(t *testing.T) {
 	}
 }
 
-func TestLandingHeaderControlsUseProportionalSpacing(t *testing.T) {
+func TestLandingHeaderControlsHaveVisuallyConsistentSpacing(t *testing.T) {
 	html := renderLanding(t)
 	if !strings.Contains(html, `flex items-center gap-1.5`) {
 		t.Error("expected landing header controls to use 6px spacing")
+	}
+	start := strings.Index(html, "data-theme-toggle")
+	if start < 0 {
+		t.Fatal("landing theme toggle is missing")
+	}
+	end := strings.Index(html[start:], "</button>")
+	if end < 0 {
+		t.Fatal("landing theme toggle is unclosed")
+	}
+	if !strings.Contains(html[start:start+end], "ml-2") {
+		t.Error("expected extra spacing before the theme toggle when the login control is an icon")
 	}
 }
 

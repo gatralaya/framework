@@ -101,6 +101,18 @@ func TestPricingContainsCloudAndSelfHostedPlans(t *testing.T) {
 	}
 }
 
+func TestCommunityQuickstartCTAAlignsWithOtherPlanCTAs(t *testing.T) {
+	html := renderPricing(t, "en")
+	licenseLink := strings.Index(html, `href="/docs/en/licensing-commercial-use"`)
+	quickstartLink := strings.Index(html, `href="/docs/en/quickstart"`)
+	if licenseLink < 0 || quickstartLink < 0 {
+		t.Fatal("expected Community license and quickstart links")
+	}
+	if licenseLink > quickstartLink {
+		t.Error("expected the secondary license link above the primary quickstart CTA")
+	}
+}
+
 func TestCloudPlanPricesDoNotRepeatPlanNames(t *testing.T) {
 	html := renderPricing(t, "en")
 	for _, duplicated := range []string{
@@ -126,6 +138,9 @@ func TestPricingComparisonTablesUseCompactAspectColumns(t *testing.T) {
 	if !strings.Contains(html, `scope="col">Aspect</th>`) {
 		t.Fatal("pricing comparison should label its aspect columns")
 	}
+	if got := strings.Count(html, `<thead class="bg-slate-200 dark:bg-slate-700">`); got != 2 {
+		t.Errorf("expected both comparison table headers to contrast with their cells, got %d", got)
+	}
 	if strings.Contains(html, `scope="colgroup"`) {
 		t.Fatal("pricing comparison should not use full-width aspect rows")
 	}
@@ -144,13 +159,17 @@ func TestPricingComparisonTablesUseCompactAspectColumns(t *testing.T) {
 
 func TestPricingComparisonTablesConstrainHorizontalScrollContainers(t *testing.T) {
 	html := renderPricing(t, "en")
+	container := `class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80"`
 	for _, want := range []string{
 		`grid min-w-0 grid-cols-1 gap-8`,
-		`card block w-full min-w-0 overflow-x-auto rounded-none p-0`,
+		container,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("pricing comparison missing constrained horizontal scroll layout %q", want)
 		}
+	}
+	if got := strings.Count(html, container); got != 2 {
+		t.Errorf("expected matching backgrounds on both comparison tables, got %d containers", got)
 	}
 }
 
