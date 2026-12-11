@@ -284,11 +284,11 @@ export function AppShell({
               </svg>
             </Button>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             {rightHeader}
             {mobileActions}
-            <ThemeSwitch />
             <LangSwitch />
+            <ThemeSwitch />
           </div>
         </header>
 
@@ -350,9 +350,9 @@ export function AppShell({
             sidebarCollapsed ? "hidden" : "hidden md:flex"
           } min-h-0 flex-col border-l ${COLUMN}`}
         >
-          <div className={`${HEADER} justify-end gap-2 px-4`}>
-            <ThemeSwitch />
+          <div className={`${HEADER} justify-end gap-1.5 px-4`}>
             <LangSwitch />
+            <ThemeSwitch />
             {mobileActions}
           </div>
           {rightPanel && (

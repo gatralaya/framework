@@ -36,4 +36,4 @@ Kontribusi wajib mengikuti [Contributor License Agreement](./CLA.md). Kontribusi
 tanpa persetujuan CLA yang berlaku tidak dapat digabungkan ke repositori.
 
 Untuk lisensi komersial, dukungan enterprise, atau integrasi khusus, hubungi
-[yanu@gatralaya.com](mailto:yanu@gatralaya.com).
+[commercial@gatralaya.com](mailto:commercial@gatralaya.com).

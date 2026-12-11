@@ -35,7 +35,10 @@ func (h *Handler) sitemap(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	urls := []sitemapURL{{Location: baseURL + "/"}}
+	urls := []sitemapURL{
+		{Location: baseURL + "/"},
+		{Location: baseURL + "/pricing"},
+	}
 	for _, language := range []string{"id", "en"} {
 		for _, section := range docs.Catalog(language) {
 			for _, item := range section.Items {

@@ -39,78 +39,7 @@
     <div class="orb float-slower absolute -right-40 top-10 h-[28rem] w-[28rem] bg-gradient-to-bl from-violet-400/30 to-fuchsia-400/15"></div>
   </div>
 
-  <header class="sticky top-0 z-40 border-b border-slate-200/70 bg-white/70 backdrop-blur-md dark:border-slate-800/70 dark:bg-slate-950/70">
-    <div class="mx-auto flex h-16 max-w-screen-2xl items-center justify-between px-6">
-      <a href="/" aria-label="{{if .Brand.Name}}{{.Brand.Name}}{{else}}Gatra Framework{{end}}" class="flex items-center text-slate-900 dark:text-white">
-        {{if .Brand.Icon}}
-          <span aria-hidden="true" class="inline-block h-8 w-8 shrink-0" style="background-color:currentColor;-webkit-mask:url('{{.Brand.Icon}}') center / contain no-repeat;mask:url('{{.Brand.Icon}}') center / contain no-repeat;"></span>
-        {{else}}
-          <svg viewBox="0 0 800 700" class="h-8 w-8 shrink-0" fill="currentColor" aria-hidden="true">
-            <path fill-rule="evenodd" d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z" />
-          </svg>
-        {{end}}
-      </a>
-      <nav class="hidden items-center gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex">
-        <a href="#fitur" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></svg>
-          {{ .T "landing.nav.features" }}
-        </a>
-        <a href="#modul" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="m12 3 9 5-9 5-9-5 9-5Z" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 12 9 5 9-5" /><path stroke-linecap="round" stroke-linejoin="round" d="m3 16 9 5 9-5" /></svg>
-          {{ .T "landing.nav.structure" }}
-        </a>
-        <a href="#mulai" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14" /><path stroke-linecap="round" stroke-linejoin="round" d="m13 6 6 6-6 6" /></svg>
-          {{ .T "landing.nav.start" }}
-        </a>
-        <a href="/docs" class="inline-flex items-center gap-1.5 hover:text-slate-900 dark:hover:text-white">
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
-          {{ .T "landing.nav.docs" }}
-        </a>
-      </nav>
-      <div class="flex items-center gap-3">
-        <!-- Tautan dokumentasi ringkas untuk layar kecil (navigasi penuh di md+). -->
-        <a
-          href="/docs"
-          aria-label="{{ .T "landing.nav.docs" }}"
-          title="{{ .T "landing.nav.docs" }}"
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-none border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white md:hidden"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-4 w-4 shrink-0" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>
-        </a>
-        <!-- Toggle tema: ikon bulan (terang) / matahari (gelap), cookie gatra_theme. -->
-        <button
-          type="button"
-          data-theme-toggle
-          aria-pressed="false"
-          aria-label="{{ .T "common.theme.toggle" }}"
-          class="inline-flex h-8 w-8 shrink-0 items-center justify-center border-0 bg-transparent shadow-none text-slate-500 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-        >
-          <svg class="h-4 w-4 dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-          </svg>
-          <svg class="hidden h-4 w-4 dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-          </svg>
-        </button>
-        <!-- Ganti bahasa tanpa JS: link menulis cookie lalu render ulang. -->
-        <div class="inline-flex h-6 items-center gap-0.25 rounded-none border border-slate-200 bg-white/70 p-0.25 text-[10px] font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70">
-          <a href="/?lang=id" hreflang="id" class="inline-flex h-full items-center justify-center rounded-none px-1.5 {{if eq .Lang "id"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">ID</a>
-          <a href="/?lang=en" hreflang="en" class="inline-flex h-full items-center justify-center rounded-none px-1.5 {{if eq .Lang "en"}}bg-gradient-to-r from-sky-500 to-indigo-600 text-white shadow-md shadow-indigo-500/25{{else}}text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white{{end}}">EN</a>
-        </div>
-        {{if .User}}
-          <!-- User sudah login: tampilkan avatar -->
-          <a href="/app" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[13px] font-bold text-white shadow-md shadow-indigo-500/25" aria-label="Profil">
-            {{slice .User.Email 0 1 | upper}}
-          </a>
-        {{else}}
-          <!-- User belum login: tampilkan link Masuk -->
-          <a href="/login" class="inline-flex h-8 items-center text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">{{ .T "landing.nav.login" }}</a>
-        {{end}}
-      </div>
-    </div>
-  </header>
+  {{template "shared-header" .}}
 
   <main>
     <!-- Hero -->
@@ -673,76 +602,7 @@
     </section>
   </main>
 
-  <footer class="border-t border-slate-200 bg-slate-50/60 dark:border-slate-800 dark:bg-slate-900/20">
-    <div class="mx-auto max-w-6xl px-6 py-14 sm:py-16">
-      <div class="grid grid-cols-1 gap-10 sm:grid-cols-3 lg:grid-cols-12 lg:gap-8">
-        <!-- Identitas brand + ringkasan -->
-        <div class="sm:col-span-3 lg:col-span-4">
-          <a href="/" aria-label="{{if .Brand.Name}}{{.Brand.Name}}{{else}}Gatra Framework{{end}}" class="inline-flex items-center gap-2.5 text-slate-900 dark:text-white">
-            {{if .Brand.Icon}}
-              <span aria-hidden="true" class="inline-block h-6 w-6 shrink-0" style="background-color:currentColor;-webkit-mask:url('{{.Brand.Icon}}') center / contain no-repeat;mask:url('{{.Brand.Icon}}') center / contain no-repeat;"></span>
-            {{else}}
-              <svg viewBox="0 0 800 700" class="h-6 w-6 shrink-0" fill="currentColor" aria-hidden="true">
-                <path fill-rule="evenodd" d="M100 0h600v100h100v500h-100v100h-600v-100h-100v-500h100z M200 200h600v100h-500v100h300v100h-400z" />
-              </svg>
-            {{end}}
-            <span class="text-sm font-semibold tracking-tight">{{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}</span>
-          </a>
-          <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {{ .T "landing.footer.tagline" }}
-          </p>
-        </div>
-
-        <div class="grid grid-cols-1 gap-10 sm:col-span-3 sm:grid-cols-3 sm:gap-8 lg:col-span-8">
-          <!-- Produk: fitur yang tersedia -->
-          <nav aria-labelledby="footer-product">
-            <h2 id="footer-product" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.product" }}</h2>
-            <ul class="mt-4 space-y-3 text-sm">
-              <li><a href="/docs/{{ .Lang }}/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/module-generator" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.module_generator" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/job" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.job" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/scheduler" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.scheduler" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/mailer" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.mailer" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/tasks-module" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.tasks" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/workspaces-module" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.workspace" }}</a></li>
-            </ul>
-          </nav>
-
-          <!-- Sumber daya -->
-          <nav aria-labelledby="footer-resources">
-            <h2 id="footer-resources" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.resources" }}</h2>
-            <ul class="mt-4 space-y-3 text-sm">
-              <li><a href="/docs" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.docs" }}</a></li>
-              <li><a href="/docs/{{ .Lang }}/quickstart" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.quickstart" }}</a></li>
-              <li><a href="/health" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.health" }}</a></li>
-            </ul>
-          </nav>
-
-          <!-- Akun & komunitas -->
-          <nav aria-labelledby="footer-account">
-            <h2 id="footer-account" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.account" }}</h2>
-            <ul class="mt-4 space-y-3 text-sm">
-              {{if not .User}}
-              <li><a href="/login" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.login" }}</a></li>
-              {{end}}
-              <li>
-                <a href="https://github.com/gatralaya/framework" target="_blank" rel="noreferrer noopener" class="inline-flex items-center gap-1.5 text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
-                  <span>{{ .T "landing.footer.github" }}</span>
-                  <svg class="h-3 w-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
-                </a>
-              </li>
-            </ul>
-          </nav>
-        </div>
-      </div>
-
-      <!-- Bar bawah: hak cipta + teknologi -->
-      <div class="mt-12 flex flex-col gap-4 border-t border-slate-200 pt-8 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400 sm:flex-row sm:items-center sm:justify-between">
-        <p>© {{ .Year }} {{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}. {{ .T "landing.footer.rights" }} <span aria-hidden="true">·</span> <a href="https://github.com/gatralaya/framework#lisensi" target="_blank" rel="noreferrer noopener" class="underline-offset-4 hover:text-slate-900 hover:underline dark:hover:text-white">{{ .T "landing.footer.license" }}</a></p>
-        <p>{{ .T "landing.footer.note" }}</p>
-      </div>
-    </div>
-  </footer>
+  {{template "shared-footer" .}}
   <script>
     // Toggle tema landing: kelas .dark + cookie agar konsisten dengan halaman app.
     (function () {

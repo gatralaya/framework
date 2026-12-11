@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    (() => {
+      const m = document.cookie.match(/(?:^|;\s*)gatra_theme=(light|dark)/);
+      const dark = m ? m[1] === "dark" : true;
+      document.documentElement.classList.toggle("dark", dark);
+    })();
+  </script>
+  <title>{{ .Title }}</title>
+  <meta name="description" content="{{ .Desc }}" />
+  <link rel="canonical" href="{{ .BaseURL }}/pricing" />
+  {{if .Brand.Icon}}<link rel="icon" type="image/svg+xml" href="{{ .Brand.Icon }}" />{{end}}
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="{{ .BaseURL }}/pricing" />
+  <meta property="og:title" content="{{ .Title }}" />
+  <meta property="og:description" content="{{ .Desc }}" />
+  {{if .OGImage}}<meta property="og:image" content="{{ .OGImage }}" />{{end}}
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="{{ .Title }}" />
+  <meta name="twitter:description" content="{{ .Desc }}" />
+  {{if .OGImage}}<meta name="twitter:image" content="{{ .BaseURL }}{{ .OGImage }}" />{{end}}
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="/static/css/app.min.css?v={{ .AssetVersion }}" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" />
+</head>
+<body class="relative overflow-x-hidden bg-white text-slate-950 dark:bg-slate-950 dark:text-white">
+  {{template "shared-header" .}}
+
+  <main>
+    <section class="relative mx-auto max-w-6xl px-6 pb-8 pt-10 text-center sm:pb-10 sm:pt-14">
+      <span class="inline-flex rounded-full border border-slate-200 bg-white/70 px-4 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">{{ .T "pricing.eyebrow" }}</span>
+      <h1 class="mx-auto mt-4 max-w-3xl text-4xl font-semibold leading-[1.08] tracking-tight sm:text-5xl">{{ .T "pricing.hero.title" }}</h1>
+      <p class="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400 sm:text-base">{{ .T "pricing.hero.desc" }}</p>
+    </section>
+
+    <section id="paket" class="mx-auto max-w-6xl scroll-mt-24 px-6 pb-14">
+      <div class="mx-auto mb-6 flex w-full max-w-sm rounded-none border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900" role="tablist" aria-label="{{ .T "pricing.toggle.label" }}" data-pricing-toggle>
+        <button type="button" role="tab" aria-selected="true" aria-controls="cloud-panel" id="cloud-tab" data-pricing-category="cloud" class="flex-1 rounded-none bg-white px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm dark:bg-slate-800 dark:text-white">{{ .T "pricing.toggle.cloud" }}</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="self-hosted-panel" id="self-hosted-tab" data-pricing-category="self-hosted" class="flex-1 rounded-none px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300">{{ .T "pricing.toggle.self_hosted" }}</button>
+      </div>
+
+      <div id="cloud-panel" role="tabpanel" aria-labelledby="cloud-tab" data-pricing-panel="cloud">
+        <div class="card mb-5 rounded-none p-4 text-left">
+          <h2 class="font-semibold">{{ .T "pricing.cloud.notice" }}</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.cloud.notice_desc" }}</p>
+        </div>
+        <div class="grid gap-4 lg:grid-cols-2">
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <span class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-600 dark:text-sky-400">{{ .T "pricing.free.sublabel" }}</span>
+            <h2 class="mt-2 text-2xl font-semibold">{{ .T "pricing.free.name" }}</h2>
+            <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.free.desc" }}</p>
+            <div class="mt-5"><strong class="text-3xl">{{ .T "pricing.free.price" }}</strong><p class="mt-1 text-sm text-slate-500">{{ .T "pricing.free.unit" }}</p></div>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              <li>• {{ .T "pricing.free.b1" }}</li><li>• {{ .T "pricing.free.b2" }}</li><li>• {{ .T "pricing.free.b3" }}</li>
+            </ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Cloud" class="btn btn-primary mt-6 w-full py-2.5 text-center text-sm">{{ .T "pricing.free.cta" }}</a>
+          </article>
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <span class="text-xs font-semibold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">Cloud</span>
+            <h2 class="mt-2 text-2xl font-semibold">{{ .T "pricing.payg.name" }}</h2>
+            <p class="mt-3 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.payg.desc" }}</p>
+            <div class="mt-5"><strong class="text-3xl">{{ .T "pricing.payg.price" }}</strong><p class="mt-1 text-sm text-slate-500">{{ .T "pricing.payg.unit" }}</p></div>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300">
+              <li>• {{ .T "pricing.payg.b1" }}</li><li>• {{ .T "pricing.payg.b2" }}</li><li>• {{ .T "pricing.payg.b3" }}</li>
+            </ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Cloud" class="btn mt-6 w-full border border-slate-300 py-2.5 text-center text-sm dark:border-slate-700">{{ .T "pricing.payg.cta" }}</a>
+          </article>
+        </div>
+      </div>
+
+      <div id="self-hosted-panel" role="tabpanel" aria-labelledby="self-hosted-tab" data-pricing-panel="self-hosted" hidden>
+        <div class="mb-5 text-left">
+          <h2 class="text-xl font-semibold">{{ .T "pricing.self.name" }}</h2>
+          <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.self.desc" }}</p>
+        </div>
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <h3 class="text-xl font-semibold">{{ .T "pricing.community.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.community.desc" }}</p>
+            <strong class="mt-5 text-2xl">{{ .T "pricing.community.price" }}</strong>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.community.b1" }}</li><li>• {{ .T "pricing.community.b2" }}</li><li>• {{ .T "pricing.community.b3" }}</li></ul>
+            <div class="mt-auto flex flex-col gap-2 pt-6"><a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary py-2.5 text-center text-sm">{{ .T "pricing.community.cta" }}</a><a href="/docs/{{ .Lang }}/licensing-commercial-use" class="text-center text-sm font-medium text-indigo-600 dark:text-indigo-400">{{ .T "pricing.community.license" }}</a></div>
+          </article>
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <h3 class="text-xl font-semibold">{{ .T "pricing.internal.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.internal.desc" }}</p>
+            <strong class="mt-5 text-2xl">{{ .T "pricing.internal.price" }}</strong>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.internal.b1" }}</li><li>• {{ .T "pricing.internal.b2" }}</li><li>• {{ .T "pricing.internal.b3" }}</li></ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Commercial%20Internal" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.internal.cta" }}</a>
+          </article>
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <h3 class="text-xl font-semibold">{{ .T "pricing.resale.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.resale.desc" }}</p>
+            <strong class="mt-5 text-2xl">{{ .T "pricing.resale.price" }}</strong>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.resale.b1" }}</li><li>• {{ .T "pricing.resale.b2" }}</li><li>• {{ .T "pricing.resale.b3" }}</li></ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Resale%20OEM" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.resale.cta" }}</a>
+          </article>
+          <article class="card flex flex-col rounded-none p-5 text-left">
+            <h3 class="text-xl font-semibold">{{ .T "pricing.saas.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.saas.desc" }}</p>
+            <strong class="mt-5 text-2xl">{{ .T "pricing.saas.price" }}</strong>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.saas.b1" }}</li><li>• {{ .T "pricing.saas.b2" }}</li><li>• {{ .T "pricing.saas.b3" }}</li></ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20SaaS" class="btn mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.saas.cta" }}</a>
+          </article>
+          <article class="card flex flex-col rounded-none p-5 text-left md:col-span-2 xl:col-span-1">
+            <h3 class="text-xl font-semibold">{{ .T "pricing.enterprise.name" }}</h3><p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.enterprise.desc" }}</p>
+            <strong class="mt-5 text-2xl">{{ .T "pricing.enterprise.price" }}</strong><p class="text-sm text-slate-500">{{ .T "pricing.enterprise.quote" }}</p>
+            <ul class="mt-5 space-y-2 text-sm text-slate-700 dark:text-slate-300"><li>• {{ .T "pricing.enterprise.b1" }}</li><li>• {{ .T "pricing.enterprise.b2" }}</li><li>• {{ .T "pricing.enterprise.b3" }}</li></ul>
+            <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Enterprise" class="btn btn-primary mt-auto w-full py-2.5 text-center text-sm">{{ .T "pricing.enterprise.cta" }}</a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="perbandingan" class="border-y border-slate-200 bg-slate-50/70 py-12 scroll-mt-24 dark:border-slate-800 dark:bg-slate-900/30">
+      <div class="mx-auto max-w-6xl px-6">
+        <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.compare.title" }}</h2>
+        <div class="mt-6 grid gap-8">
+          <div>
+            <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.cloud" }}</h3>
+            <div class="card overflow-x-auto rounded-none p-0">
+              <table class="w-full min-w-[600px] border-collapse text-left text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.free" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.payg" }}</th></tr></thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.price" }}</th><td class="px-3 py-2">{{ .T "pricing.free.price" }}</td><td class="px-3 py-2">{{ .T "pricing.payg.price" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.tokens" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.extra" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.fit" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.cloud_fit" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.payg_fit" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.support" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.self_hosted" }}</h3>
+            <div class="card overflow-x-auto rounded-none p-0">
+              <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
+                <thead class="bg-slate-50 dark:bg-slate-900"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.community" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.internal" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.resale" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.saas" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.enterprise" }}</th></tr></thead>
+                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.license" }}</th><td class="px-3 py-2">{{ .T "pricing.community.price" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.price" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.price" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.price" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.price" }} · {{ .T "pricing.enterprise.quote" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.users" }}</th><td class="px-3 py-2">AGPLv3</td><td class="px-3 py-2">{{ .T "pricing.internal.b1" }}</td><td class="px-3 py-2">Vendor / OEM</td><td class="px-3 py-2">Hosted vendor</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b3" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.scope" }}</th><td class="px-3 py-2">{{ .T "pricing.community.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.b1" }} · {{ .T "pricing.internal.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b1" }} · {{ .T "pricing.resale.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b1" }} · {{ .T "pricing.saas.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b1" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.external" }}</th><td class="px-3 py-2">{{ .T "pricing.community.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.quote" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.source" }}</th><td class="px-3 py-2">AGPLv3</td><td class="px-3 py-2">{{ .T "pricing.internal.source" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b3" }}</td></tr>
+                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.support" }}</th><td class="px-3 py-2">{{ .T "pricing.table.price" }} TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b2" }}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="scroll-mt-24 px-6 py-14">
+      <div class="mx-auto max-w-4xl">
+        <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.faq.title" }}</h2>
+        <div class="mt-6 grid gap-3">
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q1" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a1" }}</p></details>
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q2" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a2" }}</p></details>
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q3" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a3" }}</p></details>
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q4" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a4" }}</p></details>
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q5" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a5" }}</p></details>
+          <details class="card rounded-none px-5 py-3"><summary class="cursor-pointer font-medium">{{ .T "pricing.faq.q6" }}</summary><p class="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.faq.a6" }}</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="px-6 pb-12">
+      <div class="card mx-auto max-w-4xl rounded-none p-6 text-center sm:p-8">
+        <h2 class="text-2xl font-semibold">{{ .T "pricing.bottom.title" }}</h2>
+        <p class="mx-auto mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.bottom.desc" }}</p>
+        <div class="mt-5 flex flex-col items-stretch justify-center gap-2 sm:flex-row">
+          <a href="mailto:commercial@gatralaya.com?subject=Gatra%20Pricing" class="btn btn-primary px-5 py-2.5 text-sm">{{ .T "pricing.bottom.sales" }}</a>
+          <a href="/docs/{{ .Lang }}/licensing-commercial-use" class="btn border border-slate-300 bg-white/80 px-5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900/70">{{ .T "pricing.bottom.docs" }}</a>
+          <a href="/docs/{{ .Lang }}/quickstart" class="btn border border-slate-300 bg-white/80 px-5 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-900/70">{{ .T "pricing.bottom.quickstart" }}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-4xl px-6 pb-12 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+      <strong>{{ .T "pricing.fine.draft" }}</strong> {{ .T "pricing.fine.draft_desc" }} {{ .T "pricing.fine.rights" }}
+    </section>
+  </main>
+
+  {{template "shared-footer" .}}
+
+  <script>
+    (function () {
+      var theme = document.querySelector("[data-theme-toggle]");
+      if (theme) {
+        function syncTheme() {
+          theme.setAttribute("aria-pressed", document.documentElement.classList.contains("dark") ? "true" : "false");
+        }
+        syncTheme();
+        theme.addEventListener("click", function () {
+          var dark = !document.documentElement.classList.contains("dark");
+          document.documentElement.classList.toggle("dark", dark);
+          document.cookie = "gatra_theme=" + (dark ? "dark" : "light") + ";path=/;max-age=31536000;samesite=lax";
+          syncTheme();
+        });
+      }
+      var tabs = document.querySelectorAll("[data-pricing-category]");
+      var panels = document.querySelectorAll("[data-pricing-panel]");
+      tabs.forEach(function (tab) {
+        tab.addEventListener("click", function () {
+          var category = tab.getAttribute("data-pricing-category");
+          tabs.forEach(function (item) {
+            var active = item === tab;
+            item.setAttribute("aria-selected", active ? "true" : "false");
+            item.className = active
+              ? "flex-1 rounded-none bg-white px-4 py-2 text-sm font-semibold text-slate-950 shadow-sm dark:bg-slate-800 dark:text-white"
+              : "flex-1 rounded-none px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-300";
+          });
+          panels.forEach(function (panel) {
+            panel.hidden = panel.getAttribute("data-pricing-panel") !== category;
+          });
+        });
+        tab.addEventListener("keydown", function (event) {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          var index = Array.prototype.indexOf.call(tabs, tab);
+          var next = (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length;
+          tabs[next].focus();
+          tabs[next].click();
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

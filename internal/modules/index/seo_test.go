@@ -39,6 +39,7 @@ func TestSitemapIncludesLandingAndLocalizedDocs(t *testing.T) {
 	for _, want := range []string{
 		`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`,
 		"<loc>https://example.test/</loc>",
+		"<loc>https://example.test/pricing</loc>",
 		"<loc>https://example.test/docs/id/introduction</loc>",
 		"<loc>https://example.test/docs/en/introduction</loc>",
 		"</urlset>",

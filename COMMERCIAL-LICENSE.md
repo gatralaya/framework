@@ -33,5 +33,5 @@ dukungan, dan garansi ditentukan dalam perjanjian lisensi komersial resmi.
 
 ## Kontak
 
-- Email: [yanu@gatralaya.com](mailto:yanu@gatralaya.com)
+- Email: [commercial@gatralaya.com](mailto:commercial@gatralaya.com)
 - Situs: [https://gatralaya.com](https://gatralaya.com)

@@ -207,6 +207,34 @@ describe("LangSwitch", () => {
     expect(group.className).toContain("text-[10px]");
     expect(within(group).getByRole("button", { name: "ID" }).className).toContain("px-1.5");
   });
+
+  it("AppShell places ID/EN left of the theme switcher", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={<nav aria-label="Navigasi aplikasi" />}
+        rightHeader={null}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const languageGroups = screen.getAllByRole("group", {
+      name: "Bahasa / Language",
+    });
+    const themeButtons = screen.getAllByRole("button", {
+      name: t("common.theme.dark"),
+    });
+
+    expect(languageGroups.length).toBeGreaterThan(0);
+    expect(themeButtons.length).toBe(languageGroups.length);
+    for (let index = 0; index < languageGroups.length; index++) {
+      expect(
+        languageGroups[index].compareDocumentPosition(themeButtons[index]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).not.toBe(0);
+    }
+  });
 });
 
 describe("ThemeSwitch", () => {

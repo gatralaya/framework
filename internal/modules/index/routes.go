@@ -28,6 +28,7 @@ func mountRoutes(a *framework.App, cfg framework.Config) {
 	a.Mux().HandleFunc("GET /sitemap.xml", h.sitemap)
 	a.Mux().HandleFunc("GET /health", h.Health)
 	a.Mux().HandleFunc("GET /", h.Landing)
+	a.Mux().HandleFunc("GET /pricing", h.Pricing)
 	a.Mux().HandleFunc("GET /app", h.App)
 	a.RegisterUserMount(framework.Group{
 		Routes: []framework.Route{

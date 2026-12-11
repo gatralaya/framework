@@ -78,6 +78,26 @@ func TestLandingThemeToggleIsPlain(t *testing.T) {
 	}
 }
 
+func TestLandingLanguageSwitchIsLeftOfThemeToggle(t *testing.T) {
+	html := renderLanding(t)
+
+	languageSwitch := strings.Index(html, `hreflang="id"`)
+	themeToggle := strings.Index(html, "data-theme-toggle")
+	if languageSwitch == -1 || themeToggle == -1 {
+		t.Fatal("expected landing language and theme controls")
+	}
+	if languageSwitch > themeToggle {
+		t.Error("expected ID/EN controls to appear left of the theme switcher")
+	}
+}
+
+func TestLandingHeaderControlsUseProportionalSpacing(t *testing.T) {
+	html := renderLanding(t)
+	if !strings.Contains(html, `flex items-center gap-1.5`) {
+		t.Error("expected landing header controls to use 6px spacing")
+	}
+}
+
 func TestLandingLanguageSwitchIsCompact(t *testing.T) {
 	html := renderLanding(t)
 
@@ -227,7 +247,7 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/en/mailer"`,
 		`href="/docs/en/tasks-module"`,
 		`href="/docs/en/workspaces-module"`,
-		`href="https://github.com/gatralaya/framework#lisensi"`,
+		`href="/docs/en/licensing-commercial-use"`,
 		"Module generator",
 		"Job queue",
 		"Interval scheduler",
@@ -240,6 +260,7 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 			t.Errorf("expected English landing footer to contain %q", want)
 		}
 	}
+	assertLandingLicenseInResources(t, html, "License", `/docs/en/licensing-commercial-use`)
 	assertFooterHasNoDuplicateLinks(t, html)
 
 	htmlID := renderLandingWithLocales(t, "id")
@@ -251,7 +272,7 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/id/mailer"`,
 		`href="/docs/id/tasks-module"`,
 		`href="/docs/id/workspaces-module"`,
-		`href="https://github.com/gatralaya/framework#lisensi"`,
+		`href="/docs/id/licensing-commercial-use"`,
 		"Generator modul",
 		"Antrean job",
 		"Penjadwal interval",
@@ -264,7 +285,26 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 			t.Errorf("expected Indonesian landing footer to contain %q", want)
 		}
 	}
+	assertLandingLicenseInResources(t, htmlID, "Lisensi", `/docs/id/licensing-commercial-use`)
 	assertFooterHasNoDuplicateLinks(t, htmlID)
+}
+
+func assertLandingLicenseInResources(t *testing.T, html, label, href string) {
+	t.Helper()
+	const resourcesNav = `<nav aria-labelledby="footer-resources">`
+	start := strings.Index(html, resourcesNav)
+	if start == -1 {
+		t.Fatal("expected footer resources navigation")
+	}
+	end := strings.Index(html[start:], "</nav>")
+	if end == -1 {
+		t.Fatal("expected footer resources navigation to close")
+	}
+	resources := html[start : start+end]
+	if !strings.Contains(resources, `href="`+href+`"`) ||
+		!strings.Contains(resources, label) {
+		t.Fatalf("expected the %s link to appear in footer resources", label)
+	}
 }
 
 func assertFooterHasNoDuplicateLinks(t *testing.T, html string) {
@@ -298,16 +338,35 @@ func assertFooterHasNoDuplicateLinks(t *testing.T, html string) {
 	}
 }
 
-func TestLandingHeaderDocumentationAfterQuickstart(t *testing.T) {
+func TestLandingHeaderDoesNotContainDocumentation(t *testing.T) {
 	html := renderLanding(t)
-	quickstart := strings.Index(html, `href="#mulai"`)
-	documentation := strings.Index(html, `href="/docs"`)
-
-	if quickstart == -1 || documentation == -1 {
-		t.Fatalf("expected header to contain Quickstart and Documentation links")
+	headerStart := strings.Index(html, "<header")
+	headerEnd := strings.Index(html, "</header>")
+	if headerStart == -1 || headerEnd == -1 {
+		t.Fatal("expected landing header")
 	}
-	if documentation < quickstart {
-		t.Errorf("expected Documentation to appear after Quickstart in header")
+	header := html[headerStart:headerEnd]
+	if strings.Contains(header, `href="/docs"`) {
+		t.Error("expected Documentation link to be removed from landing header")
+	}
+}
+
+func TestLandingHeaderLoginUsesPersonIcon(t *testing.T) {
+	html := renderLanding(t)
+	loginStart := strings.Index(html, `href="/login"`)
+	if loginStart == -1 {
+		t.Fatal("expected login link in landing header")
+	}
+	loginTagEnd := strings.Index(html[loginStart:], "</a>")
+	if loginTagEnd == -1 {
+		t.Fatal("expected login link to be closed")
+	}
+	loginTag := html[loginStart : loginStart+loginTagEnd+4]
+	if !strings.Contains(loginTag, `<svg`) {
+		t.Error("expected login link to contain a person icon")
+	}
+	if strings.Contains(loginTag, ">Sign in</a>") {
+		t.Error("expected Sign in text to be replaced by an icon")
 	}
 }
 
@@ -421,6 +480,7 @@ func renderLandingWithLocales(t *testing.T, lang string) string {
 		Title string
 		Desc  string
 		framework.PageData
+		Page    string
 		User    *struct{ Email string }
 		Brand   framework.BrandConfig
 		BaseURL string
@@ -430,6 +490,7 @@ func renderLandingWithLocales(t *testing.T, lang string) string {
 		Title:    "Test",
 		Desc:     "Test",
 		PageData: framework.PageData{Lang: lang},
+		Page:     "landing",
 		Brand:    framework.BrandConfig{Name: "Gatra", Icon: "/static/favicon.svg"},
 		BaseURL:  "https://example.test",
 		OGImage:  framework.OGImageURL("https://example.test"),
