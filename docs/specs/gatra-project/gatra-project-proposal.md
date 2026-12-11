@@ -2,11 +2,15 @@
 
 **Status:** Proposal — menunggu persetujuan implementasi
 
-Rincian struktur koleksi, routing, migrasi, dan pengujian ada di
+Fondasi Tasks yang tersedia mencakup Board, List, Archive, task groups,
+workspace, assignee, jadwal, subtasks, dan komentar. Status implementasi setiap
+kapabilitas hanya dicatat pada [checklist backlog](./gatra-project-implementation-tasks.md).
+
+Rincian struktur koleksi, routing, inisialisasi schema, dan pengujian ada di
 [rancangan detail](./gatra-project-detail.md).
-Status implementasi saat ini dibanding rancangan dirangkum di
-[inventaris implementasi](./gatra-project-implementation-status.md).
-Urutan pekerjaan dan dependensi ada di
+Catatan teknis repository tersedia di
+[inventaris implementasi](./gatra-project-implementation-status.md). Urutan
+pekerjaan, status, dan dependensi dikelola hanya di
 [backlog implementasi](./gatra-project-implementation-tasks.md).
 
 ## Arah utama
@@ -30,22 +34,30 @@ Board, Archive, task groups, SPA, routes, menu, dan bundle yang sudah ada.
   navigasi, bukan sumber otorisasi atau membership.
 - Semua record bisnis di database user wajib memiliki `workspace_id`; query dan
   unique index selalu dibatasi dengan ID tersebut.
-- Persistence Tasks memakai `collectionstore`; tabel SQL Tasks yang ada menjadi
-  sumber migrasi, bukan storage target.
+- Persistence Tasks memakai `collectionstore`. Karena aplikasi masih dalam
+  development, data lama tidak dipertahankan; development dapat memakai database
+  bersih dan menginisialisasi schema target tanpa importer SQL.
 - Task menjadi issue-like work item. Tidak ada collection `issues` terpisah.
 - Topologi ini konsisten dengan database per tenant pada proposal
   collection-storage, karena satu user adalah satu tenant.
 
-## Fitur MVP
+## Sasaran produk
 
-- Memperluas task yang ada dengan issue type (`task`, `story`, `bug`, `epic`),
-  key workspace seperti `GAT-123`, prioritas, assignee, due date, dan labels.
-- Memakai task groups yang ada sebagai workflow status.
-- Mempertahankan Board, List, Archive, dan perilaku arsip yang ada.
-- Menambahkan Backlog dan sprint dasar: buat, mulai, tutup, dan kelola task.
-- Menambahkan komentar, activity log, serta notifikasi dasar.
-- Mendukung filter terstruktur; full-text search, automation, roadmap, dan
-  integrasi Git ditunda.
+Perluas task menjadi issue dengan type (`task`, `story`, `bug`, `epic`), key
+workspace seperti `GAT-123`, priority, labels, dan filter/pencarian. Tambahkan
+Backlog serta sprint dasar, lalu activity/changelog dan notifikasi. Pertahankan
+Board, List, Archive, workspace, task groups, assignment, jadwal, subtasks,
+dan komentar yang sudah menjadi fondasi modul.
+
+Kapabilitas lanjutan yang dapat dipertimbangkan setelah MVP: relasi antar-issue,
+dashboard/laporan sprint, roadmap, lampiran, watchers, bulk edit, impor/ekspor,
+template issue, automation, integrasi Git/CI, dan query bahasa khusus seperti
+JQL. Filter terstruktur dan pencarian teks menjadi langkah awal yang lebih
+sederhana.
+
+Rincian fitur dan status tiap pekerjaan hanya dikelola pada
+[checklist backlog](./gatra-project-implementation-tasks.md); daftar di proposal
+ini menjelaskan sasaran produk, bukan checklist kedua.
 
 ## Data dan akses
 
@@ -71,7 +83,8 @@ non-kanonis untuk daftar/navigation.
   dengan session dan bukan sumber autentikasi.
 - Perluas halaman yang ada: `/{username}/tasks`.
 - Simpan workspace aktif di URL, misalnya
-  `/{username}/tasks?workspace_id={id}&view=board`.
+  `/{username}/tasks?workspace={id}&view=board`. API tetap memakai
+  `workspace_id` sebagai scope request.
 - Pertahankan API `/{username}/api/tasks` yang ada; tambah `workspace_id`
   sebagai scope wajib untuk operasi workspace. Sprint, komentar, dan activity
   juga berada di bawah `/{username}/api/tasks/...`.
@@ -79,13 +92,9 @@ non-kanonis untuk daftar/navigation.
 
 ## Urutan implementasi
 
-1. Pastikan `workspace_id` dapat me-resolve tenant owner dan authorization
-   memeriksa membership kanonis di database owner.
-2. Selesaikan collection store serta migrasi data Tasks dalam database per-user.
-3. Tambahkan workspace scoping dan metadata issue pada `tasks`; pertahankan
-   Board, Archive, dan task groups.
-4. Tambahkan sprint, komentar, activity, lalu notifikasi.
-5. Migrasikan dan verifikasi data; jangan membuat database per workspace.
+Urutan, dependensi, kriteria penerimaan, dan status kemajuan dikelola pada
+[checklist backlog](./gatra-project-implementation-tasks.md). Jangan membuat
+checklist implementasi terpisah di dokumen proposal ini.
 
 ## Batas keamanan dan validasi
 
@@ -96,6 +105,8 @@ non-kanonis untuk daftar/navigation.
 - Counter issue dan perubahan task/activity harus atomik dalam database user.
 - Notifikasi lintas control/user database dikirim secara idempotent melalui
   job/outbox.
-- Uji isolasi workspace, role, migration idempotency, Board/Archive, sprint,
-  dan username-prefixed routes. Jalankan `make lint`, `make test`, serta test
-  frontend modul `tasks`.
+- Uji isolasi workspace, role, idempotensi inisialisasi schema collection, dan
+  username-prefixed routes. Pertahankan tes regresi Board/Archive, subtasks,
+  komentar, serta task groups; tambahkan tes untuk metadata issue, filter,
+  sprint, activity, dan notifikasi sesuai tahap implementasinya.
+- Jalankan `make lint`, `make test`, serta test frontend modul `tasks`.

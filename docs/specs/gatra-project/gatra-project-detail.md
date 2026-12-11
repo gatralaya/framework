@@ -2,8 +2,13 @@
 
 **Status:** Rancangan untuk ditinjau; skema di bawah ini usulan implementasi.
 
+Dokumen ini menjelaskan target arsitektur dan schema, bukan status implementasi.
+Checklist backlog adalah satu-satunya sumber status dan progres; lihat
+[checklist implementasi](./gatra-project-implementation-tasks.md). Catatan
+teknis repository ada di [inventaris implementasi](./gatra-project-implementation-status.md).
+
 Dokumen ini merinci [ringkasan proposal](./gatra-project-proposal.md), terutama
-struktur koleksi, indeks, routing, dan migrasi. Implementasi tetap memperluas
+struktur koleksi, indeks, routing, dan inisialisasi schema. Implementasi tetap memperluas
 `internal/modules/tasks/`; dokumen ini tidak mengusulkan module task/issue baru.
 Untuk membandingkan rancangan dengan kode yang sudah ada, lihat
 [inventaris implementasi](./gatra-project-implementation-status.md).
@@ -27,8 +32,10 @@ Urutan pengerjaan dan prasyarat tugas tercantum di
   ID terhadap koleksi users di control DB, lalu membuka tenant melalui resolver.
   Jangan membentuk path file dari input request.
 - Koleksi Tasks dan workspace pada rancangan ini diimplementasikan menggunakan
-  framework `collectionstore`. Tabel SQL Tasks/Workspaces yang ada adalah
-  sumber migrasi; jangan menambah jalur persistence SQL baru untuk fitur ini.
+  framework `collectionstore`. Aplikasi masih dalam development: data lama
+  tidak perlu dipertahankan dan database development boleh dibuat ulang untuk
+  memakai schema bersih. Jangan menambah jalur persistence SQL atau importer
+  data historis untuk fitur ini.
 - Perubahan skema dan nama field di bawah harus diverifikasi terhadap koleksi
   `collectionstore` yang tersedia sebelum implementasi.
 
@@ -105,7 +112,7 @@ dalam MVP.
 
 ### `workspace_invitations`
 
-Migrasi undangan yang ada mempertahankan status dan expiry saat ini.
+Lifecycle undangan mempertahankan status dan expiry yang ditentukan.
 
 | Metadata | Tipe | Wajib | Aturan |
 |---|---|---:|---|
@@ -185,9 +192,8 @@ terarsip; Archive hanya mengambil task dengan `archived_at` terisi.
 `issue_key` dibentuk dari key workspace ditambah `issue_number`. Nomor
 dialokasikan dengan update counter dan insert task dalam satu transaksi di
 database owner. Task update dan catatan activity terkait juga ditulis atomik
-di database itu. Jika `owner_id` masih ada pada skema SQL lama, pertahankan
-hanya sebagai field legacy saat migrasi; jangan gunakan sebagai pengganti
-`workspace_id` atau membership.
+di database itu. Jangan gunakan `owner_id` sebagai pengganti `workspace_id`
+atau membership.
 
 ### `task_groups`
 
@@ -360,36 +366,17 @@ pemeriksaan membership kanonis di tenant owner.
 - Jika akses owner database gagal, kembalikan error eksplisit dan catat konteks
   request tanpa membocorkan isi task atau token undangan.
 
-## 8. Migrasi dan rollout
+## 8. Inisialisasi development
 
-1. Buat collection definitions dan repository adapter; jangan menghapus tabel
-   atau mengubah storage Tasks sebelum jalur baca/tulis baru siap.
-2. Untuk setiap tenant, migrasikan tabel SQL `workspaces`,
-   `workspace_members`, dan `workspace_invitations` ke koleksi owner-tenant.
-   Tentukan owner dari data lama; konflik, owner ambigu, atau workspace duplikat
-   lintas tenant harus dilaporkan untuk resolusi, bukan digabung diam-diam.
-3. Bentuk ID workspace baru yang memuat owner user ID. Buat mapping
-   `old_workspace_id -> new_workspace_id`, lalu perbarui semua referensi pada
-   tasks, groups, settings, invitations, dan data terkait secara atomik dalam
-   tenant yang bersangkutan.
-4. Buat `workspace_refs` untuk member aktif di tenant masing-masing secara
-   idempoten. Referensi ini dapat dibangun ulang dari membership kanonis owner.
-5. Untuk setiap tenant owner, buat koleksi task dan default yang diperlukan.
-   Migrasikan task lama memakai mapping ID workspace; task tanpa workspace
-   dipetakan ke personal workspace yang benar atau dihentikan dengan laporan
-   data invalid—jangan dibuang diam-diam.
-6. Tetapkan `issue_number` dan `issue_key` secara deterministik per workspace,
-   lalu isi counter di atas nomor terbesar. Pertahankan ID task lama agar link
-   yang tersimpan tetap berlaku.
-7. Verifikasi jumlah record, relasi ID lama/baru, group/status, arsip,
-   assignment, invitations, membership, dan `workspace_refs`. Jalankan
-   pemeriksaan ulang idempoten sebelum mengaktifkan traffic baca/tulis baru.
-8. Rollout dengan log metrik/error dan prosedur rollback yang mempertahankan
-   tabel lama sampai hasil migrasi tervalidasi. Hapus skema lama hanya melalui
-   migrasi terpisah setelah masa verifikasi.
-
-Migrasi harus aman dijalankan ulang, melaporkan record yang tidak dapat
-dipetakan, dan tidak pernah menampilkan token/rahasia pada log.
+- Inisialisasi collection definitions secara idempoten melalui
+  `EnsureCollection`; schema drift tetap menjadi error yang terlihat.
+- Karena aplikasi masih dalam development, data lokal lama tidak perlu
+  dipertahankan. Untuk perubahan schema yang tidak kompatibel, gunakan database
+  development bersih dan buat ulang koleksi/default data yang diperlukan.
+- Jangan menambahkan importer dari tabel SQL lama, pemetaan ID historis,
+  prosedur cutover, atau rollback data lama ke scope proposal ini.
+- Jika kelak diperlukan migrasi data yang harus dipertahankan untuk rilis,
+  tentukan scope dan prosedurnya sebagai keputusan terpisah sebelum deployment.
 
 ## 9. Pengujian penerimaan
 
@@ -401,15 +388,13 @@ dipetakan, dan tidak pernah menampilkan token/rahasia pada log.
   memakai database owner yang benar; workspace ID palsu/tidak valid tidak
   membuka tenant; stale `workspace_refs` tidak memberi akses; hanya role yang
   berwenang dapat mengubah membership atau pengaturan sensitif.
-- Tasks: Board, task groups, Archive, restore, dan search/filter lama tetap
-  bekerja setelah migrasi.
+- Tasks: Board, task groups, Archive, restore, dan search/filter tetap bekerja
+  setelah inisialisasi schema bersih.
 - Issue key: dua create bersamaan menghasilkan nomor unik berurutan tanpa
   duplikasi; counter tidak berubah jika insert task gagal.
 - Relasi: assignee, sprint, comment, label, dan task harus berada dalam
   workspace yang sama; assignment kepada non-member ditolak.
 - Konsistensi: kegagalan penulisan activity membatalkan perubahan utama;
   notifikasi/outbox dapat diproses ulang tanpa duplikasi efek.
-- Migrasi: idempotent, mempertahankan ID/relasi/arsip, dan melaporkan data
-  orphan atau invalid tanpa menghapusnya.
 - Jalankan test modul terkait, `make lint`, `make test`, dan test frontend
   `tasks` yang tersedia sebelum rollout.

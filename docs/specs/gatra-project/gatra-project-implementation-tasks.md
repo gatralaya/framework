@@ -7,104 +7,119 @@ kapasitas tim memungkinkan.
 
 Backlog ini mengikuti keputusan dan target dalam [ringkasan proposal](./gatra-project-proposal.md)
 serta [rancangan detail](./gatra-project-detail.md), dengan kondisi awal dari
-[inventaris implementasi](./gatra-project-implementation-status.md). Setiap
-tugas punya kriteria selesai yang dapat diverifikasi. Ini backlog usulan,
-bukan klaim bahwa implementasi sudah dimulai.
+[inventaris implementasi](./gatra-project-implementation-status.md). Status
+item diverifikasi terhadap repository pada 11 Desember 2026:
+**[x] selesai**, **[~] sebagian / perlu verifikasi penerimaan**, **[ ] belum
+selesai**. Status selesai berarti kriteria item dapat ditemukan/diuji di kode;
+tidak menyatakan semua perilaku produksi sudah diverifikasi.
 
 ## Tingkat 0 - Belum punya dependensi
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T01 | Mencatat keputusan storage Tasks (SELESAI) | - | Keputusan user: gunakan `collectionstore`; proposal, rancangan detail, inventaris, dan backlog menyatakan pilihan yang sama. |
-| T02 | Mencatat keputusan penyimpanan workspace (SELESAI) | - | Keputusan user: workspace, membership, undangan, dan task kanonis tetap di DB tenant owner; `workspace_id` memuat owner ID. Tidak ada workspace directory kanonis di control DB. |
-| T03 | Mencatat keputusan route dan scope (SELESAI) | - | Keputusan user: semua halaman setelah login dan setiap API harus memakai prefix `/{username}`; username dicocokkan dengan session; operasi workspace mewajibkan `workspace_id` tanpa fallback personal. |
-| T04 | Membuat fixture dua tenant (SELESAI) | - | `internal/modules/tasks/tenant_fixture_test.go` menyiapkan control DB users/auth dan dua DB tenant; `TestTenantTestFixtureSeparatesControlAndUserDatabases` memverifikasi pemisahan data dan cleanup database. |
+| T01 **[x]** | Mencatat keputusan storage Tasks | - | Keputusan dan implementasi aktif memakai `collectionstore`; development memakai database/schema bersih dan tidak mempertahankan data SQL lama. |
+| T02 **[x]** | Mencatat keputusan penyimpanan workspace | - | Workspace/task kanonis tersimpan di tenant owner; `workspace_id` memuat owner ID dan member memakai reference non-kanonis. |
+| T03 **[x]** | Mencatat keputusan route dan scope | - | Halaman/API user-prefixed; username dicocokkan dengan session; operasi Tasks yang diuji menolak scope kosong. |
+| T04 **[x]** | Membuat fixture dua tenant | - | Fixture dan test memisahkan control DB serta tenant owner/member. |
 
 ## Tingkat 1 - Bergantung pada satu keputusan atau fixture
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T05 | Menulis test penerimaan owner/member lintas tenant (SELESAI) | T02, T04 | `TestTasksHandlerRoutesSharedWorkspaceToOwnerTenant` lulus: member dapat membaca task dari tenant owner, lalu aksesnya ditolak setelah membership dicabut. |
-| T06 | Mengunci kontrak route dengan test (SELESAI) | T03, T04 | `TestTasksRouteContractRequiresMatchingUsernameAndWorkspace` dan `TestWorkspaceHandlerRequiresUsernameToMatchSession` memverifikasi username cocok/tidak cocok serta penolakan scope kosong; `TestTaskAndWorkspaceRoutesAreMountedOnlyInUserNamespace` memastikan API prefixed tersedia dan alias tanpa prefix menghasilkan 404. |
-| T07 | Memverifikasi dukungan collection store yang dibutuhkan (SELESAI) | T01 | `TestCollectionStorageLimitsOptionalMetadataAndCompositeUniqueIndex` menguji batas field/filter/hasil, metadata opsional, dan indeks unik gabungan; tes yang ada menguji transaksi rollback dan `EnsureCollection` idempoten. |
+| T05 **[~]** | Menulis test penerimaan owner/member lintas tenant | T02, T04 | Test membuktikan member dapat membaca task dari tenant owner dan akses ditolak setelah revoke; belum seluruh operasi/outsider. |
+| T06 **[x]** | Mengunci kontrak route dengan test | T03, T04 | Test memverifikasi username cocok/tidak cocok, scope kosong, prefix route, dan 404 untuk alias tanpa prefix. |
+| T07 **[x]** | Memverifikasi dukungan collection store yang dibutuhkan | T01 | Collection store menyediakan batas, metadata, transaksi dan schema idempoten; tes terkait tersedia. |
 
 Catatan T07: batas API saat ini adalah 100 field per koleksi, 20 filter per
 pencarian, 100 hasil per halaman, dan payload 1 MiB. `EnsureCollection`
-memastikan skema secara idempoten serta menolak schema drift; ini bukan importer
-data dari tabel SQL lama. Pelanggaran indeks unik mengembalikan error constraint
-dari driver SQLite, belum memiliki sentinel error khusus. Tidak ada migrasi data
-SQL Tasks dalam implementasi collection-store.
+memastikan skema secara idempoten serta menolak schema drift. Pelanggaran indeks
+unik mengembalikan error constraint dari driver SQLite, belum memiliki sentinel
+error khusus.
 
 ## Tingkat 2 - Skema penyimpanan
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T08 | Mendefinisikan koleksi workspace per owner | T01, T02, T07 | Definisi `workspaces`, `workspace_members`, dan `workspace_invitations` di tenant owner serta `workspace_refs` non-kanonis di tenant member tervalidasi. |
-| T09 | Mendefinisikan koleksi domain Tasks | T01, T07 | Definisi awal `tasks`, `task_groups`, `task_settings`, dan `task_counters` lulus validasi schema; semua punya scope `workspace_id`. Definisi sprint/comment/activity/label disiapkan sesuai rancangan detail. |
+| T08 **[x]** | Mendefinisikan koleksi workspace per owner | T01, T02, T07 | Koleksi workspace, membership, invitation, dan reference tersedia di tenant yang sesuai; schema aktif berbeda pada beberapa nama/field dari rancangan. |
+| T09 **[~]** | Mendefinisikan koleksi domain Tasks | T01, T07 | Koleksi task/groups/settings/comments aktif; task counter issue, sprint, activity, dan labels belum dibuat. |
 
-## Tingkat 3 - Repository, migrasi workspace, dan lookup owner
+## Tingkat 3 - Repository workspace dan lookup owner
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T10 | Membuat repository workspace di tenant owner | T08 | Repository membaca/menulis metadata workspace dan lifecycle di database owner dengan error eksplisit. |
-| T11 | Membuat repository membership dan undangan di tenant owner | T08 | Repository membaca membership kanonis, mengubah role/status, dan mengelola undangan tanpa menyimpan token mentah. |
-| T12 | Memigrasikan tabel workspace lama di tenant | T10, T11, T04 | Migrasi SQL-ke-collection-store idempoten di setiap tenant; ID baru membawa owner ID, semua referensi workspace dipetakan, jumlah record diverifikasi, konflik dilaporkan tanpa dibuang. |
-| T13 | Membuat resolver owner dari workspace ID | T10 | Resolver mem-parsing format ID berversi, memvalidasi owner ID terhadap users di control DB, lalu membuka tenant owner; ID tidak dipakai sebagai path file. |
-| T14 | Membuat service otorisasi membership tenant owner | T11, T12 | Service memeriksa non-member, member aktif, owner, dan membership dicabut di database owner; operasi role diuji. |
-| T15 | Memvalidasi username URL terhadap session | T03, T06 | Middleware/helper bersama menolak username yang tidak cocok dengan session pada seluruh user-prefixed endpoint terkait. |
+| T10 **[x]** | Membuat repository workspace di tenant owner | T08 | Repository membaca/menulis workspace di database owner. |
+| T11 **[x]** | Membuat repository membership dan undangan di tenant owner | T08 | Membership kanonis dan invitation dikelola di owner tenant; token disimpan sebagai hash. |
+| T13 **[x]** | Membuat resolver owner dari workspace ID | T10 | Resolver mem-parse ID, memvalidasi owner pada control DB, lalu membuka tenant owner. |
+| T14 **[x]** | Membuat service otorisasi membership tenant owner | T11 | Operasi domain memeriksa membership/role kanonis di owner tenant. |
+| T15 **[x]** | Memvalidasi username URL terhadap session | T03, T06 | Handler menolak username yang tidak cocok dengan session pada jalur user-prefixed. |
 
 ## Tingkat 4 - Provisioning dan akses ter-scope
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T16 | Membuat lifecycle provisioning workspace | T09, T10, T11, T13 | Workspace, owner membership, koleksi, dan default groups/settings dibuat di tenant owner; state provisioning menjadi active hanya setelah inisialisasi berhasil. |
-| T17 | Membuat factory akses DB owner yang terotorisasi | T13, T14, T15, T04 | Dari session + workspace ID, service memvalidasi owner, membuka DB owner, lalu memeriksa membership kanonis; tidak ada akses sebelum seluruh pemeriksaan lolos. |
-| T18 | Mengalihkan module Workspaces ke model owner-tenant | T12, T14, T15, T16, T17 | Create/list/update/delete, membership, ownership, dan invitation memakai data kanonis tenant owner; `workspace_refs` di tenant member hanya untuk discovery dan disinkronkan idempoten. |
-| T19 | Membuat adapter repository Tasks ke collection store | T09, T17 | Operasi dasar Tasks memakai collection store di DB ter-scope; filter workspace diterapkan pada setiap operasi dan error storage tidak disembunyikan. |
+| T16 **[~]** | Membuat lifecycle provisioning workspace | T09, T10, T11, T13 | Workspace dan membership/default data dibuat di owner tenant; state provisioning/active dan atomic lifecycle seperti rancangan belum ada. |
+| T17 **[x]** | Membuat factory akses DB owner yang terotorisasi | T13, T14, T15, T04 | Handler membuka owner DB; service/domain memeriksa membership kanonis sebelum operasi data. |
+| T18 **[x]** | Mengalihkan module Workspaces ke model owner-tenant | T10, T11, T13, T14, T15, T17 | Workspace, membership, invitation memakai owner tenant; member references hanya untuk discovery. |
+| T19 **[x]** | Membuat adapter repository Tasks ke collection store | T09, T17 | Operasi Tasks memakai collection store dan memfilter `workspace_id`. |
 
-## Tingkat 5 - Migrasi dan pemulihan perilaku Tasks
+## Tingkat 5 - Pemulihan perilaku Tasks
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T20 | Memigrasikan task lama | T17, T19 | Data task dipindah/idempotent ke koleksi tenant yang benar, ID lama tetap, dan record tanpa workspace dilaporkan untuk penanganan. |
-| T21 | Memigrasikan groups dan settings | T17, T19 | Task groups dan archive settings tiap workspace dipertahankan; nilai default hanya dibuat bila memang belum ada. |
-| T22 | Mengarahkan handler Tasks ke DB owner | T17, T19 | Seluruh operasi Task memilih DB owner berdasarkan resolver terotorisasi, bukan otomatis DB requester. |
-| T23 | Mewajibkan scope workspace pada API Tasks | T03, T15, T22 | Operasi list, create, update, delete, group, settings, archive, dan restore menolak scope kosong/tidak valid; fallback personal dihapus. |
-| T24 | Memulihkan CRUD dan Board/List | T20, T21, T22, T23 | CRUD, perubahan status/posisi, groups, Board, dan List tetap berfungsi pada collection store; test regresi backend/frontend lulus. |
-| T25 | Memulihkan Archive dan retensi | T20, T21, T24 | Archive, restore, setting retensi, serta job pengarsipan otomatis bekerja per workspace dan tidak menyentuh workspace lain. |
-| T26 | Memindahkan validasi assignment ke membership control | T14, T22 | Assignment hanya menerima member aktif workspace; attribution terpelihara dan pencabutan anggota menghapus/menonaktifkan assignment sesuai kebijakan. |
-| T27 | Menutup endpoint Workspace tanpa prefix | T15, T18 | Client memakai route `/{username}/api/...`; alias tanpa prefix dihapus atau dibatasi sesuai keputusan T03 dan tidak memutus alur undangan yang memang perlu tetap dapat diakses. |
-| T28 | Meluluskan test end-to-end lintas tenant | T05, T18, T23, T24, T26, T27 | Dua user dengan dua DB terpisah mengakses task kanonis owner yang sama; akses outsider dan akses setelah revoke ditolak. |
+| T22 **[x]** | Mengarahkan handler Tasks ke DB owner | T17, T19 | Operasi task membuka tenant owner melalui resolver workspace, bukan selalu DB requester. |
+| T23 **[x]** | Mewajibkan scope workspace pada API Tasks | T03, T15, T22 | Handler menolak scope kosong; test kontrak mencakup endpoint list dan operasi utama. |
+| T24 **[x]** | Memulihkan CRUD dan Board/List | T22, T23 | CRUD, status/posisi, groups, Board, dan List aktif pada collection store; test backend/frontend tersedia. |
+| T25 **[x]** | Memulihkan Archive dan retensi | T24 | Archive, restore, setting retensi, dan pengarsipan terjadwal ada. |
+| T26 **[x]** | Memindahkan validasi assignment ke membership control | T14, T22 | Assignment hanya ke anggota aktif workspace; atribusi dan revoke ditangani. |
+| T27 **[x]** | Menutup endpoint Workspace tanpa prefix | T15, T18 | Route workspace/task dipasang hanya di namespace user; test memverifikasi alias tanpa prefix 404. |
+| T28 **[~]** | Meluluskan test end-to-end lintas tenant | T05, T18, T23, T24, T26, T27 | Test membuktikan list member ke owner tenant dan revoke; outsider serta semua operasi belum dicakup. |
 
 ## Tingkat 6 - Kapabilitas issue MVP
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T29 | Menambahkan issue key dan counter atomik | T09, T19, T28 | Setiap task mendapat key workspace unik; counter dan insert task atomik, termasuk saat dua create berlangsung bersamaan. |
-| T30 | Menambahkan issue type, priority, dan due date | T19, T28 | Field tervalidasi di backend, tersimpan, dikembalikan API, dan tetap terisolasi oleh workspace. |
-| T31 | Menambahkan labels dan relasi task-label | T19, T28 | Label unik per workspace, relasi tidak dapat lintas workspace, dan penghapusan label membersihkan link dengan aman. |
-| T32 | Menambahkan model dan API sprint | T09, T19, T28 | Sprint planned/active/closed dapat dikelola; validasi satu active sprint dan keanggotaan task diuji. |
-| T33 | Menambahkan comments pada task | T09, T19, T28 | Comment dapat dibuat/dibaca/diedit/dihapus oleh user berwenang dan selalu divalidasi terhadap workspace serta task induk. |
-| T34 | Menambahkan activity log append-only | T19, T24, T33 | Perubahan task/comment menghasilkan activity dalam transaksi DB owner yang sama; kegagalan activity membatalkan perubahan utama. |
-| T35 | Menambahkan filter terstruktur | T30, T31, T32 | API filter status, assignee, priority, issue type, label, dan sprint menghormati batas collection store dan scope workspace. |
+| T29 **[ ]** | Menambahkan issue key dan counter atomik | T09, T19, T28 | Key workspace unik dan counter/insert atomik belum ada. |
+| T30 **[~]** | Menambahkan issue type, priority, dan due date | T19, T28 | `due_date` sudah tersedia; issue type dan priority belum ada. |
+| T31 **[ ]** | Menambahkan labels dan relasi task-label | T19, T28 | Label, relasi, dan isolasi label belum ada. |
+| T32 **[ ]** | Menambahkan model dan API sprint | T09, T19, T28 | Model, endpoint, lifecycle, dan batas satu active sprint belum ada. |
+| T33 **[x]** | Menambahkan comments pada task | T09, T19, T23 | Komentar/reply CRUD, role checks, workspace/task validation, dan UI sudah ada. |
+| T34 **[ ]** | Menambahkan activity log append-only | T19, T24, T33 | Activity transaksional untuk mutasi task/comment belum ada. |
+| T35 **[ ]** | Menambahkan filter terstruktur dan pencarian | T30, T31, T32 | Filter issue type, priority, label, sprint, due date, pencarian teks dasar, dan filter tersimpan tersedia dengan scope workspace. |
 
 ## Tingkat 7 - UI, notifikasi, dan quality gate
 
 | ID | Tugas kecil | Dependensi | Selesai bila |
 |---|---|---|---|
-| T36 | Menampilkan metadata issue, labels, dan filter | T30, T31, T35 | UI Tasks menampilkan/mengubah field dan filter; wording tersedia di locale id/en dan test komponen/API diperbarui. |
-| T37 | Menambahkan tampilan backlog dan sprint | T32, T24 | User dapat melihat backlog, membuat/memulai/menutup sprint, dan memindahkan task tanpa merusak Board/List. |
-| T38 | Menampilkan comments dan activity | T33, T34 | Detail task menampilkan komentar dan riwayat; operasi UI menghormati error otorisasi dan scope. |
-| T39 | Mengirim notifikasi melalui outbox/job | T34 | Event relevan masuk outbox secara idempotent, job dapat retry tanpa duplikasi efek, dan data sensitif tidak masuk log. |
-| T40 | Menjalankan quality gate rilis | T28, T35, T36, T37, T38, T39 | Test backend/frontend terkait, `make lint`, dan `make test` lulus; migrasi dan regresi Board/Archive diverifikasi sebelum rollout. |
+| T36 **[ ]** | Menampilkan metadata issue, labels, dan filter | T30, T31, T35 | Issue type/key/priority, labels, serta filter belum ada di UI. |
+| T37 **[ ]** | Menambahkan tampilan backlog dan sprint | T32, T24 | Backlog dan UI sprint belum ada. |
+| T38 **[~]** | Menampilkan comments dan activity | T33, T34 | UI komentar sudah ada; UI riwayat activity belum ada. |
+| T39 **[ ]** | Mengirim notifikasi melalui outbox/job | T34 | Notifikasi assignment, mention, komentar/reply, dan status punya preferensi pengguna serta pemrosesan idempotent. |
+| T40 **[ ]** | Menjalankan quality gate rilis | T28, T35, T36, T37, T38, T39 | Test fitur, inisialisasi schema bersih, dan quality gate rilis diverifikasi. |
+
+## Tingkat 8 - Kapabilitas lanjutan setelah MVP
+
+| ID | Tugas kecil | Dependensi | Selesai bila |
+|---|---|---|---|
+| T41 **[ ]** | Menambahkan aturan transisi workflow | T09, T30 | Status dapat dikonfigurasi dengan transisi/validator yang disepakati; aturan diuji per role dan issue type. |
+| T42 **[ ]** | Menambahkan hierarki dan relasi antar-issue | T29, T28 | Relasi Epic/Story serta blocks, is blocked by, dan relates to tervalidasi dalam workspace yang sama dan ditampilkan pada detail issue. |
+| T43 **[ ]** | Menambahkan dashboard dan laporan sprint | T32, T34, T37 | Metrik burndown/burnup serta throughput didefinisikan dan dihitung dari event/data yang tervalidasi. |
+| T44 **[ ]** | Menambahkan roadmap dan timeline | T30, T37 | Epic dan target tanggal dapat ditampilkan/diurutkan pada timeline per workspace. |
+| T45 **[ ]** | Menambahkan lampiran issue | T19, T28 | Upload, akses, batas ukuran/tipe, dan penghapusan lampiran mengikuti otorisasi workspace. |
+| T46 **[ ]** | Menambahkan watchers issue | T14, T28 | Member dapat mengikuti/berhenti mengikuti issue; watcher dipakai sebagai penerima notifikasi dengan kontrol akses. |
+| T47 **[ ]** | Menambahkan operasi bulk dan impor/ekspor | T35, T28 | Bulk edit dan impor/ekspor tervalidasi, ter-scope workspace, serta melaporkan record gagal tanpa kehilangan data. |
+| T48 **[ ]** | Menambahkan template issue | T30, T31 | Template workspace menyimpan field/labels awal dan dapat diterapkan tanpa menyalin ID atau data tenant lain. |
+| T49 **[ ]** | Menambahkan automation rules | T34, T35, T39 | Rule memiliki trigger/action yang dibatasi, dieksekusi idempotent, dan tercatat pada audit trail. |
+| T50 **[ ]** | Mengintegrasikan Git dan CI | T29, T34, T39 | Commit/branch/PR dapat dirujuk ke issue dan status relevan tersinkron tanpa membuka akses lintas workspace. |
+| T51 **[ ]** | Mengevaluasi query bahasa khusus | T35 | Kebutuhan di atas filter tersimpan dievaluasi; jika query language dibuat, parser memiliki batas kompleksitas dan tetap membatasi scope workspace. |
 
 ## Catatan pelaksanaan
 
-- Jangan mulai T29-T39 sebelum T28 lulus; fitur baru akan mewarisi model akses
-  yang belum aman bila fondasi lintas tenant belum benar.
-- T20 dan T21 memerlukan backup, dry run, hitung record sebelum/sesudah, serta
-  prosedur rollback sebelum cutover.
-- T01 dan T02 sudah selesai: gunakan `collectionstore`, dan simpan data
+- T05/T28 memerlukan perluasan test outsider dan operasi lain sebelum seluruh
+  alur lintas tenant diklaim terverifikasi. Fondasi owner-tenant sudah ada.
+- Karena masih development, data lama tidak dipertahankan: gunakan database
+  development bersih saat schema berubah. Jangan menambah importer atau prosedur
+  cutover/rollback data historis ke scope ini.
+- T01 dan T02 selesai: implementasi aktif memakai `collectionstore`, dan menyimpan data
   workspace kanonis di tenant owner. `workspace_refs` pada tenant member hanya
   proyeksi discovery; keputusan akses selalu berasal dari tenant owner.
 - Tiap tugas yang gagal harus berhenti dengan error/laporan yang dapat ditindak,
