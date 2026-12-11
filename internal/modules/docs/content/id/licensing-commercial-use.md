@@ -17,19 +17,37 @@ memenuhi ketentuannya. Hubungi pemilik hak cipta untuk membahas lisensi
 komersial jika Anda memerlukan hak yang tidak diberikan AGPLv3, seperti
 distribusi tertutup, white-label, atau OEM.
 
-Ringkasan ini membantu memahami skenario umum; teks
-[LICENSE](https://github.com/gatralaya/framework/blob/main/LICENSE) dan
-perjanjian [COMMERCIAL-LICENSE.md](https://github.com/gatralaya/framework/blob/main/COMMERCIAL-LICENSE.md)
-tetap menjadi acuan. [CLA.md](https://github.com/gatralaya/framework/blob/main/CLA.md)
-mengatur kontribusi ke repositori, bukan lisensi penggunaan untuk cloner. Ini
-bukan nasihat hukum.
+Ringkasan ini membantu memahami skenario umum. Untuk penggunaan AGPLv3, ikuti
+teks [LICENSE](https://github.com/gatralaya/framework/blob/main/LICENSE).
+[COMMERCIAL-LICENSE.md](https://github.com/gatralaya/framework/blob/main/COMMERCIAL-LICENSE.md)
+menjelaskan kerangka umum lisensi komersial, bukan perjanjian lengkap untuk
+pelanggan tertentu. Hak komersial hanya berlaku jika diberikan secara tegas
+dalam perjanjian tertulis yang disepakati para pihak.
+
+Lisensi komersial hanya dapat mencakup bagian Gatra yang haknya dimiliki atau
+secara sah dapat disublisensikan oleh pemberi lisensi. Dependency, komponen
+atau aset pihak ketiga tetap tunduk pada lisensi masing-masing. Kontribusi
+yang haknya tidak diberikan secara sah tidak otomatis tercakup. Dual licensing
+Gatra tidak mengubah hak atas komponen atau kontribusi tersebut.
+
+[CLA.md](https://github.com/gatralaya/framework/blob/main/CLA.md) mengatur
+pemberian hak atas kontribusi yang dicakup oleh persetujuan kontributor, bukan
+lisensi penggunaan untuk cloner atau hak atas komponen pihak ketiga. Ini bukan
+nasihat hukum.
+
+Dalam ringkasan ini, *Corresponding Source* berarti source code yang
+diperlukan untuk menghasilkan, memasang, menjalankan (untuk program
+executable), dan memodifikasi object code, termasuk skrip untuk mengendalikan
+aktivitas tersebut, dengan batasan dan pengecualian sesuai §1 AGPLv3. Istilah
+ini tidak selalu berarti hanya repository utama aplikasi.
 
 ## Contoh penggunaan di bawah AGPLv3
 
 | Skenario | Ringkasan |
 | --- | --- |
 | Menjalankan sendiri secara lokal | Menjalankan Gatra untuk kebutuhan pribadi, tanpa mendistribusikan salinan atau menyediakan versi modifikasi melalui jaringan, tidak dengan sendirinya mengharuskan source dipublikasikan. |
-| Memodifikasi dan menggunakannya lewat jaringan | Jika Anda memodifikasi Gatra dan pengguna berinteraksi dengan versi itu melalui jaringan, §13 meminta versi tersebut menawarkan Corresponding Source kepada semua pengguna yang berinteraksi dengannya, tanpa biaya. Source tidak otomatis harus diumumkan kepada seluruh publik. |
+| Menjalankan salinan yang tidak dimodifikasi lewat jaringan | Akses jaringan ke salinan yang tidak dimodifikasi tidak dengan sendirinya memicu kewajiban tambahan §13, yang membahas versi modifikasi yang mendukung interaksi jaringan. Kewajiban AGPLv3 lain tetap dapat berlaku, misalnya saat salinan didistribusikan. |
+| Memodifikasi dan menggunakannya lewat jaringan | Jika versi modifikasi mendukung interaksi jaringan dan pengguna berinteraksi dengannya dari jarak jauh, §13 meminta versi tersebut menawarkan Corresponding Source kepada pengguna yang berinteraksi, tanpa biaya. Source tidak otomatis harus diumumkan kepada seluruh publik. |
 | Menjual salinan aplikasi modifikasi | AGPLv3 mengizinkan penjualan. Saat mendistribusikan versi modifikasi, Anda harus memenuhi ketentuan AGPLv3, termasuk lisensi, pemberitahuan perubahan, dan penyediaan Corresponding Source dengan cara yang diizinkan lisensi. Penerima memperoleh hak AGPLv3 untuk menggunakan, memodifikasi, dan membagikan kembali bagian yang tercakup. |
 
 Contoh: A memodifikasi Gatra lalu menjual binary aplikasi kepada B di bawah
@@ -37,6 +55,11 @@ AGPLv3. A boleh mengenakan biaya, tetapi harus menyediakan Corresponding Source
 untuk versi yang diserahkan kepada B. A tidak harus mengunggahnya ke internet
 agar bisa diakses semua orang; namun B memperoleh hak AGPLv3 untuk
 membagikannya lagi.
+
+Lisensi komersial yang diberikan kemudian dapat memberi izin tambahan atau
+alternatif hanya untuk hak yang dikuasai pemberi lisensi. Lisensi tersebut
+tidak secara retroaktif menghapus hak AGPLv3 yang sudah diberikan kepada
+penerima atas salinan yang diperoleh secara sah di bawah AGPLv3.
 
 ## Kapan membahas lisensi komersial?
 
@@ -68,17 +91,20 @@ seluruh publik; pengguna tetap mendapat hak AGPLv3 untuk membagikannya lagi.
 Jika Anda meng-clone Gatra lalu mengintegrasikan modul tambahan dari repo
 privat ke binary yang sama, repositori terpisah tidak otomatis memisahkan
 lisensinya. Gatra adalah modular monolith: modul digabung ke satu proses dan
-satu binary ([arsitektur Gatra](introduction)). Jika kode tambahan merupakan
-bagian dari karya yang tercakup AGPLv3, Corresponding Source yang ditawarkan
-dapat mencakup kode tersebut. Batas hukumnya bergantung pada bagaimana kode
-dibuat dan digabungkan; tinjau kasus spesifik sebelum mengandalkan kerahasiaan
-repo.
+satu binary ([arsitektur Gatra](introduction)). Penggabungan ke satu binary
+atau proses dapat menjadi fakta yang relevan, tetapi bukan satu-satunya
+penentu cakupan AGPLv3. Analisis juga bergantung pada hubungan dan penggunaan
+kode, cara integrasi atau penggabungan, antarmuka, ketergantungan teknis, dan
+fakta implementasi lainnya. Jika kode tambahan merupakan bagian dari karya
+yang tercakup AGPLv3, Corresponding Source yang ditawarkan dapat mencakup
+kode tersebut. Jangan mengandalkan pemisahan repository atau proses saja
+sebagai jaminan bahwa kode tambahan berada di luar cakupan AGPLv3.
 
 Sebaliknya, layanan tambahan yang benar-benar independen, berjalan dalam
 proses terpisah, tidak menggunakan atau menggabungkan kode Gatra, dan
 berkomunikasi melalui API umumnya tidak otomatis tercakup oleh AGPLv3 Gatra.
-Pemisahan repo saja tidak cukup jika kode tersebut tetap dimasukkan atau
-ditautkan ke binary Gatra.
+Namun, pemisahan proses atau penggunaan API saja juga bukan kesimpulan hukum
+otomatis; tinjau hubungan teknis dan fakta implementasi yang sebenarnya.
 
 Jika Anda ingin source modifikasi Gatra atau kode tambahan yang digabungkan
 tetap tertutup, bahas lisensi komersial sebelum meluncurkan layanan. Pastikan
@@ -148,9 +174,33 @@ aplikasi tertutup untuk dipasang pelanggan; dan Commercial SaaS jika pelanggan
 mengakses aplikasi tertutup yang Anda host. Biaya komersial dibayar oleh
 organisasi/vendor yang menjadi licensee, bukan per pengguna aplikasi.
 
-Harga dan batas di atas belum resmi. Masa lisensi, pembaruan, dukungan, batas
-deployment, kelebihan batas pelanggan, serta hak setelah kontrak berakhir harus
-disepakati sebelum diterbitkan sebagai penawaran.
+### Hal yang harus ditetapkan dalam penawaran dan perjanjian
+
+Tabel di atas belum menetapkan hak yang lengkap untuk licensee atau pelanggan
+akhir. Sebelum membuat penawaran, perjanjian tertulis perlu menjelaskan
+setidaknya:
+
+- **Commercial Internal:** apakah akses pegawai dari jarak jauh dan deployment
+  di kantor cabang termasuk; serta perlakuan terhadap afiliasi, anak
+  perusahaan, kontraktor, dan vendor. Jangan menganggap mereka termasuk jika
+  tidak disebutkan.
+- **Resale/OEM:** hak penggunaan pelanggan, apakah source atau hanya binary
+  diberikan, izin modifikasi dan pemeliharaan oleh vendor lain, pemindahan
+  instalasi, pembaruan, serta cara menghitung batas lima badan hukum ketika
+  pelanggan berubah atau diakuisisi.
+- **SaaS:** definisi dan cara menghitung tenant; apakah satu badan hukum dapat
+  memiliki beberapa tenant atau satu tenant dipakai beberapa badan hukum; dan
+  apakah akses API, white-label, reseller, afiliasi, atau anak perusahaan
+  termasuk.
+- **Harga dan masa lisensi:** tanggal berlaku dan masa validitas penawaran,
+  pajak, jadwal pembayaran, periode tahunan, perpanjangan, prorata, batas
+  deployment/pelanggan, biaya saat batas terlampaui, dukungan, pembaruan, dan
+  hak setelah kontrak berakhir.
+
+Nominal pada halaman ini tidak dapat menjadi dasar tagihan atau kewajiban
+pembayaran sebelum ada penawaran dan perjanjian yang menyatakan harga serta
+ketentuannya. Batas dan hak komersial juga tidak diberikan oleh tabel ini
+dengan sendirinya.
 
 ## Meminta lisensi komersial
 
