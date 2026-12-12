@@ -22,6 +22,16 @@ const task: TaskItem = {
   updated_at: "2026-12-01T10:00:00Z",
 };
 
+function expandDefaultGroup(status: string) {
+  fireEvent.click(
+    screen.getByRole("button", {
+      name: t("tasks.expand_status", {
+        status: t(`tasks.status.${status}`),
+      }),
+    }),
+  );
+}
+
 const showModalDescriptor = Object.getOwnPropertyDescriptor(
   HTMLDialogElement.prototype,
   "showModal",
@@ -62,6 +72,45 @@ afterEach(() => {
 });
 
 describe("TaskList", () => {
+  it("memulai dengan semua grup tertutup", () => {
+    const { container } = render(
+      <TaskList
+        items={[task]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(container.querySelectorAll("section > div[hidden]")).toHaveLength(3);
+    expect(screen.queryByRole("article")).toBeNull();
+  });
+
+  it("menampilkan status tanpa hasil pencarian dan mempertahankan semua grup", () => {
+    render(
+      <TaskList
+        items={[]}
+        searching
+        searchEmpty
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText(t("tasks.search.no_results"))).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(3);
+    expect(screen.queryByText(t("tasks.empty_status"))).toBeNull();
+  });
+
   it("menampilkan timestamp lalu membuka modal untuk mengedit detail tugas", async () => {
     const onUpdateTask = vi.fn().mockResolvedValue(undefined);
     render(
@@ -76,6 +125,7 @@ describe("TaskList", () => {
         onUpdateTask={onUpdateTask}
       />,
     );
+    expandDefaultGroup("todo");
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -147,6 +197,7 @@ describe("TaskList", () => {
         onUpdateTask={vi.fn()}
       />,
     );
+    expandDefaultGroup("todo");
 
     fireEvent.click(
       screen.getByRole("button", {
@@ -295,6 +346,8 @@ describe("TaskList", () => {
         onUpdateTask={vi.fn()}
       />,
     );
+    expandDefaultGroup("todo");
+    expandDefaultGroup("done");
 
     expect(
       screen.queryByRole("button", {
@@ -331,15 +384,34 @@ describe("TaskList", () => {
     expect(buttons[0]?.getAttribute("aria-label")).toBe(
       t("tasks.add_to_status", { status: t("tasks.status.todo") }),
     );
+    expect(buttons[0]?.textContent?.trim()).toBe(
+      `+ ${t("tasks.create_task")}`,
+    );
+    expect(buttons[0]?.className).not.toContain("border");
     expect(buttons[1]?.getAttribute("aria-label")).toBe(
       t("tasks.groups.move_up"),
     );
     expect(buttons[2]?.getAttribute("aria-label")).toBe(
       t("tasks.groups.move_down"),
     );
+    expect(buttons[0]?.className).toContain("h-8");
+    expect(buttons[0]?.parentElement?.className).toContain("gap-1.5");
+    for (const button of buttons.slice(1)) {
+      expect(button.className).toContain("h-8");
+      expect(button.className).toContain("w-8");
+    }
     expect(buttons[3]?.getAttribute("aria-label")).toBe(
-      t("tasks.collapse_status", { status: t("tasks.status.todo") }),
+      t("tasks.expand_status", { status: t("tasks.status.todo") }),
     );
+    expect(buttons[3]?.className).not.toContain("border");
+    expect(buttons[3]?.querySelector("svg")).not.toBeNull();
+    fireEvent.click(buttons[3]!);
+    const collapseButton = screen.getByRole("button", {
+      name: t("tasks.collapse_status", {
+        status: t("tasks.status.todo"),
+      }),
+    });
+    expect(collapseButton.querySelector("svg")).not.toBeNull();
   });
 
   it("memindahkan grup ke atas dan bawah dari List", () => {
@@ -410,6 +482,72 @@ describe("TaskList", () => {
     expect(onMoveGroup).toHaveBeenNthCalledWith(2, "review", 0);
   });
 
+  it("mengurutkan ulang grup List dengan handle seret", () => {
+    const groups: TaskGroup[] = [
+      {
+        id: "todo",
+        name: "To do",
+        position: 0,
+        is_done: false,
+        is_default: true,
+        created_at: "",
+        updated_at: "",
+      },
+      {
+        id: "review",
+        name: "Review",
+        position: 1,
+        is_done: false,
+        is_default: false,
+        created_at: "",
+        updated_at: "",
+      },
+    ];
+    const dataTransfer = {
+      data: new Map<string, string>(),
+      types: [] as string[],
+      setData(type: string, value: string) {
+        this.data.set(type, value);
+        this.types = [...this.data.keys()];
+      },
+      getData(type: string) {
+        return this.data.get(type) ?? "";
+      },
+      effectAllowed: "all",
+      dropEffect: "none",
+    };
+    const onMoveGroup = vi.fn();
+    render(
+      <TaskList
+        items={[]}
+        groups={groups}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onMoveGroup={onMoveGroup}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    const todoSection = screen
+      .getByRole("heading", { name: t("tasks.status.todo") })
+      .closest("section")!;
+    const reviewSection = screen
+      .getByRole("heading", { name: "Review" })
+      .closest("section")!;
+    const dragHandle = within(todoSection).getByTitle(t("tasks.groups.drag"));
+
+    expect(dragHandle.getAttribute("draggable")).toBe("true");
+    fireEvent.dragStart(dragHandle, { dataTransfer });
+    fireEvent.dragOver(reviewSection, { dataTransfer });
+    fireEvent.drop(reviewSection, { dataTransfer });
+
+    expect(onMoveGroup).toHaveBeenCalledWith("todo", 1);
+  });
+
   it("menyediakan perubahan status dan pengurutan yang dapat dioperasikan dengan keyboard", () => {
     const second = { ...task, id: "task-2", title: "Berikutnya", position: 1 };
     const onStatusChange = vi.fn();
@@ -426,6 +564,7 @@ describe("TaskList", () => {
         onUpdateTask={vi.fn().mockResolvedValue(undefined)}
       />,
     );
+    expandDefaultGroup("todo");
 
     const articles = screen.getAllByRole("article");
     expect(articles).toHaveLength(2);
@@ -444,9 +583,19 @@ describe("TaskList", () => {
     expect(firstItemButtons[2]?.getAttribute("aria-label")).toBe(
       t("tasks.move_status", { title: task.title }),
     );
-    expect(articles[0]?.parentElement?.className).toContain("space-y-2 p-2.5");
+    expect(articles[0]?.parentElement?.className).toBe("space-y-2.5");
     expect(articles[0]?.parentElement).toBe(articles[1]?.parentElement);
-    expect(articles[0]?.className).toContain("rounded-lg");
+    expect(articles[0]?.className).toContain("rounded-none");
+    expect(articles[0]?.className).toContain("border-slate-200");
+    const groupSection = articles[0]?.closest("section");
+    expect(groupSection?.className).toBe("space-y-2.5");
+    expect(groupSection?.parentElement?.className).toBe("space-y-5");
+    expect(groupSection?.querySelector("header")?.className).toContain(
+      "bg-slate-100",
+    );
+    expect(groupSection?.querySelector("header")?.className).toContain(
+      "border-slate-200",
+    );
 
     const statusTrigger = screen.getByRole("button", {
       name: t("tasks.move_status", { title: task.title }),
@@ -584,6 +733,7 @@ describe("TaskList", () => {
         onAssign={vi.fn().mockResolvedValue(undefined)}
       />,
     );
+    expandDefaultGroup("todo");
 
     expect(
       screen.getByRole("img", { name: "member@example.com" }),
@@ -644,6 +794,7 @@ describe("TaskList", () => {
         onUpdateTask={vi.fn().mockResolvedValue(undefined)}
       />,
     );
+    expandDefaultGroup("todo");
 
     const label = t("tasks.subtasks.parent_label", { title: task.title });
     const parentRow = screen

@@ -84,6 +84,28 @@ afterEach(() => {
 });
 
 describe("TaskBoard", () => {
+  it("menampilkan status pencarian kosong tanpa menyembunyikan kolom", () => {
+    render(
+      <TaskBoard
+        items={[]}
+        searchEmpty
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    expect(screen.getByText(t("tasks.search.no_results"))).toBeTruthy();
+    expect(screen.getByRole("region", { name: t("tasks.board") }).querySelectorAll(
+      "[data-task-group-id]",
+    )).toHaveLength(3);
+  });
+
   it("mempertahankan lebar minimum kolom dan scroll saat grup bertambah", () => {
     const groups: TaskGroup[] = Array.from({ length: 8 }, (_, position) => ({
       id: `group-${position}`,
@@ -135,7 +157,17 @@ describe("TaskBoard", () => {
     const column = board.querySelector<HTMLElement>("[data-task-group-id]");
     const card = board.querySelector<HTMLElement>(`[data-task-id="${task.id}"]`);
     expect(column?.className).toContain("max-w-xs");
+    expect(column?.className).not.toContain("px-1.5");
+    expect(column?.className).not.toContain("border");
+    expect(column?.querySelector("header")?.className).toContain(
+      "border-slate-200",
+    );
+    expect(column?.querySelector("header")?.className).toContain(
+      "bg-slate-100",
+    );
+    expect(column?.querySelector("header")?.className).not.toContain("-mx-1.5");
     expect(card?.className).not.toContain("max-w-xs");
+    expect(card?.className).toContain("border-slate-200");
   });
 
   it("menampilkan counter di sebelah kanan judul kolom", () => {
@@ -159,11 +191,44 @@ describe("TaskBoard", () => {
     expect(heading.nextElementSibling?.textContent).toBe("2");
   });
 
+  it("menggunakan ikon chevron pada kontrol urut grup Kanban", () => {
+    const onMoveGroup = vi.fn();
+    render(
+      <TaskBoard
+        items={[]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+        onMoveGroup={onMoveGroup}
+      />,
+    );
+
+    const todoColumn = screen.getByRole("region", {
+      name: t("tasks.status.todo"),
+    });
+    const moveLeft = within(todoColumn).getByRole("button", {
+      name: t("tasks.groups.move_left"),
+    });
+    const moveRight = within(todoColumn).getByRole("button", {
+      name: t("tasks.groups.move_right"),
+    });
+
+    expect(moveLeft.querySelector("svg")).not.toBeNull();
+    expect(moveRight.querySelector("svg")).not.toBeNull();
+    fireEvent.click(moveRight);
+    expect(onMoveGroup).toHaveBeenCalledWith("todo", 1);
+  });
+
   it("membuka modal Markdown saat tombol tambah kolom ditekan", async () => {
     const onAddTask = vi.fn().mockResolvedValue(true);
     render(
       <TaskBoard
-        items={[]}
+        items={[{ ...task, status: "in_progress" }]}
         busy={false}
         onAddTask={onAddTask}
         onStatusChange={vi.fn()}
@@ -175,13 +240,19 @@ describe("TaskBoard", () => {
       />,
     );
 
-    fireEvent.click(
-      screen.getByRole("button", {
-        name: t("tasks.add_to_status", {
-          status: t("tasks.status.in_progress"),
-        }),
+    const addButton = screen.getByRole("button", {
+      name: t("tasks.add_to_status", {
+        status: t("tasks.status.in_progress"),
       }),
+    });
+    expect(addButton.textContent?.trim()).toBe(
+      `+ ${t("tasks.create_task")}`,
     );
+    expect(addButton.className).toContain("border-dashed");
+    expect(addButton.parentElement).toBe(
+      screen.getByRole("article").parentElement,
+    );
+    fireEvent.click(addButton);
     const dialog = await screen.findByRole("dialog", {
       name: t("tasks.add_to_status", {
         status: t("tasks.status.in_progress"),

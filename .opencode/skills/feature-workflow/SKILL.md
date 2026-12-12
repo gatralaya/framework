@@ -41,12 +41,20 @@ atau kriteria review pada [review skill](/home/dev/project/gatraframework/.openc
 
 ### Fase 1: Planning
 
-1. Delegasikan perencanaan kepada `@planner`.
-2. Human tetap pemilik keputusan. Klarifikasi ambiguitas material sebelum
-   approval.
-3. Planner menulis kontrak final `spec.md` yang memuat scope, batas teknis,
-   task backlog, dan acceptance criteria.
-4. Spec yang masih Draft atau belum disetujui tidak boleh dieksekusi.
+1. Delegasikan perencanaan kepada `@planner` dan wajibkan penerapan
+   [specification skill](/home/dev/project/gatraframework/.opencode/skills/specification/SKILL.md).
+2. Human tetap pemilik keputusan. Planner meninjau konteks repo yang relevan,
+   membedakan fakta/asumsi/keputusan, dan mengklarifikasi ambiguitas material
+   sebelum spec siap untuk approval.
+3. Planner menulis kontrak `spec.md` yang proporsional dan dapat diuji, dengan
+   requirement serta acceptance criteria yang tertelusur ke task backlog dan
+   validation.
+4. Status `Ready for approval` belum merupakan persetujuan. Hanya persetujuan
+   eksplisit manusia yang mengubah spec menjadi `Approved`; spec Draft atau
+   belum disetujui tidak boleh dieksekusi.
+5. Planner menyerahkan path, status, ringkasan scope, requirement IDs,
+   keputusan/open questions, dependency, serta validation utama kepada
+   `@orchestrator`.
 
 ### Fase 2: Entrypoint dan dekomposisi
 

@@ -12,9 +12,21 @@ terlihat mengikuti workspace tersebut.
 - **Archive** berisi tugas yang telah diarsipkan. Pulihkan tugas untuk
   mengaktifkannya kembali, atau hapus jika sudah tidak diperlukan.
 
+## Mencari tugas
+
+Gunakan kotak **Cari tugas** pada toolbar untuk mencari bagian dari judul atau
+detail. Pencarian tidak membedakan huruf besar dan kecil, dan hasil diperbarui
+segera saat Anda mengetik. Board dan List hanya mencari tugas aktif, sedangkan
+Archive hanya mencari tugas terarsip di workspace yang dipilih. Pilih
+**Hapus pencarian** untuk menampilkan kembali semua tugas pada tampilan tersebut.
+
+Query pencarian tersimpan di URL sehingga dapat dibagikan dan dipulihkan saat
+halaman dimuat ulang. Back dan Forward memulihkan query bersama tampilan dan
+workspace pada entri navigasi terkait.
+
 ## Mengelola tugas
 
-- Pilih **+ Add** pada kolom atau grup untuk membuat tugas.
+- Pilih **+ Buat tugas** pada kolom atau grup untuk membuat tugas.
 - Waktu mulai dan tenggat dapat dibiarkan kosong atau diatur saat
   membuat maupun mengedit tugas. Waktu mulai yang kosong tidak ditampilkan.
   Tenggat tidak mengubah status tugas; status **Selesai** tetap dikelola
@@ -75,8 +87,11 @@ terlihat mengikuti workspace tersebut.
 
 ## Mengelola grup status
 
-- Pilih **Add group** untuk membuat status baru.
-- Gunakan kontrol panah pada judul grup untuk mengubah urutan grup.
+- Pilih tombol **+ Tambah grup** untuk membuat status baru.
+- Di tampilan List, grup tertutup secara default. Pilih chevron untuk
+  menampilkan tugas di dalam grup.
+- Seret handle titik-titik pada judul grup, atau gunakan kontrol panah, untuk
+  mengubah urutan grup.
 - Grup khusus dapat diganti namanya atau dihapus dari kontrol grup.
 
 ## Berpindah workspace

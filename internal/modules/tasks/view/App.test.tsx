@@ -9,10 +9,18 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../index/view/i18n";
-import { TasksPage, TasksApp } from "./App";
+import {
+  canonicalTaskQuery,
+  filterTasksByQuery,
+  replaceTaskQueryRoute,
+  TasksPage,
+  TasksApp,
+} from "./App";
+import type { TaskItem } from "./types";
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   window.localStorage.clear();
   delete (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__;
@@ -45,6 +53,269 @@ function withTestTaskWorkspace(
 }
 
 describe("TasksPage", () => {
+  it("mencari title dan details tanpa membedakan kapitalisasi serta mengabaikan data invalid", () => {
+    const items: TaskItem[] = [
+      {
+        id: "title-match",
+        title: "Prepare Release",
+        details: "",
+        status: "todo",
+        position: 0,
+        started_at: null,
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "details-match",
+        title: "Incident follow-up",
+        details: "Review the API timeout",
+        status: "in_progress",
+        position: 0,
+        started_at: null,
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      },
+    ];
+    const invalidTask = {
+      ...items[0],
+      id: "invalid",
+      title: null,
+      details: null,
+    } as unknown as TaskItem;
+
+    expect(filterTasksByQuery(items, " release ")).toEqual([items[0]]);
+    expect(filterTasksByQuery(items, "API TIMEOUT")).toEqual([items[1]]);
+    expect(filterTasksByQuery(items, "  ")).toBe(items);
+    expect(filterTasksByQuery([invalidTask], "release")).toEqual([]);
+  });
+
+  it("membuka grup yang cocok saat mencari dan memulihkan collapse state setelah clear", async () => {
+    const tasks: TaskItem[] = [
+      {
+        id: "task-beta",
+        title: "Beta task",
+        details: "",
+        status: "todo",
+        position: 0,
+        started_at: null,
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "task-alpha",
+        title: "Alpha task",
+        details: "",
+        status: "in_progress",
+        position: 0,
+        started_at: null,
+        created_at: "2026-12-01T10:00:00Z",
+        updated_at: "2026-12-01T10:00:00Z",
+      },
+    ];
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace((path) =>
+        Promise.resolve({
+          ok: true,
+          json: async () =>
+            path.includes("/api/tasks?")
+              ? { tasks }
+              : { members: [] },
+        }),
+      ),
+    );
+
+    const { rerender } = render(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query=""
+      />,
+    );
+    const todoName = t("tasks.status.todo");
+    const expand = (status: string) =>
+      t("tasks.expand_status", { status: t(`tasks.status.${status}`) });
+    const collapse = (status: string) =>
+      t("tasks.collapse_status", { status: t(`tasks.status.${status}`) });
+
+    await screen.findByRole("heading", { name: todoName });
+    fireEvent.click(screen.getByRole("button", { name: expand("todo") }));
+    expect(
+      screen.getByRole("button", { name: collapse("todo") }).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("true");
+
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query="Alpha"
+      />,
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: collapse("in_progress") }).getAttribute(
+          "aria-expanded",
+        ),
+      ).toBe("true"),
+    );
+    expect(screen.getByText("Alpha task")).toBeTruthy();
+    expect(screen.queryByText("Beta task")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: collapse("in_progress") }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: expand("done") }));
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="board"
+        workspaceID="test-workspace"
+        query="Alpha"
+      />,
+    );
+    expect(screen.getByRole("region", { name: t("tasks.board") })).toBeTruthy();
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query="Alpha"
+      />,
+    );
+    expect(
+      screen.getByRole("button", { name: expand("in_progress") }).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("false");
+    expect(
+      screen.getByRole("button", { name: collapse("done") }).getAttribute(
+        "aria-expanded",
+      ),
+    ).toBe("true");
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query=""
+      />,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole("button", { name: collapse("todo") }).getAttribute(
+          "aria-expanded",
+        ),
+      ).toBe("true");
+      expect(
+        screen.getByRole("button", { name: expand("in_progress") }).getAttribute(
+          "aria-expanded",
+        ),
+      ).toBe("false");
+      expect(
+        screen.getByRole("button", { name: expand("done") }).getAttribute(
+          "aria-expanded",
+        ),
+      ).toBe("false");
+    });
+  });
+
+  it("memfilter kartu tanpa menghilangkan konteks subtask parent", async () => {
+    const parent: TaskItem = {
+      id: "parent",
+      title: "Parent Alpha",
+      details: "",
+      status: "todo",
+      position: 0,
+      started_at: null,
+      created_at: "2026-12-01T10:00:00Z",
+      updated_at: "2026-12-01T10:00:00Z",
+    };
+    const child: TaskItem = {
+      ...parent,
+      id: "child",
+      title: "Child Beta",
+      position: 1,
+      parent_task_id: parent.id,
+      parent: { id: parent.id, title: parent.title },
+    };
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => ({ tasks: [parent, child] }),
+        }),
+      ),
+    );
+
+    const { rerender } = render(
+      <TasksPage
+        username="test@example.com"
+        view="board"
+        workspaceID="test-workspace"
+        query="Parent"
+      />,
+    );
+    const parentWithSubtask = t("tasks.details_toggle_subtasks", {
+      title: parent.title,
+      count: "1",
+    });
+    expect(await screen.findByRole("button", { name: parentWithSubtask })).toBeTruthy();
+    expect(screen.getByText(child.title)).toBeTruthy();
+    expect(document.querySelectorAll("[data-task-id]")).toHaveLength(1);
+
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query="Parent"
+      />,
+    );
+    expect(await screen.findByRole("button", { name: parentWithSubtask })).toBeTruthy();
+    expect(screen.getByText(child.title)).toBeTruthy();
+    expect(document.querySelectorAll("[data-task-id]")).toHaveLength(1);
+  });
+
+  it("mempertahankan empty state List saat dataset kosong meskipun query aktif", async () => {
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => ({ tasks: [], groups: [] }),
+        }),
+      ),
+    );
+
+    render(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+        query="missing"
+      />,
+    );
+
+    await screen.findByRole("heading", {
+      name: t("tasks.status.todo"),
+    });
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.expand_status", {
+          status: t("tasks.status.todo"),
+        }),
+      }),
+    );
+    expect(screen.getAllByText(t("tasks.empty_status"))).toHaveLength(3);
+    expect(screen.queryByText(t("tasks.search.no_results"))).toBeNull();
+  });
+
   it.each(["board", "list", "archive"] as const)(
     "menampilkan skeleton yang sesuai dengan tampilan %s",
     (view) => {
@@ -58,6 +329,28 @@ describe("TasksPage", () => {
       expect(skeleton.getAttribute("aria-busy")).toBe("true");
       expect(skeleton.querySelector('[aria-hidden="true"]')).not.toBeNull();
       expect(skeleton.querySelector(".animate-pulse")).toBeNull();
+
+      const groups = Array.from(skeleton.querySelectorAll("section"));
+      if (view === "board") {
+        expect(groups).toHaveLength(3);
+        expect(groups[0]?.className).not.toContain("border");
+        expect(groups[0]?.querySelector("header")?.className).toContain(
+          "border-slate-200",
+        );
+        expect(
+          groups[0]?.querySelector("header")?.nextElementSibling?.lastElementChild
+            ?.className,
+        ).toContain("border-dashed");
+      } else if (view === "list") {
+        expect(groups).toHaveLength(3);
+        expect(groups.every((group) => group.children.length === 1)).toBe(true);
+        expect(groups[0]?.querySelector("header")?.className).toContain(
+          "bg-slate-100",
+        );
+      } else {
+        expect(skeleton.querySelectorAll("header")).toHaveLength(0);
+        expect(skeleton.querySelectorAll("article")).toHaveLength(3);
+      }
     },
   );
 
@@ -137,6 +430,36 @@ describe("TasksPage", () => {
     expect(screen.getByRole("tab", { name: t("tasks.view.list") }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByRole("heading", { name: t("tasks.status.in_progress") })).toBeTruthy();
   });
+
+  it.each(["board", "list"] as const)(
+    "menampilkan CTA tambah grup berlabel dan sejajar di tampilan %s",
+    async (view) => {
+      vi.stubGlobal(
+        "fetch",
+        withTestTaskWorkspace(() =>
+          Promise.resolve({
+            ok: true,
+            json: async () => ({ tasks: [] }),
+          }),
+        ),
+      );
+
+      render(<TasksPage username="test@example.com" view={view} />);
+      const addGroupButton = await screen.findByRole("button", {
+        name: t("tasks.groups.add"),
+      });
+
+      expect(addGroupButton.textContent?.trim()).toBe(
+        `+${t("tasks.groups.add")}`,
+      );
+      fireEvent.click(addGroupButton);
+      expect(
+        await screen.findByRole("textbox", {
+          name: t("tasks.groups.name"),
+        }),
+      ).toBeTruthy();
+    },
+  );
 
   it("menampilkan arsip terbaru lebih dahulu dan memulihkan task", async () => {
     const older = {
@@ -227,6 +550,13 @@ describe("TasksPage", () => {
     );
 
     render(<TasksPage username="test@example.com" view="list" />);
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: t("tasks.expand_status", {
+          status: t("tasks.status.todo"),
+        }),
+      }),
+    );
     await screen.findByRole("button", {
       name: t("tasks.details_toggle", { title: "Kedua" }),
     });
@@ -445,6 +775,228 @@ describe("TasksPage", () => {
     );
 
     delete (window as unknown as { __INITIAL_DATA__?: typeof initialData }).__INITIAL_DATA__;
+  });
+
+  it("menormalkan q langsung dari URL dan mempertahankan view, workspace, serta hash", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=shared-1&view=list&q=%20%20Alpha%20%20#detail",
+    );
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+
+    render(<TasksApp />);
+
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=shared-1&view=list&q=Alpha",
+      ),
+    );
+    expect(window.location.hash).toBe("#detail");
+    expect(
+      (await screen.findByRole("tab", { name: t("tasks.view.list") })).getAttribute(
+        "aria-selected",
+      ),
+    ).toBe("true");
+  });
+
+  it("menghapus q whitespace-only dan menyimpan q trim melalui replaceState", () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=shared-1&view=list#detail",
+    );
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+
+    expect(canonicalTaskQuery(" \t  Alpha  ")).toBe("Alpha");
+    expect(
+      replaceTaskQueryRoute(
+        "owner@example.com",
+        "list",
+        "shared-1",
+        "  Alpha  ",
+        "#detail",
+      ),
+    ).toBe("Alpha");
+    expect(window.location.search).toBe(
+      "?workspace=shared-1&view=list&q=Alpha",
+    );
+    expect(replaceSpy).toHaveBeenCalledTimes(1);
+
+    replaceTaskQueryRoute(
+      "owner@example.com",
+      "list",
+      "shared-1",
+      "   ",
+      "#detail",
+    );
+    expect(window.location.search).toBe(
+      "?workspace=shared-1&view=list",
+    );
+    expect(window.location.hash).toBe("#detail");
+  });
+
+  it("mempertahankan q saat navigasi view/workspace dan memulihkannya dari popstate", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=board&q=Awal#detail",
+    );
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
+
+    render(<TasksApp />);
+    await screen.findByRole("tab", { name: t("tasks.view.board") });
+    const sharedPill = (
+      await screen.findAllByRole("button", { name: sharedWorkspace.name })
+    )[0]!;
+
+    fireEvent.click(sharedPill);
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=shared-1&view=board&q=Awal",
+      ),
+    );
+    expect(window.location.hash).toBe("#detail");
+
+    fireEvent.click(screen.getByRole("tab", { name: t("tasks.view.list") }));
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=shared-1&view=list&q=Awal",
+      ),
+    );
+    expect(window.location.hash).toBe("#detail");
+
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=archive&q=Pop#detail",
+    );
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole("tab", { name: t("tasks.view.archive") })
+          .getAttribute("aria-selected"),
+      ).toBe("true"),
+    );
+    fireEvent.click(screen.getByRole("tab", { name: t("tasks.view.board") }));
+    expect(window.location.search).toBe(
+      "?workspace=personal-1&view=board&q=Pop",
+    );
+    expect(window.location.hash).toBe("#detail");
+  });
+
+  it("menghubungkan input dan clear ke query URL menggunakan replaceState", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=board#detail",
+    );
+    vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace]));
+
+    render(<TasksApp />);
+    const search = (await screen.findByRole("searchbox", {
+      name: t("tasks.search.label"),
+    })) as HTMLInputElement;
+    await screen.findByRole("tab", { name: t("tasks.view.board") });
+    const replaceSpy = vi.spyOn(window.history, "replaceState");
+    const pushSpy = vi.spyOn(window.history, "pushState");
+
+    fireEvent.change(search, { target: { value: "  Alpha  " } });
+    expect(search.value).toBe("  Alpha  ");
+    expect(window.location.search).toBe(
+      "?workspace=personal-1&view=board&q=Alpha",
+    );
+    expect(window.location.hash).toBe("#detail");
+    expect(replaceSpy).toHaveBeenCalledTimes(1);
+    expect(pushSpy).not.toHaveBeenCalled();
+
+    fireEvent.change(search, { target: { value: "   " } });
+    expect(window.location.search).toBe(
+      "?workspace=personal-1&view=board",
+    );
+    expect(search.value).toBe("   ");
+    fireEvent.click(
+      screen.getByRole("button", { name: t("tasks.search.clear") }),
+    );
+    expect(search.value).toBe("");
+
+    fireEvent.change(search, { target: { value: "Beta" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: t("tasks.search.clear") }),
+    );
+    expect(window.location.search).toBe(
+      "?workspace=personal-1&view=board",
+    );
+    expect(search.value).toBe("");
+  });
+
+  it("mencari arsip hanya dari task terarsip, bukan task aktif", async () => {
+    const activeTask: TaskItem = {
+      id: "active-alpha",
+      title: "Active Alpha",
+      details: "",
+      status: "todo",
+      position: 0,
+      started_at: null,
+      created_at: "2026-12-01T10:00:00Z",
+      updated_at: "2026-12-01T10:00:00Z",
+    };
+    const archivedTask: TaskItem = {
+      id: "archived-beta",
+      title: "Archived Beta",
+      details: "",
+      status: "done",
+      position: 0,
+      started_at: null,
+      archived_at: "2026-12-10T10:00:00Z",
+      created_at: "2026-12-01T10:00:00Z",
+      updated_at: "2026-12-10T10:00:00Z",
+    };
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace((path) => {
+        if (path.includes("/api/tasks/archived?")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ tasks: [archivedTask] }),
+          });
+        }
+        if (path.includes("/api/tasks/settings?")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ settings: { archive_after_days: 7 } }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ tasks: [activeTask] }),
+        });
+      }),
+    );
+
+    const { rerender } = render(
+      <TasksPage
+        username="test@example.com"
+        view="archive"
+        workspaceID="test-workspace"
+        query="Active"
+      />,
+    );
+    expect(await screen.findByText(t("tasks.search.no_results"))).toBeTruthy();
+    expect(screen.queryByText("Active Alpha")).toBeNull();
+
+    rerender(
+      <TasksPage
+        username="test@example.com"
+        view="archive"
+        workspaceID="test-workspace"
+        query="Archived"
+      />,
+    );
+    expect(await screen.findByText("Archived Beta")).toBeTruthy();
+    expect(screen.queryByText("Active Alpha")).toBeNull();
   });
 
   const personalWorkspace = {

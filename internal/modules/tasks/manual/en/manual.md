@@ -12,9 +12,21 @@ see belong to that workspace.
 - **Archive** contains archived tasks. Restore a task to make it active again,
   or delete it if it is no longer needed.
 
+## Searching tasks
+
+Use the **Search tasks** box in the toolbar to find a substring in a task title
+or details. Search is case-insensitive, and results update as you type. Board
+and List search active tasks; Archive searches only archived tasks in the
+selected workspace. Select **Clear search** to show all tasks for the current
+view again.
+
+The search query is stored in the URL, so it can be shared and restored after a
+page reload. Back and Forward restore the query together with the view and
+workspace in the corresponding navigation entry.
+
 ## Managing tasks
 
-- Select **+ Add** in a column or group to create a task.
+- Select **+ Create task** in a column or group to create a task.
 - The start date and time and due date can be left blank or set when
   creating or editing a task. An empty start time is not displayed. A due date
   does not change the task status; **Done** remains managed separately.
@@ -74,8 +86,11 @@ see belong to that workspace.
 
 ## Managing status groups
 
-- Select **Add group** to create a status.
-- Use the arrow controls in a group heading to change the group's order.
+- Select the **+ Add group** button to create a status.
+- In List view, groups are collapsed by default. Select a chevron to show the
+  tasks in a group.
+- Drag the dot handle in a group heading, or use the arrow controls, to change
+  the group's order.
 - Rename or delete custom groups using the group controls.
 
 ## Switching workspaces

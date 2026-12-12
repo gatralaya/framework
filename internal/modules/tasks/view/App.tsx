@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import {
   listTasks,
   listArchivedTasks,
@@ -44,6 +50,10 @@ import {
 type Props = {
   /** Sembunyikan judul internal bila induk sudah menyediakan judul. */
   showHeader?: boolean;
+  /** Nilai pencarian yang ditampilkan; URL disimpan dalam bentuk kanonis. */
+  query?: string;
+  /** Sinkronkan perubahan query pencarian ke route Tasks. */
+  onQueryChange?: (query: string) => void;
   /** Username (email) untuk prefix URL API. */
   username?: string;
   view?: TaskView;
@@ -78,7 +88,33 @@ function rememberWorkspace(workspaceID: string) {
   }
 }
 
-type TaskRoute = { view: TaskView; workspace: string; path: string };
+type TaskRoute = {
+  view: TaskView;
+  workspace: string;
+  query: string;
+  path: string;
+};
+
+export function canonicalTaskQuery(value: string | null | undefined): string {
+  return (value ?? "").trim();
+}
+
+export function filterTasksByQuery(
+  items: TaskItem[],
+  query: string | null | undefined,
+): TaskItem[] {
+  const normalizedQuery = canonicalTaskQuery(query).toLowerCase();
+  if (!normalizedQuery) return items;
+
+  return items.filter((item) => {
+    const title = typeof item.title === "string" ? item.title : "";
+    const details = typeof item.details === "string" ? item.details : "";
+    return (
+      title.toLowerCase().includes(normalizedQuery) ||
+      details.toLowerCase().includes(normalizedQuery)
+    );
+  });
+}
 
 function isTaskView(value: string | null): value is TaskView {
   return TASK_VIEWS.some((view) => view === value);
@@ -89,13 +125,15 @@ function readTaskRoute(username: string): TaskRoute {
   const requestedView = url.searchParams.get("view");
   const view = isTaskView(requestedView) ? requestedView : "board";
   const workspace = url.searchParams.get("workspace") ?? "";
+  const query = canonicalTaskQuery(url.searchParams.get("q"));
   const basePath = `/${encodeURIComponent(username)}/tasks`;
   return {
     view,
     workspace,
+    query,
     path:
       url.pathname === basePath
-        ? canonicalTaskPath(username, view, workspace, url.hash)
+        ? canonicalTaskPath(username, view, workspace, query, url.hash)
         : `${url.pathname}${url.search}${url.hash}`,
   };
 }
@@ -104,12 +142,36 @@ function canonicalTaskPath(
   username: string,
   view: TaskView,
   workspace = "",
+  query = "",
   hash = "",
 ) {
   const params = new URLSearchParams();
   if (workspace) params.set("workspace", workspace);
   params.set("view", view);
+  const canonicalQuery = canonicalTaskQuery(query);
+  if (canonicalQuery) params.set("q", canonicalQuery);
   return `/${username}/tasks?${params.toString()}${hash}`;
+}
+
+export function replaceTaskQueryRoute(
+  username: string,
+  view: TaskView,
+  workspace: string,
+  query: string,
+  hash = window.location.hash,
+) {
+  const canonicalQuery = canonicalTaskQuery(query);
+  const path = canonicalTaskPath(
+    username,
+    view,
+    workspace,
+    canonicalQuery,
+    hash,
+  );
+  if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
+    window.history.replaceState(null, "", path);
+  }
+  return canonicalQuery;
 }
 
 function errorMessage(error: unknown, fallback: string) {
@@ -183,6 +245,8 @@ function sortArchivedTasks(items: TaskItem[]) {
 
 export function TasksPage({
   showHeader = true,
+  query = "",
+  onQueryChange = () => {},
   username = "",
   view = "board",
   onViewChange = () => {},
@@ -208,10 +272,85 @@ export function TasksPage({
   const [loadingArchive, setLoadingArchive] = useState(false);
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
+  const [listCollapsed, setListCollapsed] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [listSearchCollapsed, setListSearchCollapsed] = useState<
+    Record<string, boolean> | null
+  >(null);
 
   const activeWorkspace = workspaces.find(
     (workspace) => workspace.id === activeWorkspaceID,
   );
+  const normalizedQuery = canonicalTaskQuery(query);
+  const searchActive = normalizedQuery.length > 0;
+  const filteredItems = useMemo(
+    () => filterTasksByQuery(items, normalizedQuery),
+    [items, normalizedQuery],
+  );
+  const matchingGroupIDs = useMemo(
+    () => new Set(filteredItems.map((item) => item.status)),
+    [filteredItems],
+  );
+  const searchEmpty =
+    searchActive && items.length > 0 && filteredItems.length === 0;
+  const filteredArchivedItems = useMemo(
+    () => filterTasksByQuery(archivedItems, normalizedQuery),
+    [archivedItems, normalizedQuery],
+  );
+  const archiveSearchEmpty =
+    searchActive &&
+    archivedItems.length > 0 &&
+    filteredArchivedItems.length === 0;
+
+  useEffect(() => {
+    setListCollapsed((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const group of groups) {
+        if (!(group.id in next)) {
+          next[group.id] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [groups]);
+
+  useEffect(() => {
+    if (!searchActive) {
+      setListSearchCollapsed(null);
+      return;
+    }
+
+    setListSearchCollapsed((current) => {
+      const next = current ? { ...current } : { ...listCollapsed };
+      let changed = current === null;
+      for (const group of groups) {
+        if (!(group.id in next)) {
+          next[group.id] = listCollapsed[group.id] ?? true;
+          changed = true;
+        }
+        if (matchingGroupIDs.has(group.id) && next[group.id]) {
+          next[group.id] = false;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [groups, listCollapsed, matchingGroupIDs, searchActive]);
+
+  const handleListCollapseChange = (groupID: string, collapsed: boolean) => {
+    if (searchActive) {
+      setListSearchCollapsed((current) => ({
+        ...listCollapsed,
+        ...current,
+        [groupID]: collapsed,
+      }));
+      return;
+    }
+    setListCollapsed((current) => ({ ...current, [groupID]: collapsed }));
+  };
 
   useEffect(() => {
     if (!workspaceReady) return;
@@ -716,7 +855,7 @@ export function TasksPage({
           {workspaceError}
         </p>
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
           aria-label={t("tasks.views")}
@@ -743,6 +882,28 @@ export function TasksPage({
             </button>
           ))}
         </div>
+        <div className="relative ml-auto flex min-w-48 max-w-xs flex-1 items-center">
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => onQueryChange(event.currentTarget.value)}
+            aria-label={t("tasks.search.label")}
+            placeholder={t("tasks.search.placeholder")}
+            className="h-9 w-full border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+          />
+          {query.length > 0 && (
+            <Button
+              type="button"
+              variant="bare"
+              onClick={() => onQueryChange("")}
+              aria-label={t("tasks.search.clear")}
+              title={t("tasks.search.clear")}
+              className="absolute right-0 inline-flex h-9 w-9 items-center justify-center p-0 text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:text-slate-200"
+            >
+              <span aria-hidden="true">×</span>
+            </Button>
+          )}
+        </div>
         {view === "archive" ? (
           !loadingArchive && (
             <ArchiveRetentionForm
@@ -753,7 +914,7 @@ export function TasksPage({
           )
         ) : addingGroup ? (
             <form
-              className="flex items-center gap-1"
+              className="ml-auto flex items-center gap-2"
               onSubmit={async (event) => {
                 event.preventDefault();
                 const ok = await addGroup(groupName);
@@ -770,7 +931,7 @@ export function TasksPage({
                 maxLength={40}
                 aria-label={t("tasks.groups.name")}
                 placeholder={t("tasks.groups.name_placeholder")}
-                className="w-32 border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="h-9 w-40 border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
               />
               <Button
                 type="submit"
@@ -778,7 +939,7 @@ export function TasksPage({
                 disabled={busy || !groupName.trim()}
                 aria-label={t("tasks.groups.add")}
                 title={t("tasks.groups.add")}
-                className="px-2 py-1 text-sm"
+                className="h-9 px-2 text-sm"
               >
                 ✓
               </Button>
@@ -788,7 +949,7 @@ export function TasksPage({
                 onClick={() => setAddingGroup(false)}
                 aria-label={t("tasks.details_cancel")}
                 title={t("tasks.details_cancel")}
-                className="px-2 py-1 text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                className="h-9 px-2 text-sm text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               >
                 ×
               </Button>
@@ -800,9 +961,10 @@ export function TasksPage({
               onClick={() => setAddingGroup(true)}
               aria-label={t("tasks.groups.add")}
               title={t("tasks.groups.add")}
-              className="border border-slate-300 px-2 py-1 text-sm leading-5 dark:border-slate-700"
+              className="ml-auto inline-flex h-9 items-center justify-center gap-2 border border-slate-300 px-3 text-xs font-medium leading-none dark:border-slate-700"
             >
-              +
+              <span aria-hidden="true">+</span>
+              <span>{t("tasks.groups.add")}</span>
             </Button>
         )}
       </div>
@@ -824,7 +986,7 @@ export function TasksPage({
           <TaskLoadingSkeleton view={view} />
         ) : view === "board" ? (
           <TaskBoard
-            items={items}
+            items={filteredItems}
             groups={groups}
             members={members}
             busy={busy}
@@ -845,6 +1007,7 @@ export function TasksPage({
             onMoveGroup={moveGroup}
             onDeleteGroup={removeGroup}
             allTasks={items}
+            searchEmpty={searchEmpty}
             onAddSubtask={addSubtask}
             loadingSubtasks={loadingTasks}
             username={username}
@@ -854,7 +1017,7 @@ export function TasksPage({
           />
         ) : view === "list" ? (
           <TaskList
-            items={items}
+            items={filteredItems}
             groups={groups}
             members={members}
             busy={busy}
@@ -869,6 +1032,14 @@ export function TasksPage({
             onUpdateTask={saveTask}
             onAssign={assign}
             allTasks={items}
+            searching={searchActive && items.length > 0}
+            searchEmpty={searchEmpty}
+            collapsedState={
+              searchActive
+                ? (listSearchCollapsed ?? listCollapsed)
+                : listCollapsed
+            }
+            onCollapsedChange={handleListCollapseChange}
             onAddSubtask={addSubtask}
             loadingSubtasks={loadingTasks}
             username={username}
@@ -878,13 +1049,14 @@ export function TasksPage({
           />
         ) : (
           <TaskArchive
-            items={archivedItems}
+            items={filteredArchivedItems}
             loading={loadingArchive}
             busy={busy}
             username={username}
             workspaceID={activeWorkspaceID}
             currentUserID={currentUserID}
             isWorkspaceOwner={activeWorkspace?.role === "owner"}
+            searchEmpty={archiveSearchEmpty}
             onRestore={(item) => void restore(item)}
             onDelete={(id) => void deleteArchived(id)}
           />
@@ -900,6 +1072,7 @@ export function TasksApp() {
   const [route, setRoute] = useState<TaskRoute>(
     user ? readTaskRoute(user.email) : readTaskRoute(""),
   );
+  const [queryInput, setQueryInput] = useState(route.query);
   const [workspaceContext, setWorkspaceContext] = useState<{
     workspaces: Workspace[];
     active?: Workspace;
@@ -931,17 +1104,18 @@ export function TasksApp() {
         username,
         current.view,
         current.workspace,
+        current.query,
         window.location.hash,
       );
       if (
-        window.location.pathname !== `/${username}/tasks` &&
         `${window.location.pathname}${window.location.search}${window.location.hash}` !==
-          canonical
+        canonical
       ) {
         window.history.replaceState(null, "", canonical);
         current.path = canonical;
       }
       setRoute(current);
+      setQueryInput(current.query);
     };
     normalize();
     window.addEventListener("popstate", normalize);
@@ -959,15 +1133,55 @@ export function TasksApp() {
     const view = isTaskView(requestedView) ? requestedView : "board";
     const workspace =
       target.searchParams.get("workspace") ?? route.workspace ?? "";
-    const path = canonicalTaskPath(username, view, workspace, target.hash);
+    const query = target.searchParams.has("q")
+      ? canonicalTaskQuery(target.searchParams.get("q"))
+      : route.query;
+    const path = canonicalTaskPath(
+      username,
+      view,
+      workspace,
+      query,
+      target.hash,
+    );
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
       window.history.pushState(null, "", path);
     }
-    setRoute({ view, workspace, path });
+    setRoute({ view, workspace, query, path });
+    setQueryInput(query);
   };
 
   const changeWorkspace = (workspaceID: string) => {
-    navigate(canonicalTaskPath(username, route.view, workspaceID));
+    navigate(
+      canonicalTaskPath(
+        username,
+        route.view,
+        workspaceID,
+        route.query,
+        window.location.hash,
+      ),
+    );
+  };
+
+  const changeQuery = (query: string) => {
+    setQueryInput(query);
+    const canonicalQuery = replaceTaskQueryRoute(
+      username,
+      route.view,
+      route.workspace,
+      query,
+    );
+    const path = canonicalTaskPath(
+      username,
+      route.view,
+      route.workspace,
+      canonicalQuery,
+      window.location.hash,
+    );
+    setRoute((current) => ({
+      ...current,
+      query: canonicalQuery,
+      path,
+    }));
   };
 
   if (userLoading || !user) {
@@ -1008,8 +1222,18 @@ export function TasksApp() {
         showHeader={false}
         username={username}
         view={route.view}
+        query={queryInput}
+        onQueryChange={changeQuery}
         onViewChange={(view) =>
-          navigate(canonicalTaskPath(username, view, route.workspace))
+          navigate(
+            canonicalTaskPath(
+              username,
+              view,
+              route.workspace,
+              route.query,
+              window.location.hash,
+            ),
+          )
         }
         workspaceID={route.workspace}
         onWorkspaceChange={changeWorkspace}

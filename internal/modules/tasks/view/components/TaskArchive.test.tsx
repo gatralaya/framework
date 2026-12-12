@@ -96,6 +96,24 @@ describe("TaskArchive", () => {
     expect(screen.getByText(t("tasks.archive.empty"))).toBeTruthy();
   });
 
+  it("membedakan arsip tanpa hasil pencarian dari arsip kosong", () => {
+    render(
+      <TaskArchive
+        items={[]}
+        loading={false}
+        busy={false}
+        searchEmpty
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("status").textContent).toBe(
+      t("tasks.search.no_results"),
+    );
+    expect(screen.queryByText(t("tasks.archive.empty"))).toBeNull();
+  });
+
   it("membuka komentar arsip dengan balasan tanpa kontrol mutasi", async () => {
     vi.mocked(listTaskComments).mockResolvedValue({
       comments: [

@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, type DragEvent } from "react";
+import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { t } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { TaskCard } from "./TaskCard";
 import { TaskCreateModal } from "./TaskCreateModal";
 import { useTaskReorderAnimation } from "../useTaskReorderAnimation";
 import {
+  TASK_GROUP_DRAG_TYPE,
   TASK_STATUSES,
   TASK_STATUS_DOT,
   type TaskGroup,
@@ -42,6 +44,10 @@ type Props = {
   onAssign?: (item: TaskItem, assigneeID: string | null) => Promise<void>;
   /** Semua task aktif di workspace untuk turunan subtask pada baris. */
   allTasks?: TaskItem[];
+  searching?: boolean;
+  searchEmpty?: boolean;
+  collapsedState?: Record<string, boolean>;
+  onCollapsedChange?: (groupID: string, collapsed: boolean) => void;
   onAddSubtask?: (
     parent: TaskItem,
     title: string,
@@ -76,6 +82,10 @@ export function TaskList({
   members = [],
   onAssign,
   allTasks = [],
+  searching = false,
+  searchEmpty = false,
+  collapsedState,
+  onCollapsedChange,
   onAddSubtask,
   loadingSubtasks = false,
   username,
@@ -83,28 +93,91 @@ export function TaskList({
   currentUserID,
   isWorkspaceOwner,
 }: Props) {
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [internalCollapsed, setInternalCollapsed] = useState<
+    Record<string, boolean>
+  >(() => Object.fromEntries(groups.map((group) => [group.id, true])));
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
+  const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);
 
+  const handleGroupDragOver = (
+    event: DragEvent<HTMLElement>,
+    groupID: string,
+  ) => {
+    if (!event.dataTransfer.types.includes(TASK_GROUP_DRAG_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDropTargetGroup(groupID);
+  };
+
+  const handleGroupDrop = (
+    event: DragEvent<HTMLElement>,
+    groupID: string,
+    position: number,
+  ) => {
+    const draggedGroupID = event.dataTransfer.getData(TASK_GROUP_DRAG_TYPE);
+    if (!draggedGroupID) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropTargetGroup(null);
+    if (draggedGroupID !== groupID) onMoveGroup(draggedGroupID, position);
+  };
+
   return (
-    <div ref={containerRef} className="space-y-2.5">
+    <div ref={containerRef} className="space-y-5">
+      {searchEmpty && (
+        <p
+          role="status"
+          className="border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+        >
+          {t("tasks.search.no_results")}
+        </p>
+      )}
       {groups.map((group) => {
         const status = group.id;
         const groupItems = items
           .filter((item) => item.status === status)
           .sort((a, b) => a.position - b.position);
-        const isCollapsed = collapsed[status];
+        const isCollapsed = (collapsedState ?? internalCollapsed)[status] ?? true;
         const groupID = `task-group-${status}`;
         return (
           <section
             key={status}
             data-task-group-id={group.id}
             aria-labelledby={`${groupID}-heading`}
-            className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+            onDragOver={(event) => handleGroupDragOver(event, group.id)}
+            onDrop={(event) =>
+              handleGroupDrop(event, group.id, group.position)
+            }
+            className={
+              dropTargetGroup === group.id
+                ? "space-y-2.5 ring-2 ring-indigo-400"
+                : "space-y-2.5"
+            }
           >
-            <header className="flex items-center justify-between gap-3 border-b border-slate-100 px-2.5 py-1.5 dark:border-slate-800/70 sm:px-3">
-              <div className="flex min-w-0 items-center gap-2">
+            <header className="flex items-center justify-between gap-3 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+              <div
+                draggable={!busy}
+                onDragStart={(event) => {
+                  event.dataTransfer.setData(TASK_GROUP_DRAG_TYPE, group.id);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragEnd={() => setDropTargetGroup(null)}
+                title={t("tasks.groups.drag")}
+                className="flex min-w-0 cursor-grab items-center gap-2 active:cursor-grabbing"
+              >
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 12 12"
+                  className="h-3 w-3 shrink-0 fill-slate-400"
+                >
+                  <circle cx="3" cy="2" r="1" />
+                  <circle cx="9" cy="2" r="1" />
+                  <circle cx="3" cy="6" r="1" />
+                  <circle cx="9" cy="6" r="1" />
+                  <circle cx="3" cy="10" r="1" />
+                  <circle cx="9" cy="10" r="1" />
+                </svg>
                 <h3
                   id={`${groupID}-heading`}
                   className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100"
@@ -121,7 +194,7 @@ export function TaskList({
                   {groupItems.length}
                 </span>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1.5">
                 <Button
                   variant="bare"
                   disabled={busy}
@@ -133,15 +206,15 @@ export function TaskList({
                   aria-label={t("tasks.add_to_status", {
                     status: t(`tasks.status.${status}`),
                   })}
-                  className="border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
+                  className="inline-flex h-8 items-center justify-center gap-1 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
                 >
-                  + {t("tasks.add")}
+                  + {t("tasks.create_task")}
                 </Button>
                 <Button
                   variant="bare"
                   disabled={busy || group.position === 0}
                   onClick={() => onMoveGroup(group.id, group.position - 1)}
-                  className="px-1.5 py-1 text-xs"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-xs"
                   aria-label={t("tasks.groups.move_up")}
                 >
                   ↑
@@ -150,7 +223,7 @@ export function TaskList({
                   variant="bare"
                   disabled={busy || group.position === groups.length - 1}
                   onClick={() => onMoveGroup(group.id, group.position + 1)}
-                  className="px-1.5 py-1 text-xs"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-xs"
                   aria-label={t("tasks.groups.move_down")}
                 >
                   ↓
@@ -165,27 +238,46 @@ export function TaskList({
                       : "tasks.collapse_status",
                     { status: t(`tasks.status.${status}`) },
                   )}
-                  onClick={() =>
-                    setCollapsed((current) => ({
-                      ...current,
-                      [status]: !current[status],
-                    }))
-                  }
-                  className="inline-flex items-center justify-center border border-slate-200 px-2.5 py-1.5 text-xs text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900"
+                  onClick={() => {
+                    const nextCollapsed = !isCollapsed;
+                    if (onCollapsedChange) {
+                      onCollapsedChange(status, nextCollapsed);
+                    } else {
+                      setInternalCollapsed((current) => ({
+                        ...current,
+                        [status]: nextCollapsed,
+                      }));
+                    }
+                  }}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
                 >
-                  <span aria-hidden="true">{isCollapsed ? "+" : "−"}</span>
+                  {isCollapsed ? (
+                    <IconChevronDown
+                      aria-hidden="true"
+                      focusable="false"
+                      className="h-4 w-4"
+                    />
+                  ) : (
+                    <IconChevronUp
+                      aria-hidden="true"
+                      focusable="false"
+                      className="h-4 w-4"
+                    />
+                  )}
                 </button>
               </div>
             </header>
             <div
               id={groupID}
               hidden={isCollapsed}
-              className={groupItems.length > 0 ? "space-y-2 p-2.5" : "py-0.5"}
+              className="space-y-2.5"
             >
               {groupItems.length === 0 ? (
-                <p className="px-2.5 py-1.5 text-xs text-slate-500 dark:text-slate-400 sm:px-3">
-                  {t("tasks.empty_status")}
-                </p>
+                searching ? null : (
+                  <p className="px-1.5 py-1.5 text-xs text-slate-500 dark:text-slate-400 sm:px-2">
+                    {t("tasks.empty_status")}
+                  </p>
+                )
               ) : (
                 groupItems.map((item, index) => (
                   <TaskCard

@@ -342,7 +342,7 @@ export function TaskCard({
           event.dataTransfer.dropEffect = "move";
         }}
         onDrop={handleDrop}
-        className={`rounded-lg border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`}
+        className={`rounded-none border border-slate-200 bg-white p-3 shadow-sm transition-shadow hover:shadow-md dark:border-slate-800 dark:bg-slate-950${draggable ? " cursor-grab active:cursor-grabbing" : ""}`}
       >
         <div className="min-w-0">
           <div className="flex min-w-0 items-start gap-2">

@@ -15,6 +15,7 @@ type Props = {
   workspaceID?: string;
   currentUserID?: string;
   isWorkspaceOwner?: boolean;
+  searchEmpty?: boolean;
   onRestore: (item: TaskItem) => void;
   onDelete: (id: string) => void;
 };
@@ -34,6 +35,7 @@ export function TaskArchive({
   workspaceID = "",
   currentUserID,
   isWorkspaceOwner = false,
+  searchEmpty = false,
   onRestore,
   onDelete,
 }: Props) {
@@ -44,8 +46,11 @@ export function TaskArchive({
   }
 
   return items.length === 0 ? (
-    <p className="border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-      {t("tasks.archive.empty")}
+    <p
+      role={searchEmpty ? "status" : undefined}
+      className="border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+    >
+      {searchEmpty ? t("tasks.search.no_results") : t("tasks.archive.empty")}
     </p>
   ) : (
     <div className="border border-slate-200 dark:border-slate-800">

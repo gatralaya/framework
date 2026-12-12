@@ -736,9 +736,6 @@
   .w-\[28rem\] {
     width: 28rem;
   }
-  .w-\[calc\(100\%-2rem\)\] {
-    width: calc(100% - 2rem);
-  }
   .w-fit {
     width: fit-content;
   }
@@ -765,9 +762,6 @@
   }
   .max-w-7xl {
     max-width: var(--container-7xl);
-  }
-  .max-w-\[22rem\] {
-    max-width: 22rem;
   }
   .max-w-\[1440px\] {
     max-width: 1440px;
@@ -801,6 +795,9 @@
   }
   .min-w-32 {
     min-width: calc(var(--spacing) * 32);
+  }
+  .min-w-48 {
+    min-width: calc(var(--spacing) * 48);
   }
   .min-w-\[600px\] {
     min-width: 600px;
@@ -856,15 +853,6 @@
   .resize-y {
     resize: vertical;
   }
-  .snap-x {
-    scroll-snap-type: x var(--tw-scroll-snap-strictness);
-  }
-  .snap-mandatory {
-    --tw-scroll-snap-strictness: mandatory;
-  }
-  .snap-start {
-    scroll-snap-align: start;
-  }
   .scroll-mt-24 {
     scroll-margin-top: calc(var(--spacing) * 24);
   }
@@ -885,6 +873,9 @@
   }
   .grid-cols-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .grid-cols-\[repeat\(3\,minmax\(18rem\,20rem\)\)\] {
+    grid-template-columns: repeat(3,minmax(18rem,20rem));
   }
   .grid-cols-\[repeat\(var\(--group-count\)\,minmax\(18rem\,20rem\)\)\] {
     grid-template-columns: repeat(var(--group-count),minmax(18rem,20rem));
@@ -1004,6 +995,11 @@
     --tw-space-y-reverse: 0;
     margin-block-start: calc(calc(var(--spacing) * 4) * var(--tw-space-y-reverse));
     margin-block-end: calc(calc(var(--spacing) * 4) * calc(1 - var(--tw-space-y-reverse)));
+  }
+  :where(.space-y-5 > :not(:last-child)) {
+    --tw-space-y-reverse: 0;
+    margin-block-start: calc(calc(var(--spacing) * 5) * var(--tw-space-y-reverse));
+    margin-block-end: calc(calc(var(--spacing) * 5) * calc(1 - var(--tw-space-y-reverse)));
   }
   :where(.space-y-6 > :not(:last-child)) {
     --tw-space-y-reverse: 0;
@@ -1163,15 +1159,6 @@
   }
   .border-transparent {
     border-color: transparent;
-  }
-  .border-t-amber-500 {
-    border-top-color: var(--color-amber-500);
-  }
-  .border-t-emerald-500 {
-    border-top-color: var(--color-emerald-500);
-  }
-  .border-t-slate-400 {
-    border-top-color: var(--color-slate-400);
   }
   .bg-amber-400\/80 {
     background-color: color-mix(in srgb, oklch(82.8% 0.189 84.429) 80%, transparent);
@@ -1592,6 +1579,9 @@
   }
   .pt-12 {
     padding-top: calc(var(--spacing) * 12);
+  }
+  .pr-9 {
+    padding-right: calc(var(--spacing) * 9);
   }
   .pb-2 {
     padding-bottom: calc(var(--spacing) * 2);
@@ -2044,6 +2034,9 @@
   :is(:where(.group):focus-visible .group-focus-visible\:opacity-100) {
     opacity: 100%;
   }
+  .placeholder\:text-slate-400::placeholder {
+    color: var(--color-slate-400);
+  }
   .backdrop\:bg-slate-950\/60::backdrop {
     background-color: color-mix(in srgb, oklch(12.9% 0.042 264.695) 60%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -2146,6 +2139,16 @@
     @supports (color: color-mix(in lab, red, red)) {
       --tw-ring-color: color-mix(in oklab, var(--color-indigo-500) 20%, transparent);
     }
+  }
+  .focus\:ring-indigo-500\/30:focus {
+    --tw-ring-color: color-mix(in srgb, oklch(58.5% 0.233 277.117) 30%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--color-indigo-500) 30%, transparent);
+    }
+  }
+  .focus\:outline-none:focus {
+    --tw-outline-style: none;
+    outline-style: none;
   }
   .focus-visible\:ring-0:focus-visible {
     --tw-ring-shadow: var(--tw-ring-inset, ) 0 0 0 calc(0px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
@@ -2297,6 +2300,9 @@
     }
     .sm\:p-14 {
       padding: calc(var(--spacing) * 14);
+    }
+    .sm\:px-2 {
+      padding-inline: calc(var(--spacing) * 2);
     }
     .sm\:px-2\.5 {
       padding-inline: calc(var(--spacing) * 2.5);
@@ -2528,15 +2534,6 @@
     }
     .xl\:block {
       display: block;
-    }
-    .xl\:grid {
-      display: grid;
-    }
-    .xl\:w-auto {
-      width: auto;
-    }
-    .xl\:max-w-none {
-      max-width: none;
     }
     .xl\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -3599,11 +3596,6 @@ html.dark {
   syntax: "*";
   inherits: false;
 }
-@property --tw-scroll-snap-strictness {
-  syntax: "*";
-  inherits: false;
-  initial-value: proximity;
-}
 @property --tw-space-y-reverse {
   syntax: "*";
   inherits: false;
@@ -3852,7 +3844,6 @@ html.dark {
       --tw-rotate-z: initial;
       --tw-skew-x: initial;
       --tw-skew-y: initial;
-      --tw-scroll-snap-strictness: proximity;
       --tw-space-y-reverse: 0;
       --tw-divide-y-reverse: 0;
       --tw-border-style: solid;

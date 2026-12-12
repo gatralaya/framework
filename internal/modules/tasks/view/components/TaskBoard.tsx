@@ -1,12 +1,13 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
+import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
 import { t } from "../../../../modules/index/view/i18n";
 import { Button } from "../../../../components/button";
 import { TaskCard } from "./TaskCard";
 import { TaskCreateModal } from "./TaskCreateModal";
 import { useTaskReorderAnimation } from "../useTaskReorderAnimation";
 import {
+  TASK_GROUP_DRAG_TYPE,
   TASK_STATUSES,
-  TASK_STATUS_ACCENT,
   TASK_STATUS_DOT,
   type TaskGroup,
   type TaskItem,
@@ -46,6 +47,7 @@ type Props = {
   onDeleteGroup?: (id: string) => void;
   /** Semua task aktif di workspace untuk turunan subtask pada kartu. */
   allTasks?: TaskItem[];
+  searchEmpty?: boolean;
   onAddSubtask?: (
     parent: TaskItem,
     title: string,
@@ -57,8 +59,6 @@ type Props = {
   currentUserID?: string;
   isWorkspaceOwner?: boolean;
 };
-
-const TASK_GROUP_DRAG_TYPE = "application/x-gatra-task-group";
 
 export function TaskBoard({
   items,
@@ -85,6 +85,7 @@ export function TaskBoard({
   onMoveGroup = () => {},
   onDeleteGroup = () => {},
   allTasks = [],
+  searchEmpty = false,
   onAddSubtask,
   loadingSubtasks = false,
   username,
@@ -108,6 +109,14 @@ export function TaskBoard({
 
   return (
     <div>
+      {searchEmpty && (
+        <p
+          role="status"
+          className="mb-3 border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+        >
+          {t("tasks.search.no_results")}
+        </p>
+      )}
       <div
         role="region"
         aria-label={t("tasks.board")}
@@ -151,9 +160,9 @@ export function TaskBoard({
               }
               dropToEnd(event, status);
             }}
-            className={`min-w-0 max-w-xs border border-t border-slate-200 p-2.5 dark:border-slate-800 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""} ${TASK_STATUS_ACCENT[status] ?? "border-t-slate-400"}`}
+            className={`min-w-0 max-w-xs pb-2 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""}`}
           >
-            <header className="mb-2 flex items-center justify-between gap-2">
+            <header className="mb-3 flex items-center justify-between gap-2 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
               <div
                 draggable={!busy}
                 onDragStart={(event) => {
@@ -194,19 +203,27 @@ export function TaskBoard({
                   variant="bare"
                   disabled={busy || group.position === 0}
                   onClick={() => onMoveGroup(group.id, group.position - 1)}
-                  className="px-1.5 py-1 text-xs"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0"
                   aria-label={t("tasks.groups.move_left")}
                 >
-                  ←
+                  <IconChevronLeft
+                    aria-hidden="true"
+                    focusable="false"
+                    className="h-4 w-4"
+                  />
                 </Button>
                 <Button
                   variant="bare"
                   disabled={busy || group.position === groups.length - 1}
                   onClick={() => onMoveGroup(group.id, group.position + 1)}
-                  className="px-1.5 py-1 text-xs"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0"
                   aria-label={t("tasks.groups.move_right")}
                 >
-                  →
+                  <IconChevronRight
+                    aria-hidden="true"
+                    focusable="false"
+                    className="h-4 w-4"
+                  />
                 </Button>
                 {!group.is_default && editingGroup !== group.id && (
                   <>
@@ -262,7 +279,7 @@ export function TaskBoard({
                 </Button>
               </form>
             )}
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {columnItems.map((item, index) => (
                 <TaskCard
                   key={item.id}
@@ -292,6 +309,17 @@ export function TaskBoard({
                   isWorkspaceOwner={isWorkspaceOwner}
                 />
               ))}
+              <Button
+                variant="bare"
+                disabled={busy}
+                onClick={() => setCreatingStatus(status)}
+                aria-label={t("tasks.add_to_status", {
+                  status: t(`tasks.status.${status}`),
+                })}
+                className="w-full border border-dashed border-slate-300 px-2.5 py-1.5 text-left text-sm text-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-900"
+              >
+                + {t("tasks.create_task")}
+              </Button>
             </div>
             {creatingStatus === status && (
               <TaskCreateModal
@@ -301,17 +329,6 @@ export function TaskBoard({
                 onCancel={() => setCreatingStatus(null)}
               />
             )}
-            <Button
-              variant="bare"
-              disabled={busy}
-              onClick={() => setCreatingStatus(status)}
-              aria-label={t("tasks.add_to_status", {
-                status: t(`tasks.status.${status}`),
-              })}
-              className="mt-2 w-full border border-dashed border-slate-300 px-2.5 py-1.5 text-left text-sm text-slate-500 hover:bg-white dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-900"
-            >
-              + {t("tasks.add")}
-            </Button>
           </section>
         );
       })}

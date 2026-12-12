@@ -20,6 +20,9 @@ describe("TaskManual", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Memilih tampilan" }),
     ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Mencari tugas" }),
+    ).toBeTruthy();
   });
 
   it("renders the English manual when English is selected", () => {
@@ -32,6 +35,9 @@ describe("TaskManual", () => {
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 2, name: "Choosing a view" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Searching tasks" }),
     ).toBeTruthy();
   });
 });

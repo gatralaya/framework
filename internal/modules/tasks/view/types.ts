@@ -7,12 +7,7 @@ export type ArchiveSettings = {
 export const DEFAULT_ARCHIVE_AFTER_DAYS = 7;
 
 export const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "done"];
-
-export const TASK_STATUS_ACCENT: Record<TaskStatus, string> = {
-  todo: "border-t-slate-400",
-  in_progress: "border-t-amber-500",
-  done: "border-t-emerald-500",
-};
+export const TASK_GROUP_DRAG_TYPE = "application/x-gatra-task-group";
 
 export const TASK_STATUS_DOT: Record<TaskStatus, string> = {
   todo: "bg-slate-400",
