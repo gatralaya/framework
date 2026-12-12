@@ -11,11 +11,18 @@ dengan dokumen lain, skill ini yang menang.
 
 ## Entry kontrak orkestrasi
 
-Eksekusi fitur harus dimulai dari `spec.md` yang disetujui manusia melalui
-`.opencode/skills/feature-workflow/SKILL.md`. Eksekusi dilarang jika spek masih
-Draft, belum disetujui, atau tidak menyertakan acceptance criteria dan task
-backlog. Pada mode agen, gunakan `@orchestrator` sebagai hub; builder dan
-reviewer tidak berkomunikasi langsung.
+Perubahan fitur **mayor** harus dimulai dari `spec.md` yang disetujui manusia
+melalui `.opencode/skills/feature-workflow/SKILL.md`. Eksekusi mayor dilarang
+jika spec masih Draft, belum disetujui, atau tidak menyertakan acceptance
+criteria dan task backlog. Gunakan triase major/minor pada
+`.opencode/skills/specification/SKILL.md`.
+
+Perubahan **minor** yang terisolasi pada fitur yang sudah ada, berisiko rendah,
+jelas scope-nya, dan tidak mengubah kontrak API/data/auth/permission/arsitektur
+tidak memerlukan spec atau workflow empat agen. Implementasikan langsung dari
+permintaan pengguna dengan konvensi yang relevan dan tes terfokus. Jika ada
+keputusan material atau dampak yang tidak jelas, klarifikasi dan nilai ulang
+sebelum memilih jalurnya.
 
 ## Prinsip dasar (ingat selalu)
 

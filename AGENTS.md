@@ -5,11 +5,10 @@
 > code-review, and deployment procedures. It only *points to* documents — it
 > does not duplicate them.
 
-## The rule for building a feature
+## The rule for building a major feature
 
-For **any request to add a feature / module / new page / CRUD / implement /
-extend** something in the Gatra Framework, follow the feature workflow and its
-implementation procedure:
+For **major feature work**, as determined by the specification skill's triage,
+follow the feature workflow and its implementation procedure:
 
 1. `.opencode/skills/feature-workflow/SKILL.md` — coordinate approved
    requirements, Builder/Reviewer handoffs, and the review loop to `PASS` or
@@ -26,14 +25,18 @@ The feature and review skills remain the source of truth for implementation and
 review criteria; the workflow skill only coordinates them. Do not re-derive
 their procedures from memory or from `AGENTS.md`.
 
+Use the specification skill's major/minor triage for feature requests. Minor
+changes do not require a spec or the four-agent workflow; follow the relevant
+conventions and focused tests directly.
+
 ## How to "load" the skill in this runtime
 
 There is no `skill` tool for repo skills in most runtimes. **Open and follow the
 file** at the path above. Reference the closest existing module as your template:
 `internal/modules/tasks/` (full backend + standalone frontend CRUD) and
 `internal/modules/auth/` (session/cookie + embedding a page into `/app`).
-For feature work, read `.opencode/skills/feature-workflow/SKILL.md` first; it
-coordinates the feature skill, builder, and reviewer handoffs.
+For major feature work, read `.opencode/skills/feature-workflow/SKILL.md`
+first; it coordinates the feature skill, builder, and reviewer handoffs.
 
 ## Non-negotiables (from the skill — do not skip)
 

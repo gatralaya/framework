@@ -9,6 +9,34 @@ Gunakan skill ini setiap kali `@planner` membuat atau mengubah spesifikasi
 produk/fitur. Spesifikasi adalah kontrak antara pemilik kebutuhan, builder, dan
 reviewer; bukan rencana implementasi yang menebak keputusan produk.
 
+## Triase: spec mayor atau jalur minor
+
+Sebelum menulis spec, klasifikasikan dampak permintaan. Ukuran perubahan bukan
+jumlah baris atau file; utamakan dampak produk, risiko, dan kebutuhan keputusan.
+
+- **Mayor — wajib spec:** menambah modul/halaman/CRUD atau alur/kapabilitas
+  berarti; mengubah kontrak API/data, integrasi, auth/permission, arsitektur,
+  keamanan, atau operasi berisiko; perubahan lintas modul atau beberapa tahap
+  yang memiliki dependency nyata; atau memerlukan keputusan produk material
+  dengan dampak berarti.
+- **Minor — tanpa spec:** perbaikan terisolasi pada fitur yang sudah ada,
+  seperti bug fix kecil atau penyesuaian UI/copy/layout, bila tujuan jelas,
+  dampaknya rendah, tidak mengubah kontrak data/API/auth/permission/arsitektur,
+  dan tidak menyisakan keputusan material. Perubahan beberapa file yang
+  berdekatan dalam satu fitur tetap dapat minor.
+- **Borderline:** jika scope atau dampak belum jelas, klarifikasi keputusan yang
+  material. Jangan membuat spec hanya karena permintaan memakai kata
+  “implement” atau “extend”; bila perubahan tetap terisolasi dan berisiko
+  rendah setelah klarifikasi, gunakan jalur minor. Label “minor” dari pengguna
+  menjadi petunjuk, tetapi tidak menghapus kebutuhan spec jika dampak objektif
+  perubahan ternyata mayor.
+
+Untuk permintaan minor, planner tidak membuat folder/dokumen spec, tidak
+meminta approval spec, dan tidak memulai workflow planner-orchestrator-builder-
+reviewer. Sampaikan klasifikasi dan alasannya secara singkat, lalu biarkan
+implementasi dilanjutkan langsung dari permintaan pengguna. Jalur minor tetap
+harus mengikuti konvensi kode, tes terfokus, dan review yang memang relevan.
+
 ## Prinsip
 
 1. **Mulai dari masalah dan hasil pengguna.** Jelaskan siapa yang mengalami

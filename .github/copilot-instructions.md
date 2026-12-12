@@ -22,18 +22,21 @@
 
 ## When to apply
 
-Apply the `feature-workflow` and `feature` skills for any request to **add a
-feature / module / new page / CRUD / implement / extend** something in the
-Gatra Framework.
+Apply the `feature-workflow` and `feature` skills for requests classified as
+major by the specification skill.
 
 Examples: "buat fitur X", "add a module", "implement a CRUD page", "create a
 new page".
+
+Use the specification skill's major/minor triage when deciding whether a
+request needs a spec. Minor changes do not require a spec or the four-agent
+workflow; implement them directly with relevant conventions and focused tests.
 
 ## How to "load" the skill in this runtime
 
 This runtime has no `skill` tool for repo skills. **Open and follow the file**:
 
-1. Read `.opencode/skills/feature-workflow/SKILL.md` and coordinate the
+1. For major work, read `.opencode/skills/feature-workflow/SKILL.md` and coordinate the
    approved spec/plan, builder, reviewer, and feedback loop.
 2. Read `.opencode/skills/feature/SKILL.md` and follow its steps in order.
 3. Read `.opencode/skills/feature/CONVENTIONS.md` and follow the relevant

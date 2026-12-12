@@ -1,19 +1,32 @@
 ---
 name: feature-workflow
-description: Mengorkestrasi pekerjaan Gatra dari spec.md yang disetujui melalui empat agen dan review berulang sampai APPROVED atau eskalasi BLOCKED.
+description: Mengorkestrasi perubahan mayor Gatra dari spec.md yang disetujui melalui empat agen dan review berulang sampai APPROVED atau eskalasi BLOCKED.
 ---
 
-# Orkestrasi Workflow Fitur Gatra
+# Orkestrasi Workflow Fitur Mayor Gatra
 
 Skill ini mengatur handoff antara `@planner`, `@orchestrator`, `@builder`, dan
 `@reviewer` menggunakan pola Hub-and-Spoke. Skill ini tidak menggantikan
 prosedur implementasi pada [feature skill](/home/dev/project/gatraframework/.opencode/skills/feature/SKILL.md)
 atau kriteria review pada [review skill](/home/dev/project/gatraframework/.opencode/skills/review/SKILL.md).
 
+## Kapan workflow ini berlaku
+
+Workflow spec ini hanya untuk perubahan **mayor**. Gunakan triase pada
+[specification skill](/home/dev/project/gatraframework/.opencode/skills/specification/SKILL.md):
+
+- Perubahan mayor memerlukan spec yang disetujui sebelum eksekusi.
+- Perubahan minor pada fitur yang sudah ada—misalnya bug fix terisolasi atau
+  tweak UI/copy/layout berisiko rendah tanpa perubahan kontrak atau keputusan
+  material—tidak memerlukan spec maupun workflow empat agen. Implementasikan
+  langsung dari permintaan pengguna dengan konvensi dan tes yang relevan.
+- Jika dampak atau keputusan material belum jelas, klarifikasi terlebih dahulu;
+  jangan mengklasifikasikan berdasarkan banyaknya file/baris saja.
+
 ## Prinsip wajib
 
-1. **Single Source of Truth** — tidak ada eksekusi tanpa dokumen `spec.md` yang
-   sudah disetujui manusia.
+1. **Single Source of Truth untuk perubahan mayor** — tidak ada eksekusi task
+   workflow mayor tanpa dokumen `spec.md` yang sudah disetujui manusia.
 2. **Strict Separation of Concerns** — planner hanya merencanakan, orchestrator
    hanya mengatur dan melaporkan, builder hanya mengimplementasikan, reviewer
    hanya mengaudit.
@@ -40,6 +53,10 @@ atau kriteria review pada [review skill](/home/dev/project/gatraframework/.openc
 ## Prosedur
 
 ### Fase 1: Planning
+
+Fase ini hanya dijalankan setelah permintaan diklasifikasikan sebagai mayor.
+Jika permintaannya minor, hentikan workflow ini dan lanjutkan implementasi
+langsung tanpa membuat spec.
 
 1. Delegasikan perencanaan kepada `@planner` dan wajibkan penerapan
    [specification skill](/home/dev/project/gatraframework/.opencode/skills/specification/SKILL.md).

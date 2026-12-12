@@ -27,12 +27,18 @@ prompt ever disagree, the skill wins.
 
 ## Orchestration contract
 
-- Execute only the approved `spec.md` task supplied by `@orchestrator`.
-- Receive a focused task payload, not raw conversation history.
+- For major work, execute only the approved `spec.md` task supplied by
+  `@orchestrator`.
+- For an explicitly classified minor task, implement only the user's focused
+  request without requiring or creating a spec. Escalate if implementation
+  reveals major scope or a material unresolved decision.
+- For major work, receive a focused task payload from `@orchestrator`; for
+  minor work, use the user's focused request as the scope.
 - Do not communicate directly with `@reviewer`.
-- Do not change architecture or scope outside the task specification.
+- Do not change architecture or scope outside the approved spec or explicit
+  minor request.
 - Return the artifact, changed files, validation, and blockers to the
-  orchestrator.
+  orchestrator for major work, or directly to the requester for minor work.
 
 ## Non-negotiables
 
@@ -66,7 +72,8 @@ review is requested or included in the workflow, use
 
 When the coordinator returns a reviewer report:
 
-1. Read the approved spec/plan, the complete report, and the latest diff.
+1. Read the approved spec/plan (or explicit minor request), the complete report,
+   and the latest diff.
 2. Address each finding ID. Reproduce it, fix valid issues within the approved
    scope, and add or update regression tests where appropriate.
 3. If a finding is not reproducible or conflicts with the approved spec, do not
