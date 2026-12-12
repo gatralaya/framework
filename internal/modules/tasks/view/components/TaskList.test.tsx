@@ -140,7 +140,12 @@ describe("TaskList", () => {
     expect(time?.getAttribute("dateTime")).toBe(task.created_at);
     expect(time?.textContent).toBeTruthy();
     expect(title.textContent).toContain("·");
-    expect(screen.getByRole("heading", { name: t("tasks.edit_task") })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: task.title })).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
     fireEvent.change(screen.getByLabelText(t("tasks.details_label")), {
       target: { value: "Bahas prioritas dan susun jadwal." },
     });
@@ -205,6 +210,11 @@ describe("TaskList", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
     const textarea = within(dialog).getByLabelText(t("tasks.details_label"));
     fireEvent.change(textarea, {
       target: { value: "## Catatan\n\n**Prioritas**" },
@@ -247,7 +257,6 @@ describe("TaskList", () => {
       />,
     );
 
-    expect(screen.getByText(task.title)).toBeTruthy();
     const addButton = screen.getByRole("button", {
       name: t("tasks.add_to_status", {
         status: t("tasks.status.done"),

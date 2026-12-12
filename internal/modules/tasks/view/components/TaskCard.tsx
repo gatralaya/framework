@@ -8,6 +8,7 @@ import {
   MarkdownComposerModal,
   type MarkdownComposerValue,
 } from "../../../../components/markdown-composer";
+import { MarkdownPreview } from "../../../../components/markdown-composer/MarkdownPreview";
 import {
   TASK_STATUSES,
   type TaskGroup,
@@ -22,6 +23,7 @@ import { TaskStatusMenu } from "./TaskStatusMenu";
 import { TaskSubtasks } from "./TaskSubtasks";
 import { TaskComments } from "./TaskComments";
 import { AssigneeAvatar } from "./AssigneeAvatar";
+import { formatRelativeTime } from "../taskDate";
 
 type Props = {
   item: TaskItem;
@@ -66,36 +68,6 @@ type Props = {
   currentUserID?: string;
   isWorkspaceOwner?: boolean;
 };
-
-function formatRelativeTime(value: string, now: number) {
-  const differenceInSeconds = (new Date(value).getTime() - now) / 1000;
-  const absoluteDifference = Math.abs(differenceInSeconds);
-  const relativeTime = new Intl.RelativeTimeFormat(getLang(), {
-    numeric: "auto",
-  });
-
-  if (absoluteDifference < 45) return relativeTime.format(0, "second");
-
-  const units: {
-    unit: Intl.RelativeTimeFormatUnit;
-    seconds: number;
-    threshold: number;
-  }[] = [
-    { unit: "minute", seconds: 60, threshold: 45 * 60 },
-    { unit: "hour", seconds: 60 * 60, threshold: 22 * 60 * 60 },
-    { unit: "day", seconds: 24 * 60 * 60, threshold: 26 * 24 * 60 * 60 },
-    { unit: "month", seconds: 30 * 24 * 60 * 60, threshold: 320 * 24 * 60 * 60 },
-    { unit: "year", seconds: 365 * 24 * 60 * 60, threshold: Infinity },
-  ];
-  const { unit, seconds } =
-    units.find(({ threshold }) => absoluteDifference < threshold) ??
-    units[units.length - 1]!;
-
-  return relativeTime.format(
-    Math.round(differenceInSeconds / seconds),
-    unit,
-  );
-}
 
 function formatTaskDateTime(value: string) {
   return new Intl.DateTimeFormat(getLang(), {
@@ -327,6 +299,28 @@ export function TaskCard({
     />
   );
 
+  const taskSubtasks = (readOnly: boolean) =>
+    !item.parent_task_id && onAddSubtask ? (
+      <TaskSubtasks
+        parent={item}
+        subtasks={subtasks}
+        groups={groups}
+        members={members}
+        busy={busy}
+        loading={loadingSubtasks}
+        readOnly={readOnly}
+        username={username}
+        workspaceID={workspaceID || item.workspace_id || ""}
+        currentUserID={currentUserID}
+        isWorkspaceOwner={isWorkspaceOwner}
+        onAdd={onAddSubtask}
+        onUpdate={onUpdateTask}
+        onStatusChange={onStatusChange}
+        onAssign={onAssign}
+        onRemove={onRemove}
+      />
+    ) : null;
+
   return (
     <>
       <article
@@ -437,12 +431,83 @@ export function TaskCard({
       <MarkdownComposerModal
         id={`task-details-${item.id}`}
         open={isEditing}
-        title={t("tasks.edit_task")}
+        title={
+          isEditing
+            ? titleDraft.trim() || t("tasks.edit_task")
+            : t("tasks.edit_task")
+        }
         layout={item.parent_task_id ? "default" : "task-main"}
+        detailView={{
+          viewLabel: t("tasks.details_view_tab"),
+          editLabel: t("tasks.details_edit_tab"),
+          content: (
+            <div className="space-y-3">
+              <div>
+                {(item.started_at || item.due_date) && (
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                    {item.started_at && (
+                      <time dateTime={item.started_at}>
+                        {t("tasks.started_at", {
+                          date: formatTaskDateTime(item.started_at),
+                        })}
+                      </time>
+                    )}
+                    {item.due_date && (
+                      <time dateTime={item.due_date}>
+                        {t("tasks.due_date", {
+                          date: formatTaskDateTime(item.due_date),
+                        })}
+                      </time>
+                    )}
+                  </div>
+                )}
+              </div>
+              {item.details.trim() !== "" && (
+                <section aria-labelledby={`task-details-view-${item.id}`}>
+                  <h3
+                    id={`task-details-view-${item.id}`}
+                    className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                  >
+                    {t("tasks.details_label")}
+                  </h3>
+                  <div className="border border-slate-200 p-2.5 dark:border-slate-800">
+                    <MarkdownPreview
+                      content={item.details}
+                      emptyLabel={t("tasks.preview_empty")}
+                    />
+                  </div>
+                </section>
+              )}
+              {(loadingSubtasks || subtasks.length > 0) && taskSubtasks(true)}
+            </div>
+          ),
+        }}
         initialPreview
         description={
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
+              <TaskStatusMenu
+                taskID={item.id}
+                idSuffix="details"
+                taskTitle={item.title}
+                status={item.status}
+                groups={groups}
+                disabled={busy}
+                triggerClassName="!h-7 !gap-1 !px-1.5 !py-1 !text-[11px]"
+                onChange={(status) => onStatusChange(item, status)}
+              />
+              {onAssign && members.length > 0 && (
+                <>
+                  <div className="inline-flex min-w-0 items-center gap-1.5">
+                    {renderAssigneeDropdown(
+                      `task-assignee-${item.id}`,
+                      "left",
+                      "!h-7 !gap-1 !p-1 !text-[11px]",
+                    )}
+                  </div>
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                </>
+              )}
               <time
                 dateTime={item.created_at}
                 className="text-slate-500 dark:text-slate-400 md:whitespace-nowrap"
@@ -451,16 +516,7 @@ export function TaskCard({
                   date: formatRelativeTime(item.created_at, now),
                 })}
               </time>
-              {onAssign && members.length > 0 ? (
-                <div className="inline-flex min-w-0 items-center gap-1.5">
-                  <span aria-hidden="true" className="shrink-0">·</span>
-                  {renderAssigneeDropdown(
-                    `task-assignee-${item.id}`,
-                    "left",
-                    "!gap-1 !p-1 !text-[11px]",
-                  )}
-                </div>
-              ) : (
+              {(!onAssign || members.length === 0) && (
                 <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">
                   <span aria-hidden="true" className="shrink-0">·</span>
                   {item.assignee
@@ -519,32 +575,18 @@ export function TaskCard({
           </>
         }
         afterForm={
-          <>
-            {!item.parent_task_id && onAddSubtask && (
-              <TaskSubtasks
-                parent={item}
-                subtasks={subtasks}
-                groups={groups}
-                members={members}
-                busy={busy}
-                loading={loadingSubtasks}
-                onAdd={onAddSubtask}
-                onUpdate={onUpdateTask}
-                onStatusChange={onStatusChange}
-                onAssign={onAssign}
-                onRemove={onRemove}
-              />
-            )}
-            <TaskComments
-              taskID={item.id}
-              taskTitle={item.title}
-              username={username}
-              workspaceID={workspaceID || item.workspace_id || ""}
-              currentUserID={currentUserID}
-              isWorkspaceOwner={isWorkspaceOwner}
-              open={isEditing}
-            />
-          </>
+          taskSubtasks(false)
+        }
+        persistentContent={
+          <TaskComments
+            taskID={item.id}
+            taskTitle={item.title}
+            username={username}
+            workspaceID={workspaceID || item.workspace_id || ""}
+            currentUserID={currentUserID}
+            isWorkspaceOwner={isWorkspaceOwner}
+            open={isEditing}
+          />
         }
         value={detailsDraft}
         onChange={setDetailsDraft}

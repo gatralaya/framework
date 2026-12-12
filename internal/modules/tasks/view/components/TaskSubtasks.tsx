@@ -6,8 +6,11 @@ import {
   MarkdownComposerModal,
   type MarkdownComposerValue,
 } from "../../../../components/markdown-composer";
+import { MarkdownPreview } from "../../../../components/markdown-composer/MarkdownPreview";
 import { TextField } from "../../../../components/text-field";
-import { t } from "../../../../modules/index/view/i18n";
+import { getLang, t } from "../../../../modules/index/view/i18n";
+import { TaskComments } from "./TaskComments";
+import { formatRelativeTime } from "../taskDate";
 import {
   TASK_STATUSES,
   type TaskGroup,
@@ -35,6 +38,11 @@ type Props = {
   members?: WorkspaceMember[];
   busy?: boolean;
   loading?: boolean;
+  readOnly?: boolean;
+  username?: string;
+  workspaceID?: string;
+  currentUserID?: string;
+  isWorkspaceOwner?: boolean;
   error?: string;
   /** Status awal dan relasi ditentukan server; klien hanya mengirim judul + assignee. */
   onAdd: (
@@ -62,6 +70,13 @@ function actionError(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
+function formatTaskDateTime(value: string) {
+  return new Intl.DateTimeFormat(getLang(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(new Date(value));
+}
+
 export function TaskSubtasks({
   parent,
   subtasks,
@@ -69,6 +84,11 @@ export function TaskSubtasks({
   members = [],
   busy = false,
   loading = false,
+  readOnly = false,
+  username = "",
+  workspaceID = "",
+  currentUserID,
+  isWorkspaceOwner = false,
   error = "",
   onAdd,
   onUpdate,
@@ -80,6 +100,7 @@ export function TaskSubtasks({
   const [newAssignee, setNewAssignee] = useState("");
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<TaskItem | null>(null);
+  const [initialTab, setInitialTab] = useState<"view" | "edit">("view");
   const [editTitle, setEditTitle] = useState("");
   const [editDetails, setEditDetails] = useState("");
   const [editStartedAt, setEditStartedAt] = useState("");
@@ -95,12 +116,15 @@ export function TaskSubtasks({
   const total = subtasks.length;
   const progressVars = { done: String(doneCount), total: String(total) };
   const isBusy = busy || adding || assigningID !== null || removingID !== null;
+  const activeEditing = editing
+    ? subtasks.find((item) => item.id === editing.id) ?? editing
+    : null;
   const editUnchanged =
-    editing !== null &&
-    editTitle === editing.title &&
-    editDetails === editing.details &&
-    editStartedAt === toDateTimeLocalValue(editing.started_at ?? "") &&
-    editDueDate === toDateTimeLocalValue(editing.due_date ?? "");
+    activeEditing !== null &&
+    editTitle === activeEditing.title &&
+    editDetails === activeEditing.details &&
+    editStartedAt === toDateTimeLocalValue(activeEditing.started_at ?? "") &&
+    editDueDate === toDateTimeLocalValue(activeEditing.due_date ?? "");
 
   const memberOptions = [
     { value: "", label: t("tasks.assignment.none") },
@@ -128,9 +152,10 @@ export function TaskSubtasks({
     }
   };
 
-  const openEdit = (item: TaskItem) => {
+  const openDetails = (item: TaskItem, tab: "view" | "edit") => {
     setLocalError("");
     setEditing(item);
+    setInitialTab(tab);
     setEditTitle(item.title);
     setEditDetails(item.details);
     setEditStartedAt(toDateTimeLocalValue(item.started_at ?? ""));
@@ -138,11 +163,11 @@ export function TaskSubtasks({
   };
 
   const saveEdit = async ({ title, content }: MarkdownComposerValue) => {
-    if (!editing) return;
+    if (!activeEditing) return;
     const trimmedTitle = title?.trim();
     if (!trimmedTitle) throw new Error(t("err.empty_title"));
     try {
-      await onUpdate(editing, {
+      await onUpdate(activeEditing, {
         title: trimmedTitle,
         details: content,
         started_at: editStartedAt
@@ -191,13 +216,89 @@ export function TaskSubtasks({
   };
 
   const headingID = `subtasks-${parent.id}-heading`;
+  const commentsWorkspaceID =
+    workspaceID || activeEditing?.workspace_id || parent.workspace_id || "";
+  const detailsDescription = activeEditing ? (
+    <div className="space-y-1">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
+        <TaskStatusMenu
+          taskID={activeEditing.id}
+          idSuffix="details"
+          taskTitle={activeEditing.title}
+          status={activeEditing.status}
+          groups={groups}
+          disabled={isBusy}
+          triggerClassName="!h-7 !gap-1 !px-1.5 !py-1 !text-[11px]"
+          onChange={(status) => changeStatus(activeEditing, status)}
+        />
+        {onAssign && members.length > 0 ? (
+          <>
+            <Dropdown
+              id={`subtask-detail-assignee-${activeEditing.id}`}
+              ariaLabel={t("tasks.assignment.change", {
+                assignee: activeEditing.assignee?.email ?? t("tasks.assignment.none"),
+              })}
+              value={activeEditing.assignee?.id ?? ""}
+              options={memberOptions}
+              disabled={isBusy}
+              onChange={(value) => void changeAssignee(activeEditing, value)}
+              align="left"
+              triggerClassName="!h-7 !gap-1 !p-1 !text-[11px]"
+              renderTrigger={(option) => (
+                <AssigneeAvatar email={option?.value ? option.label : undefined} />
+              )}
+            />
+            <span aria-hidden="true" className="shrink-0">
+              ·
+            </span>
+          </>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">
+            <span aria-hidden="true" className="shrink-0">
+              ·
+            </span>
+            {activeEditing.assignee
+              ? `${t("tasks.assignment.label")}: ${activeEditing.assignee.email}`
+              : t("tasks.assignment.unassigned")}
+          </span>
+        )}
+        <time
+          dateTime={activeEditing.created_at}
+          className="text-slate-500 dark:text-slate-400 md:whitespace-nowrap"
+        >
+          {t("tasks.created_at", {
+            date: formatRelativeTime(activeEditing.created_at),
+          })}
+        </time>
+        {activeEditing.assignee &&
+          activeEditing.assigned_by &&
+          activeEditing.assigned_at && (
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-slate-500 dark:text-slate-400 md:whitespace-nowrap">
+            <span aria-hidden="true" className="shrink-0">
+              ·
+            </span>
+            {t("tasks.assignment.assigned_by", {
+              email: activeEditing.assigned_by.email,
+              date: formatRelativeTime(activeEditing.assigned_at),
+            })}
+          </span>
+          )}
+      </div>
+    </div>
+  ) : undefined;
 
   return (
     <section
       aria-labelledby={headingID}
-      className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800"
+      className={`border-t border-slate-200 dark:border-slate-800 ${
+        readOnly ? "mt-3 pt-2.5" : "mt-4 pt-3"
+      }`}
     >
-      <div className="mb-2 flex items-center gap-1.5 whitespace-nowrap">
+      <div
+        className={`flex items-center gap-1.5 whitespace-nowrap ${
+          readOnly ? "mb-1.5" : "mb-2"
+        }`}
+      >
         <h3
           id={headingID}
           className="text-xs font-semibold text-slate-700 dark:text-slate-200"
@@ -239,16 +340,29 @@ export function TaskSubtasks({
         </p>
       ) : (
         <>
-          <ul aria-label={t("tasks.subtasks.title")} className="space-y-2">
+          <ul
+            aria-label={t("tasks.subtasks.title")}
+            className={readOnly ? "space-y-1.5" : "space-y-2"}
+          >
             {subtasks.map((item) => (
               <li
                 key={item.id}
                 data-subtask-id={item.id}
-                className="flex flex-wrap items-center gap-2 border border-slate-200 p-2 dark:border-slate-800"
+                className={`flex flex-wrap items-center gap-2 border border-slate-200 dark:border-slate-800 ${
+                  readOnly ? "px-2 py-1.5" : "p-2"
+                }`}
               >
-                <span className="min-w-0 flex-1 break-words text-sm text-slate-800 dark:text-slate-100">
+                <button
+                  type="button"
+                  aria-label={t("tasks.subtasks.open_details", {
+                    title: item.title,
+                  })}
+                  aria-haspopup="dialog"
+                  onClick={() => openDetails(item, "view")}
+                  className="min-w-0 flex-1 break-words text-left text-sm text-slate-800 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-slate-100 dark:hover:text-sky-300"
+                >
                   {item.title}
-                </span>
+                </button>
                 <TaskStatusMenu
                   taskID={item.id}
                   taskTitle={item.title}
@@ -257,7 +371,29 @@ export function TaskSubtasks({
                   disabled={isBusy || removingID === item.id}
                   onChange={(status) => changeStatus(item, status)}
                 />
-                {onAssign && (
+                {readOnly && onAssign ? (
+                  <Dropdown
+                    id={`subtask-assignee-${item.id}`}
+                    ariaLabel={t("tasks.assignment.change", {
+                      assignee: item.assignee?.email ?? t("tasks.assignment.none"),
+                    })}
+                    value={item.assignee?.id ?? ""}
+                    options={memberOptions}
+                    disabled={isBusy || assigningID === item.id}
+                    onChange={(value) => void changeAssignee(item, value)}
+                    align="right"
+                    triggerClassName="!gap-1 !border-transparent !px-0 !py-0 !text-slate-500 dark:!text-slate-400"
+                    renderTrigger={(option) => (
+                      <span className="max-w-40 truncate">
+                        {option?.label ?? t("tasks.assignment.none")}
+                      </span>
+                    )}
+                  />
+                ) : readOnly ? (
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {item.assignee?.email ?? t("tasks.assignment.none")}
+                  </span>
+                ) : onAssign ? (
                   <Dropdown
                     id={`subtask-assignee-${item.id}`}
                     ariaLabel={t("tasks.assignment.change", {
@@ -273,30 +409,34 @@ export function TaskSubtasks({
                       <AssigneeAvatar email={option?.value ? option.label : undefined} />
                     )}
                   />
+                ) : null}
+                {!readOnly && (
+                  <>
+                    <Button
+                      variant="bare"
+                      disabled={isBusy}
+                      aria-label={t("tasks.subtasks.edit", { title: item.title })}
+                      title={t("tasks.subtasks.edit", { title: item.title })}
+                      onClick={() => openDetails(item, "edit")}
+                      className="px-1.5 py-1 text-xs text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300"
+                    >
+                      ✎
+                    </Button>
+                    <CloseButton
+                      disabled={isBusy}
+                      onClick={() => void removeSubtask(item)}
+                      aria-label={t("tasks.subtasks.remove", { title: item.title })}
+                      className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
+                    />
+                  </>
                 )}
-                <Button
-                  variant="bare"
-                  disabled={isBusy}
-                  aria-label={t("tasks.subtasks.edit", { title: item.title })}
-                  title={t("tasks.subtasks.edit", { title: item.title })}
-                  onClick={() => openEdit(item)}
-                  className="px-1.5 py-1 text-xs text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300"
-                >
-                  ✎
-                </Button>
-                <CloseButton
-                  disabled={isBusy}
-                  onClick={() => void removeSubtask(item)}
-                  aria-label={t("tasks.subtasks.remove", { title: item.title })}
-                  className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
-                />
               </li>
             ))}
           </ul>
         </>
       )}
 
-      {!loading && (
+      {!readOnly && !loading && (
         <form
           onSubmit={(event) => void submitNew(event)}
           className="mt-2 flex min-w-0 items-center gap-1.5"
@@ -348,58 +488,125 @@ export function TaskSubtasks({
         </form>
       )}
 
-      <MarkdownComposerModal
-        id={`subtask-edit-${parent.id}`}
-        open={editing !== null}
-        title={t("tasks.subtasks.edit", { title: editing?.title ?? "" })}
-        initialPreview
-        closeLabel={t("tasks.details_close", { title: editing?.title ?? "" })}
-        titleField={{
-          id: `subtask-edit-title-${parent.id}`,
-          label: t("tasks.title_label"),
-          placeholder: t("tasks.title_ph"),
-          value: editTitle,
-          required: true,
-          onChange: setEditTitle,
-        }}
-        fields={
-          <div className="mb-3 grid gap-3 sm:grid-cols-2">
-            <TextField
-              id={`subtask-edit-started-at-${parent.id}`}
-              type="datetime-local"
-              step="1"
-              label={t("tasks.started_at_label")}
-              value={editStartedAt}
-              onChange={(event) => setEditStartedAt(event.target.value)}
-              controlClassName="h-9 text-sm shadow-none"
-            />
-            <TextField
-              id={`subtask-edit-due-date-${parent.id}`}
-              type="datetime-local"
-              step="1"
-              label={t("tasks.due_date_label")}
-              value={editDueDate}
-              onChange={(event) => setEditDueDate(event.target.value)}
-              controlClassName="h-9 text-sm shadow-none"
-            />
-          </div>
-        }
-        value={editDetails}
-        onChange={setEditDetails}
-        saveDisabled={editing === null || editTitle.trim() === "" || editUnchanged}
-        saveDisabledMessage={
-          editing !== null && editTitle.trim() !== "" && editUnchanged
-            ? t("tasks.details_no_changes")
-            : undefined
-        }
-        labels={taskComposerLabels(
-          t("tasks.details_save"),
-          t("tasks.details_saving"),
-          t("tasks.subtasks.error_update"),
-        )}
-        onSave={saveEdit}
-        onClose={() => setEditing(null)}
-      />
+      {editing && (
+        <MarkdownComposerModal
+          id={`subtask-edit-${parent.id}`}
+          open
+          title={
+            editTitle.trim() ||
+            t("tasks.subtasks.details_title", { title: editing.title })
+          }
+          detailView={{
+            viewLabel: t("tasks.details_view_tab"),
+            editLabel: t("tasks.details_edit_tab"),
+            initialTab,
+            content: (
+              <div className="space-y-4">
+                <div>
+                  {(editing.started_at || editing.due_date) && (
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                      {editing.started_at && (
+                        <time dateTime={editing.started_at}>
+                          {t("tasks.started_at", {
+                            date: formatTaskDateTime(editing.started_at),
+                          })}
+                        </time>
+                      )}
+                      {editing.due_date && (
+                        <time dateTime={editing.due_date}>
+                          {t("tasks.due_date", {
+                            date: formatTaskDateTime(editing.due_date),
+                          })}
+                        </time>
+                      )}
+                    </div>
+                  )}
+                </div>
+                {editing.details.trim() !== "" && (
+                  <section
+                    aria-labelledby={`subtask-details-view-${editing.id}`}
+                  >
+                    <h3
+                      id={`subtask-details-view-${editing.id}`}
+                      className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                    >
+                      {t("tasks.details_label")}
+                    </h3>
+                    <div className="border border-slate-200 p-2 dark:border-slate-800">
+                      <MarkdownPreview
+                        content={editing.details}
+                        emptyLabel={t("tasks.preview_empty")}
+                      />
+                    </div>
+                  </section>
+                )}
+              </div>
+            ),
+          }}
+          initialPreview
+          description={detailsDescription}
+          closeLabel={t("tasks.details_close", { title: editing.title })}
+          titleField={{
+            id: `subtask-edit-title-${parent.id}`,
+            label: t("tasks.title_label"),
+            placeholder: t("tasks.title_ph"),
+            value: editTitle,
+            required: true,
+            onChange: setEditTitle,
+          }}
+          fields={
+            <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              <TextField
+                id={`subtask-edit-started-at-${parent.id}`}
+                type="datetime-local"
+                step="1"
+                label={t("tasks.started_at_label")}
+                value={editStartedAt}
+                onChange={(event) => setEditStartedAt(event.target.value)}
+                controlClassName="h-9 text-sm shadow-none"
+              />
+              <TextField
+                id={`subtask-edit-due-date-${parent.id}`}
+                type="datetime-local"
+                step="1"
+                label={t("tasks.due_date_label")}
+                value={editDueDate}
+                onChange={(event) => setEditDueDate(event.target.value)}
+                controlClassName="h-9 text-sm shadow-none"
+              />
+            </div>
+          }
+          value={editDetails}
+          onChange={setEditDetails}
+          saveDisabled={editing === null || editTitle.trim() === "" || editUnchanged}
+          saveDisabledMessage={
+            editing !== null && editTitle.trim() !== "" && editUnchanged
+              ? t("tasks.details_no_changes")
+              : undefined
+          }
+          labels={taskComposerLabels(
+            t("tasks.details_save"),
+            t("tasks.details_saving"),
+            t("tasks.subtasks.error_update"),
+          )}
+          onSave={saveEdit}
+          onClose={() => setEditing(null)}
+          persistentContent={
+            username && commentsWorkspaceID ? (
+              <TaskComments
+                key={editing.id}
+                taskID={editing.id}
+                taskTitle={editTitle.trim() || editing.title}
+                username={username}
+                workspaceID={commentsWorkspaceID}
+                currentUserID={currentUserID}
+                isWorkspaceOwner={isWorkspaceOwner}
+                open
+              />
+            ) : undefined
+          }
+        />
+      )}
     </section>
   );
 }

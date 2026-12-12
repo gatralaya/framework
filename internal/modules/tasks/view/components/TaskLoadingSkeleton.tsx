@@ -37,12 +37,25 @@ function BoardSkeleton() {
                 key={item}
                 className="space-y-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
               >
-                <SkeletonBlock className="h-3 w-3/4" />
-                <SkeletonBlock className="h-2.5 w-1/2" />
-                <div className="flex justify-between pt-1">
-                  <SkeletonBlock className="h-6 w-16" />
-                  <SkeletonBlock className="h-6 w-12" />
+                <div className="flex items-center gap-2">
+                  <SkeletonBlock className="h-3 w-3/4" />
+                  <SkeletonBlock className="h-2.5 w-12" />
                 </div>
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center gap-2">
+                    <SkeletonBlock className="h-7 w-16" />
+                    <SkeletonBlock className="h-7 w-7 rounded-full" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[0, 1, 2].map((control) => (
+                      <SkeletonBlock
+                        key={control}
+                        className={control === 2 ? "h-4 w-4" : "h-3 w-3"}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <SkeletonBlock className="h-2.5 w-1/3" />
               </div>
             ))}
             <div className="flex h-8 items-center border border-dashed border-slate-300 px-2.5 dark:border-slate-700">
@@ -107,6 +120,10 @@ function ArchiveSkeleton() {
               <SkeletonBlock className="h-2.5 w-20" />
             </div>
             <SkeletonBlock className="mt-1 h-2.5 w-1/3" />
+            <div className="mt-1 flex gap-3">
+              <SkeletonBlock className="h-2.5 w-20" />
+              <SkeletonBlock className="h-2.5 w-16" />
+            </div>
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <SkeletonBlock className="h-7 w-12" />

@@ -266,7 +266,7 @@ describe("TasksPage", () => {
       count: "1",
     });
     expect(await screen.findByRole("button", { name: parentWithSubtask })).toBeTruthy();
-    expect(screen.getByText(child.title)).toBeTruthy();
+    expect(screen.queryByText(child.title)).toBeNull();
     expect(document.querySelectorAll("[data-task-id]")).toHaveLength(1);
 
     rerender(
@@ -278,7 +278,7 @@ describe("TasksPage", () => {
       />,
     );
     expect(await screen.findByRole("button", { name: parentWithSubtask })).toBeTruthy();
-    expect(screen.getByText(child.title)).toBeTruthy();
+    expect(screen.queryByText(child.title)).toBeNull();
     expect(document.querySelectorAll("[data-task-id]")).toHaveLength(1);
   });
 

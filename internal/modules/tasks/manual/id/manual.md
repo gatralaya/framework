@@ -31,9 +31,12 @@ workspace pada entri navigasi terkait.
   membuat maupun mengedit tugas. Waktu mulai yang kosong tidak ditampilkan.
   Tenggat tidak mengubah status tugas; status **Selesai** tetap dikelola
   terpisah.
-- Pilih judul kartu untuk membuka detail, mengubah judul, atau mengedit detail
-  Markdown. Jika belum ada perubahan, tombol **Simpan detail** dinonaktifkan
-  dan modal menjelaskan bahwa belum ada perubahan untuk disimpan.
+- Pilih judul kartu untuk membuka detail. Mode **Lihat** menampilkan data yang
+  tersedia—judul, jadwal, detail Markdown, dan subtask—tanpa form; bagian tanpa
+  data tidak ditampilkan. Gunakan tombol di samping judul untuk beralih ke mode
+  **Edit** atau kembali ke **Lihat**. Jika belum ada perubahan, tombol
+  **Simpan detail** dinonaktifkan dan modal menjelaskan bahwa belum ada
+  perubahan untuk disimpan.
 - Gunakan dropdown status untuk memindahkan tugas ke status lain.
 - Pilih avatar di samping status untuk menetapkan tugas kepada anggota workspace.
   Pilih **Unassigned** untuk menghapus penetapan.
@@ -62,6 +65,12 @@ workspace pada entri navigasi terkait.
   **selesai/total** dari subtask yang berstatus selesai. Tugas tanpa subtask
   tidak menampilkan progres. Subtask yang diarsipkan tetap ada di Archive dan
   hubungannya dengan induk tetap tersimpan.
+- Pilih judul subtask pada daftar untuk membuka modal detail. Di mode **Lihat**,
+  status, penanggung jawab, dan waktu dibuat ditampilkan. Informasi siapa dan
+  kapan menugaskan ditampilkan jika tersedia. Status dan penanggung jawab dapat
+  diubah langsung; gunakan tombol di samping judul untuk beralih ke **Edit** dan
+  kembali ke **Lihat**. Tombol pensil membuka modal langsung dalam mode
+  **Edit**.
 - Mengarsipkan tugas induk tidak mengarsipkan subtask, dan mengarsipkan subtask
   tidak mengarsipkan induknya. Arsip dan pemulihan berlaku mandiri untuk tiap
   tugas; pengarsipan otomatis oleh retensi tidak mengubah aturan ini.

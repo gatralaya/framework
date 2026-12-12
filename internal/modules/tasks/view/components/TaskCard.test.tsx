@@ -118,7 +118,7 @@ async function openDetails() {
       name: t("tasks.details_toggle", { title: baseTask.title }),
     }),
   );
-  return screen.findByRole("dialog", { name: t("tasks.edit_task") });
+  return screen.findByRole("dialog", { name: baseTask.title });
 }
 
 describe("TaskCard assignment", () => {
@@ -168,6 +168,11 @@ describe("TaskCard assignment", () => {
   it("menjelaskan saat simpan dinonaktifkan karena belum ada perubahan", async () => {
     renderCard(baseTask);
     const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
     const save = within(dialog).getByRole("button", {
       name: t("tasks.details_save"),
     }) as HTMLButtonElement;
@@ -196,6 +201,11 @@ describe("TaskCard assignment", () => {
     });
 
     const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
     const addTitle = within(dialog).getByLabelText(
       t("tasks.subtasks.new_title"),
     );
@@ -306,7 +316,7 @@ describe("TaskCard assignment", () => {
           name: t("tasks.details_toggle", { title: baseTask.title }),
         }),
       );
-      const dialog = screen.getByRole("dialog", { name: t("tasks.edit_task") });
+      const dialog = screen.getByRole("dialog", { name: baseTask.title });
       const relativeDate = new Intl.RelativeTimeFormat(getLang(), {
         numeric: "auto",
       }).format(-1, "hour");
@@ -365,9 +375,27 @@ describe("TaskCard assignment", () => {
         assignee: "member@example.com",
       }),
     });
+    const statusButton = within(dialog).getByRole("button", {
+      name: t("tasks.move_status", { title: baseTask.title }),
+    });
     const assignedBy = within(dialog).getByText(/owner@example\.com/);
+    const createdAt = dialog.querySelector(
+      `time[datetime="${baseTask.created_at}"]`,
+    );
     expect(separators).toHaveLength(2);
-    expect(separators[0]?.parentElement?.contains(assignmentButton)).toBe(true);
+    expect(statusButton.className).toContain("!h-7");
+    expect(assignmentButton.className).toContain("!h-7");
+    expect(createdAt).toBeTruthy();
+    expect(createdAt?.parentElement?.firstElementChild?.contains(statusButton))
+      .toBe(true);
+    expect(
+      statusButton.compareDocumentPosition(assignmentButton) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      assignmentButton.compareDocumentPosition(createdAt!) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(separators[1]?.parentElement?.contains(assignedBy)).toBe(true);
     expect(
       within(dialog).getByRole("button", {
@@ -376,6 +404,25 @@ describe("TaskCard assignment", () => {
         }),
       }),
     ).toBeTruthy();
+  });
+
+  it("mengubah status tugas langsung dari header modal", async () => {
+    const onStatusChange = vi.fn();
+    renderCard(baseTask, vi.fn(), { onStatusChange });
+    const dialog = await openDetails();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.move_status", { title: baseTask.title }),
+      }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole("menuitemradio", {
+        name: t("tasks.status.short.done"),
+      }),
+    );
+
+    expect(onStatusChange).toHaveBeenCalledWith(baseTask, "done");
   });
 
   it("tidak menampilkan avatar di modal edit saat tanpa assignment", async () => {
@@ -526,20 +573,149 @@ describe("TaskCard kanban header", () => {
 });
 
 describe("TaskCard modal layout", () => {
-  it("opens task details in Markdown preview by default", async () => {
+  it("hides empty detail sections in View but keeps subtask creation in Edit", async () => {
+    renderCard(baseTask, vi.fn(), { onAddSubtask: vi.fn() });
+    const dialog = await openDetails();
+
+    expect(
+      within(dialog).queryByRole("heading", {
+        name: t("tasks.details_label"),
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByText(t("tasks.subtasks.title")),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByText(t("tasks.subtasks.empty")),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    expect(within(dialog).getByText(t("tasks.subtasks.title"))).toBeTruthy();
+    expect(
+      within(dialog).getByLabelText(t("tasks.subtasks.new_title")),
+    ).toBeTruthy();
+  });
+
+  it("opens task details in read-only mode and shows forms in the Edit tab", async () => {
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined);
+    const child = {
+      ...baseTask,
+      id: "child-1",
+      title: "Siapkan bahan",
+      parent_task_id: baseTask.id,
+    };
     renderCard({
       ...baseTask,
       details: "# Catatan\n\n**Markdown**",
+      due_date: "2026-12-03T10:00:00Z",
+    }, vi.fn(), {
+      allTasks: [child],
+      onAddSubtask: vi.fn(),
+      onUpdateTask,
     });
 
-    const dialog = await openDetails();
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.details_toggle_subtasks", {
+          title: baseTask.title,
+          count: "1",
+        }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: baseTask.title,
+    });
+    const modeToggle = within(dialog).getByRole("button", {
+      name: t("tasks.details_edit_tab"),
+    });
+    expect(modeToggle.getAttribute("aria-pressed")).toBe("false");
     expect(
-      within(dialog)
-        .getByRole("tab", { name: t("tasks.details_preview") })
-        .getAttribute("aria-selected"),
-    ).toBe("true");
+      within(dialog).getByRole("heading", { name: baseTask.title }),
+    ).toBeTruthy();
+    expect(
+      within(
+        within(dialog).getByRole("heading", { name: baseTask.title })
+          .parentElement!,
+      ).getByRole("button", { name: t("tasks.details_edit_tab") }),
+    ).toBeTruthy();
+    expect(within(dialog).queryByRole("tablist")).toBeNull();
+    expect(
+      within(
+        dialog,
+      ).getByRole("tabpanel", { name: t("tasks.details_view_tab") })
+        .querySelector("h2"),
+    ).toBeNull();
     expect(within(dialog).getByRole("heading", { name: "Catatan" })).toBeTruthy();
     expect(within(dialog).getByText("Markdown").tagName).toBe("STRONG");
+    expect(within(dialog).getByText("Siapkan bahan")).toBeTruthy();
+    expect(within(dialog).queryByLabelText(t("tasks.title_label"))).toBeNull();
+    expect(
+      within(dialog).queryByLabelText(t("tasks.started_at_label")),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", { name: t("tasks.details_save") }),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole("button", {
+        name: t("tasks.subtasks.add"),
+      }),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    expect(
+      within(dialog)
+        .getByRole("button", { name: t("tasks.details_view_tab") })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(document.getElementById(`task-title-${baseTask.id}`)).toBeTruthy();
+    expect(
+      document.getElementById(`task-started-at-${baseTask.id}`),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByLabelText(t("tasks.subtasks.new_title")),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("tab", { name: t("tasks.details_preview") }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    ).toBeTruthy();
+
+    fireEvent.change(document.getElementById(`task-title-${baseTask.id}`)!, {
+      target: { value: "Rencana baru" },
+    });
+    expect(
+      within(dialog).getByRole("heading", { name: "Rencana baru" }),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
+    fireEvent.change(
+      document.getElementById(`task-details-${baseTask.id}`)!,
+      { target: { value: "Detail baru" } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    );
+    await waitFor(() =>
+      expect(onUpdateTask).toHaveBeenCalledWith(
+        expect.objectContaining({ id: baseTask.id }),
+        expect.objectContaining({
+          title: "Rencana baru",
+          details: "Detail baru",
+          due_date: expect.any(String),
+        }),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("uses task-main layout for top-level edit and leaves subtask edit unchanged", async () => {
@@ -558,7 +734,7 @@ describe("TaskCard modal layout", () => {
       }),
     );
     const subtaskDialog = await screen.findByRole("dialog", {
-      name: t("tasks.edit_task"),
+      name: baseTask.title,
     });
     expect(subtaskDialog.classList.contains("h-[90dvh]")).toBe(false);
   });
@@ -644,7 +820,7 @@ describe("TaskCard subtasks", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: t("tasks.edit_task"),
+      name: "Perbarui catatan rilis",
     });
     expect(within(dialog).queryByText(t("tasks.subtasks.title"))).toBeNull();
     expect(
@@ -688,10 +864,18 @@ describe("TaskCard subtasks", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: t("tasks.edit_task"),
+      name: baseTask.title,
     });
     expect(within(dialog).getByText(t("tasks.subtasks.title"))).toBeTruthy();
     expect(within(dialog).getByText("Perbarui catatan rilis")).toBeTruthy();
+    expect(
+      within(dialog).queryByRole("button", { name: t("tasks.subtasks.add") }),
+    ).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
     expect(
       within(dialog).getByRole("button", { name: t("tasks.subtasks.add") }),
     ).toBeTruthy();

@@ -87,13 +87,13 @@ function WorkspaceListSkeleton() {
         {[0, 1].map((item) => (
           <li
             key={item}
-            className="flex items-center justify-between gap-3 px-3 py-1.5"
+            className="flex items-center justify-between gap-4 px-5 py-4"
           >
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="h-4 w-32 bg-slate-200 dark:bg-slate-800" />
-              <div className="h-3 w-56 max-w-full bg-slate-200 dark:bg-slate-800" />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <div className="h-5 w-36 bg-slate-200 dark:bg-slate-800" />
+              <div className="h-4 w-64 max-w-full bg-slate-200 dark:bg-slate-800" />
             </div>
-            <div className="h-6 w-20 shrink-0 bg-slate-200 dark:bg-slate-800" />
+            <div className="h-9 w-24 shrink-0 bg-slate-200 dark:bg-slate-800" />
           </li>
         ))}
       </ul>
@@ -246,30 +246,30 @@ export function WorkspacesPage({
           {error}
         </p>
       )}
-      <form className="mb-2 flex gap-1.5" onSubmit={create}>
+      <form className="mb-4 flex gap-3" onSubmit={create}>
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={80}
           placeholder={t("workspaces.name_placeholder")}
           aria-label={t("workspaces.name_placeholder")}
-          className="h-8 min-w-0 flex-1 border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+          className="h-11 min-w-0 flex-1 border border-slate-300 px-3 text-base dark:border-slate-700 dark:bg-slate-950"
         />
         <Button
           type="submit"
           disabled={busy || !name.trim()}
-          className="px-3 py-1 text-xs"
+          className="px-5 py-2 text-sm"
         >
           {t("workspaces.create")}
         </Button>
       </form>
       <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-1.5 dark:border-slate-800">
-          <h2 className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t("workspaces.list")}
           </h2>
           {loading && (
-            <span aria-hidden="true" className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span aria-hidden="true" className="text-xs text-slate-500 dark:text-slate-400">
               {t("workspaces.loading")}
             </span>
           )}
@@ -277,7 +277,7 @@ export function WorkspacesPage({
         {loading ? (
           <WorkspaceListSkeleton />
         ) : workspaces.length === 0 ? (
-          <p className="px-3 py-4 text-xs text-slate-500 dark:text-slate-400">
+          <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
             {t("workspaces.empty")}
           </p>
         ) : (
@@ -287,13 +287,13 @@ export function WorkspacesPage({
               return (
                 <li
                   key={workspace.id}
-                  className={`flex items-center justify-between gap-3 px-3 py-1.5 ${
+                  className={`flex items-center justify-between gap-4 px-5 py-4 ${
                     active ? "bg-indigo-50/60 dark:bg-indigo-950/20" : ""
                   }`}
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{workspace.name}</p>
-                    <p className="flex flex-wrap items-center gap-x-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="truncate text-base font-semibold">{workspace.name}</p>
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-slate-500 dark:text-slate-400">
                       <span>
                         {workspace.type === "personal"
                           ? t("tasks.workspace.personal")
@@ -306,13 +306,13 @@ export function WorkspacesPage({
                       )}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-2">
                     {workspace.type === "shared" && (
                       <Button
                         variant="bare"
                         disabled={busy}
                         onClick={() => onManage(workspace.id)}
-                        className="px-2 py-0.5 text-xs"
+                        className="px-3 py-1.5 text-sm"
                       >
                         {t("workspaces.manage")}
                       </Button>
@@ -323,7 +323,7 @@ export function WorkspacesPage({
                           ? `/${username}/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
                           : `/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
                       }
-                      className="border border-slate-300 px-2 py-0.5 text-xs leading-5 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+                      className="border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
                     >
                       {t("workspaces.open_tasks")}
                     </a>
@@ -405,8 +405,8 @@ export function WorkspacesApp() {
       navPath={route.path}
       username={user?.email}
       onNavigate={navigate}
-      contentClassName="max-w-3xl"
-      mainClassName="px-4 py-4 sm:px-5 sm:py-5 lg:px-6"
+      contentClassName="max-w-4xl"
+      mainClassName="px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
       rightPanel={<WorkspaceManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >

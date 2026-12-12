@@ -9,8 +9,16 @@ import {
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/index/view/i18n";
+import { listTaskComments } from "../api";
 import type { TaskGroup, TaskItem, WorkspaceMember } from "../types";
 import { TaskSubtasks } from "./TaskSubtasks";
+
+vi.mock("../api", () => ({
+  createTaskComment: vi.fn(),
+  deleteTaskComment: vi.fn(),
+  listTaskComments: vi.fn(),
+  updateTaskComment: vi.fn(),
+}));
 
 const parent: TaskItem = {
   id: "parent-1",
@@ -197,6 +205,212 @@ describe("TaskSubtasks", () => {
         t("tasks.subtasks.progress_label", { done: "2", total: "3" }),
       ).textContent,
     ).toBe(t("tasks.subtasks.progress", { done: "2", total: "3" }));
+  });
+
+  it("membuka detail subtask pada tab Lihat saat judul dipilih", async () => {
+    const subtask = subtasks[1]!;
+    renderSubtasks({ subtasks: [subtask], readOnly: true });
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.open_details", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: subtask.title,
+    });
+
+    const modeToggle = within(dialog).getByRole("button", {
+      name: t("tasks.details_edit_tab"),
+    });
+    expect(modeToggle.getAttribute("aria-pressed")).toBe("false");
+    expect(within(dialog).getByText("Detail lama")).toBeTruthy();
+    expect(
+      within(dialog).queryByLabelText(t("tasks.title_label")),
+    ).toBeNull();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    expect(
+      within(dialog)
+        .getByRole("button", { name: t("tasks.details_view_tab") })
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+    expect(
+      document.getElementById(`subtask-edit-title-${parent.id}`),
+    ).toBeTruthy();
+  });
+
+  it("menampilkan status, assignee, dan metadata waktu pada detail subtask", async () => {
+    const subtask = {
+      ...subtasks[1]!,
+      assignee: { id: "user-2", email: "other@example.com" },
+      assigned_by: { id: "user-1", email: "member@example.com" },
+      assigned_at: "2026-12-02T10:00:00Z",
+    };
+    renderSubtasks({ subtasks: [subtask], readOnly: true });
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.open_details", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: subtask.title });
+
+    expect(
+      within(dialog).getByRole("button", {
+        name: t("tasks.move_status", { title: subtask.title }),
+      }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", {
+        name: t("tasks.assignment.change", { assignee: "other@example.com" }),
+      }),
+    ).toBeTruthy();
+    expect(
+      dialog.querySelector(`time[datetime="${subtask.created_at}"]`),
+    ).toBeTruthy();
+    expect(
+      [...dialog.querySelectorAll("span")].some(
+        (element) =>
+          element.textContent?.includes("member@example.com") &&
+          element.textContent.includes("·"),
+      ),
+    ).toBe(true);
+  });
+
+  it("menyinkronkan status detail dengan baris subtask setelah perubahan", async () => {
+    const subtask = subtasks[0]!;
+    const props: ComponentProps<typeof TaskSubtasks> = {
+      parent,
+      subtasks: [subtask],
+      groups,
+      members,
+      readOnly: true,
+      onAdd: vi.fn(),
+      onUpdate: vi.fn().mockResolvedValue(undefined),
+      onStatusChange: vi.fn(),
+      onAssign: vi.fn().mockResolvedValue(undefined),
+      onRemove: vi.fn().mockResolvedValue(undefined),
+    };
+    const view = render(<TaskSubtasks {...props} />);
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.open_details", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: subtask.title });
+    const detailStatus = within(dialog).getByRole("button", {
+      name: t("tasks.move_status", { title: subtask.title }),
+    });
+
+    fireEvent.click(detailStatus);
+    fireEvent.click(
+      screen.getByRole("menuitemradio", {
+        name: t("tasks.status.short.done"),
+      }),
+    );
+    expect(props.onStatusChange).toHaveBeenCalledWith(subtask, "done");
+
+    const updatedSubtask = { ...subtask, status: "done" };
+    view.rerender(
+      <TaskSubtasks {...props} subtasks={[updatedSubtask]} />,
+    );
+
+    expect(
+      within(dialog)
+        .getByRole("button", {
+          name: t("tasks.move_status", { title: subtask.title }),
+        })
+        .textContent,
+    ).toContain(t("tasks.status.short.done"));
+    expect(
+      within(rowFor(subtask.id))
+        .getByRole("button", {
+          name: t("tasks.move_status", { title: subtask.title }),
+        })
+        .textContent,
+    ).toContain(t("tasks.status.short.done"));
+  });
+
+  it("memuat komentar untuk subtask yang detailnya dibuka", async () => {
+    const subtask = subtasks[0]!;
+    vi.mocked(listTaskComments).mockResolvedValue({
+      comments: [],
+      next_cursor: null,
+    });
+    renderSubtasks({
+      subtasks: [subtask],
+      readOnly: true,
+      username: "member@example.com",
+      workspaceID: "ws-1",
+      currentUserID: "user-1",
+    });
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.open_details", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: subtask.title });
+
+    expect(
+      await within(dialog).findByLabelText(t("tasks.comments.new_label")),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(listTaskComments).toHaveBeenCalledWith(
+        "member@example.com",
+        subtask.id,
+        "ws-1",
+        undefined,
+      ),
+    );
+  });
+
+  it("mengubah status dan assignee subtask dari mode Lihat", async () => {
+    const subtask = subtasks[0]!;
+    const callbacks = renderSubtasks({ subtasks: [subtask], readOnly: true });
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.move_status", { title: subtask.title }),
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemradio", {
+        name: t("tasks.status.short.done"),
+      }),
+    );
+    expect(callbacks.onStatusChange).toHaveBeenCalledWith(subtask, "done");
+
+    const assignee = within(rowFor(subtask.id)).getByRole("button", {
+      name: t("tasks.assignment.change", {
+        assignee: t("tasks.assignment.none"),
+      }),
+    });
+    expect(assignee.textContent).toContain(t("tasks.assignment.none"));
+    fireEvent.click(assignee);
+    fireEvent.click(
+      screen.getByRole("menuitemradio", { name: "other@example.com" }),
+    );
+    await waitFor(() =>
+      expect(callbacks.onAssign).toHaveBeenCalledWith(subtask, "user-2"),
+    );
+
+    expect(
+      within(rowFor(subtask.id)).queryByRole("button", {
+        name: t("tasks.subtasks.edit", { title: subtask.title }),
+      }),
+    ).toBeNull();
+    expect(
+      within(rowFor(subtask.id)).queryByRole("button", {
+        name: t("tasks.subtasks.remove", { title: subtask.title }),
+      }),
+    ).toBeNull();
   });
 
   it("menambah subtask lewat judul dan assignee tanpa mengirim status", async () => {

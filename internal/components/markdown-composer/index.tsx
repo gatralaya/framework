@@ -1,4 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "../button";
 import { Modal } from "../modal";
 import { TextField } from "../text-field";
@@ -26,10 +31,17 @@ type Props = {
   open: boolean;
   title: string;
   layout?: "default" | "task-main";
+  detailView?: {
+    content: ReactNode;
+    viewLabel: string;
+    editLabel: string;
+    initialTab?: "view" | "edit";
+  };
   leading?: ReactNode;
   description?: ReactNode;
   fields?: ReactNode;
   afterForm?: ReactNode;
+  persistentContent?: ReactNode;
   closeLabel: string;
   titleField?: MarkdownComposerTitleField;
   value: string;
@@ -47,10 +59,12 @@ export function MarkdownComposerModal({
   open,
   title,
   layout = "default",
+  detailView,
   leading,
   description,
   fields,
   afterForm,
+  persistentContent,
   closeLabel,
   titleField,
   value,
@@ -64,10 +78,19 @@ export function MarkdownComposerModal({
 }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [editing, setEditing] = useState(false);
+  const hasDetailView = detailView !== undefined;
+  const initialEditing =
+    !hasDetailView || detailView?.initialTab === "edit";
+  const viewing = hasDetailView && !editing;
 
   useEffect(() => {
     if (open) setSaveError("");
   }, [open]);
+
+  useEffect(() => {
+    setEditing(initialEditing);
+  }, [open, initialEditing]);
 
   const close = () => {
     setSaveError("");
@@ -92,6 +115,47 @@ export function MarkdownComposerModal({
     }
   };
 
+  const editContent = (
+    <>
+      <form id={`${id}-form`} onSubmit={save}>
+        <div className="px-3 py-3 sm:px-4">
+          {titleField && (
+            <TextField
+              id={titleField.id}
+              label={titleField.label}
+              value={titleField.value}
+              onChange={(event) => titleField.onChange(event.target.value)}
+              placeholder={titleField.placeholder}
+              required={titleField.required}
+              disabled={saving}
+              className="mb-3"
+              controlClassName="h-9 text-sm shadow-none"
+            />
+          )}
+          {fields}
+          <MarkdownComposer
+            key={`${id}-${open}`}
+            id={id}
+            value={value}
+            onChange={onChange}
+            labels={labels}
+            initialPreview={initialPreview}
+            disabled={saving}
+          />
+          {saveError && (
+            <p
+              role="alert"
+              className="mt-2 text-sm text-red-600 dark:text-red-400"
+            >
+              {saveError}
+            </p>
+          )}
+        </div>
+      </form>
+      {afterForm && <div className="px-3 pb-4 sm:px-4">{afterForm}</div>}
+    </>
+  );
+
   return (
     <Modal
       open={open}
@@ -99,50 +163,54 @@ export function MarkdownComposerModal({
       size="wide"
       layout={layout}
       leading={leading}
+      titleAction={
+        detailView ? (
+          <button
+            type="button"
+            aria-controls={`${id}-${viewing ? "edit" : "view"}-panel`}
+            aria-pressed={!viewing}
+            disabled={saving}
+            onClick={() => setEditing((current) => !current)}
+            className="shrink-0 rounded-sm bg-slate-800 px-1 py-0 text-[9px] font-medium text-slate-100 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+          >
+            {viewing ? detailView.editLabel : detailView.viewLabel}
+          </button>
+        ) : undefined
+      }
       description={description}
       closeLabel={closeLabel}
       closeDisabled={saving}
       onClose={close}
     >
       <div className="flex min-h-full flex-col">
-        <form id={`${id}-form`} onSubmit={save}>
-          <div className="px-3 py-3 sm:px-4">
-            {titleField && (
-              <TextField
-                id={titleField.id}
-                label={titleField.label}
-                value={titleField.value}
-                onChange={(event) => titleField.onChange(event.target.value)}
-                placeholder={titleField.placeholder}
-                required={titleField.required}
-                disabled={saving}
-                className="mb-3"
-                controlClassName="h-9 text-sm shadow-none"
-              />
-            )}
-            {fields}
-            <MarkdownComposer
-              key={`${id}-${open}`}
-              id={id}
-              value={value}
-              onChange={onChange}
-              labels={labels}
-              initialPreview={initialPreview}
-              disabled={saving}
-            />
-            {saveError && (
-              <p
-                role="alert"
-                className="mt-2 text-sm text-red-600 dark:text-red-400"
-              >
-                {saveError}
-              </p>
-            )}
-          </div>
-        </form>
-        {afterForm && <div className="px-3 pb-4 sm:px-4">{afterForm}</div>}
+        {detailView ? (
+          <>
+            <div
+              role="tabpanel"
+              id={`${id}-view-panel`}
+              aria-label={detailView.viewLabel}
+              hidden={!viewing}
+              className="px-3 py-3 sm:px-4"
+            >
+              {open && viewing && detailView.content}
+            </div>
+            <div
+              role="tabpanel"
+              id={`${id}-edit-panel`}
+              aria-label={detailView.editLabel}
+              hidden={viewing}
+            >
+              {!viewing && editContent}
+            </div>
+          </>
+        ) : (
+          editContent
+        )}
+        {persistentContent && (
+          <div className="px-3 pb-4 sm:px-4">{persistentContent}</div>
+        )}
         <footer className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:pb-2">
-          {saveDisabled && saveDisabledMessage && !saving && (
+          {!viewing && saveDisabled && saveDisabledMessage && !saving && (
             <p
               role="status"
               className="mr-auto text-xs text-slate-500 dark:text-slate-400"
@@ -158,14 +226,16 @@ export function MarkdownComposerModal({
           >
             {labels.cancel}
           </Button>
-          <Button
-            type="submit"
-            form={`${id}-form`}
-            disabled={saving || saveDisabled}
-            className="px-3 py-1.5 text-sm"
-          >
-            {saving ? labels.saving : labels.save}
-          </Button>
+          {!viewing && (
+            <Button
+              type="submit"
+              form={`${id}-form`}
+              disabled={saving || saveDisabled}
+              className="px-3 py-1.5 text-sm"
+            >
+              {saving ? labels.saving : labels.save}
+            </Button>
+          )}
         </footer>
       </div>
     </Modal>

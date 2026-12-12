@@ -424,7 +424,7 @@ export function TaskComments({
   return (
     <section
       aria-labelledby={`task-comments-${taskID}-heading`}
-      className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-800"
+      className="-mx-3 mt-4 border-t border-slate-200 px-3 pt-3 dark:border-slate-800 sm:-mx-4 sm:px-4"
       aria-busy={loading || loadingMore || submitting}
     >
       <div className="mb-3 flex items-center justify-between gap-2">

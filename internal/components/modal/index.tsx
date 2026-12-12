@@ -14,6 +14,7 @@ type ModalProps = {
   layout?: "default" | "task-main";
   /** Elemen penanda di kiri judul dan deskripsi (mis. avatar). */
   leading?: ReactNode;
+  titleAction?: ReactNode;
   description?: ReactNode;
   closeLabel: string;
   closeDisabled?: boolean;
@@ -27,6 +28,7 @@ export function Modal({
   size = "default",
   layout = "default",
   leading,
+  titleAction,
   description,
   closeLabel,
   closeDisabled = false,
@@ -170,9 +172,15 @@ export function Modal({
             <div className="flex min-w-0 items-start gap-3">
               {leading && <div className="shrink-0 pt-0.5">{leading}</div>}
               <div className="min-w-0">
-                <h2 id={titleId} className="break-words text-base font-semibold">
-                  {title}
-                </h2>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2
+                    id={titleId}
+                    className="min-w-0 break-words text-base font-semibold"
+                  >
+                    {title}
+                  </h2>
+                  {titleAction}
+                </div>
                 {description && (
                   <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {description}

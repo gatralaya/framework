@@ -30,9 +30,11 @@ workspace in the corresponding navigation entry.
 - The start date and time and due date can be left blank or set when
   creating or editing a task. An empty start time is not displayed. A due date
   does not change the task status; **Done** remains managed separately.
-- Select a card title to open its details, change its title, or edit its
-  Markdown details. If nothing has changed, **Save details** is disabled and
-  the dialog explains that there are no changes to save.
+- Select a card title to open its details. **View** mode shows available
+  data—the title, schedule, Markdown details, and subtasks—without forms;
+  sections with no data are omitted. Use the button beside the title to switch
+  between **Edit** and **View**. If nothing has changed, **Save details** is
+  disabled and the dialog explains that there are no changes to save.
 - Use the status dropdown to move a task to another status.
 - Select the avatar beside the status to assign the task to a workspace member.
   Select **Unassigned** to clear the assignment.
@@ -62,6 +64,11 @@ workspace in the corresponding navigation entry.
   count from the subtasks in a done status. A task without subtasks shows no
   progress indicator. Archived subtasks remain in the Archive and keep their
   link to the parent.
+- Select a subtask title in the list to open its details modal. In **View**
+  mode, its status, assignee, and creation time are shown. Who assigned it and
+  when are shown when available. You can change its status and assignee
+  directly; use the button beside the title to switch between **Edit** and
+  **View**. The pencil button opens the modal directly in **Edit** mode.
 - Archiving the parent does not archive its subtasks, and archiving a subtask
   does not archive its parent. Archive and restore stay independent for each
   task; automatic archiving by retention does not change these rules.

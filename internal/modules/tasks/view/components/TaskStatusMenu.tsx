@@ -4,15 +4,18 @@ import { TASK_STATUSES, TASK_STATUS_DOT, type TaskGroup, type TaskStatus } from 
 
 type Props = {
   taskID: string;
+  idSuffix?: string;
   taskTitle: string;
   status: TaskStatus;
   groups?: TaskGroup[];
   disabled: boolean;
+  triggerClassName?: string;
   onChange: (status: TaskStatus) => void;
 };
 
 export function TaskStatusMenu({
   taskID,
+  idSuffix,
   taskTitle,
   status,
   groups = TASK_STATUSES.map((id, position) => ({
@@ -25,6 +28,7 @@ export function TaskStatusMenu({
     updated_at: "",
   })),
   disabled,
+  triggerClassName,
   onChange,
 }: Props) {
   const ariaLabel = t("tasks.move_status", { title: taskTitle });
@@ -37,12 +41,13 @@ export function TaskStatusMenu({
 
   return (
     <Dropdown
-      id={`task-status-menu-${taskID}`}
+      id={`task-status-menu-${taskID}${idSuffix ? `-${idSuffix}` : ""}`}
       ariaLabel={ariaLabel}
       value={status}
       options={options}
       onChange={onChange}
       disabled={disabled}
+      triggerClassName={triggerClassName}
       renderTrigger={(option) => (
         <>
           <span
