@@ -13,6 +13,7 @@ import type { TaskGroup, TaskItem, WorkspaceMember } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
+  sprint_id: "sprint-1",
   title: "Rencana mingguan",
   details: "",
   status: "todo",
@@ -246,7 +247,7 @@ describe("TaskList", () => {
     const onAddTask = vi.fn().mockResolvedValue(true);
     render(
       <TaskList
-        items={[{ ...task, status: "in_progress" }]}
+        items={[task]}
         busy={false}
         onAddTask={onAddTask}
         onStatusChange={vi.fn()}
@@ -259,17 +260,17 @@ describe("TaskList", () => {
 
     const addButton = screen.getByRole("button", {
       name: t("tasks.add_to_status", {
-        status: t("tasks.status.done"),
+        status: t("tasks.status.todo"),
       }),
     });
     fireEvent.click(addButton);
     const dialog = await screen.findByRole("dialog", {
       name: t("tasks.add_to_status", {
-        status: t("tasks.status.done"),
+        status: t("tasks.status.todo"),
       }),
     });
     fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
-      target: { value: "Tugas selesai" },
+      target: { value: "Tugas backlog" },
     });
     fireEvent.change(
       within(dialog).getByLabelText(t("tasks.details_label")),
@@ -289,8 +290,8 @@ describe("TaskList", () => {
 
     await waitFor(() =>
       expect(onAddTask).toHaveBeenCalledWith(
-        "Tugas selesai",
-        "done",
+        "Tugas backlog",
+        "todo",
         "## Catatan selesai",
         new Date("2026-12-10T12:15:00").toISOString(),
         new Date("2026-12-12T16:30:00").toISOString(),

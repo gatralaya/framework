@@ -22,6 +22,7 @@ vi.mock("../api", () => ({
 
 const parent: TaskItem = {
   id: "parent-1",
+  sprint_id: "sprint-1",
   title: "Siapkan rilis",
   details: "",
   status: "in_progress",
@@ -34,6 +35,7 @@ const parent: TaskItem = {
 const subtasks: TaskItem[] = [
   {
     id: "sub-1",
+    sprint_id: "sprint-1",
     title: "Tulis catatan rilis",
     details: "",
     status: "todo",
@@ -45,6 +47,7 @@ const subtasks: TaskItem[] = [
   },
   {
     id: "sub-2",
+    sprint_id: "sprint-1",
     title: "Uji staging",
     details: "Detail lama",
     status: "done",
@@ -56,6 +59,7 @@ const subtasks: TaskItem[] = [
   },
   {
     id: "sub-3",
+    sprint_id: "sprint-1",
     title: "Publikasikan",
     details: "",
     status: "done",
@@ -205,6 +209,20 @@ describe("TaskSubtasks", () => {
         t("tasks.subtasks.progress_label", { done: "2", total: "3" }),
       ).textContent,
     ).toBe(t("tasks.subtasks.progress", { done: "2", total: "3" }));
+  });
+
+  it("mengunci status subtask Backlog sampai task masuk sprint", () => {
+    const subtask = subtasks[0];
+    if (!subtask) throw new Error("subtask tidak ditemukan");
+    renderSubtasks({
+      subtasks: [{ ...subtask, sprint_id: null }],
+    });
+
+    expect(
+      screen.getByRole("button", {
+        name: t("tasks.move_status", { title: subtask.title }),
+      }),
+    ).toHaveProperty("disabled", true);
   });
 
   it("membuka detail subtask pada tab Lihat saat judul dipilih", async () => {

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="{{ .Lang }}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    (() => {
+      const m = document.cookie.match(/(?:^|;\s*)gatra_theme=(light|dark)/);
+      const dark = m ? m[1] === "dark" : true;
+      document.documentElement.classList.toggle("dark", dark);
+    })();
+  </script>
+  <title>{{ .T "sprints.page.title" }}</title>
+  <meta name="description" content="{{ .T "sprints.page.meta" }}" />
+  <meta property="og:image" content="{{ .OGImage }}" />
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
+  <link rel="stylesheet" href="/static/css/app.min.css?v={{ .AssetVersion }}" />
+  <script id="initial-data" type="application/json">{{ .InitialData }}</script>
+  <script>
+    window.__INITIAL_DATA__ = JSON.parse(document.getElementById("initial-data").textContent);
+  </script>
+</head>
+<body>
+  <div id="app"></div>
+  <script type="module" src="/static/js/sprints.js?v={{ .AssetVersion }}"></script>
+</body>
+</html>

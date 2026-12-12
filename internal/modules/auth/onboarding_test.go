@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 )
 
@@ -93,8 +95,30 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tenantTasks) != 10 {
-		t.Fatalf("starter tasks di database tenant = %d; want 10", len(tenantTasks))
+	if len(tenantTasks) != 6 {
+		t.Fatalf("starter tasks di database tenant = %d; want 6", len(tenantTasks))
+	}
+	personalWorkspace, err := tasks.NewService(tasks.NewRepository(tenantDB.DB)).PersonalWorkspace(verify.User.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	starterSprints, err := sprints.NewRepository(tenantDB.DB).List(context.Background(), personalWorkspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(starterSprints) != 1 || starterSprints[0].Name != "Sprint 1" {
+		t.Fatalf("starter sprints = %+v; want one Sprint 1", starterSprints)
+	}
+	assigned, backlog := 0, 0
+	for _, task := range tenantTasks {
+		if task.SprintID == nil {
+			backlog++
+		} else if *task.SprintID == starterSprints[0].ID {
+			assigned++
+		}
+	}
+	if assigned != 3 || backlog != 3 {
+		t.Fatalf("starter distribution = %d sprint, %d backlog; want 3 and 3", assigned, backlog)
 	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
@@ -107,10 +131,6 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		t.Fatal("OTP verification did not set a session cookie")
 	}
 
-	personalWorkspace, err := tasks.NewService(tasks.NewRepository(tenantDB.DB)).PersonalWorkspace(verify.User.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
 	listRequest, err := http.NewRequest(
 		http.MethodGet,
 		server.URL+"/@e2e@example.com/api/tasks?workspace_id="+personalWorkspace.ID,
@@ -134,7 +154,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err := json.NewDecoder(listResponse.Body).Decode(&list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tasks) != 10 {
-		t.Fatalf("tasks visible after signup = %d; want 10", len(list.Tasks))
+	if len(list.Tasks) != 6 {
+		t.Fatalf("tasks visible after signup = %d; want 6", len(list.Tasks))
 	}
 }

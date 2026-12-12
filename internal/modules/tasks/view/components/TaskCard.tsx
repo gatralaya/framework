@@ -226,7 +226,7 @@ export function TaskCard({
       taskTitle={item.title}
       status={item.status}
       groups={groups}
-      disabled={busy}
+      disabled={busy || !item.sprint_id}
       onChange={(status) => onStatusChange(item, status)}
     />
   );
@@ -492,7 +492,7 @@ export function TaskCard({
                 taskTitle={item.title}
                 status={item.status}
                 groups={groups}
-                disabled={busy}
+                disabled={busy || !item.sprint_id}
                 triggerClassName="!h-7 !gap-1 !px-1.5 !py-1 !text-[11px]"
                 onChange={(status) => onStatusChange(item, status)}
               />

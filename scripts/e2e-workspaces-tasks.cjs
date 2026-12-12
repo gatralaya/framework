@@ -2,7 +2,7 @@
 //
 // Menjalankan biner Go sungguhan dengan database SQLite sementara, lalu
 // memverifikasi alur HTTP lengkap: login OTP -> workspace CRUD -> undangan &
-// keanggotaan -> task CRUD, archive/restore, grup, serta isolasi antar user.
+// keanggotaan -> task CRUD, archive/restore, grup, sprint, serta isolasi antar user.
 //
 // Pakai:  bun run e2e
 // Atau:   node scripts/e2e-workspaces-tasks.cjs
@@ -185,6 +185,11 @@ async function run() {
     expected: 200,
   });
   assert(workspacesShell.text.includes('id="app"'), "shell halaman workspaces tidak ditemukan");
+  const sprintsShell = await call("GET", `${ownerScope}/sprints`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(sprintsShell.text.includes('id="app"'), "shell halaman sprints tidak ditemukan");
 
   // ---------- WORKSPACES ----------
   step("workspaces: personal workspace ter-buat saat signup");
@@ -273,12 +278,18 @@ async function run() {
     expected: 200,
   });
   assert(
-    Array.isArray(list.json.tasks) && list.json.tasks.length === 10,
-    `starter tasks = ${list.json.tasks && list.json.tasks.length}, ingin 10`,
+    Array.isArray(list.json.tasks) && list.json.tasks.length === 6,
+    `starter tasks = ${list.json.tasks && list.json.tasks.length}, ingin 6`,
   );
   assert(
     list.json.tasks.every((item) => item.id && item.title && item.status === "todo"),
     "starter tasks tidak valid",
+  );
+  const starterAssigned = list.json.tasks.filter((item) => item.sprint_id).length;
+  const starterBacklog = list.json.tasks.filter((item) => !item.sprint_id).length;
+  assert(
+    starterAssigned === 3 && starterBacklog === 3,
+    `starter distribution = ${starterAssigned} sprint, ${starterBacklog} backlog; ingin 3 dan 3`,
   );
   assert(Array.isArray(list.json.groups) && list.json.groups.length >= 3, "grup bawaan tidak lengkap");
   assert(list.json.workspace && list.json.workspace.id === personal.id, "workspace respons task tidak sesuai");
@@ -303,6 +314,65 @@ async function run() {
   });
   const task = newTask.json.task;
   assert(task && task.id && task.status === "todo", `create task gagal: ${newTask.text}`);
+
+  step("tasks: status no-sprint diblokir sampai task masuk sprint");
+  await call("PATCH", `${ownerScope}/api/tasks/${task.id}`, {
+    cookie: owner.cookie,
+    body: { status: "done", workspace_id: personal.id },
+    expected: 400,
+  });
+
+  step("sprints: create, assign, move, archive/restore, dan delete");
+  const sprintA = await call("POST", `${ownerScope}/api/sprints`, {
+    cookie: owner.cookie,
+    body: { workspace_id: personal.id, name: `Sprint A ${stamp}`, start_date: "2026-01-10", end_date: "2026-01-20" },
+    expected: 201,
+  });
+  assert(sprintA.json.sprint && sprintA.json.sprint.id, `create sprint gagal: ${sprintA.text}`);
+  const sprintB = await call("POST", `${ownerScope}/api/sprints`, {
+    cookie: owner.cookie,
+    body: { workspace_id: personal.id, name: `Sprint B ${stamp}` },
+    expected: 201,
+  });
+  assert(sprintB.json.sprint && sprintB.json.sprint.id, `create sprint kedua gagal: ${sprintB.text}`);
+  const assigned = await call("PATCH", `${ownerScope}/api/sprints/tasks/${task.id}`, {
+    cookie: owner.cookie,
+    body: { workspace_id: personal.id, sprint_id: sprintA.json.sprint.id },
+    expected: 200,
+  });
+  assert(assigned.json.task.sprint_id === sprintA.json.sprint.id, `assign sprint gagal: ${assigned.text}`);
+  const moved = await call("PATCH", `${ownerScope}/api/sprints/tasks/${task.id}`, {
+    cookie: owner.cookie,
+    body: { workspace_id: personal.id, sprint_id: sprintB.json.sprint.id },
+    expected: 200,
+  });
+  assert(moved.json.task.sprint_id === sprintB.json.sprint.id, `move sprint gagal: ${moved.text}`);
+  const sprintOverview = await call("GET", `${ownerScope}/api/sprints?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(
+    sprintOverview.json.tasks.some((item) => item.id === task.id && item.sprint_id === sprintB.json.sprint.id),
+    `overview sprint tidak memuat task yang dipindahkan: ${sprintOverview.text.slice(0, 500)}`,
+  );
+  const sprintTaskCount = sprintOverview.json.tasks.filter((item) => item.id === task.id).length;
+  assert(sprintTaskCount === 1, `task muncul ganda setelah update/assignment: count=${sprintTaskCount}`);
+  const renamedSprint = await call(
+    "PATCH",
+    `${ownerScope}/api/sprints/${sprintB.json.sprint.id}?workspace_id=${personal.id}`,
+    {
+      cookie: owner.cookie,
+      body: { name: `Sprint B Ubah ${stamp}` },
+      expected: 200,
+    },
+  );
+  assert(renamedSprint.json.sprint.name === `Sprint B Ubah ${stamp}`, `ubah sprint gagal: ${renamedSprint.text}`);
+  const afterRename = await call("GET", `${ownerScope}/api/sprints?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const renamedTaskCount = afterRename.json.tasks.filter((item) => item.id === task.id).length;
+  assert(renamedTaskCount === 1, `task menjadi ganda setelah menyimpan sprint: count=${renamedTaskCount}`);
 
   step("task comments: root, balasan, izin workspace, edit, dan arsip");
   const rootCommentResult = await call(
@@ -418,6 +488,26 @@ async function run() {
     { cookie: owner.cookie, expected: 200 },
   );
   assert(!restored.json.task.archived_at, "restore task gagal");
+  const restoredOverview = await call("GET", `${ownerScope}/api/sprints?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(
+    restoredOverview.json.tasks.some((item) => item.id === task.id && item.sprint_id === sprintB.json.sprint.id),
+    `asosiasi sprint hilang setelah archive/restore: ${restoredOverview.text.slice(0, 500)}`,
+  );
+  await call("DELETE", `${ownerScope}/api/sprints/${sprintB.json.sprint.id}?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const backlogOverview = await call("GET", `${ownerScope}/api/sprints?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(
+    backlogOverview.json.tasks.some((item) => item.id === task.id && !item.sprint_id),
+    `delete sprint tidak mengembalikan task ke backlog: ${backlogOverview.text.slice(0, 500)}`,
+  );
   await call("DELETE", `${ownerScope}/api/tasks/${task.id}?workspace_id=${personal.id}`, {
     cookie: owner.cookie,
     expected: 204,
@@ -558,6 +648,15 @@ async function run() {
   assert(blockedDelete.json && typeof blockedDelete.json.error === "string",
     `hapus parent beranak tidak ditolak eksplisit: ${blockedDelete.text}`);
 
+  const assignedChild = await call("PATCH", `${ownerScope}/api/sprints/tasks/${child.id}`, {
+    cookie: owner.cookie,
+    body: { workspace_id: personal.id, sprint_id: sprintA.json.sprint.id },
+    expected: 200,
+  });
+  assert(
+    assignedChild.json.task.sprint_id === sprintA.json.sprint.id,
+    `assign subtask ke sprint gagal: ${assignedChild.text}`,
+  );
   const childDone = await call("PATCH", `${ownerScope}/api/tasks/${child.id}`, {
     cookie: owner.cookie,
     body: { status: "done", workspace_id: personal.id },
@@ -610,6 +709,26 @@ async function run() {
     expected: 201,
   });
   assert(sharedTask.json.task.id, `create task workspace bersama gagal: ${sharedTask.text}`);
+  const sharedSprint = await call("POST", `${ownerScope}/api/sprints`, {
+    cookie: owner.cookie,
+    body: { workspace_id: shared.id, name: `Sprint bareng ${stamp}` },
+    expected: 201,
+  });
+  assert(sharedSprint.json.sprint && sharedSprint.json.sprint.id, `create sprint bersama gagal: ${sharedSprint.text}`);
+  const memberAssignment = await call("PATCH", `${memberScope}/api/sprints/tasks/${sharedTask.json.task.id}`, {
+    cookie: member.cookie,
+    body: { workspace_id: shared.id, sprint_id: sharedSprint.json.sprint.id },
+    expected: 200,
+  });
+  assert(
+    memberAssignment.json.task.sprint_id === sharedSprint.json.sprint.id,
+    `anggota tidak dapat assign sprint: ${memberAssignment.text}`,
+  );
+  await call("PATCH", `${memberScope}/api/sprints/tasks/${sharedTask.json.task.id}`, {
+    cookie: member.cookie,
+    body: { workspace_id: personal.id, sprint_id: sharedSprint.json.sprint.id },
+    expected: 404,
+  });
   const memberTasks = await call("GET", `${memberScope}/api/tasks?workspace_id=${shared.id}`, {
     cookie: member.cookie,
     expected: 200,

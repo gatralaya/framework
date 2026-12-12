@@ -195,21 +195,23 @@ export function TaskList({
                 </span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
-                <Button
-                  variant="bare"
-                  disabled={busy}
-                  onClick={() =>
-                    setCreatingStatus((current) =>
-                      current === status ? null : status,
-                    )
-                  }
-                  aria-label={t("tasks.add_to_status", {
-                    status: t(`tasks.status.${status}`),
-                  })}
-                  className="inline-flex h-8 items-center justify-center gap-1 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
-                >
-                  + {t("tasks.create_task")}
-                </Button>
+                {status === "todo" && (
+                  <Button
+                    variant="bare"
+                    disabled={busy}
+                    onClick={() =>
+                      setCreatingStatus((current) =>
+                        current === status ? null : status,
+                      )
+                    }
+                    aria-label={t("tasks.add_to_status", {
+                      status: t(`tasks.status.${status}`),
+                    })}
+                    className="inline-flex h-8 items-center justify-center gap-1 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
+                  >
+                    + {t("tasks.create_task")}
+                  </Button>
+                )}
                 <Button
                   variant="bare"
                   disabled={busy || group.position === 0}

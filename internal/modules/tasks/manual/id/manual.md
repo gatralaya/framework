@@ -24,9 +24,23 @@ Query pencarian tersimpan di URL sehingga dapat dibagikan dan dipulihkan saat
 halaman dimuat ulang. Back dan Forward memulihkan query bersama tampilan dan
 workspace pada entri navigasi terkait.
 
+## Memfilter tugas aktif berdasarkan sprint
+
+Pada tampilan **Kanban** dan **Daftar**, gunakan pilihan **Sprint** pada toolbar
+untuk memilih **Semua**, **Backlog**, atau salah satu sprint workspace yang
+dipilih. **Semua** menampilkan seluruh tugas aktif seperti sebelumnya;
+**Backlog** hanya menampilkan tugas aktif berstatus **Belum dikerjakan** yang
+belum ditempatkan dalam sprint;
+pilihan sprint hanya menampilkan tugas aktif yang memiliki asosiasi sprint
+tersebut. Berpindah workspace memperbarui pilihan sprint dan hasilnya.
+Filter ini tidak mengubah data atau status tugas dan tidak ditampilkan pada
+tampilan **Arsip**. Arsip tetap menampilkan perilaku yang sama.
+
 ## Mengelola tugas
 
-- Pilih **+ Buat tugas** pada kolom atau grup untuk membuat tugas.
+- Pilih **+ Buat tugas** pada kolom atau grup untuk membuat tugas berstatus
+  **Belum dikerjakan**. Tugas tanpa sprint berada di Backlog dan statusnya
+  tidak dapat diubah sampai tugas ditambahkan ke sprint.
 - Waktu mulai dan tenggat dapat dibiarkan kosong atau diatur saat
   membuat maupun mengedit tugas. Waktu mulai yang kosong tidak ditampilkan.
   Tenggat tidak mengubah status tugas; status **Selesai** tetap dikelola
@@ -37,7 +51,9 @@ workspace pada entri navigasi terkait.
   **Edit** atau kembali ke **Lihat**. Jika belum ada perubahan, tombol
   **Simpan detail** dinonaktifkan dan modal menjelaskan bahwa belum ada
   perubahan untuk disimpan.
-- Gunakan dropdown status untuk memindahkan tugas ke status lain.
+- Gunakan dropdown status untuk memindahkan tugas yang sudah berada dalam
+  sprint ke status lain. Tugas Backlog tetap berstatus **Belum dikerjakan**
+  sampai ditambahkan ke sprint.
 - Pilih avatar di samping status untuk menetapkan tugas kepada anggota workspace.
   Pilih **Unassigned** untuk menghapus penetapan.
 - Gunakan panah atas dan bawah untuk mengurutkan tugas. Pada Board, kartu juga
@@ -75,7 +91,8 @@ workspace pada entri navigasi terkait.
   tidak mengarsipkan induknya. Arsip dan pemulihan berlaku mandiri untuk tiap
   tugas; pengarsipan otomatis oleh retensi tidak mengubah aturan ini.
 - Subtask mengikuti aturan akses workspace dan peran Tasks yang berlaku.
-  Penanggung jawab subtask harus anggota workspace yang sama.
+  Penanggung jawab subtask harus anggota workspace yang sama. Subtask tanpa
+  sprint juga tetap berstatus **Belum dikerjakan** sampai ditambahkan ke sprint.
 
 ## Komentar
 

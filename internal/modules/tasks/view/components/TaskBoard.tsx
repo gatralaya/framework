@@ -99,12 +99,22 @@ export function TaskBoard({
   const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);
 
+  const handleTaskDrop = (
+    sourceID: string,
+    status: TaskStatus,
+    position: number,
+  ) => {
+    const source = items.find((item) => item.id === sourceID);
+    if (!source || (!source.sprint_id && source.status !== status)) return;
+    onDropTask(sourceID, status, position);
+  };
+
   const dropToEnd = (event: DragEvent<HTMLElement>, status: TaskStatus) => {
     event.preventDefault();
     const sourceID = event.dataTransfer.getData("text/plain");
     if (!sourceID) return;
     const position = items.filter((item) => item.status === status).length;
-    onDropTask(sourceID, status, position);
+    handleTaskDrop(sourceID, status, position);
   };
 
   return (
@@ -296,7 +306,7 @@ export function TaskBoard({
                   onStatusChange={onStatusChange}
                   onMove={onMove}
                   onArchive={onArchive}
-                  onDropTask={onDropTask}
+                  onDropTask={handleTaskDrop}
                   onRemove={onRemove}
                   onUpdateTask={onUpdateTask}
                   onAssign={onAssign}
@@ -309,17 +319,19 @@ export function TaskBoard({
                   isWorkspaceOwner={isWorkspaceOwner}
                 />
               ))}
-              <Button
-                variant="bare"
-                disabled={busy}
-                onClick={() => setCreatingStatus(status)}
-                aria-label={t("tasks.add_to_status", {
-                  status: t(`tasks.status.${status}`),
-                })}
-                className="w-full border border-dashed border-slate-300 px-2.5 py-1.5 text-left text-sm text-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-900"
-              >
-                + {t("tasks.create_task")}
-              </Button>
+              {status === "todo" && (
+                <Button
+                  variant="bare"
+                  disabled={busy}
+                  onClick={() => setCreatingStatus(status)}
+                  aria-label={t("tasks.add_to_status", {
+                    status: t(`tasks.status.${status}`),
+                  })}
+                  className="w-full border border-dashed border-slate-300 px-2.5 py-1.5 text-left text-sm text-slate-500 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-900"
+                >
+                  + {t("tasks.create_task")}
+                </Button>
+              )}
             </div>
             {creatingStatus === status && (
               <TaskCreateModal

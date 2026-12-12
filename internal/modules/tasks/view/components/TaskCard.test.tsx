@@ -14,6 +14,7 @@ import type { TaskItem, WorkspaceMember } from "../types";
 
 const baseTask: TaskItem = {
   id: "task-1",
+  sprint_id: "sprint-1",
   title: "Rencana mingguan",
   details: "",
   status: "todo",
@@ -423,6 +424,25 @@ describe("TaskCard assignment", () => {
     );
 
     expect(onStatusChange).toHaveBeenCalledWith(baseTask, "done");
+  });
+
+  it("mengunci status task Backlog di kartu dan modal detail", async () => {
+    const backlogTask = { ...baseTask, sprint_id: null };
+    renderCard(backlogTask);
+
+    const cardStatus = screen.getByRole("button", {
+      name: t("tasks.move_status", { title: backlogTask.title }),
+    });
+    expect(cardStatus).toHaveProperty("disabled", true);
+    fireEvent.click(cardStatus);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    const dialog = await openDetails();
+    expect(
+      within(dialog).getByRole("button", {
+        name: t("tasks.move_status", { title: backlogTask.title }),
+      }),
+    ).toHaveProperty("disabled", true);
   });
 
   it("tidak menampilkan avatar di modal edit saat tanpa assignment", async () => {

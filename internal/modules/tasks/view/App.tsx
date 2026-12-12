@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useId,
   useState,
   type KeyboardEvent,
 } from "react";
@@ -20,6 +21,7 @@ import {
   deleteTaskGroup,
   listWorkspaces,
   listWorkspaceMembers,
+  listSprints,
 } from "./api";
 import { t } from "../../../modules/index/view/i18n";
 import {
@@ -28,6 +30,7 @@ import {
 } from "../../../modules/index/view/shell";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { Button } from "../../../components/button";
+import { Dropdown } from "../../../components/dropdown";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskList } from "./components/TaskList";
 import { TaskBoard } from "./components/TaskBoard";
@@ -45,6 +48,7 @@ import {
   type TaskStatus,
   type Workspace,
   type WorkspaceMember,
+  type TaskSprint,
 } from "./types";
 
 type Props = {
@@ -64,6 +68,9 @@ type Props = {
     workspaces: Workspace[];
     active?: Workspace;
   }) => void;
+  onSprintsChange?: (sprints: TaskSprint[]) => void;
+  sprintFilter?: string;
+  onSprintFilterChange?: (filter: string) => void;
   currentUserID?: string;
 };
 
@@ -92,6 +99,7 @@ type TaskRoute = {
   view: TaskView;
   workspace: string;
   query: string;
+  sprint: string;
   path: string;
 };
 
@@ -116,6 +124,17 @@ export function filterTasksByQuery(
   });
 }
 
+export function filterTasksBySprint(
+  items: TaskItem[],
+  sprintFilter: string,
+): TaskItem[] {
+  if (!sprintFilter) return items;
+  if (sprintFilter === "backlog") {
+    return items.filter((item) => !item.sprint_id && item.status === "todo");
+  }
+  return items.filter((item) => item.sprint_id === sprintFilter);
+}
+
 function isTaskView(value: string | null): value is TaskView {
   return TASK_VIEWS.some((view) => view === value);
 }
@@ -126,14 +145,19 @@ function readTaskRoute(username: string): TaskRoute {
   const view = isTaskView(requestedView) ? requestedView : "board";
   const workspace = url.searchParams.get("workspace") ?? "";
   const query = canonicalTaskQuery(url.searchParams.get("q"));
+  const sprint =
+    view === "archive"
+      ? ""
+      : canonicalTaskQuery(url.searchParams.get("sprint"));
   const basePath = `/${encodeURIComponent(username)}/tasks`;
   return {
     view,
     workspace,
     query,
+    sprint,
     path:
       url.pathname === basePath
-        ? canonicalTaskPath(username, view, workspace, query, url.hash)
+        ? canonicalTaskPath(username, view, workspace, query, url.hash, sprint)
         : `${url.pathname}${url.search}${url.hash}`,
   };
 }
@@ -144,12 +168,14 @@ function canonicalTaskPath(
   workspace = "",
   query = "",
   hash = "",
+  sprint = "",
 ) {
   const params = new URLSearchParams();
   if (workspace) params.set("workspace", workspace);
   params.set("view", view);
   const canonicalQuery = canonicalTaskQuery(query);
   if (canonicalQuery) params.set("q", canonicalQuery);
+  if (view !== "archive" && sprint) params.set("sprint", sprint);
   return `/${username}/tasks?${params.toString()}${hash}`;
 }
 
@@ -159,6 +185,7 @@ export function replaceTaskQueryRoute(
   workspace: string,
   query: string,
   hash = window.location.hash,
+  sprint = "",
 ) {
   const canonicalQuery = canonicalTaskQuery(query);
   const path = canonicalTaskPath(
@@ -167,6 +194,7 @@ export function replaceTaskQueryRoute(
     workspace,
     canonicalQuery,
     hash,
+    sprint,
   );
   if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
     window.history.replaceState(null, "", path);
@@ -243,6 +271,42 @@ function sortArchivedTasks(items: TaskItem[]) {
   );
 }
 
+function TaskSprintFilter({
+  sprints,
+  value,
+  onChange,
+}: {
+  sprints: TaskSprint[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const options = [
+    { value: "", label: t("tasks.sprint_filter.all") },
+    { value: "backlog", label: t("tasks.sprint_filter.backlog") },
+    ...sprints.map((sprint) => ({ value: sprint.id, label: sprint.name })),
+  ];
+
+  return (
+    <label className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
+      <span className="hidden sm:inline">{t("tasks.sprint_filter.label")}</span>
+      <Dropdown
+        id={`tasks-sprint-filter-${id}`}
+        ariaLabel={t("tasks.sprint_filter.label")}
+        value={value}
+        options={options}
+        onChange={onChange}
+        align="right"
+        triggerClassName="h-9 max-w-32 justify-between px-2 text-sm sm:max-w-40"
+        menuClassName="max-h-64 overflow-y-auto"
+        renderTrigger={(option) => (
+          <span className="truncate">{option?.label}</span>
+        )}
+      />
+    </label>
+  );
+}
+
 export function TasksPage({
   showHeader = true,
   query = "",
@@ -253,10 +317,14 @@ export function TasksPage({
   workspaceID,
   onWorkspaceChange = () => {},
   onWorkspaceContextChange,
+  onSprintsChange,
+  sprintFilter = "",
+  onSprintFilterChange = () => {},
   currentUserID,
 }: Props = {}) {
   const [items, setItems] = useState<TaskItem[]>([]);
   const [groups, setGroups] = useState<TaskGroup[]>([]);
+  const [selectedSprint, setSelectedSprint] = useState(sprintFilter);
   const [archivedItems, setArchivedItems] = useState<TaskItem[]>([]);
   const [archiveSettings, setArchiveSettings] = useState<ArchiveSettings>({
     archive_after_days: DEFAULT_ARCHIVE_AFTER_DAYS,
@@ -284,16 +352,23 @@ export function TasksPage({
   );
   const normalizedQuery = canonicalTaskQuery(query);
   const searchActive = normalizedQuery.length > 0;
+  const sprintFilteredItems = useMemo(
+    () =>
+      view === "archive"
+        ? items
+        : filterTasksBySprint(items, selectedSprint),
+    [items, selectedSprint, view],
+  );
   const filteredItems = useMemo(
-    () => filterTasksByQuery(items, normalizedQuery),
-    [items, normalizedQuery],
+    () => filterTasksByQuery(sprintFilteredItems, normalizedQuery),
+    [sprintFilteredItems, normalizedQuery],
   );
   const matchingGroupIDs = useMemo(
     () => new Set(filteredItems.map((item) => item.status)),
     [filteredItems],
   );
   const searchEmpty =
-    searchActive && items.length > 0 && filteredItems.length === 0;
+    searchActive && sprintFilteredItems.length > 0 && filteredItems.length === 0;
   const filteredArchivedItems = useMemo(
     () => filterTasksByQuery(archivedItems, normalizedQuery),
     [archivedItems, normalizedQuery],
@@ -360,6 +435,50 @@ export function TasksPage({
   useEffect(() => {
     setActiveWorkspaceID(workspaceID ?? "");
   }, [workspaceID]);
+
+  useEffect(() => {
+    setSelectedSprint(sprintFilter);
+  }, [sprintFilter]);
+
+  useEffect(() => {
+    if (!username || !workspaceReady || !activeWorkspaceID) {
+      onSprintsChange?.([]);
+      return;
+    }
+    let cancelled = false;
+    listSprints(username, activeWorkspaceID)
+      .then((data) => {
+        if (cancelled) return;
+        const next = data.sprints ?? [];
+        onSprintsChange?.(next);
+        setSelectedSprint((current) => {
+          if (
+            current &&
+            current !== "backlog" &&
+            !next.some((sprint) => sprint.id === current)
+          ) {
+            onSprintFilterChange("");
+            return "";
+          }
+          return current;
+        });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          onSprintsChange?.([]);
+          setSelectedSprint((current) => {
+            if (current && current !== "backlog") {
+              onSprintFilterChange("");
+              return "";
+            }
+            return current;
+          });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [username, activeWorkspaceID, workspaceReady, onSprintsChange]);
 
   useEffect(() => {
     if (!username) return;
@@ -598,6 +717,10 @@ export function TasksPage({
     dueDate: string | null,
   ) => {
     setError("");
+    if (status !== "todo") {
+      setError(t("err.task_status_requires_sprint"));
+      return false;
+    }
     setBusy(true);
     try {
       const data = await createTask(
@@ -656,6 +779,10 @@ export function TasksPage({
     position?: number,
   ) => {
     if (item.status === status && position === undefined) return;
+    if (!item.sprint_id && status !== item.status) {
+      setError(t("err.task_status_requires_sprint"));
+      return;
+    }
     setError("");
     setBusy(true);
     const destinationPosition =
@@ -1077,6 +1204,7 @@ export function TasksApp() {
     workspaces: Workspace[];
     active?: Workspace;
   }>({ workspaces: [] });
+  const [sprints, setSprints] = useState<TaskSprint[]>([]);
 
   const handleWorkspaceContext = useCallback(
     (context: { workspaces: Workspace[]; active?: Workspace }) => {
@@ -1084,6 +1212,10 @@ export function TasksApp() {
     },
     [],
   );
+
+  const handleSprintsChange = useCallback((nextSprints: TaskSprint[]) => {
+    setSprints(nextSprints);
+  }, []);
 
   // Alihkan URL lama (/tasks) ke format baru (/{username}/tasks) setelah
   // sesi diketahui, agar navigasi langsung dan menu aktif tetap cocok.
@@ -1106,6 +1238,7 @@ export function TasksApp() {
         current.workspace,
         current.query,
         window.location.hash,
+        current.sprint,
       );
       if (
         `${window.location.pathname}${window.location.search}${window.location.hash}` !==
@@ -1136,17 +1269,22 @@ export function TasksApp() {
     const query = target.searchParams.has("q")
       ? canonicalTaskQuery(target.searchParams.get("q"))
       : route.query;
+    const sprint =
+      target.searchParams.has("sprint")
+        ? canonicalTaskQuery(target.searchParams.get("sprint"))
+        : "";
     const path = canonicalTaskPath(
       username,
       view,
       workspace,
       query,
       target.hash,
+      sprint,
     );
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
       window.history.pushState(null, "", path);
     }
-    setRoute({ view, workspace, query, path });
+    setRoute({ view, workspace, query, sprint, path });
     setQueryInput(query);
   };
 
@@ -1162,6 +1300,21 @@ export function TasksApp() {
     );
   };
 
+  const changeSprint = (sprint: string) => {
+    const path = canonicalTaskPath(
+      username,
+      route.view,
+      route.workspace,
+      route.query,
+      window.location.hash,
+      sprint,
+    );
+    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
+      window.history.replaceState(null, "", path);
+    }
+    setRoute((current) => ({ ...current, sprint, path }));
+  };
+
   const changeQuery = (query: string) => {
     setQueryInput(query);
     const canonicalQuery = replaceTaskQueryRoute(
@@ -1169,6 +1322,8 @@ export function TasksApp() {
       route.view,
       route.workspace,
       query,
+      window.location.hash,
+      route.sprint,
     );
     const path = canonicalTaskPath(
       username,
@@ -1176,6 +1331,7 @@ export function TasksApp() {
       route.workspace,
       canonicalQuery,
       window.location.hash,
+      route.sprint,
     );
     setRoute((current) => ({
       ...current,
@@ -1213,6 +1369,15 @@ export function TasksApp() {
         />
       }
       onNavigate={navigate}
+      headerActions={
+        route.view !== "archive" && (
+          <TaskSprintFilter
+            sprints={sprints}
+            value={route.sprint}
+            onChange={changeSprint}
+          />
+        )
+      }
       contentClassName="max-w-7xl"
       mainClassName="tasks-scroll overflow-x-auto px-4 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
       rightPanel={<TaskManual />}
@@ -1232,12 +1397,16 @@ export function TasksApp() {
               route.workspace,
               route.query,
               window.location.hash,
+              view === "archive" ? "" : route.sprint,
             ),
           )
         }
         workspaceID={route.workspace}
         onWorkspaceChange={changeWorkspace}
         onWorkspaceContextChange={handleWorkspaceContext}
+        onSprintsChange={handleSprintsChange}
+        sprintFilter={route.sprint}
+        onSprintFilterChange={changeSprint}
         currentUserID={user.id}
       />
     </SiteShell>

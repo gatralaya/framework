@@ -22,10 +22,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 	Now = func() string { return "2026-01-20T12:00:00Z" }
 	t.Cleanup(func() { Now = oldNow })
 
-	otherUserTask, err := service.CreateTaskInStatus("user-2", "Task milik lain", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	otherUserTask := createPersonalTaskInStatusForTest(t, service, "user-2", "Task milik lain", TaskStatusDone)
 	workspace, err := service.PersonalWorkspace("user-1")
 	if err != nil {
 		t.Fatal(err)
@@ -45,10 +42,7 @@ func TestArchiveHandlersEnforceOwnershipAndDoneStatus(t *testing.T) {
 		t.Fatalf("archive task todo = %d, want 400", notDone.Code)
 	}
 
-	done, err := service.CreateTaskInStatus("user-1", "Selesai", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	done := createPersonalTaskInStatusForTest(t, service, "user-1", "Selesai", TaskStatusDone)
 	archived := runTaskHandler(t, handler.archive, http.MethodPost, done.ID, "", workspace.ID)
 	if archived.Code != http.StatusOK {
 		t.Fatalf("archive task done = %d, body=%s", archived.Code, archived.Body)
@@ -124,7 +118,7 @@ func TestCreateHandlerPersistsMarkdownDetails(t *testing.T) {
 		handler.create,
 		http.MethodPost,
 		"",
-		`{"title":"Task baru","status":"in_progress","details":"**Catatan**"}`,
+		`{"title":"Task baru","status":"todo","details":"**Catatan**"}`,
 		workspace.ID,
 	)
 	if response.Code != http.StatusCreated {
@@ -136,8 +130,42 @@ func TestCreateHandlerPersistsMarkdownDetails(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.Task.Details != "**Catatan**" || result.Task.Status != TaskStatusInProgress {
+	if result.Task.Details != "**Catatan**" || result.Task.Status != TaskStatusTodo {
 		t.Fatalf("created task = %+v", result.Task)
+	}
+}
+
+func TestTaskHandlersRejectNonTodoStatusWithoutSprint(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	service := NewService(repo)
+	handler := NewHandler(service)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) { return "user-1", true }
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	createResponse := runTaskHandler(
+		t, handler.create, http.MethodPost, "",
+		`{"title":"Not backlog","status":"in_progress","workspace_id":"`+workspace.ID+`"}`,
+		workspace.ID,
+	)
+	if createResponse.Code != http.StatusBadRequest {
+		t.Fatalf("create non-Todo backlog status = %d, body=%s; want 400", createResponse.Code, createResponse.Body)
+	}
+
+	task, err := service.CreateTask("user-1", "Backlog task")
+	if err != nil {
+		t.Fatal(err)
+	}
+	updateBody := `{"status":"done","workspace_id":"` + workspace.ID + `"}`
+	updateResponse := runTaskHandler(t, handler.update, http.MethodPatch, task.ID, updateBody, workspace.ID)
+	if updateResponse.Code != http.StatusBadRequest {
+		t.Fatalf("update no-sprint status = %d, body=%s; want 400", updateResponse.Code, updateResponse.Body)
 	}
 }
 

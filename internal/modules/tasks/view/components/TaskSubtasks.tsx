@@ -227,7 +227,7 @@ export function TaskSubtasks({
           taskTitle={activeEditing.title}
           status={activeEditing.status}
           groups={groups}
-          disabled={isBusy}
+          disabled={isBusy || !activeEditing.sprint_id}
           triggerClassName="!h-7 !gap-1 !px-1.5 !py-1 !text-[11px]"
           onChange={(status) => changeStatus(activeEditing, status)}
         />
@@ -368,7 +368,7 @@ export function TaskSubtasks({
                   taskTitle={item.title}
                   status={item.status}
                   groups={groups}
-                  disabled={isBusy || removingID === item.id}
+                  disabled={isBusy || removingID === item.id || !item.sprint_id}
                   onChange={(status) => changeStatus(item, status)}
                 />
                 {readOnly && onAssign ? (

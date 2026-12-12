@@ -41,6 +41,13 @@ type WorkspaceListResponse = { workspaces: Workspace[] };
 type WorkspaceResponse = { workspace: Workspace };
 type WorkspaceMemberListResponse = { members: WorkspaceMember[] };
 type TaskCommentResponse = { comment: TaskComment };
+type SprintListResponse = {
+  sprints: Array<{
+    id: string;
+    workspace_id: string;
+    name: string;
+  }>;
+};
 
 function scoped(base: string, workspaceID?: string) {
   if (!workspaceID) return base;
@@ -54,6 +61,16 @@ export async function listTasks(
   return request(scoped(baseURL(username), workspaceID), {
     method: "GET",
   }) as Promise<TaskListResponse>;
+}
+
+export async function listSprints(
+  username: string,
+  workspaceID?: string,
+): Promise<SprintListResponse> {
+  return request(
+    `/${username}/api/sprints${workspaceID ? `?workspace_id=${encodeURIComponent(workspaceID)}` : ""}`,
+    { method: "GET" },
+  ) as Promise<SprintListResponse>;
 }
 
 export async function listTaskGroups(

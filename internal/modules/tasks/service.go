@@ -165,6 +165,9 @@ func (s *Service) CreateTaskInWorkspaceWithSchedule(
 	if group == nil {
 		return nil, ErrInvalidStatus
 	}
+	if status != TaskStatusTodo {
+		return nil, ErrTaskRequiresSprint
+	}
 	if err := s.validateAssignee(workspace.ID, assigneeID); err != nil {
 		return nil, err
 	}
@@ -189,6 +192,11 @@ func (s *Service) ListTasks(ownerID string) ([]Task, error) {
 	}
 	items, _, err := s.ListTasksInWorkspace(ownerID, workspace.ID)
 	return items, err
+}
+
+// RepoEnsureCollections memastikan collection task dan migrasi sprint_id tersedia.
+func (s *Service) RepoEnsureCollections() error {
+	return s.repo.EnsureCollections()
 }
 
 // ListTasksInWorkspace mengembalikan tugas aktif pada workspace.
@@ -502,6 +510,9 @@ func (s *Service) UpdateTaskByID(userID, taskID string, req UpdateRequest) (*Tas
 		if group == nil {
 			return nil, ErrInvalidStatus
 		}
+		if task.SprintID == nil && *req.Status != TaskStatusTodo {
+			return nil, ErrTaskRequiresSprint
+		}
 	}
 	if req.Position != nil && *req.Position < 0 {
 		return nil, ErrInvalidPosition
@@ -789,6 +800,10 @@ var (
 	ErrTaskNotFound = errors.New("tugas tidak ditemukan")
 	// ErrInvalidStatus dikembalikan saat status tugas tidak didukung.
 	ErrInvalidStatus = errors.New("status tugas tidak valid")
+	// ErrTaskRequiresSprint dikembalikan saat task tanpa sprint meminta status selain Todo.
+	ErrTaskRequiresSprint = errors.New("task harus masuk sprint sebelum statusnya dapat diubah")
+	// ErrSprintRequiredForStarterSeed menandai seed awal yang tidak memiliki sprint tujuan.
+	ErrSprintRequiredForStarterSeed = errors.New("sprint awal wajib tersedia sebelum seed task")
 	// ErrInvalidPosition dikembalikan saat posisi tugas negatif.
 	ErrInvalidPosition = errors.New("posisi tugas tidak valid")
 	// ErrTaskNotDone dikembalikan saat arsip manual diminta untuk task yang belum selesai.

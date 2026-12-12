@@ -75,10 +75,10 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 		t.Fatal("skema users masih menyimpan password_hash")
 	}
 	initialTasks, err := tasks.NewRepository(db).ListTasks(res.User.ID)
-	if err != nil || len(initialTasks) != 10 {
-		t.Fatalf("starter tasks = %d, err=%v; want 10", len(initialTasks), err)
+	if err != nil || len(initialTasks) != 6 {
+		t.Fatalf("starter tasks = %d, err=%v; want 6", len(initialTasks), err)
 	}
-	if initialTasks[0].Title != "Rencanakan prioritas minggu ini" {
+	if initialTasks[0].Title != "Rencanakan minggu pertama" {
 		t.Fatalf("first Indonesian starter title = %q", initialTasks[0].Title)
 	}
 	if _, err := service.VerifyOTPAndLogin("joni@example.com", code, "id"); !errors.Is(err, ErrOTPExpired) {

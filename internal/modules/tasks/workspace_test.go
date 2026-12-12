@@ -94,9 +94,11 @@ func TestTaskWorkspaceAccessAndPermissions(t *testing.T) {
 		t.Fatalf("assigned_by = %+v; want member", assigned.AssignedBy)
 	}
 
-	memberTask, err := service.CreateTaskInWorkspace("member", shared.ID, "Milik member", "", TaskStatusInProgress, nil)
-	if err != nil || memberTask.CreatedByID != "member" {
-		t.Fatalf("member buat task = %+v err=%v", memberTask, err)
+	memberTask := createTaskInStatusForTest(
+		t, service, "member", shared.ID, "Milik member", TaskStatusInProgress, nil,
+	)
+	if memberTask.CreatedByID != "member" {
+		t.Fatalf("member buat task = %+v; want creator member", memberTask)
 	}
 	if err := service.DeleteTaskByID("member", task.ID); !errors.Is(err, ErrForbidden) {
 		t.Fatalf("member hapus task owner = %v; want ErrForbidden", err)

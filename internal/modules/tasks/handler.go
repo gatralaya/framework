@@ -385,6 +385,10 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.tasks_invalid_parent"))
 			return
 		}
+		if errors.Is(err, ErrTaskRequiresSprint) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.task_status_requires_sprint"))
+			return
+		}
 		if errors.Is(err, ErrEmptyTitle) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.empty_title"))
 			return
@@ -439,6 +443,10 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, ErrTaskNotFound) {
 			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.task_not_found"))
+			return
+		}
+		if errors.Is(err, ErrTaskRequiresSprint) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.task_status_requires_sprint"))
 			return
 		}
 		if errors.Is(err, ErrEmptyTitle) {

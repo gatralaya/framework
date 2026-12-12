@@ -12,6 +12,7 @@ import { t } from "../../index/view/i18n";
 import {
   canonicalTaskQuery,
   filterTasksByQuery,
+  filterTasksBySprint,
   replaceTaskQueryRoute,
   TasksPage,
   TasksApp,
@@ -53,6 +54,34 @@ function withTestTaskWorkspace(
 }
 
 describe("TasksPage", () => {
+  it("memfilter tugas aktif All, Backlog, dan sprint tanpa mengubah item", () => {
+    const backlog = {
+      id: "backlog",
+      title: "Backlog",
+      sprint_id: null,
+      status: "todo",
+    } as TaskItem;
+    const nonTodoBacklog = {
+      id: "non-todo-backlog",
+      title: "Not Backlog",
+      sprint_id: null,
+      status: "in_progress",
+    } as TaskItem;
+    const sprintA = { id: "a", title: "Sprint A", sprint_id: "sprint-a" } as TaskItem;
+    const sprintB = { id: "b", title: "Sprint B", sprint_id: "sprint-b" } as TaskItem;
+    const items = [backlog, nonTodoBacklog, sprintA, sprintB];
+
+    expect(filterTasksBySprint(items, "")).toBe(items);
+    expect(filterTasksBySprint(items, "backlog")).toEqual([backlog]);
+    expect(filterTasksBySprint(items, "sprint-a")).toEqual([sprintA]);
+    expect(items).toEqual([
+      backlog,
+      nonTodoBacklog,
+      sprintA,
+      sprintB,
+    ]);
+  });
+
   it("mencari title dan details tanpa membedakan kapitalisasi serta mengabaikan data invalid", () => {
     const items: TaskItem[] = [
       {
@@ -836,6 +865,128 @@ describe("TasksPage", () => {
     expect(window.location.hash).toBe("#detail");
   });
 
+  it("menghapus sprint stale saat membuka Archive lalu beralih ke Board atau List", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=workspace-1&view=archive&sprint=sprint-stale",
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              user: { id: "user-1", email: "owner@example.com" },
+            }),
+          });
+        }
+        if (path === "/owner@example.com/api/workspaces") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              workspaces: [{
+                id: "workspace-1",
+                name: "Workspace",
+                type: "personal",
+                role: "owner",
+                created_at: "",
+                updated_at: "",
+              }],
+            }),
+          });
+        }
+        if (path.includes("/api/sprints?workspace_id=")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              sprints: [{
+                id: "sprint-current",
+                workspace_id: "workspace-1",
+                name: "Sprint Current",
+                start_date: null,
+                end_date: null,
+                created_at: "",
+                updated_at: "",
+              }],
+            }),
+          });
+        }
+        if (path.includes("/api/tasks/archived")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ tasks: [] }),
+          });
+        }
+        if (path.includes("/api/tasks")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              tasks: [{
+                id: "active-task",
+                title: "Active Task",
+                details: "",
+                status: "todo",
+                position: 0,
+                sprint_id: "sprint-current",
+                started_at: null,
+                created_at: "2026-12-10T00:00:00Z",
+                updated_at: "2026-12-10T00:00:00Z",
+              }],
+              groups: [],
+            }),
+          });
+        }
+        if (path.includes("/api/workspaces/") && path.endsWith("/members")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ members: [] }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({}),
+        });
+      }),
+    );
+
+    render(<TasksApp />);
+
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=workspace-1&view=archive",
+      ),
+    );
+    fireEvent.click(
+      await screen.findByRole("tab", { name: t("tasks.view.board") }),
+    );
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=workspace-1&view=board",
+      ),
+    );
+    const pageHeader = document.querySelector<HTMLElement>(
+      "[data-app-shell-main] > div",
+    );
+    expect(pageHeader).toBeTruthy();
+    const filter = within(pageHeader!).getByRole("button", {
+      name: t("tasks.sprint_filter.label"),
+    });
+    expect(filter.textContent).toContain(t("tasks.sprint_filter.all"));
+    expect(await screen.findByText("Active Task")).toBeTruthy();
+
+    fireEvent.click(
+      await screen.findByRole("tab", { name: t("tasks.view.list") }),
+    );
+    await waitFor(() =>
+      expect(window.location.search).toBe(
+        "?workspace=workspace-1&view=list",
+      ),
+    );
+    expect(filter.textContent).toContain(t("tasks.sprint_filter.all"));
+  });
+
   it("mempertahankan q saat navigasi view/workspace dan memulihkannya dari popstate", async () => {
     window.history.replaceState(
       null,
@@ -1155,6 +1306,156 @@ describe("TasksPage", () => {
         "?workspace=personal-1&view=board",
       ),
     );
+  });
+
+  it("memperbarui filter sprint saat workspace berubah dan tidak memfilter Archive", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=board",
+    );
+    const personalWorkspace = {
+      id: "personal-1",
+      name: "Pribadi",
+      type: "personal" as const,
+      role: "owner" as const,
+      created_at: "",
+      updated_at: "",
+    };
+    const sharedWorkspace = {
+      id: "shared-1",
+      name: "Tim Produk",
+      type: "shared" as const,
+      role: "owner" as const,
+      created_at: "",
+      updated_at: "",
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((path: string) => {
+        if (path === "/api/auth/me") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              user: { id: "user-1", email: "owner@example.com" },
+            }),
+          });
+        }
+        if (path === "/owner@example.com/api/workspaces") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              workspaces: [personalWorkspace, sharedWorkspace],
+            }),
+          });
+        }
+        if (path.includes("/api/sprints?workspace_id=")) {
+          const workspace = path.includes("shared-1") ? "shared" : "personal";
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              sprints:
+                workspace === "personal"
+                  ? [{ id: "sprint-personal", workspace_id: "personal-1", name: "Sprint Personal" }]
+                  : [{ id: "sprint-shared", workspace_id: "shared-1", name: "Sprint Shared" }],
+            }),
+          });
+        }
+        if (path.includes("/api/tasks?workspace_id=personal-1")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              tasks: [
+                { id: "personal-backlog", title: "Personal Backlog", sprint_id: null, status: "todo", position: 0, details: "", started_at: null, created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z" },
+                { id: "personal-sprint", title: "Personal Sprint Task", sprint_id: "sprint-personal", status: "todo", position: 1, details: "", started_at: null, created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z" },
+              ],
+              groups: [],
+            }),
+          });
+        }
+        if (path.includes("/api/tasks?workspace_id=shared-1")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              tasks: [
+                { id: "shared-sprint", title: "Shared Sprint Task", sprint_id: "sprint-shared", status: "todo", position: 0, details: "", started_at: null, created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z" },
+              ],
+              groups: [],
+            }),
+          });
+        }
+        if (path.includes("/api/tasks/archived?workspace_id=")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({
+              tasks: [{ id: "archived", title: "Archived task", sprint_id: "sprint-personal", archived_at: "2026-12-10T00:00:00Z", status: "done", position: 0, details: "", started_at: null, created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z" }],
+            }),
+          });
+        }
+        if (path.includes("/api/workspaces/") && path.endsWith("/members")) {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ members: [] }),
+          });
+        }
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({}),
+        });
+      }),
+    );
+
+    render(<TasksApp />);
+    await screen.findByText("Personal Sprint Task");
+    const pageHeader = document.querySelector<HTMLElement>(
+      "[data-app-shell-main] > div",
+    );
+    expect(pageHeader).toBeTruthy();
+    const filter = within(pageHeader!).getByRole("button", {
+      name: t("tasks.sprint_filter.label"),
+    });
+    expect(pageHeader!.contains(filter)).toBe(true);
+    fireEvent.click(filter);
+    expect(
+      within(screen.getByRole("menu", { name: t("tasks.sprint_filter.label") }))
+        .getByRole("menuitemradio", { name: "Sprint Personal" }),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("menuitemradio", {
+        name: t("tasks.sprint_filter.backlog"),
+      }),
+    );
+    expect(await screen.findByText("Personal Backlog")).toBeTruthy();
+    expect(screen.queryByText("Personal Sprint Task")).toBeNull();
+
+    fireEvent.click(
+      (await screen.findAllByRole("button", { name: sharedWorkspace.name }))[0]!,
+    );
+    await screen.findByText("Shared Sprint Task");
+    await waitFor(() =>
+      expect(filter.textContent).toContain(t("tasks.sprint_filter.all")),
+    );
+    fireEvent.click(filter);
+    const sprintMenu = screen.getByRole("menu", {
+      name: t("tasks.sprint_filter.label"),
+    });
+    expect(
+      within(sprintMenu).queryByRole("menuitemradio", {
+        name: "Sprint Personal",
+      }),
+    ).toBeNull();
+    expect(
+      within(sprintMenu).getByRole("menuitemradio", {
+        name: "Sprint Shared",
+      }),
+    ).toBeTruthy();
+
+    fireEvent.click(await screen.findByRole("tab", { name: t("tasks.view.archive") }));
+    expect(await screen.findByText("Archived task")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: t("tasks.sprint_filter.label") }),
+    ).toBeNull();
   });
 
   it("mendukung ganti workspace lewat picker dan tombol back/forward", async () => {

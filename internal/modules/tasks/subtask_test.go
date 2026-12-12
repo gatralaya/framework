@@ -137,10 +137,7 @@ func TestCreateSubtaskRejectsInvalidParents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	archivedParent, err := service.CreateTaskInStatus(owner, "Induk terarsip", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	archivedParent := createPersonalTaskInStatusForTest(t, service, owner, "Induk terarsip", TaskStatusDone)
 	if _, err := service.ArchiveTaskByID(owner, archivedParent.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -269,10 +266,7 @@ func TestTaskListIncludesParentRelationAndMetadata(t *testing.T) {
 	t.Cleanup(func() { framework.CurrentUser = previousCurrentUser })
 
 	workspaceID := mustPersonalWorkspaceID(t, service, "user-1")
-	parent, err := service.CreateTaskInStatus("user-1", "Siapkan rilis", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	parent := createPersonalTaskInStatusForTest(t, service, "user-1", "Siapkan rilis", TaskStatusDone)
 	child, err := service.CreateTaskInWorkspaceWithParent(
 		"user-1", workspaceID, "Perbarui catatan rilis", "", TaskStatusTodo, nil, &parent.ID,
 	)
@@ -308,6 +302,7 @@ func TestTaskListIncludesParentRelationAndMetadata(t *testing.T) {
 		t.Fatalf("relasi list aktif = parent_task_id %q parent %+v", found.ParentTaskID, found.Parent)
 	}
 
+	child = assignTaskToSprintForTest(t, service, child)
 	if _, err := service.UpdateTaskByID("user-1", child.ID, UpdateRequest{Status: statusPtr(TaskStatusDone)}); err != nil {
 		t.Fatal(err)
 	}
@@ -466,6 +461,51 @@ func TestLegacyTaskCollectionGetsParentFieldWithoutLosingRecords(t *testing.T) {
 	}
 }
 
+func TestUnassignedActiveTaskMigrationResetsStatusToTodo(t *testing.T) {
+	ctx := context.Background()
+	db, store := newLegacyTaskDB(t)
+	now := "2026-01-02T00:00:00Z"
+	legacy := &Task{
+		ID:          "legacy-done",
+		OwnerID:     "owner-1",
+		WorkspaceID: "legacy-workspace",
+		CreatedByID: "owner-1",
+		Title:       "Legacy unassigned task",
+		Status:      TaskStatusDone,
+		Position:    0,
+		CompletedAt: &now,
+		CreatedAt:   now,
+		UpdatedAt:   now,
+	}
+	payload, err := taskPayload(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metadata := taskMetadata(legacy)
+	delete(metadata, "parent_task_id")
+	if _, err := store.Insert(ctx, taskItemsCollection, collectionstore.Document{
+		ID: legacy.ID, Payload: payload, ContentType: taskJSONContentType, Metadata: metadata,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	migrated, err := repo.GetTaskAnyByID(legacy.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if migrated == nil || migrated.Status != TaskStatusTodo || migrated.SprintID != nil ||
+		migrated.CompletedAt != nil || migrated.Position != 0 {
+		t.Fatalf("migrated legacy task = %+v; want active Todo task in Backlog", migrated)
+	}
+}
+
 func TestConcurrentLegacyMigrationSucceedsForAllRequests(t *testing.T) {
 	ctx := context.Background()
 	db, store := newLegacyTaskDB(t)
@@ -582,6 +622,7 @@ func TestDeleteParentRejectedWhileSubtaskArchived(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	child = assignTaskToSprintForTest(t, service, child)
 	if _, err := service.UpdateTaskByID("user-1", child.ID, UpdateRequest{Status: statusPtr(TaskStatusDone)}); err != nil {
 		t.Fatal(err)
 	}
@@ -777,10 +818,7 @@ func TestArchiveRestoreKeepsParentRelationAndMetadata(t *testing.T) {
 	service := NewService(NewRepository(db))
 	workspaceID := mustPersonalWorkspaceID(t, service, "user-1")
 
-	parent, err := service.CreateTaskInStatus("user-1", "Induk diarsipkan", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	parent := createPersonalTaskInStatusForTest(t, service, "user-1", "Induk diarsipkan", TaskStatusDone)
 	child, err := service.CreateTaskInWorkspaceWithParent(
 		"user-1", workspaceID, "Anak tetap aktif", "", TaskStatusTodo, nil, &parent.ID,
 	)
@@ -821,6 +859,7 @@ func TestArchiveRestoreKeepsParentRelationAndMetadata(t *testing.T) {
 	}
 
 	// Arsip subtask (harus Done) lalu pulihkan: parent tetap terbaca.
+	child = assignTaskToSprintForTest(t, service, child)
 	if _, err := service.UpdateTaskByID("user-1", child.ID, UpdateRequest{Status: statusPtr(TaskStatusDone)}); err != nil {
 		t.Fatal(err)
 	}
@@ -860,16 +899,14 @@ func TestRetentionArchiveKeepsParentRelation(t *testing.T) {
 	service := NewService(repo)
 	workspaceID := mustPersonalWorkspaceID(t, service, "user-1")
 
-	parent, err := service.CreateTaskInStatus("user-1", "Induk retention", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	parent := createPersonalTaskInStatusForTest(t, service, "user-1", "Induk retention", TaskStatusDone)
 	child, err := service.CreateTaskInWorkspaceWithParent(
 		"user-1", workspaceID, "Anak retention", "", TaskStatusTodo, nil, &parent.ID,
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
+	child = assignTaskToSprintForTest(t, service, child)
 	child, err = service.UpdateTaskByID("user-1", child.ID, UpdateRequest{Status: statusPtr(TaskStatusDone)})
 	if err != nil {
 		t.Fatal(err)

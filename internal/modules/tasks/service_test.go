@@ -83,10 +83,7 @@ func TestTaskGroupCRUD(t *testing.T) {
 	if updated.Name != name {
 		t.Fatalf("renamed group = %+v", updated)
 	}
-	task, err := service.CreateTaskInStatus(owner, "Review me", TaskStatus(review.ID))
-	if err != nil {
-		t.Fatalf("create task in custom group: %v", err)
-	}
+	task := createPersonalTaskInStatusForTest(t, service, owner, "Review me", TaskStatus(review.ID))
 	if task.Status != TaskStatus(review.ID) {
 		t.Fatalf("task custom status = %q", task.Status)
 	}
@@ -131,6 +128,7 @@ func TestTaskCRUD(t *testing.T) {
 
 	// update judul + status selesai
 	details := "Baca bab pengantar dan kerjakan latihan."
+	task = assignTaskToSprintForTest(t, service, task)
 	updated, err := service.UpdateTask(task.ID, owner, UpdateRequest{
 		Title:   strPtr("Belajar Go Dasar"),
 		Details: &details,
@@ -211,6 +209,7 @@ func TestTaskStatusAndPositionWorkflow(t *testing.T) {
 		t.Fatalf("new task positions = %d, %d, %d; want 0, 1, 2", first.Position, second.Position, third.Position)
 	}
 
+	second = assignTaskToSprintForTest(t, service, second)
 	second, err = service.UpdateTask(second.ID, owner, UpdateRequest{Status: statusPtr(TaskStatusInProgress)})
 	if err != nil {
 		t.Fatal(err)
@@ -228,6 +227,7 @@ func TestTaskStatusAndPositionWorkflow(t *testing.T) {
 	}
 
 	zero := int64(0)
+	third = assignTaskToSprintForTest(t, service, third)
 	third, err = service.UpdateTask(third.ID, owner, UpdateRequest{
 		Status:   statusPtr(TaskStatusInProgress),
 		Position: &zero,
@@ -256,6 +256,7 @@ func TestTaskStatusAndPositionWorkflow(t *testing.T) {
 		t.Fatalf("same-status reorder positions = %d, %d; want 0, 1", second.Position, third.Position)
 	}
 
+	first = assignTaskToSprintForTest(t, service, first)
 	first, err = service.UpdateTask(first.ID, owner, UpdateRequest{Status: statusPtr(TaskStatusDone)})
 	if err != nil {
 		t.Fatal(err)
@@ -283,10 +284,10 @@ func TestCreateTaskInStatus(t *testing.T) {
 	db := testDB(t)
 	service := NewService(NewRepository(db))
 
-	task, err := service.CreateTaskInStatus("user-1", "Started task", TaskStatusInProgress)
-	if err != nil {
-		t.Fatal(err)
+	if _, err := service.CreateTaskInStatus("user-1", "Started task", TaskStatusInProgress); !errorsIs(err, ErrTaskRequiresSprint) {
+		t.Fatalf("create non-Todo task without sprint error = %v; want ErrTaskRequiresSprint", err)
 	}
+	task := createPersonalTaskInStatusForTest(t, service, "user-1", "Started task", TaskStatusInProgress)
 	if task.Status != TaskStatusInProgress || task.Position != 0 {
 		t.Fatalf("created task = %+v; want in_progress at position 0", task)
 	}
@@ -304,7 +305,7 @@ func TestCreateTaskWithMarkdownDetails(t *testing.T) {
 		"user-1",
 		"Task with details",
 		"## Notes\n\n- First item",
-		TaskStatusInProgress,
+		TaskStatusTodo,
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -440,19 +441,41 @@ func TestUpdateTaskRejectsInvalidWorkflowFields(t *testing.T) {
 	}
 }
 
+func TestNoSprintTaskStatusIsLockedUntilSprintAssignment(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	service := NewService(repo)
+	task, err := service.CreateTask("user-1", "Backlog task")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	inProgress := TaskStatusInProgress
+	if _, err := service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &inProgress}); !errorsIs(err, ErrTaskRequiresSprint) {
+		t.Fatalf("no-sprint status update error = %v; want ErrTaskRequiresSprint", err)
+	}
+	if _, err := service.CreateTaskInStatus("user-1", "Invalid backlog task", TaskStatusDone); !errorsIs(err, ErrTaskRequiresSprint) {
+		t.Fatalf("no-sprint create status error = %v; want ErrTaskRequiresSprint", err)
+	}
+
+	assigned := assignTaskToSprintForTest(t, service, task)
+	updated, err := service.UpdateTaskByID("user-1", assigned.ID, UpdateRequest{Status: &inProgress})
+	if err != nil || updated.Status != TaskStatusInProgress {
+		t.Fatalf("assigned status update = %+v, err=%v; want in_progress", updated, err)
+	}
+	backlog, err := repo.SetSprintInWorkspace(updated.ID, updated.WorkspaceID, nil, Now())
+	if err != nil || backlog.Status != TaskStatusTodo || backlog.SprintID != nil || backlog.CompletedAt != nil {
+		t.Fatalf("sprint removal = %+v, err=%v; want Todo without sprint", backlog, err)
+	}
+}
+
 func TestArchiveExpiredTasksUsesPerUserRetention(t *testing.T) {
 	db := testDB(t)
 	repo := NewRepository(db)
 	service := NewService(repo)
 
-	defaultRetentionTask, err := service.CreateTaskInStatus("user-1", "Default retention", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	customRetentionTask, err := service.CreateTaskInStatus("user-2", "Custom retention", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	defaultRetentionTask := createPersonalTaskInStatusForTest(t, service, "user-1", "Default retention", TaskStatusDone)
+	customRetentionTask := createPersonalTaskInStatusForTest(t, service, "user-2", "Custom retention", TaskStatusDone)
 	now := time.Date(2026, 1, 20, 12, 0, 0, 0, time.UTC)
 	completed := now.Add(-8 * 24 * time.Hour).Format(time.RFC3339)
 	for _, task := range []*Task{defaultRetentionTask, customRetentionTask} {
@@ -490,14 +513,8 @@ func TestManualArchiveAndRestore(t *testing.T) {
 	Now = func() string { return "2026-01-20T12:00:00Z" }
 	t.Cleanup(func() { Now = originalNow })
 
-	done, err := service.CreateTaskInStatus("user-1", "Done task", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
-	doneAfter, err := service.CreateTaskInStatus("user-1", "Done task after", TaskStatusDone)
-	if err != nil {
-		t.Fatal(err)
-	}
+	done := createPersonalTaskInStatusForTest(t, service, "user-1", "Done task", TaskStatusDone)
+	doneAfter := createPersonalTaskInStatusForTest(t, service, "user-1", "Done task after", TaskStatusDone)
 	todo, err := service.CreateTask("user-1", "Todo task")
 	if err != nil {
 		t.Fatal(err)
@@ -548,10 +565,7 @@ func TestArchivedTasksAreListedNewestFirst(t *testing.T) {
 
 	var tasks []*Task
 	for _, title := range []string{"First", "Second", "Third"} {
-		task, err := service.CreateTaskInStatus("user-1", title, TaskStatusDone)
-		if err != nil {
-			t.Fatal(err)
-		}
+		task := createPersonalTaskInStatusForTest(t, service, "user-1", title, TaskStatusDone)
 		tasks = append(tasks, task)
 	}
 

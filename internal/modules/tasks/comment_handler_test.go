@@ -229,10 +229,9 @@ func TestTaskCommentHandlersValidateThreadBodyAndArchivedTask(t *testing.T) {
 		t.Fatalf("reply-to-reply parent status = %d, want 400", tooDeep.Code)
 	}
 
-	doneTask, err := service.CreateTaskInWorkspace("owner", workspace.ID, "Done task", "", TaskStatusDone, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
+	doneTask := createTaskInStatusForTest(
+		t, service, "owner", workspace.ID, "Done task", TaskStatusDone, nil,
+	)
 	archivedCommentResponse := callTaskCommentHandler(t, handler.createTaskComment, http.MethodPost,
 		"/@member@example.com/api/tasks/"+doneTask.ID+"/comments",
 		doneTask.ID, "", `{"workspace_id":"`+workspace.ID+`","body":"visible after archive"}`)

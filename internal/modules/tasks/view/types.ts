@@ -23,6 +23,7 @@ export type UserRef = {
 export type TaskItem = {
   id: string;
   workspace_id?: string;
+  sprint_id?: string | null;
   title: string;
   details: string;
   status: TaskStatus;
@@ -83,6 +84,12 @@ export type WorkspaceMember = {
   email: string;
   role: WorkspaceRole;
   joined_at: string;
+};
+
+export type TaskSprint = {
+  id: string;
+  workspace_id: string;
+  name: string;
 };
 
 export type TaskComment = {

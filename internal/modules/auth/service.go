@@ -19,6 +19,7 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/core"
 	appid "github.com/gatralaya/framework/internal/framework/id"
+	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -277,7 +278,14 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		}
 		seedDB = tenantDB.DB
 	}
-	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt); err != nil {
+	starterSprint, err := sprints.SeedStarterSprint(seedDB, user.ID, user.CreatedAt)
+	if err != nil {
+		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			log.Printf("auth: catat kegagalan seed sprint tenant %s: %v", user.ID, markErr)
+		}
+		return nil, fmt.Errorf("buat sprint awal: %w", err)
+	}
+	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt, starterSprint.ID); err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}

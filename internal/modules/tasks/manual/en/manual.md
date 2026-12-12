@@ -24,9 +24,22 @@ The search query is stored in the URL, so it can be shared and restored after a
 page reload. Back and Forward restore the query together with the view and
 workspace in the corresponding navigation entry.
 
+## Filtering active tasks by sprint
+
+In **Board** and **List**, use the **Sprint** choice in the toolbar to select
+**All**, **Backlog**, or one sprint in the selected workspace. **All** shows
+every active task as before; **Backlog** shows only active **To do** tasks
+without a sprint; a named sprint shows only active tasks assigned to that
+sprint.
+Switching workspaces updates both the sprint choices and the matching results.
+The filter does not change task data or status and is not shown in **Archive**.
+Archive continues to behave as before.
+
 ## Managing tasks
 
-- Select **+ Create task** in a column or group to create a task.
+- Select **+ Create task** in a column or group to create a **To do** task.
+  Tasks without a sprint are in Backlog and cannot change status until they
+  are added to a sprint.
 - The start date and time and due date can be left blank or set when
   creating or editing a task. An empty start time is not displayed. A due date
   does not change the task status; **Done** remains managed separately.
@@ -35,7 +48,9 @@ workspace in the corresponding navigation entry.
   sections with no data are omitted. Use the button beside the title to switch
   between **Edit** and **View**. If nothing has changed, **Save details** is
   disabled and the dialog explains that there are no changes to save.
-- Use the status dropdown to move a task to another status.
+- Use the status dropdown to move a task that is already in a sprint to
+  another status. A Backlog task remains **To do** until it is added to a
+  sprint.
 - Select the avatar beside the status to assign the task to a workspace member.
   Select **Unassigned** to clear the assignment.
 - Use the up and down arrows to order tasks. In Board view, you can also drag
@@ -73,7 +88,8 @@ workspace in the corresponding navigation entry.
   does not archive its parent. Archive and restore stay independent for each
   task; automatic archiving by retention does not change these rules.
 - Subtasks follow the same workspace access and Tasks role rules. A subtask
-  assignee must be a member of the same workspace.
+  assignee must be a member of the same workspace. A subtask without a sprint
+  also remains **To do** until it is added to a sprint.
 
 ## Comments
 

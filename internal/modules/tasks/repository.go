@@ -3,8 +3,10 @@ package tasks
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,16 +17,16 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
-	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
 const (
-	taskItemsCollection    = "task_items"
-	taskGroupsCollection   = "task_groups_v2"
-	taskSettingsCollection = "task_settings_v2"
-	taskCommentsCollection = "task_comments"
-	taskJSONContentType    = "application/json"
+	taskItemsCollection      = "task_items"
+	taskGroupsCollection     = "task_groups_v2"
+	taskSettingsCollection   = "task_settings_v2"
+	taskCommentsCollection   = "task_comments"
+	taskMigrationsCollection = "task_migrations"
+	taskJSONContentType      = "application/json"
 )
 
 var (
@@ -56,6 +58,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "created_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
 			{Key: "parent_task_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "sprint_id", Type: collectionstore.FieldText, Indexed: true},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "status", "is_archived"}},
@@ -103,6 +106,12 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Fields: []string{"workspace_id", "task_id", "commented_at"}},
 			{Fields: []string{"workspace_id", "task_id", "parent_comment_id", "commented_at"}},
 			{Fields: []string{"workspace_id", "author_id", "commented_at"}},
+		},
+	},
+	{
+		Name: taskMigrationsCollection,
+		Fields: []collectionstore.Field{
+			{Key: "applied_at", Type: collectionstore.FieldText, Required: true},
 		},
 	},
 }
@@ -157,6 +166,9 @@ func (r *Repository) EnsureCollections() error {
 			if err := r.ensureTaskParentField(ctx); err != nil {
 				return err
 			}
+			if err := r.ensureTaskSprintField(ctx); err != nil {
+				return err
+			}
 		}
 		current := spec
 		if err := retryTaskSchemaChange(ctx, func() error {
@@ -166,7 +178,53 @@ func (r *Repository) EnsureCollections() error {
 			return fmt.Errorf("ensure collection %s: %w", current.Name, err)
 		}
 	}
-	return nil
+	return r.migrateUnassignedTasksToTodo(ctx)
+}
+
+func (r *Repository) migrateUnassignedTasksToTodo(ctx context.Context) error {
+	const migrationID = "unassigned_tasks_to_todo_v1"
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		if _, err := tx.Get(ctx, taskMigrationsCollection, migrationID); err == nil {
+			return nil
+		} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+			return err
+		}
+
+		records, err := searchAllTx(ctx, tx, taskItemsCollection, nil)
+		if err != nil && !errors.Is(err, collectionstore.ErrCollectionFound) {
+			return err
+		}
+		now := Now()
+		for i := range records {
+			task, err := decodeTask(&records[i])
+			if err != nil {
+				return err
+			}
+			if task.ArchivedAt != nil || task.SprintID != nil || task.Status == TaskStatusTodo {
+				continue
+			}
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+				return err
+			}
+			task.CompletedAt = nil
+			task.UpdatedAt = now
+			if err := updateTaskTx(ctx, tx, task); err != nil {
+				return err
+			}
+		}
+
+		payload, err := json.Marshal(map[string]string{"migration": migrationID})
+		if err != nil {
+			return err
+		}
+		_, err = tx.Insert(ctx, taskMigrationsCollection, collectionstore.Document{
+			ID:          migrationID,
+			Payload:     payload,
+			ContentType: taskJSONContentType,
+			Metadata:    map[string]any{"applied_at": now},
+		})
+		return err
+	})
 }
 
 // CreateTaskComment inserts a root comment or a reply after validating its thread.
@@ -453,6 +511,55 @@ func (r *Repository) ensureTaskScheduleFields(ctx context.Context) error {
 	return nil
 }
 
+// ensureTaskSprintField menambahkan dan mengindeks field sprint pada collection task lama.
+func (r *Repository) ensureTaskSprintField(ctx context.Context) error {
+	schema, err := r.store.CollectionSchema(ctx, taskItemsCollection)
+	if errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	fields := make(map[string]bool, len(schema.Fields))
+	indexed := make(map[string]bool, len(schema.Fields))
+	for _, field := range schema.Fields {
+		fields[field.Key] = true
+		indexed[field.Key] = field.Indexed
+	}
+	if !fields["sprint_id"] {
+		err = retryTaskSchemaChange(ctx, func() error {
+			return r.store.AddField(ctx, taskItemsCollection, collectionstore.Field{
+				Key:     "sprint_id",
+				Type:    collectionstore.FieldText,
+				Indexed: true,
+			})
+		})
+		if err != nil {
+			after, checkErr := r.store.CollectionSchema(ctx, taskItemsCollection)
+			if checkErr != nil {
+				return fmt.Errorf("add task field sprint_id: %w", err)
+			}
+			found := false
+			for _, field := range after.Fields {
+				if field.Key == "sprint_id" {
+					found = true
+					break
+				}
+			}
+			if !found {
+				return fmt.Errorf("add task field sprint_id: %w", err)
+			}
+		}
+		return nil
+	}
+	if !indexed["sprint_id"] {
+		return retryTaskSchemaChange(ctx, func() error {
+			return r.store.SetFieldIndexed(ctx, taskItemsCollection, "sprint_id", true)
+		})
+	}
+	return nil
+}
+
 type taskParentFieldState struct {
 	collectionExists bool
 	exists           bool
@@ -546,8 +653,11 @@ func isTaskSchemaBusy(err error) bool {
 		strings.Contains(message, "sqlite_busy")
 }
 
-// SeedStarterTasks menambahkan workspace personal, grup, dan sepuluh tugas awal.
-func SeedStarterTasks(db *sql.DB, ownerID, lang, now string) error {
+// SeedStarterTasks menambahkan enam tugas awal secara idempoten ke workspace personal.
+func SeedStarterTasks(db *sql.DB, ownerID, lang, now, sprintID string) error {
+	if sprintID == "" {
+		return ErrSprintRequiredForStarterSeed
+	}
 	repository := NewRepository(db)
 	if err := repository.EnsureCollections(); err != nil {
 		return err
@@ -562,19 +672,35 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string) error {
 	titles := starterTaskTitles(lang)
 	ctx := context.Background()
 	return repository.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
-		existing, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
-			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
-		})
+		activeTodo, err := tasksByGroupTx(ctx, tx, workspace.ID, TaskStatusTodo, false)
 		if err != nil {
 			return err
 		}
-		if len(existing) > 0 {
-			return nil
+		nextPosition := int64(0)
+		for i := range activeTodo {
+			if activeTodo[i].Position >= nextPosition {
+				nextPosition = activeTodo[i].Position + 1
+			}
 		}
-		for position, title := range titles {
-			id, err := appid.NewULID()
+
+		for index, title := range titles {
+			id := starterTaskID(ownerID, workspace.ID, index)
+			existing, err := getTaskTx(ctx, tx, id)
 			if err != nil {
 				return err
+			}
+			sprintAssociation := (*string)(nil)
+			if index < 3 {
+				sprintAssociation = stringPointer(sprintID)
+			}
+			if existing != nil {
+				if existing.OwnerID != ownerID || existing.WorkspaceID != workspace.ID ||
+					existing.CreatedByID != ownerID || !starterTitleMatches(existing.Title, index) ||
+					existing.Status != TaskStatusTodo || existing.ArchivedAt != nil ||
+					existing.AssigneeID != nil || !sameStringPointer(existing.SprintID, sprintAssociation) {
+					return fmt.Errorf("starter task %d does not match the expected seed", index+1)
+				}
+				continue
 			}
 			task := &Task{
 				ID:          id,
@@ -584,44 +710,72 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string) error {
 				Title:       title,
 				Details:     "",
 				Status:      TaskStatusTodo,
-				Position:    int64(position),
+				Position:    nextPosition,
+				SprintID:    sprintAssociation,
 				CreatedAt:   now,
 				UpdatedAt:   now,
 			}
 			if err := insertTask(ctx, tx, task); err != nil {
 				return err
 			}
+			nextPosition++
+		}
+
+		for index := range titles {
+			task, err := getTaskTx(ctx, tx, starterTaskID(ownerID, workspace.ID, index))
+			if err != nil {
+				return err
+			}
+			expectedSprint := (*string)(nil)
+			if index < 3 {
+				expectedSprint = stringPointer(sprintID)
+			}
+			if task == nil || task.Status != TaskStatusTodo || task.ArchivedAt != nil ||
+				task.WorkspaceID != workspace.ID || !sameStringPointer(task.SprintID, expectedSprint) {
+				return fmt.Errorf("starter task %d failed seed validation", index+1)
+			}
 		}
 		return nil
 	})
 }
 
+func starterTaskID(ownerID, workspaceID string, index int) string {
+	sum := sha256.Sum256([]byte(ownerID + "\x00" + workspaceID + "\x00" + strconv.Itoa(index)))
+	return "starter-" + hex.EncodeToString(sum[:])
+}
+
+func starterTitleMatches(title string, index int) bool {
+	if index < 0 || index >= 6 {
+		return false
+	}
+	return title == starterTaskTitles("id")[index] || title == starterTaskTitles("en")[index]
+}
+
+func sameStringPointer(left, right *string) bool {
+	if left == nil || right == nil {
+		return left == nil && right == nil
+	}
+	return *left == *right
+}
+
 func starterTaskTitles(lang string) []string {
 	if lang == "en" {
 		return []string{
-			"Plan this week's priorities",
-			"Break a large task into smaller steps",
-			"Schedule focused work time",
-			"Review upcoming deadlines",
-			"Complete one overdue task",
-			"Clean up the task list",
-			"Capture an idea to follow up on",
-			"Check progress on an active project",
-			"Prepare what you need for the next task",
-			"Review today's progress and plan tomorrow",
+			"Plan the first week",
+			"Organize the task list",
+			"Try the workflow",
+			"Collect ideas",
+			"Set priorities",
+			"Record follow-ups",
 		}
 	}
 	return []string{
-		"Rencanakan prioritas minggu ini",
-		"Pecah pekerjaan besar menjadi langkah kecil",
-		"Jadwalkan waktu fokus untuk bekerja",
-		"Tinjau tenggat waktu yang akan datang",
-		"Selesaikan satu tugas yang tertunda",
-		"Rapikan daftar tugas",
-		"Catat ide yang perlu ditindaklanjuti",
-		"Periksa progres proyek yang sedang berjalan",
-		"Siapkan kebutuhan untuk tugas berikutnya",
-		"Tinjau progres hari ini dan rencanakan besok",
+		"Rencanakan minggu pertama",
+		"Susun daftar tugas",
+		"Coba alur kerja",
+		"Kumpulkan ide",
+		"Siapkan prioritas",
+		"Catat tindak lanjut",
 	}
 }
 
@@ -803,6 +957,9 @@ func (r *Repository) CreateTask(
 	id, workspaceID, actorID, title, details string,
 	status TaskStatus, assigneeID, startedAt, dueDate *string, parentTaskID, now string,
 ) (*Task, error) {
+	if status != TaskStatusTodo {
+		return nil, ErrTaskRequiresSprint
+	}
 	ctx := context.Background()
 	task := &Task{
 		ID:           id,
@@ -976,6 +1133,84 @@ func (r *Repository) GetTaskInWorkspace(id, workspaceID string) (*Task, error) {
 	return task, nil
 }
 
+// SetSprintInWorkspace mengubah asosiasi sprint task aktif tanpa mengubah field task lain.
+func (r *Repository) SetSprintInWorkspace(id, workspaceID string, sprintID *string, now string) (*Task, error) {
+	ctx := context.Background()
+	var updated *Task
+	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		task, err := getTaskTx(ctx, tx, id)
+		if err != nil || task == nil {
+			return err
+		}
+		if task.WorkspaceID != workspaceID {
+			return nil
+		}
+		if task.ArchivedAt != nil {
+			return nil
+		}
+		if sprintID == nil {
+			if task.Status != TaskStatusTodo {
+				if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+					return err
+				}
+			}
+			task.CompletedAt = nil
+		}
+		task.SprintID = sprintID
+		task.UpdatedAt = now
+		if err := updateTaskTx(ctx, tx, task); err != nil {
+			return err
+		}
+		updated = task
+		return nil
+	})
+	if err != nil || updated == nil {
+		return updated, err
+	}
+	if err := r.EnrichTask(updated); err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
+// UnassignSprintTasksTx clears a sprint and resets affected tasks to Todo in the caller's transaction.
+func UnassignSprintTasksTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, sprintID, now string,
+) error {
+	records, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "sprint_id", Op: collectionstore.OpEqual, Value: sprintID},
+	})
+	if errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for i := range records {
+		task, err := decodeTask(&records[i])
+		if err != nil {
+			return err
+		}
+		if task.ArchivedAt == nil && task.Status != TaskStatusTodo {
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+				return err
+			}
+		} else if task.ArchivedAt != nil {
+			task.Status = TaskStatusTodo
+		}
+		task.CompletedAt = nil
+		task.SprintID = nil
+		task.UpdatedAt = now
+		if err := updateTaskTx(ctx, tx, task); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // UpdateTaskInWorkspace memperbarui field, posisi, dan assignment secara atomik.
 func (r *Repository) UpdateTaskInWorkspace(
 	id, workspaceID, actorID string, req UpdateRequest, now string,
@@ -995,6 +1230,9 @@ func (r *Repository) UpdateTaskInWorkspace(
 		newStatus := task.Status
 		if req.Status != nil {
 			newStatus = *req.Status
+		}
+		if task.SprintID == nil && newStatus != TaskStatusTodo {
+			return ErrTaskRequiresSprint
 		}
 		requestedPosition := task.Position
 		if req.Position != nil {
@@ -1185,13 +1423,18 @@ func (r *Repository) RestoreTaskInWorkspace(id, workspaceID, now string) (*Task,
 		if err != nil || task == nil || task.WorkspaceID != workspaceID || task.ArchivedAt == nil {
 			return err
 		}
+		if task.SprintID == nil {
+			task.Status = TaskStatusTodo
+			task.CompletedAt = nil
+		} else {
+			task.CompletedAt = stringPointer(now)
+		}
 		active, err := tasksByGroupTx(ctx, tx, workspaceID, task.Status, false)
 		if err != nil {
 			return err
 		}
 		task.Position = int64(len(active))
 		task.ArchivedAt = nil
-		task.CompletedAt = stringPointer(now)
 		task.UpdatedAt = now
 		if err := updateTaskTx(ctx, tx, task); err != nil {
 			return err
@@ -1792,6 +2035,7 @@ func taskMetadata(task *Task) map[string]any {
 		"completed_at":   pointerValue(task.CompletedAt),
 		"archived_at":    archivedAt,
 		"is_archived":    task.ArchivedAt != nil,
+		"sprint_id":      pointerValue(task.SprintID),
 		"created_at":     task.CreatedAt,
 		"updated_at":     task.UpdatedAt,
 		"parent_task_id": task.ParentTaskID,
@@ -1942,6 +2186,7 @@ func decodeTask(record *collectionstore.Record) (*Task, error) {
 	task.OwnerID, _ = record.Metadata["owner_id"].(string)
 	task.WorkspaceID, _ = record.Metadata["workspace_id"].(string)
 	task.CreatedByID, _ = record.Metadata["created_by_id"].(string)
+	task.SprintID = metadataStringPointer(record.Metadata["sprint_id"])
 	task.AssigneeID = metadataStringPointer(record.Metadata["assignee_id"])
 	task.AssignedByID = metadataStringPointer(record.Metadata["assigned_by_id"])
 	task.AssignedAt = metadataStringPointer(record.Metadata["assigned_at"])

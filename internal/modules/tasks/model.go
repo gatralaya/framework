@@ -101,6 +101,7 @@ type Task struct {
 	ID           string     `json:"id"`
 	OwnerID      string     `json:"-"`
 	WorkspaceID  string     `json:"workspace_id"`
+	SprintID     *string    `json:"sprint_id,omitempty"`
 	CreatedByID  string     `json:"-"`
 	Title        string     `json:"title"`
 	Details      string     `json:"details"`

@@ -13,6 +13,7 @@ import type { TaskGroup, TaskItem } from "../types";
 
 const task: TaskItem = {
   id: "task-1",
+  sprint_id: "sprint-1",
   title: "Rencana mingguan",
   details: "",
   status: "todo",
@@ -228,7 +229,7 @@ describe("TaskBoard", () => {
     const onAddTask = vi.fn().mockResolvedValue(true);
     render(
       <TaskBoard
-        items={[{ ...task, status: "in_progress" }]}
+        items={[task]}
         busy={false}
         onAddTask={onAddTask}
         onStatusChange={vi.fn()}
@@ -242,7 +243,7 @@ describe("TaskBoard", () => {
 
     const addButton = screen.getByRole("button", {
       name: t("tasks.add_to_status", {
-        status: t("tasks.status.in_progress"),
+        status: t("tasks.status.todo"),
       }),
     });
     expect(addButton.textContent?.trim()).toBe(
@@ -255,7 +256,7 @@ describe("TaskBoard", () => {
     fireEvent.click(addButton);
     const dialog = await screen.findByRole("dialog", {
       name: t("tasks.add_to_status", {
-        status: t("tasks.status.in_progress"),
+        status: t("tasks.status.todo"),
       }),
     });
     fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
@@ -280,7 +281,7 @@ describe("TaskBoard", () => {
     await waitFor(() =>
       expect(onAddTask).toHaveBeenCalledWith(
         "Tugas Board",
-        "in_progress",
+        "todo",
         "**Detail Markdown**",
         new Date("2026-12-10T12:15:00").toISOString(),
         new Date("2026-12-12T16:30:00").toISOString(),
@@ -331,11 +332,49 @@ describe("TaskBoard", () => {
     const inProgressColumn = screen.getByRole("region", {
       name: t("tasks.status.in_progress"),
     });
+
     expect(card).toBeTruthy();
     fireEvent.dragStart(card!, { dataTransfer });
     fireEvent.drop(inProgressColumn, { dataTransfer });
 
     expect(onDropTask).toHaveBeenCalledWith("task-1", "in_progress", 0);
+  });
+
+  it("mencegah task Backlog dipindahkan ke kolom status lain", () => {
+    const onDropTask = vi.fn();
+    const dataTransfer = {
+      data: new Map<string, string>(),
+      setData(type: string, value: string) {
+        this.data.set(type, value);
+      },
+      getData(type: string) {
+        return this.data.get(type) ?? "";
+      },
+      effectAllowed: "all",
+      dropEffect: "none",
+    };
+    const backlogTask = { ...task, sprint_id: null };
+    render(
+      <TaskBoard
+        items={[backlogTask]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onDropTask={onDropTask}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+      />,
+    );
+
+    fireEvent.dragStart(screen.getByRole("article"), { dataTransfer });
+    const inProgressColumn = screen.getByRole("region", {
+      name: t("tasks.status.in_progress"),
+    });
+    fireEvent.drop(inProgressColumn, { dataTransfer });
+
+    expect(onDropTask).not.toHaveBeenCalled();
   });
 
   it("mengurutkan grup bawaan dan grup kustom dengan drag-and-drop", () => {
