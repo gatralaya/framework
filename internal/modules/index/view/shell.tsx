@@ -302,7 +302,10 @@ export function AppShell({
         </aside>
 
         {/* Kolom tengah: header judul + kontrol + konten yang menggulir. */}
-        <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <section
+          data-app-shell-main="true"
+          className="flex min-h-0 min-w-0 flex-1 flex-col"
+        >
           <div className={`${HEADER} justify-between gap-2 px-6`}>
             <div className="flex min-w-0 items-center gap-3">
               <Button

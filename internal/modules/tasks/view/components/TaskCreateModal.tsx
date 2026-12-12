@@ -53,6 +53,7 @@ export function TaskCreateModal({
       title={t("tasks.add_to_status", {
         status: t(`tasks.status.${status}`),
       })}
+      layout="task-main"
       closeLabel={t("tasks.add_modal_close")}
       titleField={{
         id: `new-task-title-${status}`,

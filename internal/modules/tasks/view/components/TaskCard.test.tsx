@@ -525,6 +525,45 @@ describe("TaskCard kanban header", () => {
   });
 });
 
+describe("TaskCard modal layout", () => {
+  it("opens task details in Markdown preview by default", async () => {
+    renderCard({
+      ...baseTask,
+      details: "# Catatan\n\n**Markdown**",
+    });
+
+    const dialog = await openDetails();
+    expect(
+      within(dialog)
+        .getByRole("tab", { name: t("tasks.details_preview") })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(within(dialog).getByRole("heading", { name: "Catatan" })).toBeTruthy();
+    expect(within(dialog).getByText("Markdown").tagName).toBe("STRONG");
+  });
+
+  it("uses task-main layout for top-level edit and leaves subtask edit unchanged", async () => {
+    renderCard(baseTask);
+    const topLevelDialog = await openDetails();
+    expect(topLevelDialog.className).toContain("h-[90dvh]");
+    expect(topLevelDialog.className).toContain("sm:h-[calc(100dvh-3rem)]");
+
+    cleanup();
+    renderCard(
+      { ...baseTask, parent_task_id: "parent-1", parent: { id: "parent-1", title: "Parent" } },
+    );
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.details_toggle", { title: baseTask.title }),
+      }),
+    );
+    const subtaskDialog = await screen.findByRole("dialog", {
+      name: t("tasks.edit_task"),
+    });
+    expect(subtaskDialog.classList.contains("h-[90dvh]")).toBe(false);
+  });
+});
+
 describe("TaskCard shared card layout", () => {
   it("keeps status and actions together below the full-width card title", () => {
     renderCard(baseTask);

@@ -118,6 +118,31 @@ afterEach(() => {
 });
 
 describe("MarkdownComposerModal", () => {
+  it("keeps the shared wide modal layout when no task-main opt-in is provided", () => {
+    render(<ComposerHarness initialValue="Rencana" />);
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.classList.contains("h-[90dvh]")).toBe(false);
+    expect(dialog.classList.contains("sm:h-[calc(100dvh-3rem)]")).toBe(false);
+  });
+
+  it("orders Preview before Write and matches Home/End keyboard navigation", () => {
+    render(<ComposerHarness initialValue="Rencana" />);
+    const tablist = screen.getByRole("tablist", { name: "Description view" });
+    const tabs = within(tablist).getAllByRole("tab");
+    const previewTab = within(tablist).getByRole("tab", { name: "Preview" });
+    const writeTab = within(tablist).getByRole("tab", { name: "Write" });
+
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Preview", "Write"]);
+
+    fireEvent.keyDown(writeTab, { key: "Home" });
+    expect(previewTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(previewTab);
+
+    fireEvent.keyDown(previewTab, { key: "End" });
+    expect(writeTab.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(writeTab);
+  });
+
   it("formats selected text and restores the selection", () => {
     render(<ComposerHarness initialValue="Rencana" />);
     const textarea = screen.getByLabelText("Description") as HTMLTextAreaElement;

@@ -254,6 +254,21 @@ describe("TaskSubtasks", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog)
+        .getByRole("tab", { name: t("tasks.details_preview") })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(
+      within(
+        within(dialog).getByRole("tabpanel", {
+          name: t("tasks.details_preview"),
+        }),
+      ).getByText("Detail lama"),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
     const save = within(dialog).getByRole("button", {
       name: t("tasks.details_save"),
     }) as HTMLButtonElement;
@@ -310,6 +325,9 @@ describe("TaskSubtasks", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
     fireEvent.change(within(dialog).getByLabelText(t("tasks.title_label")), {
       target: { value: "Uji staging revisi" },
     });

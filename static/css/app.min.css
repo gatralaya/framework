@@ -595,6 +595,9 @@
   .h-\[42rem\] {
     height: 42rem;
   }
+  .h-\[90dvh\] {
+    height: 90dvh;
+  }
   .h-dvh {
     height: 100dvh;
   }
@@ -2224,6 +2227,9 @@
     }
     .sm\:h-7 {
       height: calc(var(--spacing) * 7);
+    }
+    .sm\:h-\[calc\(100dvh-3rem\)\] {
+      height: calc(100dvh - 3rem);
     }
     .sm\:max-h-\[45vh\] {
       max-height: 45vh;

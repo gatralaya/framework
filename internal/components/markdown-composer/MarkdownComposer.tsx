@@ -49,6 +49,7 @@ type Props = {
   value: string;
   onChange: (value: string) => void;
   labels: MarkdownComposerLabels;
+  initialPreview?: boolean;
   disabled?: boolean;
 };
 
@@ -151,9 +152,10 @@ export function MarkdownComposer({
   value,
   onChange,
   labels,
+  initialPreview = false,
   disabled = false,
 }: Props) {
-  const [previewing, setPreviewing] = useState(false);
+  const [previewing, setPreviewing] = useState(initialPreview);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const selectionRef = useRef<Selection>({ start: 0, end: 0 });
   const selectionToRestoreRef = useRef<Selection | null>(null);
@@ -199,10 +201,10 @@ export function MarkdownComposer({
         nextPreviewing = !previewing;
         break;
       case "Home":
-        nextPreviewing = false;
+        nextPreviewing = true;
         break;
       case "End":
-        nextPreviewing = true;
+        nextPreviewing = false;
         break;
       default:
         return;
@@ -309,24 +311,6 @@ export function MarkdownComposer({
             <button
               type="button"
               role="tab"
-              id={writeTabId}
-              aria-selected={!previewing}
-              aria-controls={writePanelId}
-              tabIndex={previewing ? -1 : 0}
-              onClick={() => setPreviewing(false)}
-              onKeyDown={handleTabKeyDown}
-              disabled={disabled}
-              className={`flex-1 border-r border-slate-300 px-3 py-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 sm:flex-none sm:px-2.5 sm:py-1.5 ${
-                previewing
-                  ? "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                  : "bg-white font-medium text-slate-900 dark:bg-slate-900 dark:text-slate-100"
-              }`}
-            >
-              {labels.write}
-            </button>
-            <button
-              type="button"
-              role="tab"
               id={previewTabId}
               aria-selected={previewing}
               aria-controls={previewPanelId}
@@ -341,6 +325,24 @@ export function MarkdownComposer({
               }`}
             >
               {labels.preview}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id={writeTabId}
+              aria-selected={!previewing}
+              aria-controls={writePanelId}
+              tabIndex={previewing ? -1 : 0}
+              onClick={() => setPreviewing(false)}
+              onKeyDown={handleTabKeyDown}
+              disabled={disabled}
+              className={`flex-1 border-r border-slate-300 px-3 py-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:border-slate-700 sm:flex-none sm:px-2.5 sm:py-1.5 ${
+                previewing
+                  ? "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  : "bg-white font-medium text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+              }`}
+            >
+              {labels.write}
             </button>
           </div>
           {!previewing && (

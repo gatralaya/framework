@@ -11,6 +11,7 @@ type ModalProps = {
   open: boolean;
   title: string;
   size?: "default" | "wide";
+  layout?: "default" | "task-main";
   /** Elemen penanda di kiri judul dan deskripsi (mis. avatar). */
   leading?: ReactNode;
   description?: ReactNode;
@@ -24,6 +25,7 @@ export function Modal({
   open,
   title,
   size = "default",
+  layout = "default",
   leading,
   description,
   closeLabel,
@@ -34,6 +36,70 @@ export function Modal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const ignoreCloseEvent = useRef(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!open || !dialog || layout !== "task-main") return;
+
+    const clearDesktopGeometry = () => {
+      dialog.style.removeProperty("left");
+      dialog.style.removeProperty("right");
+      dialog.style.removeProperty("top");
+      dialog.style.removeProperty("bottom");
+      dialog.style.removeProperty("width");
+      dialog.style.removeProperty("height");
+      dialog.style.removeProperty("margin");
+      dialog.style.removeProperty("max-width");
+      dialog.style.removeProperty("max-height");
+    };
+
+    const isDesktop = () =>
+      typeof window.matchMedia !== "function" ||
+      window.matchMedia("(min-width: 640px)").matches;
+
+    const updateGeometry = () => {
+      if (!isDesktop()) {
+        clearDesktopGeometry();
+        return;
+      }
+
+      const main =
+        document.querySelector<HTMLElement>('[data-app-shell-main="true"]') ??
+        dialog.closest("section");
+      if (!(main instanceof HTMLElement)) return;
+
+      const rect = main.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      dialog.style.left = `${rect.left}px`;
+      dialog.style.right = "auto";
+      dialog.style.top = "1.5rem";
+      dialog.style.bottom = "auto";
+      dialog.style.width = `${rect.width}px`;
+      dialog.style.height = "calc(100dvh - 3rem)";
+      dialog.style.margin = "0";
+      dialog.style.maxWidth = "none";
+      dialog.style.maxHeight = "calc(100dvh - 3rem)";
+    };
+
+    updateGeometry();
+    window.addEventListener("resize", updateGeometry);
+
+    const main =
+      document.querySelector<HTMLElement>('[data-app-shell-main="true"]') ??
+      dialog.closest("section");
+    const observer =
+      typeof ResizeObserver !== "undefined" && main instanceof HTMLElement
+        ? new ResizeObserver(updateGeometry)
+        : null;
+    if (main instanceof HTMLElement) observer?.observe(main);
+
+    return () => {
+      window.removeEventListener("resize", updateGeometry);
+      observer?.disconnect();
+      clearDesktopGeometry();
+    };
+  }, [open, layout]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -70,7 +136,20 @@ export function Modal({
     if (outside) requestClose();
   };
 
-  const widthClass = size === "wide" ? "sm:max-w-2xl" : "sm:max-w-lg";
+  const widthClass =
+    layout === "task-main"
+      ? "sm:max-w-none"
+      : size === "wide"
+        ? "sm:max-w-2xl"
+        : "sm:max-w-lg";
+  const taskLayoutClass =
+    layout === "task-main"
+      ? "h-[90dvh] sm:h-[calc(100dvh-3rem)]"
+      : "";
+  const taskInnerClass =
+    layout === "task-main"
+      ? "h-full max-h-[90dvh] sm:max-h-[calc(100dvh-3rem)]"
+      : "max-h-[90dvh] sm:max-h-[calc(100dvh-3rem)]";
 
   return (
     <dialog
@@ -82,9 +161,9 @@ export function Modal({
       }}
       onClose={handleClose}
       onClick={handleBackdropClick}
-      className={`fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] ${widthClass} sm:rounded-none`}
+      className={`fixed inset-x-0 bottom-0 top-auto m-0 max-h-[90dvh] w-full max-w-none overflow-hidden rounded-t-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:inset-0 sm:m-auto sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] ${widthClass} ${taskLayoutClass} sm:rounded-none`}
     >
-      <div className="flex max-h-[90dvh] flex-col sm:max-h-[calc(100dvh-3rem)]">
+      <div className={`flex flex-col ${taskInnerClass}`}>
         <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-800 sm:px-5 sm:py-4">
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
           <div className="flex items-start justify-between gap-4">

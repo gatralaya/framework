@@ -25,6 +25,7 @@ type Props = {
   id: string;
   open: boolean;
   title: string;
+  layout?: "default" | "task-main";
   leading?: ReactNode;
   description?: ReactNode;
   fields?: ReactNode;
@@ -33,6 +34,7 @@ type Props = {
   titleField?: MarkdownComposerTitleField;
   value: string;
   onChange: (value: string) => void;
+  initialPreview?: boolean;
   saveDisabled?: boolean;
   saveDisabledMessage?: string;
   labels: MarkdownComposerLabels;
@@ -44,6 +46,7 @@ export function MarkdownComposerModal({
   id,
   open,
   title,
+  layout = "default",
   leading,
   description,
   fields,
@@ -52,6 +55,7 @@ export function MarkdownComposerModal({
   titleField,
   value,
   onChange,
+  initialPreview = false,
   saveDisabled = false,
   saveDisabledMessage,
   labels,
@@ -93,6 +97,7 @@ export function MarkdownComposerModal({
       open={open}
       title={title}
       size="wide"
+      layout={layout}
       leading={leading}
       description={description}
       closeLabel={closeLabel}
@@ -122,6 +127,7 @@ export function MarkdownComposerModal({
               value={value}
               onChange={onChange}
               labels={labels}
+              initialPreview={initialPreview}
               disabled={saving}
             />
             {saveError && (

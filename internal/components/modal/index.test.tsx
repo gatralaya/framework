@@ -93,4 +93,63 @@ describe("Modal", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
+
+  it("mengikuti panel utama hanya saat layout task-main dipilih", async () => {
+    const main = document.createElement("section");
+    main.setAttribute("data-app-shell-main", "true");
+    main.getBoundingClientRect = () =>
+      ({
+        left: 320,
+        right: 960,
+        top: 64,
+        bottom: 768,
+        width: 640,
+        height: 704,
+        x: 320,
+        y: 64,
+        toJSON: () => {},
+      }) as DOMRect;
+    document.body.appendChild(main);
+
+    try {
+      render(
+        <Modal
+          open
+          title="Task details"
+          closeLabel="Close task details"
+          layout="task-main"
+          onClose={vi.fn()}
+        >
+          <p>Task notes</p>
+        </Modal>,
+      );
+
+      const dialog = await screen.findByRole("dialog", { name: "Task details" });
+      expect(dialog.className).toContain("h-[90dvh]");
+      expect(dialog.className).toContain("sm:h-[calc(100dvh-3rem)]");
+      expect(dialog.style.left).toBe("320px");
+      expect(dialog.style.width).toBe("640px");
+      expect(dialog.style.height).toBe("calc(100dvh - 3rem)");
+      expect(dialog.style.top).toBe("1.5rem");
+      expect(dialog.style.maxWidth).toBe("none");
+
+      cleanup();
+      render(
+        <Modal
+          open
+          title="Other dialog"
+          closeLabel="Close dialog"
+          size="wide"
+          onClose={vi.fn()}
+        >
+          <p>Other notes</p>
+        </Modal>,
+      );
+      const other = await screen.findByRole("dialog", { name: "Other dialog" });
+      expect(other.classList.contains("h-[90dvh]")).toBe(false);
+      expect(other.style.width).toBe("");
+    } finally {
+      main.remove();
+    }
+  });
 });

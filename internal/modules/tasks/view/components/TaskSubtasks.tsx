@@ -352,6 +352,7 @@ export function TaskSubtasks({
         id={`subtask-edit-${parent.id}`}
         open={editing !== null}
         title={t("tasks.subtasks.edit", { title: editing?.title ?? "" })}
+        initialPreview
         closeLabel={t("tasks.details_close", { title: editing?.title ?? "" })}
         titleField={{
           id: `subtask-edit-title-${parent.id}`,

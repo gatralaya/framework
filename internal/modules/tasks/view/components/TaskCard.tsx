@@ -438,6 +438,8 @@ export function TaskCard({
         id={`task-details-${item.id}`}
         open={isEditing}
         title={t("tasks.edit_task")}
+        layout={item.parent_task_id ? "default" : "task-main"}
+        initialPreview
         description={
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
