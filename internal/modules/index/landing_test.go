@@ -122,14 +122,14 @@ func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
 			lang: "id",
 			expected: []string{
 				"Satu Ruang Kerja untuk Seluruh Alur Bisnis Anda.",
-				"Mulai dari Tasks yang langsung siap pakai. Kembangkan ke CRM, operasional, layanan pelanggan, dan kebutuhan bisnis lainnya tanpa pindah platform.",
+				"Mulai dari Tasks siap pakai. Kembangkan ke CRM, operasional, layanan, dan kebutuhan lain dalam satu platform.",
 			},
 		},
 		{
 			lang: "en",
 			expected: []string{
 				"One Workspace for Your Entire Business Workflow.",
-				"Start with ready-to-use Tasks. Grow into CRM, operations, customer service, and other business needs without switching platforms.",
+				"Start with ready-to-use Tasks. Grow into CRM, operations, support, and more—on one platform.",
 			},
 		},
 	}
