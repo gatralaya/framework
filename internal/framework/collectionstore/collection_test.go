@@ -151,6 +151,43 @@ func TestEnsureSchemaAndFieldOperations(t *testing.T) {
 	}
 }
 
+func TestAddBooleanFieldAndCacheInvalidation(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "boolean-fields"}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.AddField(ctx, spec.Name, Field{Key: "enabled", Type: FieldBoolean}); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := findField(schema, "enabled")
+	if field == nil || field.Type != FieldBoolean {
+		t.Fatalf("field boolean tidak tersedia: %+v", schema.Fields)
+	}
+	if _, err := store.Insert(ctx, spec.Name, Document{
+		Payload: []byte("{}"), ContentType: "application/json",
+		Metadata: map[string]any{"enabled": true},
+	}); err != nil {
+		t.Fatalf("Insert boolean: %v", err)
+	}
+	if err := store.RenameField(ctx, spec.Name, "enabled", "active"); err != nil {
+		t.Fatal(err)
+	}
+	schema, err = store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findField(schema, "active") == nil {
+		t.Fatalf("cache tidak invalidated setelah rename: %+v", schema.Fields)
+	}
+}
+
 func TestCollectionStorageLimitsOptionalMetadataAndCompositeUniqueIndex(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)

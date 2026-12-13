@@ -32,6 +32,13 @@ func Open(dsn string) (*DB, error) {
 			dsn += "?_pragma=busy_timeout(5000)"
 		}
 	}
+	if dsn != ":memory:" && !strings.Contains(dsn, "_txlock") {
+		if strings.Contains(dsn, "?") {
+			dsn += "&_txlock=immediate"
+		} else {
+			dsn += "?_txlock=immediate"
+		}
+	}
 
 	// Buat direktori parent agar file database bisa dibuat otomatis.
 	if dsn != ":memory:" && !strings.Contains(dsn, "://") {

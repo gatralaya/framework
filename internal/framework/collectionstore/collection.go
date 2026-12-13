@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	appid "github.com/gatralaya/framework/internal/framework/id"
@@ -129,12 +130,52 @@ type SearchResult struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db          *sql.DB
+	schemaMu    sync.RWMutex
+	schemaCache map[string]*Collection
 }
 
 // New membuat Store yang terikat pada satu database SQLite.
 func New(db *sql.DB) *Store {
-	return &Store{db: db}
+	return &Store{db: db, schemaCache: make(map[string]*Collection)}
+}
+
+func (s *Store) setCachedSchema(schema *Collection) {
+	s.schemaMu.Lock()
+	s.schemaCache[schema.Name] = cloneCollection(schema)
+	s.schemaMu.Unlock()
+}
+
+func (s *Store) invalidateSchema(collectionName string) {
+	s.schemaMu.Lock()
+	delete(s.schemaCache, collectionName)
+	s.schemaMu.Unlock()
+}
+
+func cloneCollection(collection *Collection) *Collection {
+	if collection == nil {
+		return nil
+	}
+	return &Collection{
+		Name:    collection.Name,
+		Fields:  cloneFields(collection.Fields),
+		Indexes: cloneIndexes(collection.Indexes),
+	}
+}
+
+func cloneFields(fields []Field) []Field {
+	return append([]Field(nil), fields...)
+}
+
+func cloneIndexes(indexes []IndexSpec) []IndexSpec {
+	cloned := make([]IndexSpec, len(indexes))
+	for i, index := range indexes {
+		cloned[i] = IndexSpec{
+			Fields: append([]string(nil), index.Fields...),
+			Unique: index.Unique,
+		}
+	}
+	return cloned
 }
 
 // Tx menyediakan operasi dokumen dalam satu transaksi SQLite.
@@ -221,12 +262,32 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
-	return &Collection{Name: spec.Name, Fields: append([]Field(nil), spec.Fields...), Indexes: append([]IndexSpec(nil), spec.Indexes...)}, nil
+	collection := &Collection{
+		Name:    spec.Name,
+		Fields:  cloneFields(spec.Fields),
+		Indexes: cloneIndexes(spec.Indexes),
+	}
+	s.setCachedSchema(collection)
+	return cloneCollection(collection), nil
 }
 
 // CollectionSchema membaca definisi koleksi dari PRAGMA SQLite.
 func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*Collection, error) {
-	return collectionSchema(ctx, s.db, collectionName)
+	if err := validateCollectionName(collectionName); err != nil {
+		return nil, err
+	}
+	s.schemaMu.RLock()
+	cached := s.schemaCache[collectionName]
+	s.schemaMu.RUnlock()
+	if cached != nil {
+		return cloneCollection(cached), nil
+	}
+	schema, err := collectionSchema(ctx, s.db, collectionName)
+	if err != nil {
+		return nil, err
+	}
+	s.setCachedSchema(schema)
+	return cloneCollection(schema), nil
 }
 
 // dbQueryer dipenuhi oleh *sql.DB maupun *sql.Tx. Skema yang dibaca di dalam
@@ -315,6 +376,9 @@ func (s *Store) DropCollection(ctx context.Context, collectionName string) error
 		return fmt.Errorf("%w: %s", ErrCollectionFound, collectionName)
 	}
 	_, err = s.db.ExecContext(ctx, "DROP TABLE "+quoteIdentifier(collectionName))
+	if err == nil {
+		s.invalidateSchema(collectionName)
+	}
 	return err
 }
 
@@ -329,9 +393,6 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 	if field.Required {
 		return fmt.Errorf("%w: field baru harus optional", ErrInvalidSpec)
 	}
-	if field.Type == FieldBoolean {
-		return fmt.Errorf("%w: CHECK boolean memerlukan rebuild tabel", ErrInvalidSpec)
-	}
 	schema, err := s.CollectionSchema(ctx, collectionName)
 	if err != nil {
 		return err
@@ -345,10 +406,15 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 	if err != nil {
 		return err
 	}
+	columnDef := sqlType
+	if field.Type == FieldBoolean {
+		columnDef += " CHECK (" + quoteIdentifier("meta_"+field.Key) + " IN (0, 1))"
+	}
 	if _, err := s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
-		quoteIdentifier(collectionName), quoteIdentifier("meta_"+field.Key), sqlType)); err != nil {
+		quoteIdentifier(collectionName), quoteIdentifier("meta_"+field.Key), columnDef)); err != nil {
 		return err
 	}
+	s.invalidateSchema(collectionName)
 	if field.Indexed {
 		tx, err := s.db.BeginTx(ctx, nil)
 		if err != nil {
@@ -358,7 +424,10 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 		if err := createColumnIndex(ctx, tx, collectionName, []string{field.Key}, false); err != nil {
 			return err
 		}
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		s.invalidateSchema(collectionName)
 	}
 	return nil
 }
@@ -392,6 +461,9 @@ func (s *Store) RenameField(ctx context.Context, collectionName, oldKey, newKey 
 	}
 	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s",
 		quoteIdentifier(collectionName), quoteIdentifier("meta_"+oldKey), quoteIdentifier("meta_"+newKey)))
+	if err == nil {
+		s.invalidateSchema(collectionName)
+	}
 	return err
 }
 
@@ -418,6 +490,9 @@ func (s *Store) DropField(ctx context.Context, collectionName, key string) error
 	}
 	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s",
 		quoteIdentifier(collectionName), quoteIdentifier("meta_"+key)))
+	if err == nil {
+		s.invalidateSchema(collectionName)
+	}
 	return err
 }
 
@@ -451,7 +526,11 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	s.invalidateSchema(collectionName)
+	return nil
 }
 
 // Insert membuat dokumen baru dan menghasilkan ID bila ID kosong.
