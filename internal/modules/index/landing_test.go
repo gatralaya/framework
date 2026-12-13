@@ -206,7 +206,6 @@ func TestLandingExplainsBusinessApplicationsAndBenefits(t *testing.T) {
 		"Kelola prospek sampai penjualan",
 		"Ubah permintaan menjadi penyerahan",
 		"Pantau tiket sampai selesai",
-		"Fitur baru tidak harus membuat ulang fondasi",
 	} {
 		if !strings.Contains(id, want) {
 			t.Errorf("Indonesian landing missing business narrative %q", want)
@@ -220,7 +219,6 @@ func TestLandingExplainsBusinessApplicationsAndBenefits(t *testing.T) {
 		"Manage leads through sales",
 		"Turn requests into deliveries",
 		"Track tickets through resolution",
-		"New features do not have to rebuild the foundation",
 	} {
 		if !strings.Contains(en, want) {
 			t.Errorf("English landing missing business narrative %q", want)
@@ -429,6 +427,7 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
+		"Foundation",
 		`href="/docs/en/modules"`,
 		`href="/docs/en/frontend"`,
 		`href="/docs/en/deployment"`,
@@ -438,19 +437,15 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/en/job"`,
 		`href="/docs/en/scheduler"`,
 		`href="/docs/en/mailer"`,
-		`href="/docs/en/tasks-module"`,
-		`href="/docs/en/workspaces-module"`,
 		`href="/docs/en/licensing-commercial-use"`,
-		"Module generator",
-		"Feature colocation",
-		"SSR &#43; React hydration",
-		"One app, one deployment",
-		"One user, one SQLite database",
+		"Add features easily",
+		"Features stay colocated",
+		"Fast and interactive",
+		"One app deployment",
+		"Data stays isolated",
 		"Job queue",
 		"Interval scheduler",
 		"Transactional email",
-		"Tasks management",
-		"Workspace",
 		"License",
 	} {
 		if !strings.Contains(html, want) {
@@ -462,6 +457,7 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 
 	htmlID := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
+		"Fondasi",
 		`href="/docs/id/modules"`,
 		`href="/docs/id/frontend"`,
 		`href="/docs/id/deployment"`,
@@ -471,19 +467,15 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/id/job"`,
 		`href="/docs/id/scheduler"`,
 		`href="/docs/id/mailer"`,
-		`href="/docs/id/tasks-module"`,
-		`href="/docs/id/workspaces-module"`,
 		`href="/docs/id/licensing-commercial-use"`,
-		"Generator modul",
-		"Colocation per fitur",
-		"SSR &#43; React hydration",
-		"Satu aplikasi, satu deployment",
-		"Satu pengguna, satu database SQLite",
+		"Tambah fitur mudah",
+		"Fitur tetap terpisah",
+		"Cepat dan interaktif",
+		"Jalankan satu aplikasi",
+		"Data pengguna terpisah",
 		"Antrean job",
 		"Penjadwal interval",
 		"Email transaksional",
-		"Manajemen tugas",
-		"Workspace",
 		"Lisensi",
 	} {
 		if !strings.Contains(htmlID, want) {
@@ -564,10 +556,10 @@ func TestLandingHeaderNavigationUsesFilledTablerIcons(t *testing.T) {
 		t.Fatal("expected landing header")
 	}
 	header := html[headerStart:headerEnd]
-	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 4 {
-		t.Fatalf("expected 4 filled navigation icons, got %d", got)
+	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 3 {
+		t.Fatalf("expected 3 filled navigation icons, got %d", got)
 	}
-	for _, href := range []string{`href="#fitur"`, `href="#modul"`, `href="#mulai"`, `href="/pricing"`} {
+	for _, href := range []string{`href="#fitur"`, `href="#mulai"`, `href="/pricing"`} {
 		if !strings.Contains(header, href) {
 			t.Errorf("landing header missing navigation link %q", href)
 		}
@@ -595,7 +587,7 @@ func TestLandingMobileNavigationIncludesAllPrimaryLinks(t *testing.T) {
 		t.Fatal("expected mobile navigation to be closed")
 	}
 	nav := html[navStart : navStart+navEnd]
-	for _, href := range []string{`href="#fitur"`, `href="#modul"`, `href="#mulai"`, `href="/pricing"`} {
+	for _, href := range []string{`href="#fitur"`, `href="#mulai"`, `href="/pricing"`} {
 		if !strings.Contains(nav, href) {
 			t.Errorf("mobile navigation missing link %q", href)
 		}
