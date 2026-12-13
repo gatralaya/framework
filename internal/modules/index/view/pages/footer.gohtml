@@ -69,4 +69,33 @@
       </div>
     </div>
   </footer>
+  <button
+    type="button"
+    data-back-to-top
+    aria-label="{{ .T "common.back_to_top" }}"
+    title="{{ .T "common.back_to_top" }}"
+    class="fixed bottom-5 right-5 z-50 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 shadow-lg transition hover:-translate-y-0.5 hover:bg-slate-50 hover:text-slate-950 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white"
+    hidden
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+      <path d="M12 5v14" />
+      <path d="M18 11l-6 -6l-6 6" />
+    </svg>
+  </button>
+  <script>
+    (() => {
+      const button = document.querySelector("[data-back-to-top]");
+      if (!button) return;
+
+      const updateVisibility = () => {
+        button.hidden = window.scrollY < 400;
+      };
+
+      button.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+      window.addEventListener("scroll", updateVisibility, { passive: true });
+      updateVisibility();
+    })();
+  </script>
 {{end}}

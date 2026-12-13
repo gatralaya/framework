@@ -13,6 +13,15 @@ import (
 func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	html := renderLanding(t)
 
+	if !strings.Contains(html, `data-back-to-top`) {
+		t.Errorf("expected floating back-to-top button")
+	}
+	if !strings.Contains(html, `window.scrollTo({ top: 0, behavior: "smooth" })`) {
+		t.Errorf("expected back-to-top button to scroll to top smoothly")
+	}
+	if strings.Count(html, `href="#aplikasi"`) != 2 {
+		t.Errorf("expected potential links in desktop and mobile headers")
+	}
 	if strings.Count(html, "background-color:currentColor") != 2 {
 		t.Errorf("expected both landing brand icons to use currentColor mask")
 	}
