@@ -1219,6 +1219,12 @@
   .border-amber-500 {
     border-color: var(--color-amber-500);
   }
+  .border-emerald-500 {
+    border-color: var(--color-emerald-500);
+  }
+  .border-indigo-500 {
+    border-color: var(--color-indigo-500);
+  }
   .border-red-500 {
     border-color: var(--color-red-500);
   }
@@ -1254,6 +1260,9 @@
   }
   .border-transparent {
     border-color: transparent;
+  }
+  .border-violet-500 {
+    border-color: var(--color-violet-500);
   }
   .border-t-cyan-400 {
     border-top-color: var(--color-cyan-400);
@@ -1972,6 +1981,9 @@
   }
   .text-violet-400 {
     color: var(--color-violet-400);
+  }
+  .text-violet-600 {
+    color: var(--color-violet-600);
   }
   .text-white {
     color: var(--color-white);
@@ -2722,6 +2734,9 @@
     .md\:grid-cols-2 {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+    .md\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
     .md\:grid-cols-\[4rem_minmax\(0\,1fr\)\] {
       grid-template-columns: 4rem minmax(0,1fr);
     }
@@ -2817,6 +2832,9 @@
     }
     .lg\:grid-cols-3 {
       grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .lg\:grid-cols-4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .lg\:grid-cols-12 {
       grid-template-columns: repeat(12, minmax(0, 1fr));
@@ -3038,6 +3056,9 @@
   }
   .dark\:text-slate-900:where(.dark, .dark *) {
     color: var(--color-slate-900);
+  }
+  .dark\:text-violet-400:where(.dark, .dark *) {
+    color: var(--color-violet-400);
   }
   .dark\:text-white:where(.dark, .dark *) {
     color: var(--color-white);
