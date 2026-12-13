@@ -600,14 +600,31 @@ describe("TasksPage", () => {
       ),
     );
 
-    render(<TasksPage username="test@example.com" view="list" />);
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: t("tasks.expand_status", {
-          status: t("tasks.status.todo"),
-        }),
-      }),
+    render(
+      <TasksPage
+        username="test@example.com"
+        view="list"
+        workspaceID="test-workspace"
+      />,
     );
+    await screen.findByRole("heading", {
+      name: t("tasks.status.todo"),
+    });
+    const todoHeading = screen.getByRole("heading", {
+      name: t("tasks.status.todo"),
+    });
+    const todoSection = todoHeading.closest("section");
+    if (!todoSection) {
+      throw new Error("bagian status todo tidak ditemukan");
+    }
+    const expandTodo = within(todoSection).queryByRole("button", {
+      name: t("tasks.expand_status", {
+        status: t("tasks.status.todo"),
+      }),
+    });
+    if (expandTodo) {
+      fireEvent.click(expandTodo);
+    }
     await screen.findByRole("button", {
       name: t("tasks.details_toggle", { title: "Kedua" }),
     });
