@@ -551,12 +551,11 @@ export function DocsPage({ lang, sections, page }: Props) {
           </button>
           <a href="/" aria-label={brand?.name || "Gatra Framework"} className="flex items-center gap-2">
             {brand?.icon ? (
-              <BrandIcon src={brand.icon} className="h-8 w-8 shrink-0" />
+              <BrandIcon src={brand.icon} className="h-6 w-6 shrink-0" />
             ) : (
-              <LogoIcon className="h-8 w-8 shrink-0" />
+              <LogoIcon className="h-6 w-6 shrink-0" />
             )}
           </a>
-          <span className="hidden text-slate-300 sm:inline dark:text-slate-700">/</span>
           <a
             href="/docs"
             className="hidden text-sm font-medium text-slate-600 hover:text-slate-900 sm:inline dark:text-slate-300 dark:hover:text-white"

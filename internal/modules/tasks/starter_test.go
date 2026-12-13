@@ -18,12 +18,39 @@ func TestSeedStarterTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 23 {
-		t.Fatalf("seeded tasks = %d; want 23", len(items))
+	if len(items) != 20 {
+		t.Fatalf("seeded active tasks = %d; want 20", len(items))
 	}
-	for position, task := range items {
-		if task.OwnerID != "new-user" || task.Status != TaskStatusTodo || task.Position != int64(position) {
-			t.Fatalf("starter task at %d = %+v; want owner new-user, todo, position %d", position, task, position)
+	for _, task := range items {
+		if task.OwnerID != "new-user" {
+			t.Fatalf("starter active task = %+v; want owner new-user", task)
+		}
+	}
+	statusCounts := map[TaskStatus]int{}
+	archivedCount := 0
+	for _, task := range items {
+		statusCounts[task.Status]++
+		if task.ArchivedAt != nil {
+			archivedCount++
+		}
+	}
+	if statusCounts[TaskStatusTodo] != 14 ||
+		statusCounts[TaskStatusInProgress] != 4 ||
+		statusCounts[TaskStatusDone] != 2 ||
+		archivedCount != 0 {
+		t.Fatalf("starter active status counts = %v, archived = %d; want todo=14, in_progress=4, done=2, archived=0",
+			statusCounts, archivedCount)
+	}
+	archived, err := NewRepository(db).ListArchivedTasks("new-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(archived) != 3 {
+		t.Fatalf("seeded archived tasks = %d; want 3", len(archived))
+	}
+	for _, task := range archived {
+		if task.Status != TaskStatusDone || task.CompletedAt == nil || task.ArchivedAt == nil {
+			t.Fatalf("seeded archived task = %+v; want done with completed and archived timestamps", task)
 		}
 	}
 	if items[0].Title != "Plan the first week" {
@@ -46,8 +73,8 @@ func TestSeedStarterTasksPreservesExistingTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 24 {
-		t.Fatalf("tasks after seed = %d; want existing task plus 23 starters", len(items))
+	if len(items) != 21 {
+		t.Fatalf("active tasks after seed = %d; want existing task plus 20 active starters", len(items))
 	}
 	got, err := NewRepository(db).GetTaskByID(existing.ID, "new-user")
 	if err != nil {

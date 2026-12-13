@@ -561,8 +561,8 @@
   .table {
     display: table;
   }
-  .aspect-\[1440\/900\] {
-    aspect-ratio: 1440/900;
+  .aspect-\[1440\/1000\] {
+    aspect-ratio: 1440/1000;
   }
   .\!h-7 {
     height: calc(var(--spacing) * 7) !important;
@@ -872,12 +872,6 @@
   }
   .min-w-44 {
     min-width: calc(var(--spacing) * 44);
-  }
-  .min-w-\[600px\] {
-    min-width: 600px;
-  }
-  .min-w-\[1100px\] {
-    min-width: 1100px;
   }
   .flex-1 {
     flex: 1;
@@ -1195,10 +1189,6 @@
     border-style: var(--tw-border-style);
     border-width: 2px;
   }
-  .border-y {
-    border-block-style: var(--tw-border-style);
-    border-block-width: 1px;
-  }
   .border-t {
     border-top-style: var(--tw-border-style);
     border-top-width: 1px;
@@ -1325,12 +1315,6 @@
       background-color: color-mix(in oklab, var(--color-slate-50) 60%, transparent);
     }
   }
-  .bg-slate-50\/70 {
-    background-color: color-mix(in srgb, oklch(98.4% 0.003 247.858) 70%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-slate-50) 70%, transparent);
-    }
-  }
   .bg-slate-100 {
     background-color: var(--color-slate-100);
   }
@@ -1350,12 +1334,6 @@
     background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 20%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-slate-900) 20%, transparent);
-    }
-  }
-  .bg-slate-900\/70 {
-    background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 70%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-slate-900) 70%, transparent);
     }
   }
   .bg-slate-950 {
@@ -1696,9 +1674,6 @@
   }
   .py-10 {
     padding-block: calc(var(--spacing) * 10);
-  }
-  .py-12 {
-    padding-block: calc(var(--spacing) * 12);
   }
   .py-14 {
     padding-block: calc(var(--spacing) * 14);
@@ -2952,22 +2927,10 @@
       background-color: color-mix(in oklab, var(--color-slate-900) 20%, transparent);
     }
   }
-  .dark\:bg-slate-900\/30:where(.dark, .dark *) {
-    background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 30%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-slate-900) 30%, transparent);
-    }
-  }
   .dark\:bg-slate-900\/70:where(.dark, .dark *) {
     background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 70%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       background-color: color-mix(in oklab, var(--color-slate-900) 70%, transparent);
-    }
-  }
-  .dark\:bg-slate-900\/80:where(.dark, .dark *) {
-    background-color: color-mix(in srgb, oklch(20.8% 0.042 265.755) 80%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--color-slate-900) 80%, transparent);
     }
   }
   .dark\:bg-slate-900\/95:where(.dark, .dark *) {
@@ -3072,9 +3035,6 @@
   }
   .dark\:text-slate-600:where(.dark, .dark *) {
     color: var(--color-slate-600);
-  }
-  .dark\:text-slate-700:where(.dark, .dark *) {
-    color: var(--color-slate-700);
   }
   .dark\:text-slate-900:where(.dark, .dark *) {
     color: var(--color-slate-900);

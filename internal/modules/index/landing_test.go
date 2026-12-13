@@ -24,6 +24,42 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	}
 }
 
+func TestLandingDesktopCarouselDoesNotCropPreviewImages(t *testing.T) {
+	html := renderLanding(t)
+	if !strings.Contains(html, `class="relative aspect-[1440/1000] max-md:aspect-[390/844]"`) {
+		t.Fatal("landing carousel should use the desktop capture aspect ratio")
+	}
+	if strings.Contains(html, `object-fit: cover`) {
+		t.Fatal("landing carousel previews must not crop desktop images")
+	}
+	if got := strings.Count(html, `object-fit: contain`); got != 11 {
+		t.Fatalf("expected every carousel preview to use contain, got %d", got)
+	}
+}
+
+func TestLandingHeaderMobileLogoMatchesHamburgerHeight(t *testing.T) {
+	html := renderLanding(t)
+	headerStart := strings.Index(html, "<header")
+	headerEnd := strings.Index(html, "</header>")
+	if headerStart == -1 || headerEnd == -1 {
+		t.Fatal("expected landing header")
+	}
+	header := html[headerStart:headerEnd]
+
+	if !strings.Contains(header, `data-mobile-nav-toggle`) || !strings.Contains(header, `h-8 w-8 shrink-0`) {
+		t.Fatal("expected the hamburger control to use a 32px square")
+	}
+	if !strings.Contains(header, `class="flex h-8 w-8 shrink-0 items-center justify-center`) {
+		t.Fatal("expected the logo wrapper to use the same 32px square")
+	}
+	if !strings.Contains(header, `class="inline-block h-6 w-6 shrink-0"`) {
+		t.Fatal("expected the logo glyph to use a 24px visual size")
+	}
+	if !strings.Contains(header, `data-mobile-nav-open-icon xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-8 w-8"`) {
+		t.Fatal("expected the hamburger icon to use the same 32px size")
+	}
+}
+
 func TestAppLayoutIncludesFavicon(t *testing.T) {
 	tmpl, err := parseTemplates(template.FuncMap{
 		"safe":  func(s string) template.HTML { return template.HTML(s) },
@@ -176,7 +212,6 @@ func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 		"relative mx-auto mt-8 flex w-full max-w-sm flex-col items-stretch",
 		`class="btn btn-primary w-full h-12`,
 		`class="btn w-full h-12`,
-		`class="flex h-12 w-full items-center justify-center`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected mobile CTA layout to stack within a constrained full-width container containing %q", want)
@@ -310,8 +345,8 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				!strings.Contains(html, `alt="`+test.planAlt+`"`) {
 				t.Fatalf("expected localized Plan preview with alt %q", test.planAlt)
 			}
-			if got := strings.Count(html, `object-fit: cover`); got != 11 {
-				t.Fatalf("expected all eleven carousel images to fill their frames, got %d", got)
+			if got := strings.Count(html, `object-fit: contain`); got != 11 {
+				t.Fatalf("expected all eleven carousel images to fit without cropping, got %d", got)
 			}
 			if got := strings.Count(html, `width="1440"`); got != 11 {
 				t.Fatalf("expected all eleven carousel images to share the frame width, got %d", got)
@@ -328,14 +363,14 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			for _, want := range []string{
 				`data-preview-carousel`,
 				`data-preview-slide`,
-				`aspect-[1440/900]`,
+				`aspect-[1440/1000]`,
 				`max-md:aspect-[390/844]`,
 				`data-carousel-previous aria-label=`,
 				`data-carousel-next aria-label=`,
 				`data-carousel-toggle`,
-				`data-interval="2000"`,
+				`data-interval="1000"`,
 				`data-preview-loader`,
-				`Promise.all(images.map(waitForImage))`,
+				`Promise.all(preloadSources.map(preloadImage))`,
 				`aria-roledescription="` + test.carouselRole + `"`,
 				`aria-roledescription="` + test.slideRole + `"`,
 				`prefers-reduced-motion: reduce`,
@@ -364,6 +399,10 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
+		`href="/docs/en/modules"`,
+		`href="/docs/en/frontend"`,
+		`href="/docs/en/deployment"`,
+		`href="/docs/en/collectionstore"`,
 		`href="/docs/en/agentic-development"`,
 		`href="/docs/en/module-generator"`,
 		`href="/docs/en/job"`,
@@ -373,6 +412,10 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/en/workspaces-module"`,
 		`href="/docs/en/licensing-commercial-use"`,
 		"Module generator",
+		"Feature colocation",
+		"SSR &#43; React hydration",
+		"One app, one deployment",
+		"One user, one SQLite database",
 		"Job queue",
 		"Interval scheduler",
 		"Transactional email",
@@ -389,6 +432,10 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 
 	htmlID := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
+		`href="/docs/id/modules"`,
+		`href="/docs/id/frontend"`,
+		`href="/docs/id/deployment"`,
+		`href="/docs/id/collectionstore"`,
 		`href="/docs/id/agentic-development"`,
 		`href="/docs/id/module-generator"`,
 		`href="/docs/id/job"`,
@@ -398,6 +445,10 @@ func TestLandingFooterUsesLocalizedLatestDocs(t *testing.T) {
 		`href="/docs/id/workspaces-module"`,
 		`href="/docs/id/licensing-commercial-use"`,
 		"Generator modul",
+		"Colocation per fitur",
+		"SSR &#43; React hydration",
+		"Satu aplikasi, satu deployment",
+		"Satu pengguna, satu database SQLite",
 		"Antrean job",
 		"Penjadwal interval",
 		"Email transaksional",
@@ -550,18 +601,16 @@ func TestLandingFeatureIconsAreCenteredAboveText(t *testing.T) {
 	}
 }
 
-func TestLandingHighlightsPerUserSQLiteAndAgenticDevelopment(t *testing.T) {
+func TestLandingHighlightsTaskManagementFeatures(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
-		"One user, one SQLite database",
-		"Each user's tenant data lives in its own SQLite file",
-		"Ready for agentic development",
-		`href="/docs/en/agentic-development"`,
-		"feature-builder",
-		"AGENTS.md",
-		"Module generator",
-		"make module name=orders",
-		`href="/docs/en/module-generator"`,
+		"Everything needed to manage work",
+		"Task management",
+		"Subtasks and collaboration",
+		"Workspaces",
+		"Sprints and backlog",
+		"Planning and timeline",
+		"Sign in with email",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected landing to contain %q", want)
@@ -570,13 +619,13 @@ func TestLandingHighlightsPerUserSQLiteAndAgenticDevelopment(t *testing.T) {
 
 	htmlID := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
-		"Satu pengguna, satu database SQLite",
-		"Data tenant tiap pengguna disimpan dalam file SQLite tersendiri",
-		"Siap untuk agentic development",
-		`href="/docs/id/agentic-development"`,
-		"Generator modul",
-		"make module name=orders",
-		`href="/docs/id/module-generator"`,
+		"Semua yang dibutuhkan untuk mengelola pekerjaan",
+		"Manajemen tugas",
+		"Subtask dan kolaborasi",
+		"Workspace",
+		"Sprint dan backlog",
+		"Rencana dan timeline",
+		"Masuk dengan email",
 	} {
 		if !strings.Contains(htmlID, want) {
 			t.Errorf("expected id landing to contain %q", want)

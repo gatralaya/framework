@@ -691,10 +691,10 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 			}
 			sprintAssociation := starterSprintAssociation(index, sprintIDs)
 			startedAt, dueDate := starterTaskDates(index, now)
+			status, completedAt, archivedAt := starterTaskState(index, now)
 			if existing != nil {
 				if existing.OwnerID != ownerID || existing.WorkspaceID != workspace.ID ||
 					existing.CreatedByID != ownerID || !starterTitleMatches(existing.Title, index) ||
-					existing.Status != TaskStatusTodo || existing.ArchivedAt != nil ||
 					existing.AssigneeID != nil || !sameStringPointer(existing.SprintID, sprintAssociation) {
 					return fmt.Errorf("starter task %d does not match the expected seed", index+1)
 				}
@@ -707,11 +707,13 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 				CreatedByID: ownerID,
 				Title:       title,
 				Details:     "",
-				Status:      TaskStatusTodo,
+				Status:      status,
 				Position:    nextPosition,
 				SprintID:    sprintAssociation,
 				StartedAt:   startedAt,
 				DueDate:     dueDate,
+				CompletedAt: completedAt,
+				ArchivedAt:  archivedAt,
 				CreatedAt:   now,
 				UpdatedAt:   now,
 			}
@@ -727,8 +729,8 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 				return err
 			}
 			expectedSprint := starterSprintAssociation(index, sprintIDs)
-			if task == nil || task.Status != TaskStatusTodo || task.ArchivedAt != nil ||
-				task.WorkspaceID != workspace.ID || !sameStringPointer(task.SprintID, expectedSprint) {
+			if task == nil || task.WorkspaceID != workspace.ID ||
+				!sameStringPointer(task.SprintID, expectedSprint) {
 				return fmt.Errorf("starter task %d failed seed validation", index+1)
 			}
 		}
@@ -804,6 +806,21 @@ func starterTaskDates(index int, now string) (*string, *string) {
 	return &start, &due
 }
 
+func starterTaskState(index int, now string) (TaskStatus, *string, *string) {
+	switch {
+	case index < 4:
+		return TaskStatusTodo, nil, nil
+	case index < 8:
+		return TaskStatusInProgress, nil, nil
+	case index == 10 || index == 11:
+		return TaskStatusTodo, nil, nil
+	case index < 12:
+		return TaskStatusDone, stringPointer(now), nil
+	default:
+		return TaskStatusDone, stringPointer(now), stringPointer(now)
+	}
+}
+
 func starterSubtaskDates(parentIndex, subtaskIndex int, now string) (*string, *string) {
 	base := time.Now().UTC()
 	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
@@ -861,6 +878,11 @@ func starterSprintIndex(index int) int {
 }
 
 func starterSprintAssociation(index int, sprintIDs []string) *string {
+	// Keep two starter items in the backlog so new users see both backlog
+	// and sprint workflows populated.
+	if index == 10 || index == 11 {
+		return nil
+	}
 	sprintIndex := starterSprintIndex(index)
 	if sprintIndex < 0 || sprintIndex >= len(sprintIDs) {
 		return nil

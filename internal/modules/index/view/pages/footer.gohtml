@@ -22,6 +22,10 @@
           <nav aria-labelledby="footer-product">
             <h2 id="footer-product" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">{{ .T "landing.footer.product" }}</h2>
             <ul class="mt-4 space-y-3 text-sm">
+              <li><a href="/docs/{{ .Lang }}/modules" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.colocation" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/frontend" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.ssr" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/deployment" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.deployment" }}</a></li>
+              <li><a href="/docs/{{ .Lang }}/collectionstore" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.sqlite" }}</a></li>
               <li><a href="/docs/{{ .Lang }}/agentic-development" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.agentic" }}</a></li>
               <li><a href="/docs/{{ .Lang }}/module-generator" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.module_generator" }}</a></li>
               <li><a href="/docs/{{ .Lang }}/job" class="text-slate-600 transition hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">{{ .T "landing.footer.job" }}</a></li>

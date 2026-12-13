@@ -78,7 +78,6 @@ func TestPricingContainsCloudAndSelfHostedPlans(t *testing.T) {
 	for _, want := range []string{
 		"Free",
 		"Pay as you go",
-		"TBD / Contact us",
 		"Community",
 		"Commercial Internal",
 		"Commercial Resale/OEM",
@@ -135,41 +134,15 @@ func TestCloudPlanPricesDoNotRepeatPlanNames(t *testing.T) {
 
 func TestPricingComparisonTablesUseCompactAspectColumns(t *testing.T) {
 	html := renderPricing(t, "en")
-	if !strings.Contains(html, `scope="col">Aspect</th>`) {
-		t.Fatal("pricing comparison should label its aspect columns")
-	}
-	if got := strings.Count(html, `<thead class="bg-slate-200 dark:bg-slate-700">`); got != 2 {
-		t.Errorf("expected both comparison table headers to contrast with their cells, got %d", got)
-	}
-	if strings.Contains(html, `scope="colgroup"`) {
-		t.Fatal("pricing comparison should not use full-width aspect rows")
-	}
-	for _, want := range []string{
-		`scope="col">Free</th>`,
-		`scope="col">Pay as you go</th>`,
-		`scope="col">SaaS</th>`,
-		`scope="row">Included tokens</th>`,
-		`px-3 py-2`,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("comparison table missing plan heading %q", want)
-		}
+	if strings.Contains(html, `id="perbandingan"`) || strings.Contains(html, "<table") {
+		t.Fatal("pricing comparison table should be removed")
 	}
 }
 
 func TestPricingComparisonTablesConstrainHorizontalScrollContainers(t *testing.T) {
 	html := renderPricing(t, "en")
-	container := `class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80"`
-	for _, want := range []string{
-		`grid min-w-0 grid-cols-1 gap-8`,
-		container,
-	} {
-		if !strings.Contains(html, want) {
-			t.Errorf("pricing comparison missing constrained horizontal scroll layout %q", want)
-		}
-	}
-	if got := strings.Count(html, container); got != 2 {
-		t.Errorf("expected matching backgrounds on both comparison tables, got %d containers", got)
+	if strings.Contains(html, "overflow-x-auto") || strings.Contains(html, `id="perbandingan"`) {
+		t.Fatal("pricing comparison table should not leave a horizontal scroll container")
 	}
 }
 
@@ -181,21 +154,24 @@ func TestPricingHeaderUsesSectionLinks(t *testing.T) {
 		t.Fatal("expected pricing header")
 	}
 	header := html[headerStart:headerEnd]
-	for _, want := range []string{`href="#paket"`, `href="#perbandingan"`, `href="#faq"`} {
+	for _, want := range []string{`href="#paket"`, `href="#faq"`} {
 		if !strings.Contains(header, want) {
 			t.Errorf("pricing header missing internal section link %q", want)
 		}
 	}
-	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 3 {
-		t.Errorf("expected 3 filled pricing navigation icons, got %d", got)
+	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 2 {
+		t.Errorf("expected 2 filled pricing navigation icons, got %d", got)
 	}
 	if strings.Contains(header, `/docs/`) {
 		t.Error("pricing header should use internal section links instead of documentation links")
 	}
-	for _, want := range []string{`id="paket"`, `id="perbandingan"`, `id="faq"`} {
+	for _, want := range []string{`id="paket"`, `id="faq"`} {
 		if !strings.Contains(html, want) {
 			t.Errorf("pricing page missing section anchor %q", want)
 		}
+	}
+	if strings.Contains(html, `id="perbandingan"`) {
+		t.Error("pricing page should not include the comparison section")
 	}
 	navStart := strings.Index(html, `<nav id="mobile-navigation"`)
 	if navStart == -1 {
@@ -206,7 +182,7 @@ func TestPricingHeaderUsesSectionLinks(t *testing.T) {
 		t.Fatal("expected mobile pricing navigation")
 	}
 	mobileNav := html[navStart : navStart+navEnd]
-	for _, want := range []string{`href="#paket"`, `href="#perbandingan"`, `href="#faq"`} {
+	for _, want := range []string{`href="#paket"`, `href="#faq"`} {
 		if !strings.Contains(mobileNav, want) {
 			t.Errorf("mobile pricing navigation missing %q", want)
 		}

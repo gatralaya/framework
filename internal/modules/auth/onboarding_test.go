@@ -95,8 +95,8 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tenantTasks) != 23 {
-		t.Fatalf("starter tasks di database tenant = %d; want 23", len(tenantTasks))
+	if len(tenantTasks) != 20 {
+		t.Fatalf("starter active tasks di database tenant = %d; want 20", len(tenantTasks))
 	}
 	personalWorkspace, err := tasks.NewService(tasks.NewRepository(tenantDB.DB)).PersonalWorkspace(verify.User.ID)
 	if err != nil {
@@ -118,7 +118,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		}
 	}
 	if assigned < 4 || backlog != 2 {
-		t.Fatalf("starter distribution = %d sprint, %d backlog; want at least 4 sprint and 2 backlog", assigned, backlog)
+		t.Fatalf("starter active distribution = %d sprint, %d backlog; want at least 4 sprint and 2 backlog", assigned, backlog)
 	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
@@ -154,7 +154,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err := json.NewDecoder(listResponse.Body).Decode(&list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tasks) != 23 {
-		t.Fatalf("tasks visible after signup = %d; want 23", len(list.Tasks))
+	if len(list.Tasks) != 20 {
+		t.Fatalf("tasks visible after signup = %d; want 20", len(list.Tasks))
 	}
 }

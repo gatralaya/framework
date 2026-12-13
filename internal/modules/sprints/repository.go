@@ -102,6 +102,10 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 			if index > 0 {
 				seedKey = fmt.Sprintf("signup_default_sprint_v%d", index+1)
 			}
+			startDate := baseDate.AddDate(0, 0, index*7)
+			endDate := startDate.AddDate(0, 0, 6)
+			start := startDate.Format("2006-01-02")
+			end := endDate.Format("2006-01-02")
 			result, err := tx.Search(ctx, sprintCollection, collectionstore.SearchOptions{
 				Filters: []collectionstore.Filter{
 					{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
@@ -117,6 +121,35 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 				if err != nil {
 					return err
 				}
+				changed := false
+				if existing.StartDate == nil {
+					existing.StartDate = &start
+					changed = true
+				}
+				if existing.EndDate == nil {
+					existing.EndDate = &end
+					changed = true
+				}
+				if changed {
+					payload, err := json.Marshal(existing)
+					if err != nil {
+						return err
+					}
+					if err := tx.Update(ctx, sprintCollection, existing.ID, collectionstore.DocumentPatch{
+						Payload: &payload,
+						Metadata: map[string]any{
+							"workspace_id": existing.WorkspaceID,
+							"name":         existing.Name,
+							"seed_key":     existing.SeedKey,
+							"start_date":   pointerValue(existing.StartDate),
+							"end_date":     pointerValue(existing.EndDate),
+							"created_at":   existing.CreatedAt,
+							"updated_at":   existing.UpdatedAt,
+						},
+					}); err != nil {
+						return err
+					}
+				}
 				sprints = append(sprints, existing)
 				continue
 			}
@@ -125,10 +158,6 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 			if err != nil {
 				return err
 			}
-			startDate := baseDate.AddDate(0, 0, index*7)
-			endDate := startDate.AddDate(0, 0, 6)
-			start := startDate.Format("2006-01-02")
-			end := endDate.Format("2006-01-02")
 			sprint := &Sprint{
 				ID:          id,
 				WorkspaceID: workspaceID,

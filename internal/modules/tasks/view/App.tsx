@@ -392,7 +392,7 @@ export function TasksPage({
       const next = { ...current };
       for (const group of groups) {
         if (!(group.id in next)) {
-          next[group.id] = true;
+          next[group.id] = group.id !== "todo";
           changed = true;
         }
       }

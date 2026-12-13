@@ -113,45 +113,6 @@
       </div>
     </section>
 
-    <section id="perbandingan" class="border-y border-slate-200 bg-slate-50/70 py-12 scroll-mt-24 dark:border-slate-800 dark:bg-slate-900/30">
-      <div class="mx-auto max-w-6xl px-6">
-        <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.compare.title" }}</h2>
-        <div class="mt-6 grid min-w-0 grid-cols-1 gap-8">
-          <div class="min-w-0">
-            <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.cloud" }}</h3>
-            <div class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80">
-              <table class="w-full min-w-[600px] border-collapse text-left text-sm">
-                <thead class="bg-slate-200 dark:bg-slate-700"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.free" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.compare.payg" }}</th></tr></thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.price" }}</th><td class="px-3 py-2">{{ .T "pricing.free.price" }}</td><td class="px-3 py-2">{{ .T "pricing.payg.price" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.tokens" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.extra" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.fit" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.cloud_fit" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.payg_fit" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.compare.support" }}</th><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td><td class="px-3 py-2">{{ .T "pricing.compare.tbd" }}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-          <div class="min-w-0">
-            <h3 class="mb-4 font-semibold">{{ .T "pricing.compare.self_hosted" }}</h3>
-            <div class="card block w-full min-w-0 overflow-x-auto rounded-none bg-white p-0 dark:bg-slate-900/80">
-              <table class="w-full min-w-[1100px] border-collapse text-left text-sm">
-                <thead class="bg-slate-200 dark:bg-slate-700"><tr><th class="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300" scope="col">{{ .T "pricing.compare.aspect" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.community" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.internal" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.resale" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.saas" }}</th><th class="px-3 py-2.5 font-semibold" scope="col">{{ .T "pricing.table.enterprise" }}</th></tr></thead>
-                <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.license" }}</th><td class="px-3 py-2">{{ .T "pricing.community.price" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.price" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.price" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.price" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.price" }} · {{ .T "pricing.enterprise.quote" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.users" }}</th><td class="px-3 py-2">AGPLv3</td><td class="px-3 py-2">{{ .T "pricing.internal.b1" }}</td><td class="px-3 py-2">Vendor / OEM</td><td class="px-3 py-2">Hosted vendor</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b3" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.scope" }}</th><td class="px-3 py-2">{{ .T "pricing.community.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.b1" }} · {{ .T "pricing.internal.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b1" }} · {{ .T "pricing.resale.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b1" }} · {{ .T "pricing.saas.b2" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b1" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.external" }}</th><td class="px-3 py-2">{{ .T "pricing.community.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.internal.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.quote" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.source" }}</th><td class="px-3 py-2">AGPLv3</td><td class="px-3 py-2">{{ .T "pricing.internal.source" }}</td><td class="px-3 py-2">{{ .T "pricing.resale.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.saas.b3" }}</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b3" }}</td></tr>
-                  <tr><th class="px-3 py-2 text-xs font-medium text-slate-500 dark:text-slate-400" scope="row">{{ .T "pricing.table.support" }}</th><td class="px-3 py-2">{{ .T "pricing.table.price" }} TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">TBD</td><td class="px-3 py-2">{{ .T "pricing.enterprise.b2" }}</td></tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
     <section id="faq" class="scroll-mt-24 px-6 py-14">
       <div class="mx-auto max-w-4xl">
         <h2 class="text-2xl font-semibold tracking-tight">{{ .T "pricing.faq.title" }}</h2>

@@ -95,7 +95,11 @@ export function TaskList({
 }: Props) {
   const [internalCollapsed, setInternalCollapsed] = useState<
     Record<string, boolean>
-  >(() => Object.fromEntries(groups.map((group) => [group.id, true])));
+  >(() =>
+    Object.fromEntries(
+      groups.map((group) => [group.id, group.id !== "todo"]),
+    ),
+  );
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
   const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);

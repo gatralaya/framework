@@ -24,13 +24,12 @@ const task: TaskItem = {
 };
 
 function expandDefaultGroup(status: string) {
-  fireEvent.click(
-    screen.getByRole("button", {
-      name: t("tasks.expand_status", {
-        status: t(`tasks.status.${status}`),
-      }),
+  const expandButton = screen.queryByRole("button", {
+    name: t("tasks.expand_status", {
+      status: t(`tasks.status.${status}`),
     }),
-  );
+  });
+  if (expandButton) fireEvent.click(expandButton);
 }
 
 const showModalDescriptor = Object.getOwnPropertyDescriptor(
@@ -73,7 +72,7 @@ afterEach(() => {
 });
 
 describe("TaskList", () => {
-  it("memulai dengan semua grup tertutup", () => {
+  it("memulai dengan grup Todo terbuka dan grup lain tertutup", () => {
     const { container } = render(
       <TaskList
         items={[task]}
@@ -87,8 +86,8 @@ describe("TaskList", () => {
       />,
     );
 
-    expect(container.querySelectorAll("section > div[hidden]")).toHaveLength(3);
-    expect(screen.queryByRole("article")).toBeNull();
+    expect(container.querySelectorAll("section > div[hidden]")).toHaveLength(2);
+    expect(screen.getByRole("article")).toBeTruthy();
   });
 
   it("menampilkan status tanpa hasil pencarian dan mempertahankan semua grup", () => {
@@ -411,17 +410,17 @@ describe("TaskList", () => {
       expect(button.className).toContain("w-8");
     }
     expect(buttons[3]?.getAttribute("aria-label")).toBe(
-      t("tasks.expand_status", { status: t("tasks.status.todo") }),
+      t("tasks.collapse_status", { status: t("tasks.status.todo") }),
     );
     expect(buttons[3]?.className).not.toContain("border");
     expect(buttons[3]?.querySelector("svg")).not.toBeNull();
     fireEvent.click(buttons[3]!);
-    const collapseButton = screen.getByRole("button", {
-      name: t("tasks.collapse_status", {
+    const expandButton = screen.getByRole("button", {
+      name: t("tasks.expand_status", {
         status: t("tasks.status.todo"),
       }),
     });
-    expect(collapseButton.querySelector("svg")).not.toBeNull();
+    expect(expandButton.querySelector("svg")).not.toBeNull();
   });
 
   it("memindahkan grup ke atas dan bawah dari List", () => {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/tasks"
@@ -140,12 +141,6 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 		t.Fatalf("starter sprints = %+v and %+v; want same Sprint 1", first, second)
 	}
 
-	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), first.ID); err != nil {
-		t.Fatal(err)
-	}
-	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), first.ID); err != nil {
-		t.Fatal(err)
-	}
 	workspace, err := workspaces.NewService(workspaces.NewRepository(db)).PersonalWorkspace("owner")
 	if err != nil {
 		t.Fatal(err)
@@ -154,9 +149,19 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 	if err != nil || len(sprints) != 5 {
 		t.Fatalf("sprint list = %+v, err=%v; want exactly five", sprints, err)
 	}
+	sprintIDs := make([]string, 0, len(sprints))
+	for _, sprint := range sprints {
+		sprintIDs = append(sprintIDs, sprint.ID)
+	}
+	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), sprintIDs...); err != nil {
+		t.Fatal(err)
+	}
+	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), sprintIDs...); err != nil {
+		t.Fatal(err)
+	}
 	items, err := tasks.NewRepository(db).ListWorkspaceTasks(workspace.ID)
-	if err != nil || len(items) != 23 {
-		t.Fatalf("seed tasks = %d, err=%v; want 23", len(items), err)
+	if err != nil || len(items) != 20 {
+		t.Fatalf("seed active tasks = %d, err=%v; want 20", len(items), err)
 	}
 	assigned, backlog := 0, 0
 	for _, item := range items {
@@ -166,7 +171,48 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 			assigned++
 		}
 	}
-	if assigned != 12 || backlog != 11 {
-		t.Fatalf("seed distribution = %d sprint, %d backlog; want 12 and 11", assigned, backlog)
+	if assigned != 12 || backlog != 2 {
+		t.Fatalf("seed active distribution = %d sprint, %d backlog; want 12 and 2", assigned, backlog)
+	}
+}
+
+func TestSeedStarterSprintsIncludeStartAndEndDates(t *testing.T) {
+	db := sprintTestDB(t)
+	const now = "2026-12-13T10:00:00Z"
+	seeded, err := SeedStarterSprints(db, "owner", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seeded) != 5 {
+		t.Fatalf("seeded sprints = %d; want 5", len(seeded))
+	}
+
+	base := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	for index, sprint := range seeded {
+		if sprint.StartDate == nil || sprint.EndDate == nil {
+			t.Fatalf("starter sprint %d = %+v; start and end dates must be set", index+1, sprint)
+		}
+		wantStart := base.AddDate(0, 0, index*7).Format("2006-01-02")
+		wantEnd := base.AddDate(0, 0, index*7+6).Format("2006-01-02")
+		if *sprint.StartDate != wantStart || *sprint.EndDate != wantEnd {
+			t.Fatalf("starter sprint %d dates = %s - %s; want %s - %s",
+				index+1, *sprint.StartDate, *sprint.EndDate, wantStart, wantEnd)
+		}
+	}
+
+	seeded[0].StartDate = nil
+	seeded[0].EndDate = nil
+	if err := NewRepository(db).Update(context.Background(), seeded[0]); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := SeedStarterSprints(db, "owner", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reloaded[0].StartDate == nil || reloaded[0].EndDate == nil {
+		t.Fatalf("starter sprint dates were not backfilled: %+v", reloaded[0])
+	}
+	if *reloaded[0].StartDate != "2026-12-13" || *reloaded[0].EndDate != "2026-12-19" {
+		t.Fatalf("backfilled sprint dates = %s - %s", *reloaded[0].StartDate, *reloaded[0].EndDate)
 	}
 }
