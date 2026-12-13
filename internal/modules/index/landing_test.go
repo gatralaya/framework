@@ -121,15 +121,15 @@ func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
 		{
 			lang: "id",
 			expected: []string{
-				"Bangun aplikasi sesuai alur bisnis Anda.",
-				"Mulai dari Tasks. Kembangkan CRM, operasional, layanan pelanggan, dan kebutuhan bisnis lainnya.",
+				"Satu Ruang Kerja untuk Seluruh Alur Bisnis Anda.",
+				"Mulai dari Tasks yang langsung siap pakai. Kembangkan ke CRM, operasional, layanan pelanggan, dan kebutuhan bisnis lainnya tanpa pindah platform.",
 			},
 		},
 		{
 			lang: "en",
 			expected: []string{
-				"Build applications around your business flow.",
-				"Start with Tasks. Grow into CRM, operations, customer service, and more.",
+				"One Workspace for Your Entire Business Workflow.",
+				"Start with ready-to-use Tasks. Grow into CRM, operations, customer service, and other business needs without switching platforms.",
 			},
 		},
 	}
@@ -165,8 +165,8 @@ func TestLandingUsesOnePrimaryBusinessFoundationPositioning(t *testing.T) {
 	id := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
 		"Satu fondasi, berbagai aplikasi bisnis",
-		"Bangun aplikasi sesuai alur bisnis Anda.",
-		"Mulai dari Tasks",
+		"Satu Ruang Kerja untuk Seluruh Alur Bisnis Anda.",
+		"Baca quickstart",
 	} {
 		if !strings.Contains(id, want) {
 			t.Errorf("Indonesian landing missing primary positioning %q", want)
@@ -176,8 +176,8 @@ func TestLandingUsesOnePrimaryBusinessFoundationPositioning(t *testing.T) {
 	en := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
 		"One foundation, many business applications",
-		"Build applications around your business flow.",
-		"Start with Tasks",
+		"One Workspace for Your Entire Business Workflow.",
+		"Read the quickstart",
 	} {
 		if !strings.Contains(en, want) {
 			t.Errorf("English landing missing primary positioning %q", want)
