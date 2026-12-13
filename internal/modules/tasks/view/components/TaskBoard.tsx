@@ -127,14 +127,15 @@ export function TaskBoard({
           {t("tasks.search.no_results")}
         </p>
       )}
-      <div
-        role="region"
-        aria-label={t("tasks.board")}
-        tabIndex={0}
-        ref={containerRef}
-        className="grid grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,20rem))] gap-3 pb-2"
-        style={{ "--group-count": groups.length } as CSSProperties}
-      >
+      <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
+        <div
+          role="region"
+          aria-label={t("tasks.board")}
+          tabIndex={0}
+          ref={containerRef}
+          className="task-board-grid grid w-max grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,20rem))] gap-3 pb-2"
+          style={{ "--group-count": groups.length } as CSSProperties}
+        >
       {groups.map((group) => {
         const status = group.id;
         const columnItems = items
@@ -343,7 +344,8 @@ export function TaskBoard({
             )}
           </section>
         );
-      })}
+        })}
+        </div>
       </div>
     </div>
   );

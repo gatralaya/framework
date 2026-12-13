@@ -5,7 +5,7 @@ import {
   type DragEvent,
   type FormEvent,
 } from "react";
-import { IconPencil, IconTrash } from "@tabler/icons-react";
+import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { t } from "../../index/view/i18n";
 import { PageTitle, SiteShell } from "../../index/view/shell";
 import { Button } from "../../../components/button";
@@ -14,6 +14,7 @@ import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { AssigneeAvatar } from "../../tasks/view/components/AssigneeAvatar";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
 import { SprintManual } from "./components/SprintManual";
+import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import { createTask } from "../../tasks/view/api";
 import { TASK_STATUS_DOT, type TaskGroup } from "../../tasks/view/types";
 import {
@@ -390,6 +391,10 @@ export function SprintsApp() {
     }
     return [...unique.values()];
   }, [overview?.tasks]);
+  const activeWorkspace = useMemo(
+    () => workspaces.find((workspace) => workspace.id === workspaceID),
+    [workspaces, workspaceID],
+  );
   const grouped = useMemo(() => {
     const result = new Map(sprints.map((sprint) => [sprint.id, [] as SprintTask[]]));
     for (const task of tasks) {
@@ -425,51 +430,71 @@ export function SprintsApp() {
       title={<PageTitle>{t("app.menu.sprints")}</PageTitle>}
       navPath={window.location.pathname + window.location.search}
       username={user?.email}
+      navHeader={
+        <WorkspacePills
+          workspaces={workspaces}
+          active={activeWorkspace}
+          onSelect={changeWorkspace}
+        />
+      }
       onNavigate={navigate}
       contentClassName="max-w-5xl"
-      mainClassName="px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
+      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
       rightPanel={<SprintManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
       <div className="space-y-5">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-60 flex-1">
-            <p className="mb-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
-              {t("sprints.workspace")}
-            </p>
-            <Dropdown
-              id="sprints-workspace"
-              ariaLabel={t("sprints.workspace")}
-              value={workspaceID}
-              options={workspaces.map((workspace) => ({
-                value: workspace.id,
-                label: workspace.name,
-              }))}
-              onChange={changeWorkspace}
-              triggerClassName="!h-11 w-full !justify-between !px-3 text-sm"
-              menuClassName="w-full"
-              align="left"
-            />
-          </div>
-        </div>
-
         {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         {!editing && (
-        <form onSubmit={submitCreate} className="grid gap-3 border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-            placeholder={t("sprints.name_placeholder")}
-            aria-label={t("sprints.name_placeholder")}
-            className="h-11 min-w-0 border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
-          />
-          <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label={t("sprints.start_date")} className="h-11 border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
-          <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label={t("sprints.end_date")} className="h-11 border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950" />
-          <div className="flex gap-2">
-            <Button type="submit" disabled={busy || !name.trim()}>{t("sprints.create")}</Button>
-          </div>
+        <form
+          onSubmit={submitCreate}
+          className="grid gap-3 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-[minmax(14rem,1fr)_minmax(9rem,auto)_minmax(9rem,auto)_auto] sm:items-end sm:p-4"
+        >
+          <label className="min-w-0">
+            <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("sprints.name_placeholder")}
+            </span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              placeholder={t("sprints.name_placeholder")}
+              aria-label={t("sprints.name_placeholder")}
+              className="h-11 w-full border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+          </label>
+          <label>
+            <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("sprints.start_date")}
+            </span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+              aria-label={t("sprints.start_date")}
+              className="h-11 w-full border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+          </label>
+          <label>
+            <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {t("sprints.end_date")}
+            </span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
+              aria-label={t("sprints.end_date")}
+              className="h-11 w-full border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+            />
+          </label>
+          <Button
+            type="submit"
+            disabled={busy || !name.trim()}
+            className="h-11 w-full sm:w-auto"
+          >
+            {t("sprints.create")}
+          </Button>
         </form>
         )}
 
@@ -503,20 +528,35 @@ export function SprintsApp() {
                 }}
                 className={`border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "sprint" && dropTarget.sprintID === sprint.id ? " ring-2 ring-indigo-500" : ""}`}
               >
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
                   {editing?.id === sprint.id ? (
-                    <form onSubmit={submitSprint} className="flex w-full flex-wrap items-end gap-2">
+                    <form
+                      onSubmit={submitSprint}
+                      className="grid w-full grid-cols-2 gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto]"
+                    >
                       <input
                         value={name}
                         onChange={(event) => setName(event.target.value)}
                         maxLength={80}
                         aria-label={t("sprints.name_placeholder")}
-                        className="h-9 min-w-40 flex-1 border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
+                        className="col-span-2 h-9 min-w-0 border border-slate-300 px-3 text-sm sm:col-span-1 dark:border-slate-700 dark:bg-slate-950"
                       />
-                      <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} aria-label={t("sprints.start_date")} className="h-9 border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
-                      <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} aria-label={t("sprints.end_date")} className="h-9 border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
-                      <Button type="submit" disabled={busy || !name.trim()}>{t("sprints.save")}</Button>
-                      <Button type="button" variant="secondary" onClick={resetForm}>{t("sprints.cancel")}</Button>
+                      <input
+                        type="date"
+                        value={startDate}
+                        onChange={(event) => setStartDate(event.target.value)}
+                        aria-label={t("sprints.start_date")}
+                        className="h-9 w-full border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      />
+                      <input
+                        type="date"
+                        value={endDate}
+                        onChange={(event) => setEndDate(event.target.value)}
+                        aria-label={t("sprints.end_date")}
+                        className="h-9 w-full border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                      />
+                      <Button type="submit" disabled={busy || !name.trim()} className="h-9 w-full">{t("sprints.save")}</Button>
+                      <Button type="button" variant="secondary" onClick={resetForm} className="h-9 w-full">{t("sprints.cancel")}</Button>
                     </form>
                   ) : (
                     <>
@@ -529,54 +569,69 @@ export function SprintsApp() {
                           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sprint.start_date ?? "—"} — {sprint.end_date ?? "—"}</p>
                         )}
                       </div>
-                      <div className="flex gap-2">
+                      <div className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 sm:flex sm:w-auto sm:flex-nowrap">
                         <Button
                           type="button"
+                          variant="secondary"
                           disabled={busy}
                           onClick={() =>
                             setTaskCreationTarget({ sprintID: sprint.id })
                           }
+                          className="flex h-9 flex-1 items-center justify-center gap-1.5 px-3 text-xs sm:flex-none"
                         >
-                          <span aria-hidden="true">+</span> {t("tasks.create_task")}
-                        </Button>
-                        <Button
-                          variant="bare"
-                          onClick={() => {
-                            setEditing(sprint);
-                            setName(sprint.name);
-                            setStartDate(sprint.start_date ?? "");
-                            setEndDate(sprint.end_date ?? "");
-                          }}
-                          className="inline-flex items-center gap-1.5"
-                        >
-                          <IconPencil
+                          <IconPlus
                             aria-hidden="true"
                             focusable="false"
                             className="h-4 w-4"
                           />
-                          {t("sprints.edit")}
+                          {t("tasks.create_task")}
                         </Button>
-                        <Button
-                          variant="bare"
-                          onClick={() => void removeSprint(sprint)}
-                          disabled={busy}
-                          className="inline-flex items-center gap-1.5"
-                        >
-                          <IconTrash
+                        <div className="inline-flex h-9 shrink-0 items-center border border-slate-200 dark:border-slate-700">
+                          <Button
+                            variant="bare"
+                            aria-label={t("sprints.edit")}
+                            title={t("sprints.edit")}
+                            onClick={() => {
+                              setEditing(sprint);
+                              setName(sprint.name);
+                              setStartDate(sprint.start_date ?? "");
+                              setEndDate(sprint.end_date ?? "");
+                            }}
+                            className="inline-flex h-full w-9 items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+                          >
+                            <IconPencil
+                              aria-hidden="true"
+                              focusable="false"
+                              className="h-4 w-4"
+                            />
+                          </Button>
+                          <span
                             aria-hidden="true"
-                            focusable="false"
-                            className="h-4 w-4"
+                            className="h-5 w-px bg-slate-200 dark:bg-slate-700"
                           />
-                          {t("sprints.delete")}
-                        </Button>
+                          <Button
+                            variant="bare"
+                            aria-label={t("sprints.delete")}
+                            title={t("sprints.delete")}
+                            onClick={() => void removeSprint(sprint)}
+                            disabled={busy}
+                            className="inline-flex h-full w-9 items-center justify-center text-slate-500 hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-400 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          >
+                            <IconTrash
+                              aria-hidden="true"
+                              focusable="false"
+                              className="h-4 w-4"
+                            />
+                          </Button>
+                        </div>
                       </div>
                     </>
                   )}
                 </div>
                 <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                   {(grouped.get(sprint.id) ?? []).map((task) => (
-                    <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                      <div className="min-w-0">
+                    <li key={task.id} className="flex flex-col items-stretch gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
+                      <div className="min-w-0 flex-1">
                         {renderTaskTitle(task)}
                         <div className="flex items-center gap-2">
                           {renderTaskStatus(task)}
@@ -596,7 +651,7 @@ export function SprintsApp() {
                         }
                         disabled={busy}
                         align="right"
-                        triggerClassName="h-9 !max-w-44 !px-2"
+                        triggerClassName="h-9 w-full !max-w-none !px-2 sm:w-auto sm:!max-w-44"
                         menuClassName="min-w-44"
                       />
                     </li>
@@ -627,14 +682,17 @@ export function SprintsApp() {
               }}
               className={`border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "backlog" ? " ring-2 ring-indigo-500" : ""}`}
             >
-              <header className="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 sm:px-4">
                 <h2 className="font-semibold">{t("sprints.backlog")}</h2>
                 <Button
                   type="button"
                   disabled={busy || !workspaceID}
                   onClick={() => setTaskCreationTarget({ sprintID: null })}
+                  variant="secondary"
+                  className="h-9 px-3 text-xs"
                 >
-                  <span aria-hidden="true">+</span> {t("tasks.create_task")}
+                  <span aria-hidden="true" className="mr-1">+</span>
+                  {t("tasks.create_task")}
                 </Button>
               </header>
               {backlog.length === 0 ? (
@@ -642,7 +700,7 @@ export function SprintsApp() {
               ) : (
                 <ul className="divide-y divide-slate-200 dark:divide-slate-800">
                   {backlog.map((task) => (
-                    <li key={task.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <li key={task.id} className="flex flex-col items-stretch gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4">
                       <div className="min-w-0 flex-1">
                         {renderTaskTitle(task)}
                         <div className="flex items-center gap-2">
@@ -663,7 +721,7 @@ export function SprintsApp() {
                         }
                         disabled={busy}
                         align="right"
-                        triggerClassName="h-9 !max-w-44 !px-2"
+                        triggerClassName="h-9 w-full !max-w-none !px-2 sm:w-auto sm:!max-w-44"
                         menuClassName="min-w-44"
                       />
                     </li>

@@ -262,6 +262,31 @@ describe("TaskSubtasks", () => {
     ).toBeTruthy();
   });
 
+  it("menggunakan judul sebagai detail subtask saat detail kosong", async () => {
+    const subtask = subtasks[0]!;
+    renderSubtasks({ subtasks: [subtask], readOnly: true });
+
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.open_details", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: subtask.title,
+    });
+
+    expect(within(dialog).getAllByText(subtask.title).length).toBeGreaterThan(1);
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    expect(
+      within(dialog).getByLabelText(t("tasks.details_label")),
+    ).toHaveProperty("value", subtask.title);
+  });
+
   it("menampilkan status, assignee, dan metadata waktu pada detail subtask", async () => {
     const subtask = {
       ...subtasks[1]!,

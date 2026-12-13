@@ -406,7 +406,7 @@ export function WorkspacesApp() {
       username={user?.email}
       onNavigate={navigate}
       contentClassName="max-w-4xl"
-      mainClassName="px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
+      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
       rightPanel={<WorkspaceManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >

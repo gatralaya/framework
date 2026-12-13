@@ -151,12 +151,12 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 		t.Fatal(err)
 	}
 	sprints, err := NewRepository(db).List(context.Background(), workspace.ID)
-	if err != nil || len(sprints) != 1 {
-		t.Fatalf("sprint list = %+v, err=%v; want exactly one", sprints, err)
+	if err != nil || len(sprints) != 5 {
+		t.Fatalf("sprint list = %+v, err=%v; want exactly five", sprints, err)
 	}
 	items, err := tasks.NewRepository(db).ListWorkspaceTasks(workspace.ID)
-	if err != nil || len(items) != 6 {
-		t.Fatalf("seed tasks = %d, err=%v; want 6", len(items), err)
+	if err != nil || len(items) != 23 {
+		t.Fatalf("seed tasks = %d, err=%v; want 23", len(items), err)
 	}
 	assigned, backlog := 0, 0
 	for _, item := range items {
@@ -166,7 +166,7 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 			assigned++
 		}
 	}
-	if assigned != 3 || backlog != 3 {
-		t.Fatalf("seed distribution = %d sprint, %d backlog; want 3 and 3", assigned, backlog)
+	if assigned != 12 || backlog != 11 {
+		t.Fatalf("seed distribution = %d sprint, %d backlog; want 12 and 11", assigned, backlog)
 	}
 }

@@ -96,7 +96,7 @@ const LANGS: Lang[] = ["id", "en"];
 // PageTitle adalah judul halaman di header panel tengah.
 export function PageTitle({ children }: { children: ReactNode }) {
   return (
-    <h1 className="min-w-0 truncate text-base font-semibold tracking-tight">
+    <h1 className="min-w-0 truncate text-sm font-semibold tracking-tight sm:text-base">
       {children}
     </h1>
   );
@@ -141,7 +141,7 @@ export function LangSwitch({
 
 const COLUMN =
   "border-slate-200/70 dark:border-slate-800/70";
-const HEADER = `flex h-16 shrink-0 items-center border-b ${COLUMN} bg-white/60 backdrop-blur-md dark:bg-slate-950/60`;
+const HEADER = `flex h-14 shrink-0 items-center border-b md:h-16 ${COLUMN} bg-white/60 backdrop-blur-md dark:bg-slate-950/60`;
 
 function BrandMark() {
   const brand = readBrand();
@@ -149,9 +149,9 @@ function BrandMark() {
   return (
     <a href="/" aria-label={name} className="flex items-center text-slate-900 dark:text-white">
       {brand?.icon ? (
-        <BrandIcon src={brand.icon} className="h-8 w-8 shrink-0" />
+        <BrandIcon src={brand.icon} className="h-6 w-6 shrink-0 md:h-8 md:w-8" />
       ) : (
-        <LogoIcon className="h-8 w-8 shrink-0" />
+        <LogoIcon className="h-6 w-6 shrink-0 md:h-8 md:w-8" />
       )}
     </a>
   );
@@ -259,7 +259,7 @@ export function AppShell({
         }`}
       >
         {/* Bar atas mobile: logo, hamburger menu, dan kontrol utilitas. */}
-        <header className={`${HEADER} relative z-40 justify-between gap-2 px-3 md:hidden`}>
+        <header className={`${HEADER} relative z-[60] justify-between gap-2 px-3 md:hidden`}>
           <div className="flex min-w-0 items-center gap-2">
             <Button
               variant="bare"
@@ -268,12 +268,12 @@ export function AppShell({
               aria-haspopup="dialog"
               aria-expanded={mobileNavOpen}
               onClick={() => setMobileNavOpen(true)}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center border border-slate-200 bg-white/70 text-slate-500 shadow-sm backdrop-blur transition hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-400 dark:hover:text-white"
             >
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="h-4 w-4"
+                className="h-3 w-3"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2"
@@ -285,7 +285,6 @@ export function AppShell({
             <BrandMark />
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            {rightHeader}
             <LangSwitch />
             <ThemeSwitch />
             {mobileActions}
@@ -306,7 +305,7 @@ export function AppShell({
           data-app-shell-main="true"
           className="flex min-h-0 min-w-0 flex-1 flex-col"
         >
-          <div className={`${HEADER} justify-between gap-2 px-6`}>
+          <div className={`${HEADER} relative z-50 justify-between gap-2 px-3 md:z-auto md:px-6`}>
             <div className="flex min-w-0 items-center gap-3">
               <Button
                 variant="bare"
@@ -337,7 +336,7 @@ export function AppShell({
               </Button>
               {title}
             </div>
-            <div className="hidden shrink-0 items-center gap-2 md:flex">
+            <div className="flex shrink-0 items-center gap-2">
               {rightHeader}
             </div>
           </div>

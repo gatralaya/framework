@@ -76,12 +76,24 @@
       <div
         class="relative mx-auto mt-10 w-full max-w-4xl sm:mt-12"
         data-preview-carousel
-        data-interval="6000"
+        data-interval="2000"
         role="region"
         aria-roledescription="{{ .T "landing.hero.preview_carousel_role" }}"
         aria-label="{{ .T "landing.hero.preview_carousel" }}"
       >
         <div class="relative aspect-[1440/900] max-md:aspect-[390/844]">
+          <div
+            class="absolute inset-0 z-20 flex items-center justify-center rounded-xl border border-slate-700/80 bg-slate-950"
+            data-preview-loader
+            role="status"
+            aria-live="polite"
+            aria-label="{{ .T "landing.hero.preview_loading" }}"
+          >
+            <div class="flex flex-col items-center gap-3 text-sm text-slate-300">
+              <span class="h-8 w-8 animate-spin rounded-full border-2 border-slate-600 border-t-cyan-400" aria-hidden="true"></span>
+              <span>{{ .T "landing.hero.preview_loading" }}</span>
+            </div>
+          </div>
           <figure
             class="absolute inset-0"
             style="opacity: 1; transition: opacity 500ms ease-in-out;"
@@ -138,7 +150,7 @@
                 alt="{{ .T "landing.hero.task_detail_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -170,7 +182,7 @@
                 alt="{{ .T "landing.hero.task_edit_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -202,7 +214,7 @@
                 alt="{{ .T "landing.hero.subtask_detail_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -234,7 +246,7 @@
                 alt="{{ .T "landing.hero.subtask_edit_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -266,7 +278,7 @@
                 alt="{{ .T "landing.hero.archive_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -298,7 +310,7 @@
                 alt="{{ .T "landing.hero.list_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -330,7 +342,7 @@
                 alt="{{ .T "landing.hero.workspaces_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -346,7 +358,7 @@
             aria-hidden="true"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.dashboard_preview_alt" }}"
+            aria-label="{{ .T "landing.hero.backlog_preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -355,14 +367,14 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/dashboard-mobile.webp"
+                srcset="/static/images/captures/sprints-create-filled-mobile.webp"
               />
               <img
-                src="/static/images/dashboard-desktop.webp"
-                alt="{{ .T "landing.hero.dashboard_preview_alt" }}"
+                src="/static/images/captures/sprints-create-filled-desktop.webp"
+                alt="{{ .T "landing.hero.backlog_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -393,7 +405,7 @@
                 alt="{{ .T "landing.hero.sprints_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -425,7 +437,7 @@
                 alt="{{ .T "landing.hero.plan_preview_alt" }}"
                 width="1440"
                 height="900"
-                loading="lazy"
+                loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
                 style="width: 100%; height: 100%; object-fit: cover;"
@@ -460,7 +472,8 @@
           const toggleButton = carousel.querySelector("[data-carousel-toggle]");
           const pauseIcon = carousel.querySelector("[data-carousel-pause-icon]");
           const playIcon = carousel.querySelector("[data-carousel-play-icon]");
-          if (slides.length < 2 || !controls || !previousButton || !nextButton || !toggleButton || !pauseIcon || !playIcon) return;
+          const loader = carousel.querySelector("[data-preview-loader]");
+          if (slides.length < 2 || !controls || !previousButton || !nextButton || !toggleButton || !pauseIcon || !playIcon || !loader) return;
 
           const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
           const interval = Number(carousel.dataset.interval) || 6000;
@@ -469,6 +482,23 @@
           let hovered = false;
           let timer;
           let transitionTimeout;
+
+          const waitForImage = (image) => new Promise((resolve) => {
+            if (image.complete) {
+              resolve();
+              return;
+            }
+            image.addEventListener("load", resolve, { once: true });
+            image.addEventListener("error", resolve, { once: true });
+          });
+
+          const images = Array.from(carousel.querySelectorAll("[data-preview-slide] img"));
+          Promise.all(images.map(waitForImage)).then(() => {
+            loader.hidden = true;
+            controls.classList.remove("hidden");
+            render();
+            updateTimer();
+          });
 
           const render = () => {
             pauseIcon.hidden = userPaused;
@@ -562,9 +592,6 @@
             updateTimer();
           });
 
-          controls.classList.remove("hidden");
-          render();
-          updateTimer();
         })();
       </script>
     </section>

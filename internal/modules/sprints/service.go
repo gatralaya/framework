@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -55,6 +56,18 @@ var Now = func() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // SeedStarterSprint creates or returns the signup sprint in the user's personal workspace.
 func SeedStarterSprint(db *sql.DB, ownerID, now string) (*Sprint, error) {
+	sprints, err := SeedStarterSprints(db, ownerID, now)
+	if err != nil {
+		return nil, err
+	}
+	if len(sprints) == 0 {
+		return nil, fmt.Errorf("starter sprints kosong")
+	}
+	return sprints[0], nil
+}
+
+// SeedStarterSprints membuat lima sprint awal pada workspace personal secara idempoten.
+func SeedStarterSprints(db *sql.DB, ownerID, now string) ([]*Sprint, error) {
 	ctx := context.Background()
 	workspace, err := workspaces.NewRepository(db).EnsurePersonalWorkspace(ownerID, now)
 	if err != nil {
@@ -64,7 +77,7 @@ func SeedStarterSprint(db *sql.DB, ownerID, now string) (*Sprint, error) {
 	if err := repo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
-	return repo.EnsureStarterSprint(ctx, workspace.ID, now)
+	return repo.EnsureStarterSprints(ctx, workspace.ID, now)
 }
 
 func (s *Service) requireMembership(userID, workspaceID string) (*workspaces.Workspace, error) {

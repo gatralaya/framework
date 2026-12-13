@@ -125,6 +125,9 @@ func (s *Service) CreateTaskInWorkspaceWithSchedule(
 	if title == "" {
 		return nil, ErrEmptyTitle
 	}
+	if strings.TrimSpace(details) == "" {
+		details = title
+	}
 	parentID := ""
 	if parentTaskID != nil {
 		parentID = strings.TrimSpace(*parentTaskID)

@@ -34,6 +34,62 @@ const taskB: SprintTask = {
 afterEach(cleanup);
 
 describe("GanttChart", () => {
+  it("offers task creation and moving tasks between sprint headers", async () => {
+    const onCreateTask = vi.fn();
+    const onMoveTaskToSprint = vi.fn();
+    const secondSprint = { ...sprint, id: "sprint-2", name: "Sprint 2" };
+    render(
+      <GanttChart
+        sprints={[sprint, secondSprint]}
+        tasks={[taskA]}
+        username="owner@example.com"
+        workspaceID="workspace-1"
+        busy={false}
+        onMoveTask={vi.fn()}
+        onMoveSprint={vi.fn()}
+        onResizeTask={vi.fn()}
+        onResizeSprint={vi.fn()}
+        onSetTaskSchedule={vi.fn()}
+        onSetSprintSchedule={vi.fn()}
+        onCreateTask={onCreateTask}
+        onMoveTaskToSprint={onMoveTaskToSprint}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("plan.create_task", { name: sprint.name }),
+      }),
+    );
+    expect(onCreateTask).toHaveBeenCalledWith(sprint);
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("plan.sprint_toggle", { name: sprint.name }),
+      }),
+    );
+    const taskLink = await screen.findByRole("link", {
+      name: t("plan.task_link", { title: taskA.title }),
+    });
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      effectAllowed: "all",
+      dropEffect: "none",
+      setData: (type: string, value: string) => data.set(type, value),
+      getData: (type: string) => data.get(type) ?? "",
+    };
+    fireEvent.dragStart(taskLink, { dataTransfer });
+    fireEvent.drop(
+      screen
+        .getByRole("button", {
+          name: t("plan.sprint_toggle", { name: secondSprint.name }),
+        })
+        .closest('[role="row"]')!,
+      { dataTransfer },
+    );
+    expect(onMoveTaskToSprint).toHaveBeenCalledWith(taskA, secondSprint.id);
+  });
+
   it("expands a sprint and moves task/sprint bars with keyboard", () => {
     const onMoveTask = vi.fn();
     const onMoveSprint = vi.fn();
@@ -76,9 +132,22 @@ describe("GanttChart", () => {
       screen.getByLabelText(t("tasks.status.todo")).className,
     ).toContain("mt-[0.35rem]");
 
+    const sprintToggle = screen.getByRole("button", {
+      name: t("plan.sprint_toggle", { name: sprint.name }),
+    });
+    expect(sprintToggle.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    const taskLabelRow = screen
+      .getByText(taskA.title)
+      .closest('[role="row"]');
+    expect(taskLabelRow?.className).not.toContain("pl-12");
+    expect(taskLabelRow?.className).toContain("sm:px-3");
+
     const taskBar = screen.getByRole("button", { name: /Task A:/ });
     expect(taskBar.className).toContain("z-10");
     expect(taskBar.className).toContain("h-7");
+    expect(taskBar.className).toContain("bg-teal-500");
     fireEvent.keyDown(taskBar, { key: "ArrowRight" });
     expect(onMoveTask).toHaveBeenCalledWith(taskA, 1, "day", 7);
 
@@ -98,6 +167,7 @@ describe("GanttChart", () => {
 
     const sprintBar = screen.getByRole("button", { name: /Sprint2:/ });
     expect(sprintBar.className).toContain("z-10");
+    expect(sprintBar.className).toContain("bg-indigo-500");
     fireEvent.keyDown(sprintBar, { key: "ArrowLeft" });
     expect(onMoveSprint).toHaveBeenCalledWith(sprint, -1, "day", 7);
   });

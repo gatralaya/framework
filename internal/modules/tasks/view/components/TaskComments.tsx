@@ -467,10 +467,6 @@ export function TaskComments({
         <p role="status" aria-busy="true" className="mb-3 text-xs text-slate-500 dark:text-slate-400">
           {t("tasks.comments.loading")}
         </p>
-      ) : threads.length === 0 && !error ? (
-        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
-          {t("tasks.comments.empty")}
-        </p>
       ) : threads.length > 0 ? (
         <ol className="space-y-4">
           {threads.map((thread) => {

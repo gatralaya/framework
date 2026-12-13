@@ -171,7 +171,7 @@ export function MarkdownComposerModal({
             aria-pressed={!viewing}
             disabled={saving}
             onClick={() => setEditing((current) => !current)}
-            className="shrink-0 rounded-sm bg-slate-800 px-1 py-0 text-[9px] font-medium text-slate-100 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+            className="mt-0.5 shrink-0 self-start rounded-sm bg-slate-800 px-1.5 py-0.5 text-[10px] leading-4 font-medium text-slate-100 transition-colors hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
           >
             {viewing ? detailView.editLabel : detailView.viewLabel}
           </button>
@@ -209,34 +209,34 @@ export function MarkdownComposerModal({
         {persistentContent && (
           <div className="px-3 pb-4 sm:px-4">{persistentContent}</div>
         )}
-        <footer className="sticky bottom-0 mt-auto flex justify-end gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:px-4 sm:pb-2">
-          {!viewing && saveDisabled && saveDisabledMessage && !saving && (
-            <p
-              role="status"
-              className="mr-auto text-xs text-slate-500 dark:text-slate-400"
+        {!viewing && (
+          <footer className="sticky bottom-0 mt-auto grid grid-cols-2 gap-2 border-t border-slate-200 bg-white px-3 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] dark:border-slate-800 dark:bg-slate-900 sm:flex sm:justify-end sm:px-4 sm:pb-2">
+            {saveDisabled && saveDisabledMessage && !saving && (
+              <p
+                role="status"
+                className="col-span-2 mr-auto text-xs text-slate-500 sm:col-span-1 dark:text-slate-400"
+              >
+                {saveDisabledMessage}
+              </p>
+            )}
+            <Button
+              variant="bare"
+              disabled={saving}
+              onClick={close}
+              className="h-10 whitespace-nowrap px-3 py-1.5 text-sm text-slate-500 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-50 sm:h-auto dark:text-slate-400 dark:hover:text-white"
             >
-              {saveDisabledMessage}
-            </p>
-          )}
-          <Button
-            variant="bare"
-            disabled={saving}
-            onClick={close}
-            className="px-3 py-1.5 text-sm text-slate-500 transition hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:opacity-50 dark:text-slate-400 dark:hover:text-white"
-          >
-            {labels.cancel}
-          </Button>
-          {!viewing && (
+              {labels.cancel}
+            </Button>
             <Button
               type="submit"
               form={`${id}-form`}
               disabled={saving || saveDisabled}
-              className="px-3 py-1.5 text-sm"
+              className="h-10 whitespace-nowrap px-3 py-1.5 text-sm sm:h-auto"
             >
               {saving ? labels.saving : labels.save}
             </Button>
-          )}
-        </footer>
+          </footer>
+        )}
       </div>
     </Modal>
   );

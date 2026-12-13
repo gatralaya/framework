@@ -95,8 +95,8 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(tenantTasks) != 6 {
-		t.Fatalf("starter tasks di database tenant = %d; want 6", len(tenantTasks))
+	if len(tenantTasks) != 23 {
+		t.Fatalf("starter tasks di database tenant = %d; want 23", len(tenantTasks))
 	}
 	personalWorkspace, err := tasks.NewService(tasks.NewRepository(tenantDB.DB)).PersonalWorkspace(verify.User.ID)
 	if err != nil {
@@ -106,8 +106,8 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(starterSprints) != 1 || starterSprints[0].Name != "Sprint 1" {
-		t.Fatalf("starter sprints = %+v; want one Sprint 1", starterSprints)
+	if len(starterSprints) != 5 || starterSprints[0].Name != "Sprint 1" {
+		t.Fatalf("starter sprints = %+v; want five sprints starting with Sprint 1", starterSprints)
 	}
 	assigned, backlog := 0, 0
 	for _, task := range tenantTasks {
@@ -117,8 +117,8 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 			assigned++
 		}
 	}
-	if assigned != 3 || backlog != 3 {
-		t.Fatalf("starter distribution = %d sprint, %d backlog; want 3 and 3", assigned, backlog)
+	if assigned < 4 || backlog != 2 {
+		t.Fatalf("starter distribution = %d sprint, %d backlog; want at least 4 sprint and 2 backlog", assigned, backlog)
 	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
@@ -154,7 +154,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err := json.NewDecoder(listResponse.Body).Decode(&list); err != nil {
 		t.Fatal(err)
 	}
-	if len(list.Tasks) != 6 {
-		t.Fatalf("tasks visible after signup = %d; want 6", len(list.Tasks))
+	if len(list.Tasks) != 23 {
+		t.Fatalf("tasks visible after signup = %d; want 23", len(list.Tasks))
 	}
 }

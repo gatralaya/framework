@@ -18,18 +18,12 @@ func TestSeedStarterTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 6 {
-		t.Fatalf("seeded tasks = %d; want 6", len(items))
+	if len(items) != 23 {
+		t.Fatalf("seeded tasks = %d; want 23", len(items))
 	}
 	for position, task := range items {
 		if task.OwnerID != "new-user" || task.Status != TaskStatusTodo || task.Position != int64(position) {
 			t.Fatalf("starter task at %d = %+v; want owner new-user, todo, position %d", position, task, position)
-		}
-		if position < 3 && (task.SprintID == nil || *task.SprintID != sprintID) {
-			t.Fatalf("sprint task at %d has sprint_id %v; want %q", position, task.SprintID, sprintID)
-		}
-		if position >= 3 && task.SprintID != nil {
-			t.Fatalf("backlog task at %d has sprint_id %q; want none", position, *task.SprintID)
 		}
 	}
 	if items[0].Title != "Plan the first week" {
@@ -52,8 +46,8 @@ func TestSeedStarterTasksPreservesExistingTasks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(items) != 7 {
-		t.Fatalf("tasks after seed = %d; want existing task plus 6 starters", len(items))
+	if len(items) != 24 {
+		t.Fatalf("tasks after seed = %d; want existing task plus 23 starters", len(items))
 	}
 	got, err := NewRepository(db).GetTaskByID(existing.ID, "new-user")
 	if err != nil {

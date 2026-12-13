@@ -61,6 +61,7 @@ func Register(a *framework.App) {
 		ExpandLabelKey:   "tasks.menu.expand",
 		CollapseLabelKey: "tasks.menu.collapse",
 		Children: []framework.MenuItem{
+			{Key: "tasks-backlog", Href: "/tasks?view=backlog", LabelKey: "tasks.view.backlog"},
 			{Key: "tasks-board", Href: "/tasks?view=board", LabelKey: "tasks.view.board"},
 			{Key: "tasks-list", Href: "/tasks?view=list", LabelKey: "tasks.view.list"},
 			{Key: "tasks-archive", Href: "/tasks?view=archive", LabelKey: "tasks.view.archive"},

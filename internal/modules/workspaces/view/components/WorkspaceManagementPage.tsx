@@ -160,11 +160,11 @@ export function WorkspaceManagementPage({
             {notice}
           </p>
         )}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center">
           <div
             role="tablist"
             aria-label={t("tasks.workspace.manage_title", { workspace: workspace.name })}
-            className="inline-flex max-w-full flex-wrap gap-1 border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+            className="grid w-full grid-cols-3 gap-1 border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto sm:max-w-full sm:flex-wrap dark:border-slate-800 dark:bg-slate-900"
           >
             {(["members", "invitations", "settings"] as const).map((tab) => (
               <button
@@ -177,7 +177,7 @@ export function WorkspaceManagementPage({
                 tabIndex={activeTab === tab ? 0 : -1}
                 onClick={() => setActiveTab(tab)}
                 onKeyDown={(event) => handleTabKeyDown(event, tab)}
-                className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                className={`min-w-0 px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   activeTab === tab
                     ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
                     : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -190,7 +190,7 @@ export function WorkspaceManagementPage({
           <Button
             variant="bare"
             onClick={() => onBack(workspace.id)}
-            className="ml-auto border border-slate-300 px-2 py-1 text-xs dark:border-slate-700"
+            className="border border-slate-300 px-2 py-1 text-xs sm:ml-auto dark:border-slate-700"
           >
             ← {t("workspaces.back")}
           </Button>

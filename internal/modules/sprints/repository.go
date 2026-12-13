@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	appid "github.com/gatralaya/framework/internal/framework/id"
@@ -15,7 +16,10 @@ import (
 )
 
 const sprintCollection = "sprint_records"
-const starterSprintSeedKey = "signup_default_sprint_v1"
+const (
+	starterSprintSeedKey = "signup_default_sprint_v1"
+	starterSprintCount   = 5
+)
 
 var sprintCollectionSpec = collectionstore.CollectionSpec{
 	Name: sprintCollection,
@@ -76,70 +80,93 @@ func (r *Repository) Insert(ctx context.Context, sprint *Sprint) error {
 
 // EnsureStarterSprint creates or returns the idempotent signup sprint for a workspace.
 func (r *Repository) EnsureStarterSprint(ctx context.Context, workspaceID, now string) (*Sprint, error) {
-	var starter *Sprint
+	sprints, err := r.EnsureStarterSprints(ctx, workspaceID, now)
+	if err != nil {
+		return nil, err
+	}
+	return sprints[0], nil
+}
+
+// EnsureStarterSprints membuat lima sprint awal pada workspace secara idempoten.
+func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now string) ([]*Sprint, error) {
+	baseDate := time.Now().UTC()
+	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
+		baseDate = parsed.UTC()
+	}
+	baseDate = time.Date(baseDate.Year(), baseDate.Month(), baseDate.Day(), 0, 0, 0, 0, time.UTC)
+
+	sprints := make([]*Sprint, 0, starterSprintCount)
 	err := r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
-		result, err := tx.Search(ctx, sprintCollection, collectionstore.SearchOptions{
-			Filters: []collectionstore.Filter{
-				{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
-				{Field: "seed_key", Op: collectionstore.OpEqual, Value: starterSprintSeedKey},
-			},
-			Limit: 2,
-		})
-		if err != nil {
-			return err
-		}
-		if len(result.Documents) > 0 {
-			existing, err := decodeSprint(&result.Documents[0])
+		for index := 0; index < starterSprintCount; index++ {
+			seedKey := starterSprintSeedKey
+			if index > 0 {
+				seedKey = fmt.Sprintf("signup_default_sprint_v%d", index+1)
+			}
+			result, err := tx.Search(ctx, sprintCollection, collectionstore.SearchOptions{
+				Filters: []collectionstore.Filter{
+					{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+					{Field: "seed_key", Op: collectionstore.OpEqual, Value: seedKey},
+				},
+				Limit: 2,
+			})
 			if err != nil {
 				return err
 			}
-			if existing.Name != "Sprint 1" {
-				return fmt.Errorf("starter sprint has unexpected name %q", existing.Name)
+			if len(result.Documents) > 0 {
+				existing, err := decodeSprint(&result.Documents[0])
+				if err != nil {
+					return err
+				}
+				sprints = append(sprints, existing)
+				continue
 			}
-			starter = existing
-			return nil
-		}
 
-		id, err := appid.NewULID()
-		if err != nil {
-			return err
+			id, err := appid.NewULID()
+			if err != nil {
+				return err
+			}
+			startDate := baseDate.AddDate(0, 0, index*7)
+			endDate := startDate.AddDate(0, 0, 6)
+			start := startDate.Format("2006-01-02")
+			end := endDate.Format("2006-01-02")
+			sprint := &Sprint{
+				ID:          id,
+				WorkspaceID: workspaceID,
+				Name:        fmt.Sprintf("Sprint %d", index+1),
+				SeedKey:     seedKey,
+				StartDate:   &start,
+				EndDate:     &end,
+				CreatedAt:   now,
+				UpdatedAt:   now,
+			}
+			payload, err := json.Marshal(sprint)
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Insert(ctx, sprintCollection, collectionstore.Document{
+				ID:          id,
+				Payload:     payload,
+				ContentType: "application/json",
+				Metadata: map[string]any{
+					"workspace_id": sprint.WorkspaceID,
+					"name":         sprint.Name,
+					"seed_key":     sprint.SeedKey,
+					"start_date":   start,
+					"end_date":     end,
+					"created_at":   sprint.CreatedAt,
+					"updated_at":   sprint.UpdatedAt,
+				},
+			}); err != nil {
+				return err
+			}
+			sprints = append(sprints, sprint)
 		}
-		sprint := &Sprint{
-			ID:          id,
-			WorkspaceID: workspaceID,
-			Name:        "Sprint 1",
-			SeedKey:     starterSprintSeedKey,
-			CreatedAt:   now,
-			UpdatedAt:   now,
-		}
-		payload, err := json.Marshal(sprint)
-		if err != nil {
-			return err
-		}
-		_, err = tx.Insert(ctx, sprintCollection, collectionstore.Document{
-			ID:          sprint.ID,
-			Payload:     payload,
-			ContentType: "application/json",
-			Metadata: map[string]any{
-				"workspace_id": sprint.WorkspaceID,
-				"name":         sprint.Name,
-				"seed_key":     sprint.SeedKey,
-				"start_date":   nil,
-				"end_date":     nil,
-				"created_at":   sprint.CreatedAt,
-				"updated_at":   sprint.UpdatedAt,
-			},
-		})
-		if err != nil {
-			return err
-		}
-		starter = sprint
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return starter, nil
+	return sprints, nil
 }
 
 // List mengembalikan seluruh sprint dalam workspace.

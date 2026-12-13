@@ -5,9 +5,9 @@ menemukan modul yang tersedia dan membuka area yang ingin Anda gunakan.
 
 ## Membuka modul
 
-- Pilih modul dari navigasi di sebelah kiri.
-- Anda juga dapat memilih kartu fitur di panel utama. Kartu membuka tujuan yang
-  sama dengan tautan navigasinya.
+- Pilih modul dari navigasi di sebelah kiri atau kartu fitur di panel utama.
+- Pilih kartu untuk masuk ke modul yang dijelaskan pada kartu tersebut.
+- Kartu **Backlog** membuka tampilan khusus task Todo yang belum masuk sprint.
 - Ciutkan navigasi saat Anda membutuhkan ruang lebih luas di panel utama.
 
 ## Akun dan preferensi

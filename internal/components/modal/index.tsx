@@ -169,13 +169,13 @@ export function Modal({
         <header className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-2 dark:border-slate-800 sm:px-5 sm:py-4">
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
           <div className="flex items-start justify-between gap-4">
-            <div className="flex min-w-0 items-start gap-3">
+            <div className="flex min-w-0 flex-1 items-start gap-3">
               {leading && <div className="shrink-0 pt-0.5">{leading}</div>}
-              <div className="min-w-0">
-                <div className="flex min-w-0 items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex min-w-0 items-start gap-2">
                   <h2
                     id={titleId}
-                    className="min-w-0 break-words text-base font-semibold"
+                    className="min-w-0 flex-1 break-words text-base font-semibold"
                   >
                     {title}
                   </h2>

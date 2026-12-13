@@ -9,7 +9,11 @@ bulan, kuartal, semester, atau tahun. Pilihan Custom memungkinkan menentukan
 jumlah hari per periode.
 
 Buka sprint dengan tombol expand untuk menampilkan task aktif miliknya. Batang
-teal dapat digeser atau dipindahkan dengan panah kiri/kanan untuk mengubah
+indigo adalah bar sprint dan batang teal adalah task. Pilih tombol tambah pada
+header sprint untuk membuat task baru langsung di sprint tersebut. Seret judul
+task ke header sprint lain untuk memindahkannya antarsprint.
+
+Batang task dapat digeser atau dipindahkan dengan panah kiri/kanan untuk mengubah
 tanggal mulai dan jatuh tempo tanpa mengubah durasi. Jika dependency valid
 tersedia, panah pink menunjukkan task pendahulu dan penerus.
 

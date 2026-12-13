@@ -122,7 +122,10 @@ export function TaskSubtasks({
   const editUnchanged =
     activeEditing !== null &&
     editTitle === activeEditing.title &&
-    editDetails === activeEditing.details &&
+    editDetails ===
+      (activeEditing.details.trim()
+        ? activeEditing.details
+        : activeEditing.title) &&
     editStartedAt === toDateTimeLocalValue(activeEditing.started_at ?? "") &&
     editDueDate === toDateTimeLocalValue(activeEditing.due_date ?? "");
 
@@ -157,7 +160,7 @@ export function TaskSubtasks({
     setEditing(item);
     setInitialTab(tab);
     setEditTitle(item.title);
-    setEditDetails(item.details);
+    setEditDetails(item.details.trim() ? item.details : item.title);
     setEditStartedAt(toDateTimeLocalValue(item.started_at ?? ""));
     setEditDueDate(toDateTimeLocalValue(item.due_date ?? ""));
   };
@@ -169,7 +172,7 @@ export function TaskSubtasks({
     try {
       await onUpdate(activeEditing, {
         title: trimmedTitle,
-        details: content,
+        details: content.trim() ? content : trimmedTitle,
         started_at: editStartedAt
           ? fromDateTimeLocalValue(editStartedAt)
           : null,
@@ -522,7 +525,7 @@ export function TaskSubtasks({
                     </div>
                   )}
                 </div>
-                {editing.details.trim() !== "" && (
+                {(editing.details.trim() !== "" || editing.title.trim() !== "") && (
                   <section
                     aria-labelledby={`subtask-details-view-${editing.id}`}
                   >
@@ -534,7 +537,7 @@ export function TaskSubtasks({
                     </h3>
                     <div className="border border-slate-200 p-2 dark:border-slate-800">
                       <MarkdownPreview
-                        content={editing.details}
+                        content={editing.details.trim() ? editing.details : editing.title}
                         emptyLabel={t("tasks.preview_empty")}
                       />
                     </div>

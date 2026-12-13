@@ -7,6 +7,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
+import { IconChevronDown, IconChevronUp, IconPlus } from "@tabler/icons-react";
 import { t, getLang } from "../../../index/view/i18n";
 import { Dropdown } from "../../../../components/dropdown";
 import { TASK_STATUS_DOT } from "../../../tasks/view/types";
@@ -67,6 +68,11 @@ type Props = {
     sprint: Sprint,
     startDate: string,
     endDate: string,
+  ) => void | Promise<void>;
+  onCreateTask?: (sprint: Sprint) => void;
+  onMoveTaskToSprint?: (
+    task: SprintTask,
+    sprintID: string,
   ) => void | Promise<void>;
 };
 
@@ -231,7 +237,11 @@ function ScheduleBar({
         setPreviewWidth(0);
       }}
       onKeyDown={onKeyDown}
-      className="absolute top-1/2 z-10 h-7 -translate-y-1/2 cursor-grab rounded-sm bg-teal-500 shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+      className={`absolute top-1/2 z-10 h-7 -translate-y-1/2 cursor-grab rounded-sm shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+        kind === "sprint"
+          ? "bg-indigo-500"
+          : "bg-teal-500"
+      }`}
       style={{
         left: style.left + previewOffset,
         width: style.width + previewWidth,
@@ -243,7 +253,9 @@ function ScheduleBar({
         aria-label={t("plan.resize_start", { label })}
         onPointerDown={(event) => onResizePointerDown(event, "start")}
         onKeyDown={(event) => onResizeKeyDown(event, "start")}
-        className="absolute inset-y-0 left-0 w-2 cursor-ew-resize bg-teal-700/70"
+        className={`absolute inset-y-0 left-0 w-2 cursor-ew-resize ${
+          kind === "sprint" ? "bg-indigo-700/70" : "bg-teal-700/70"
+        }`}
       />
       <div
         role="button"
@@ -251,7 +263,9 @@ function ScheduleBar({
         aria-label={t("plan.resize_end", { label })}
         onPointerDown={(event) => onResizePointerDown(event, "end")}
         onKeyDown={(event) => onResizeKeyDown(event, "end")}
-        className="absolute inset-y-0 right-0 w-2 cursor-ew-resize bg-teal-700/70"
+        className={`absolute inset-y-0 right-0 w-2 cursor-ew-resize ${
+          kind === "sprint" ? "bg-indigo-700/70" : "bg-teal-700/70"
+        }`}
       />
     </div>
   );
@@ -374,12 +388,27 @@ export function GanttChart({
   onResizeSprint,
   onSetTaskSchedule,
   onSetSprintSchedule,
+  onCreateTask,
+  onMoveTaskToSprint,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [scale, setScale] = useState<TimelineScale>("auto");
   const [customDays, setCustomDays] = useState(7);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [chartWidth, setChartWidth] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+  const [draggedTaskID, setDraggedTaskID] = useState<string | null>(null);
+  const [dropSprintID, setDropSprintID] = useState<string | null>(null);
+  const labelWidth = isMobile ? 168 : LABEL_WIDTH;
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsMobile(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     const element = scrollRef.current;
@@ -408,7 +437,7 @@ export function GanttChart({
   );
   const timelineWidth = Math.max(
     timeline.periodCount * timeline.periodWidth,
-    chartWidth - LABEL_WIDTH,
+    chartWidth - labelWidth,
   );
   const displayTimeline = useMemo(
     () => ({
@@ -501,10 +530,10 @@ export function GanttChart({
 
   return (
     <div className="mx-auto flex h-full w-full max-w-5xl flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <label
           htmlFor="plan-timeline-scale"
-          className="text-sm text-slate-600 dark:text-slate-300"
+          className="text-xs text-slate-600 sm:text-sm dark:text-slate-300"
         >
           {t("plan.scale_label")}
         </label>
@@ -544,7 +573,7 @@ export function GanttChart({
               />
             </label>
           }
-          triggerClassName="h-9 !px-3 text-sm"
+          triggerClassName="h-8 !px-2 text-xs sm:h-9 sm:px-3 sm:text-sm"
           menuClassName="min-w-40 !z-50"
         />
       </div>
@@ -572,15 +601,15 @@ export function GanttChart({
           className="grid"
           style={{
             position: "relative",
-            gridTemplateColumns: `${LABEL_WIDTH}px ${timelineWidth}px`,
-            minWidth: LABEL_WIDTH + timelineWidth,
+            gridTemplateColumns: `${labelWidth}px ${timelineWidth}px`,
+            minWidth: labelWidth + timelineWidth,
           }}
         >
           <svg
             aria-hidden="true"
             className="pointer-events-none absolute z-20"
             style={{
-              left: LABEL_WIDTH,
+              left: labelWidth,
               top: HEADER_HEIGHT,
               width: timelineWidth,
               height: rowLayout.rowCount * ROW_HEIGHT,
@@ -648,7 +677,7 @@ export function GanttChart({
             })}
           </svg>
           <div
-            className="sticky left-0 top-0 z-30 flex items-center border-b border-r border-slate-200 bg-slate-50 px-4 dark:border-slate-800 dark:bg-slate-900"
+            className="sticky left-0 top-0 z-30 flex items-center border-b border-r border-slate-200 bg-slate-50 px-2 text-xs sm:px-4 sm:text-sm dark:border-slate-800 dark:bg-slate-900"
             style={{ height: HEADER_HEIGHT }}
           >
             {t("plan.timeline_label")}
@@ -691,31 +720,78 @@ export function GanttChart({
               >
                 <div
                   role="row"
-                  className="sticky left-0 z-20 flex items-center gap-2 border-b border-r border-slate-200 bg-white px-3 dark:border-slate-800 dark:bg-slate-950"
+                  onDragOver={(event) => {
+                    if (!draggedTaskID) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = "move";
+                    setDropSprintID(sprint.id);
+                  }}
+                  onDragLeave={(event) => {
+                    const nextTarget = event.relatedTarget;
+                    if (
+                      !(nextTarget instanceof Node) ||
+                      !event.currentTarget.contains(nextTarget)
+                    ) {
+                      setDropSprintID(null);
+                    }
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    const taskID =
+                      event.dataTransfer.getData("text/plain") || draggedTaskID;
+                    const task = tasks.find((item) => item.id === taskID);
+                    setDraggedTaskID(null);
+                    setDropSprintID(null);
+                    if (task && task.sprint_id !== sprint.id) {
+                      void onMoveTaskToSprint?.(task, sprint.id);
+                    }
+                  }}
+                  className={`sticky left-0 z-20 flex items-center justify-between gap-1.5 border-b border-r border-slate-200 bg-white px-2 transition sm:gap-2 sm:px-3 dark:border-slate-800 dark:bg-slate-950${
+                    dropSprintID === sprint.id ? " ring-2 ring-inset ring-indigo-500" : ""
+                  }`}
                   style={{ height: ROW_HEIGHT }}
                 >
-                  <button
-                    type="button"
-                    aria-expanded={isExpanded}
-                    aria-controls={`plan-sprint-${sprint.id}`}
-                    aria-label={t("plan.sprint_toggle", {
-                      name: sprint.name,
-                    })}
-                    onClick={() => toggleSprint(sprint.id)}
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 text-sm text-slate-600 transition hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white"
-                  >
-                    {isExpanded ? "−" : "+"}
-                  </button>
-                  <span className="min-w-0">
-                    <span className="text-base font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-slate-900 sm:text-base dark:text-slate-100">
                       {sprint.name}
                     </span>
-                    {!sprintInterval && (
-                      <span className="block text-xs text-slate-500 dark:text-slate-400">
-                        {t("plan.schedule_unavailable")}
-                      </span>
-                    )}
                   </span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={t("plan.create_task", { name: sprint.name })}
+                      title={t("plan.create_task", { name: sprint.name })}
+                      onClick={() => onCreateTask?.(sprint)}
+                      disabled={busy}
+                      className="inline-flex h-7 w-7 items-center justify-center border border-slate-200 text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950 dark:hover:text-indigo-300"
+                    >
+                      <IconPlus aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-controls={`plan-sprint-${sprint.id}`}
+                      aria-label={t("plan.sprint_toggle", {
+                        name: sprint.name,
+                      })}
+                      onClick={() => toggleSprint(sprint.id)}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-slate-200 text-sm text-slate-600 transition hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white"
+                    >
+                      {isExpanded ? (
+                        <IconChevronUp
+                          aria-hidden="true"
+                          focusable="false"
+                          className="h-4 w-4"
+                        />
+                      ) : (
+                        <IconChevronDown
+                          aria-hidden="true"
+                          focusable="false"
+                          className="h-4 w-4"
+                        />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 <TimelineCell
                   timeline={displayTimeline}
@@ -761,7 +837,7 @@ export function GanttChart({
 
                 {isExpanded && sprintTasks.length === 0 && (
                   <div
-                    className="sticky left-0 z-20 flex items-center border-b border-r border-slate-200 bg-slate-50 px-4 pl-12 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
+                    className="sticky left-0 z-20 flex items-center border-b border-r border-slate-200 bg-slate-50 px-2 text-sm text-slate-500 sm:px-3 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400"
                     style={{ height: ROW_HEIGHT }}
                   >
                     {t("plan.no_tasks")}
@@ -777,14 +853,14 @@ export function GanttChart({
                       <div key={task.id} className="contents">
                         <div
                           role="row"
-                          className="sticky left-0 z-20 flex items-center border-b border-r border-slate-200 bg-slate-50 px-4 pl-12 dark:border-slate-800 dark:bg-slate-900"
+                          className="sticky left-0 z-20 flex items-center border-b border-r border-slate-200 bg-slate-50 px-2 sm:px-3 dark:border-slate-800 dark:bg-slate-900"
                           style={{ height: ROW_HEIGHT }}
                         >
-                          <span className="flex min-w-0 items-start gap-2">
+                          <span className="relative flex min-w-0 items-start gap-1.5 sm:gap-2">
                             <span
                               aria-label={t(`tasks.status.${task.status}`)}
                               title={t(`tasks.status.${task.status}`)}
-                              className={`mt-[0.35rem] h-2 w-2 shrink-0 rounded-full ${
+                              className={`absolute left-0 mt-[0.35rem] h-2 w-2 shrink-0 rounded-full sm:relative sm:left-auto ${
                                 TASK_STATUS_DOT[task.status] ?? "bg-slate-400"
                               }`}
                             />
@@ -793,15 +869,20 @@ export function GanttChart({
                               aria-label={t("plan.task_link", {
                                 title: task.title,
                               })}
-                              className="text-sm font-normal text-slate-700 underline-offset-2 hover:underline dark:text-slate-300"
+                              draggable={!busy}
+                              onDragStart={(event) => {
+                                event.dataTransfer.effectAllowed = "move";
+                                event.dataTransfer.setData("text/plain", task.id);
+                                setDraggedTaskID(task.id);
+                              }}
+                              onDragEnd={() => {
+                                setDraggedTaskID(null);
+                                setDropSprintID(null);
+                              }}
+                              className="truncate pl-3.5 text-xs font-normal text-slate-700 underline-offset-2 hover:underline sm:pl-0 sm:text-sm dark:text-slate-300"
                             >
                               {task.title}
                             </a>
-                            {!taskInterval && (
-                              <span className="block text-xs text-slate-500 dark:text-slate-400">
-                                {t("plan.schedule_unavailable")}
-                              </span>
-                            )}
                           </span>
                         </div>
                         <TimelineCell

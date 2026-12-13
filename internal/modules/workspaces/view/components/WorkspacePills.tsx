@@ -1,9 +1,16 @@
 import { t } from "../../../index/view/i18n";
-import type { Workspace } from "../types";
 
 type Props = {
-  workspaces: Workspace[];
-  active?: Workspace;
+  workspaces: Array<{
+    id: string;
+    name: string;
+    type: "personal" | "shared";
+  }>;
+  active?: {
+    id: string;
+    name: string;
+    type: "personal" | "shared";
+  };
   onSelect: (workspaceID: string) => void;
 };
 

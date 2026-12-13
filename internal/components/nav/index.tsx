@@ -5,6 +5,7 @@ import {
   IconChecklist,
   IconLayoutDashboard,
   IconLayoutKanban,
+  IconInbox,
   IconList,
   IconLock,
   IconRunSprint,
@@ -42,10 +43,11 @@ const MENU_ICONS: Record<
   docs: IconBook2,
   "tasks-board": IconLayoutKanban,
   "tasks-list": IconList,
+  "tasks-backlog": IconInbox,
   "tasks-archive": IconArchive,
 };
 
-function menuIcon(key: string) {
+export function menuIcon(key: string) {
   return MENU_ICONS[key] ?? LinkIcon;
 }
 

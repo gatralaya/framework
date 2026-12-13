@@ -278,14 +278,18 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		}
 		seedDB = tenantDB.DB
 	}
-	starterSprint, err := sprints.SeedStarterSprint(seedDB, user.ID, user.CreatedAt)
+	starterSprints, err := sprints.SeedStarterSprints(seedDB, user.ID, user.CreatedAt)
 	if err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed sprint tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("buat sprint awal: %w", err)
 	}
-	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt, starterSprint.ID); err != nil {
+	sprintIDs := make([]string, 0, len(starterSprints))
+	for _, sprint := range starterSprints {
+		sprintIDs = append(sprintIDs, sprint.ID)
+	}
+	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}

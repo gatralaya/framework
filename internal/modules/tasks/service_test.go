@@ -114,7 +114,7 @@ func TestTaskCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
-	if task.Title != "Belajar Go" || task.Details != "" || task.Status != TaskStatusTodo || task.Position != 0 || task.OwnerID != owner {
+	if task.Title != "Belajar Go" || task.Details != "Belajar Go" || task.Status != TaskStatusTodo || task.Position != 0 || task.OwnerID != owner {
 		t.Fatalf("task awal salah: %+v", task)
 	}
 

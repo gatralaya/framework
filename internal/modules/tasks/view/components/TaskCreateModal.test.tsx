@@ -1,5 +1,6 @@
 import {
   cleanup,
+  fireEvent,
   render,
   screen,
 } from "@testing-library/react";
@@ -76,5 +77,33 @@ describe("TaskCreateModal layout", () => {
     expect(
       dialog.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
     ).toBe(t("tasks.details_write"));
+  });
+});
+
+describe("TaskCreateModal empty detail", () => {
+  it("mengirim detail kosong saat detail tidak diisi", async () => {
+    const onAdd = vi.fn().mockResolvedValue(true);
+    render(
+      <TaskCreateModal
+        status="todo"
+        loading={false}
+        onAdd={onAdd}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    fireEvent.change(
+      await screen.findByRole("textbox", { name: t("tasks.title_label") }),
+      { target: { value: "Rencanakan minggu pertama" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: t("tasks.add") }));
+
+    expect(onAdd).toHaveBeenCalledWith(
+      "Rencanakan minggu pertama",
+      "todo",
+      "",
+      null,
+      null,
+    );
   });
 });

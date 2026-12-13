@@ -75,8 +75,8 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 		t.Fatal("skema users masih menyimpan password_hash")
 	}
 	initialTasks, err := tasks.NewRepository(db).ListTasks(res.User.ID)
-	if err != nil || len(initialTasks) != 6 {
-		t.Fatalf("starter tasks = %d, err=%v; want 6", len(initialTasks), err)
+	if err != nil || len(initialTasks) != 23 {
+		t.Fatalf("starter tasks = %d, err=%v; want 23", len(initialTasks), err)
 	}
 	if initialTasks[0].Title != "Rencanakan minggu pertama" {
 		t.Fatalf("first Indonesian starter title = %q", initialTasks[0].Title)

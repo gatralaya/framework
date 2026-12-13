@@ -93,10 +93,10 @@ describe("AppShell mobile navigation", () => {
     );
 
     const trigger = screen.getByRole("button", { name: t("app.nav.open") });
-    expect(trigger.closest("header")?.className).toContain("z-40");
+    expect(trigger.closest("header")?.className).toContain("z-[60]");
   });
 
-  it("places mobile account actions at the far right of the header", () => {
+  it("places mobile context actions beside the page title", () => {
     render(
       <AppShell
         title="Dashboard"
@@ -111,10 +111,8 @@ describe("AppShell mobile navigation", () => {
     const env = screen.getAllByTestId("env")[0];
     const avatar = screen.getAllByTestId("avatar")[0];
     if (!env || !avatar) throw new Error("mobile header controls not found");
-    expect(env.parentElement?.className).toContain("gap-1");
-    expect(env.compareDocumentPosition(avatar)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    expect(env.parentElement?.parentElement?.className).toContain("justify-between");
+    expect(avatar.closest("header")?.className).toContain("z-[60]");
   });
 
   it("opens a native dialog from the hamburger and closes after navigation", async () => {

@@ -137,6 +137,7 @@ describe("TaskBoard", () => {
     expect(board.className).not.toContain("overflow-x-auto");
     expect(board.className).not.toContain("xl:grid-flow-row");
     expect(board.querySelectorAll("[data-task-group-id]")).toHaveLength(8);
+    expect(board.closest(".overflow-x-auto")).toBeTruthy();
   });
 
   it("membatasi lebar kolom Kanban dan membiarkan kartu mengisi kolom", () => {

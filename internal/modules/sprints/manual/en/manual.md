@@ -6,7 +6,7 @@ The Sprints module groups active tasks within a workspace. Backlog is not a spri
 
 ## Opening Sprints
 
-Choose Sprints from the main menu and select a workspace. One workspace can contain multiple sprints.
+Choose Sprints from the main menu, then select a workspace from the switcher above the left navigation. On small screens, open navigation to find the same switcher. One workspace can contain multiple sprints.
 
 ## Creating and changing sprints
 

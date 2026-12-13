@@ -136,6 +136,23 @@
   }
 }
 
+.task-board-grid {
+  grid-template-columns: repeat(var(--group-count), minmax(18rem, 20rem));
+}
+
+@media (max-width: 639px) {
+  body {
+    font-size: 14px;
+  }
+
+  .task-board-grid {
+    grid-template-columns: repeat(
+      var(--group-count),
+      minmax(calc(100vw - 3.5rem), calc(100vw - 3.5rem))
+    );
+  }
+}
+
 /* Docs prose (konten markdown yang dirender). */
 .docs-prose {
   color: #1f2328;

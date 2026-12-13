@@ -201,6 +201,7 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 		sprintsAlt       string
 		planAlt          string
 		dashboardAlt     string
+		backlogAlt       string
 		carouselRole     string
 		slideRole        string
 	}{
@@ -217,6 +218,7 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			sprintsAlt:       "Pratinjau halaman Sprint Gatra Framework",
 			planAlt:          "Pratinjau halaman Rencana Gatra Framework",
 			dashboardAlt:     "Pratinjau dashboard workspace Gatra Framework",
+			backlogAlt:       "Pratinjau halaman Sprints Gatra Framework dengan panel Backlog",
 			carouselRole:     "karusel",
 			slideRole:        "slide",
 		},
@@ -233,6 +235,7 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			sprintsAlt:       "Preview of the Gatra Framework Sprints page",
 			planAlt:          "Preview of the Gatra Framework Plan page",
 			dashboardAlt:     "Preview of the Gatra Framework workspace dashboard",
+			backlogAlt:       "Preview of the Gatra Framework Sprints page with the Backlog panel",
 			carouselRole:     "carousel",
 			slideRole:        "slide",
 		},
@@ -254,10 +257,11 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			secondPreview := strings.Index(html, `src="/static/images/captures/tasks-archive-desktop.webp"`)
 			thirdPreview := strings.Index(html, `src="/static/images/captures/tasks-list-desktop.webp"`)
 			fourthPreview := strings.Index(html, `src="/static/images/captures/workspaces-desktop.webp"`)
-			fifthPreview := strings.Index(html, `src="/static/images/dashboard-desktop.webp"`)
+			fifthPreview := strings.Index(html, `src="/static/images/captures/sprints-create-filled-desktop.webp"`)
 			sprintsPreview := strings.Index(html, `src="/static/images/captures/sprints-desktop.webp"`)
 			planPreview := strings.Index(html, `src="/static/images/captures/plan-desktop.webp"`)
 			if secondPreview == -1 || secondPreview < subtaskEditPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-archive-mobile.webp"`) ||
 				!strings.Contains(html, `alt="`+test.archiveAlt+`"`) {
 				t.Fatalf("expected localized archive preview after task and subtask views with alt %q", test.archiveAlt)
 			}
@@ -282,17 +286,19 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				t.Fatalf("expected localized subtask edit preview with alt %q", test.subtaskEditAlt)
 			}
 			if thirdPreview == -1 || thirdPreview < secondPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-list-mobile.webp"`) ||
 				!strings.Contains(html, `alt="`+test.listAlt+`"`) {
 				t.Fatalf("expected localized list preview as the third landing image with alt %q", test.listAlt)
 			}
 			if fourthPreview == -1 || fourthPreview < thirdPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/workspaces-mobile.webp"`) ||
 				!strings.Contains(html, `alt="`+test.workspacesAlt+`"`) {
 				t.Fatalf("expected localized Workspaces preview as the fourth landing image with alt %q", test.workspacesAlt)
 			}
 			if fifthPreview == -1 || fifthPreview < fourthPreview ||
-				!strings.Contains(html, `srcset="/static/images/dashboard-mobile.webp"`) ||
-				!strings.Contains(html, `alt="`+test.dashboardAlt+`"`) {
-				t.Fatalf("expected localized dashboard preview as the fifth landing image with alt %q", test.dashboardAlt)
+				!strings.Contains(html, `srcset="/static/images/captures/sprints-create-filled-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.backlogAlt+`"`) {
+				t.Fatalf("expected localized backlog preview as the fifth landing image with alt %q", test.backlogAlt)
 			}
 			if sprintsPreview == -1 || sprintsPreview < fourthPreview ||
 				!strings.Contains(html, `srcset="/static/images/captures/sprints-mobile.webp"`) ||
@@ -316,6 +322,9 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 			if got := strings.Count(html, `blur-xl`); got != 11 {
 				t.Fatalf("expected the preview glow to remain on all eleven slides, got %d", got)
 			}
+			if got := strings.Count(html, `loading="eager"`); got != 11 {
+				t.Fatalf("expected all eleven carousel images to load eagerly, got %d", got)
+			}
 			for _, want := range []string{
 				`data-preview-carousel`,
 				`data-preview-slide`,
@@ -324,7 +333,9 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				`data-carousel-previous aria-label=`,
 				`data-carousel-next aria-label=`,
 				`data-carousel-toggle`,
-				`data-interval="6000"`,
+				`data-interval="2000"`,
+				`data-preview-loader`,
+				`Promise.all(images.map(waitForImage))`,
 				`aria-roledescription="` + test.carouselRole + `"`,
 				`aria-roledescription="` + test.slideRole + `"`,
 				`prefers-reduced-motion: reduce`,

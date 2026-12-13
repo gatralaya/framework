@@ -593,15 +593,16 @@ describe("TaskCard kanban header", () => {
 });
 
 describe("TaskCard modal layout", () => {
-  it("hides empty detail sections in View but keeps subtask creation in Edit", async () => {
+  it("uses the task title as default detail in View and keeps subtask creation in Edit", async () => {
     renderCard(baseTask, vi.fn(), { onAddSubtask: vi.fn() });
     const dialog = await openDetails();
 
     expect(
-      within(dialog).queryByRole("heading", {
+      within(dialog).getByRole("heading", {
         name: t("tasks.details_label"),
       }),
-    ).toBeNull();
+    ).toBeTruthy();
+    expect(within(dialog).getAllByText(baseTask.title).length).toBeGreaterThan(1);
     expect(
       within(dialog).queryByText(t("tasks.subtasks.title")),
     ).toBeNull();
@@ -761,6 +762,24 @@ describe("TaskCard modal layout", () => {
 });
 
 describe("TaskCard shared card layout", () => {
+  it("places schedule information below the task title", () => {
+    renderCard(baseTask);
+    const article = document.querySelector<HTMLElement>(
+      `[data-task-id="${baseTask.id}"]`,
+    );
+    if (!article) throw new Error("task card not rendered");
+
+    const title = within(article).getByRole("button", {
+      name: t("tasks.details_toggle", { title: baseTask.title }),
+    });
+    const startedAt = article.querySelector(`time[datetime="${baseTask.started_at}"]`);
+
+    expect(startedAt).toBeTruthy();
+    expect(
+      Boolean(title.compareDocumentPosition(startedAt!) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+  });
+
   it("keeps status and actions together below the full-width card title", () => {
     renderCard(baseTask);
     const article = document.querySelector<HTMLElement>(

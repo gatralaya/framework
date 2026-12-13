@@ -6,11 +6,15 @@ import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills"
 import {
   listOverview,
   listWorkspaces,
+  assignTask,
   updateSprintSchedule,
   updateTaskSchedule,
 } from "./api";
 import { GanttChart } from "./components/GanttChart";
 import { PlanManual } from "./components/PlanManual";
+import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
+import { createTask } from "../../tasks/view/api";
+import type { TaskStatus } from "../../tasks/view/types";
 import type { TimelineUnit } from "./gantt";
 import type { Sprint, SprintTask, Workspace } from "./types";
 
@@ -59,6 +63,8 @@ export function PlanApp() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [taskCreationTarget, setTaskCreationTarget] =
+    useState<Sprint | null>(null);
 
   useEffect(() => {
     if (user && window.location.pathname === "/plan") {
@@ -291,6 +297,81 @@ export function PlanApp() {
     }
   };
 
+  const moveTaskToSprint = async (
+    task: SprintTask,
+    sprintID: string,
+  ) => {
+    if (!user?.email || busy) return;
+    const previous = task;
+    setTasks((current) =>
+      current.map((item) =>
+        item.id === task.id ? { ...item, sprint_id: sprintID } : item,
+      ),
+    );
+    setBusy(true);
+    setError("");
+    try {
+      await assignTask(user.email, workspaceID, task.id, sprintID);
+    } catch (err) {
+      setTasks((current) =>
+        current.map((item) => (item.id === task.id ? previous : item)),
+      );
+      setError(errorMessage(err, t("plan.error_save")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const addTaskToSprint = async (
+    title: string,
+    status: string,
+    details: string,
+    startedAt: string | null,
+    dueDate: string | null,
+  ) => {
+    if (!user?.email || !taskCreationTarget) return false;
+    setBusy(true);
+    setError("");
+    try {
+      const { task } = await createTask(
+        user.email,
+        title,
+        status as TaskStatus,
+        details,
+        workspaceID,
+        undefined,
+        startedAt,
+        dueDate,
+      );
+      await assignTask(
+        user.email,
+        workspaceID,
+        task.id,
+        taskCreationTarget.id,
+      );
+      setTasks((current) => [
+        ...current,
+        {
+          id: task.id,
+          workspace_id: task.workspace_id ?? workspaceID,
+          sprint_id: taskCreationTarget.id,
+          title: task.title,
+          status: task.status,
+          started_at: task.started_at ?? null,
+          due_date: task.due_date ?? null,
+          archived_at: task.archived_at ?? null,
+        },
+      ]);
+      setTaskCreationTarget(null);
+      return true;
+    } catch (err) {
+      setError(errorMessage(err, t("tasks.error_create")));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const activeWorkspace = workspaces.find(
     (workspace) => workspace.id === workspaceID,
   );
@@ -322,7 +403,7 @@ export function PlanApp() {
       }
       onNavigate={(href) => window.location.assign(href)}
       contentClassName="h-full max-w-5xl"
-      mainClassName="px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
+      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
       rightPanel={<PlanManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
@@ -364,6 +445,16 @@ export function PlanApp() {
             onResizeSprint={resizeSprint}
             onSetTaskSchedule={setTaskSchedule}
             onSetSprintSchedule={setSprintSchedule}
+            onCreateTask={setTaskCreationTarget}
+            onMoveTaskToSprint={moveTaskToSprint}
+          />
+        )}
+        {taskCreationTarget && (
+          <TaskCreateModal
+            status="todo"
+            loading={busy}
+            onAdd={addTaskToSprint}
+            onCancel={() => setTaskCreationTarget(null)}
           />
         )}
       </div>

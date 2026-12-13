@@ -9,6 +9,9 @@ terlihat mengikuti workspace tersebut.
   status atau urutannya.
 - **List** menampilkan tugas berdasarkan status. Gunakan panah pada kartu untuk
   mengubah urutan.
+- **Backlog** adalah tampilan khusus untuk tugas aktif berstatus **Belum
+  dikerjakan** yang belum masuk sprint. Gunakan tampilan ini untuk membuat dan
+  mengelola task yang belum dijadwalkan ke sprint.
 - **Archive** berisi tugas yang telah diarsipkan. Pulihkan tugas untuk
   mengaktifkannya kembali, atau hapus jika sudah tidak diperlukan.
 
@@ -61,7 +64,10 @@ tampilan **Arsip**. Arsip tetap menampilkan perilaku yang sama.
 - Tombol **×** menghapus tugas. Tugas induk tidak dapat dihapus selama masih
   memiliki subtask, aktif maupun terarsip; hapus subtask satu per satu terlebih
   dahulu. Subtask tidak ikut terhapus otomatis.
-- Tugas berstatus selesai juga dapat diarsipkan. Arsip dan pemulihan berlaku
+- Tugas berstatus selesai dapat dipindahkan ke Arsip. Gunakan pengaturan
+  **Pindahkan tugas selesai ke Arsip setelah** untuk menentukan waktu
+  perpindahan otomatis dalam hitungan hari.
+  Arsip dan pemulihan berlaku
   mandiri untuk setiap tugas; tugas lain tidak ikut diarsipkan atau dipulihkan.
 
 ## Subtask

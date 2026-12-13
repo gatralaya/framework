@@ -31,6 +31,7 @@ describe("UserMenu", () => {
     expect(avatar.className).toContain("max-md:!w-7");
     fireEvent.click(avatar);
     const menu = screen.getByRole("menu");
+    expect(menu.className).toContain("z-[70]");
     expect(within(menu).getByText("a@b.c")).toBeTruthy();
     expect(within(menu).getByRole("menuitem", { name: t("auth.card.logout") })).toBeTruthy();
   });

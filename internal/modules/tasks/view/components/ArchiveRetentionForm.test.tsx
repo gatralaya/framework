@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/index/view/i18n";
-import { ArchiveRetentionForm } from "./ArchiveRetentionForm";
+import {
+  ArchiveRetentionForm,
+  MobileArchiveRetentionMenu,
+} from "./ArchiveRetentionForm";
 
 describe("ArchiveRetentionForm", () => {
   it("renders the archive retention control without an outer border", () => {
@@ -13,9 +16,9 @@ describe("ArchiveRetentionForm", () => {
       />,
     );
 
-    const formClassName = container.querySelector("form")?.className ?? "";
-    expect(formClassName).not.toContain("border");
-    expect(formClassName).not.toContain("px-");
+    const controlClassName = container.querySelector("div")?.className ?? "";
+    expect(controlClassName).not.toContain("border");
+    expect(controlClassName).not.toContain("px-");
   });
 
   it("menyimpan pilihan durasi arsip preset", async () => {
@@ -38,12 +41,10 @@ describe("ArchiveRetentionForm", () => {
       screen.getByRole("menuitemradio", { name: "28" }).className,
     ).toContain("justify-end");
     fireEvent.click(screen.getByRole("menuitemradio", { name: "28" }));
-    fireEvent.click(
-      screen.getByRole("button", { name: t("tasks.archive.save_settings") }),
-    );
 
     await waitFor(() => expect(onSaveSettings).toHaveBeenCalledWith(28));
     expect(screen.queryByRole("spinbutton")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Simpan|Save/i })).toBeNull();
   });
 
   it("menampilkan input custom dan menyimpan durasi bebas", async () => {
@@ -71,9 +72,7 @@ describe("ArchiveRetentionForm", () => {
     });
     expect(customDays).toHaveProperty("value", "14");
     fireEvent.change(customDays, { target: { value: "35" } });
-    fireEvent.click(
-      screen.getByRole("button", { name: t("tasks.archive.save_settings") }),
-    );
+    fireEvent.blur(customDays);
 
     await waitFor(() => expect(onSaveSettings).toHaveBeenCalledWith(35));
   });
@@ -97,5 +96,31 @@ describe("ArchiveRetentionForm", () => {
         name: t("tasks.archive.custom_days_aria"),
       }),
     ).toHaveProperty("value", "35");
+  });
+
+  it("menyediakan menu tiga titik dan menyimpan arsip preset di mobile", async () => {
+    const onSaveSettings = vi.fn().mockResolvedValue(undefined);
+    render(
+      <MobileArchiveRetentionMenu
+        settings={{ archive_after_days: 14 }}
+        busy={false}
+        onSaveSettings={onSaveSettings}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", {
+      name: t("tasks.archive.retention_label"),
+    });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("menu").textContent).toContain(
+      t("tasks.archive.retention_label"),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitemradio", {
+        name: `28 ${t("tasks.archive.days")}`,
+      }),
+    );
+
+    await waitFor(() => expect(onSaveSettings).toHaveBeenCalledWith(28));
   });
 });

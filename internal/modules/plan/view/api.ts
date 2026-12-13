@@ -62,3 +62,18 @@ export async function updateSprintSchedule(
     },
   ) as Promise<{ sprint: Sprint }>;
 }
+
+export async function assignTask(
+  username: string,
+  workspaceID: string,
+  taskID: string,
+  sprintID: string | null,
+): Promise<{ task: SprintTask }> {
+  return request(
+    `/${username}/api/sprints/tasks/${encodeURIComponent(taskID)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({ workspace_id: workspaceID, sprint_id: sprintID }),
+    },
+  ) as Promise<{ task: SprintTask }>;
+}

@@ -2,7 +2,7 @@ import { t } from "../../../../modules/index/view/i18n";
 import { TASK_STATUSES } from "../types";
 
 type Props = {
-  view: "board" | "list" | "archive";
+  view: "board" | "list" | "backlog" | "archive";
 };
 
 const BLOCK = "bg-slate-200 dark:bg-slate-800";
@@ -106,6 +106,35 @@ function ListSkeleton() {
   );
 }
 
+function BacklogSkeleton() {
+  return (
+    <div className="space-y-5">
+      <section className="space-y-2.5">
+        <header className="flex items-center justify-between gap-3 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-2">
+            <SkeletonBlock className="h-3 w-3" />
+            <SkeletonBlock className="h-2 w-2 rounded-full" />
+            <SkeletonBlock className="h-3.5 w-20" />
+            <SkeletonBlock className="h-3 w-5" />
+          </div>
+          <SkeletonBlock className="h-8 w-24" />
+        </header>
+        <div className="space-y-2.5">
+          {[0, 1].map((item) => (
+            <div
+              key={item}
+              className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
+            >
+              <SkeletonBlock className="h-3.5 w-2/3" />
+              <SkeletonBlock className="mt-2 h-2.5 w-1/3" />
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ArchiveSkeleton() {
   return (
     <div className="border border-slate-200 dark:border-slate-800">
@@ -148,6 +177,8 @@ export function TaskLoadingSkeleton({ view }: Props) {
           <BoardSkeleton />
         ) : view === "list" ? (
           <ListSkeleton />
+        ) : view === "backlog" ? (
+          <BacklogSkeleton />
         ) : (
           <ArchiveSkeleton />
         )}

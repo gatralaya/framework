@@ -29,6 +29,8 @@ type Props<T extends string> = {
   ) => ReactNode;
   triggerClassName?: string;
   menuClassName?: string;
+  hideCaret?: boolean;
+  menuHeader?: ReactNode;
 };
 
 export function Dropdown<T extends string>({
@@ -46,6 +48,8 @@ export function Dropdown<T extends string>({
   renderOption,
   triggerClassName,
   menuClassName,
+  hideCaret = false,
+  menuHeader,
 }: Props<T>) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -127,16 +131,18 @@ export function Dropdown<T extends string>({
         className={`inline-flex max-w-full items-center gap-1.5 border border-slate-200 px-1.5 py-1 text-xs text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800${showCaretOnHover ? " group" : ""}${triggerClassName ? ` ${triggerClassName}` : ""}`}
       >
         {renderTrigger ? renderTrigger(selectedOption) : selectedOption?.label}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 16 16"
-          className={`h-3 w-3 shrink-0${showCaretOnHover ? " opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        >
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        {!hideCaret && (
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            className={`h-3 w-3 shrink-0${showCaretOnHover ? " opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          >
+            <path d="m4 6 4 4 4-4" />
+          </svg>
+        )}
       </button>
       <div
         ref={menuRef}
@@ -153,8 +159,13 @@ export function Dropdown<T extends string>({
           }
           moveFocus(event);
         }}
-        className={`absolute ${alignmentClass} top-full z-30 mt-1 min-w-32 overflow-hidden border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900${menuClassName ? ` ${menuClassName}` : ""}`}
+        className={`absolute ${alignmentClass} top-full z-[70] mt-1 min-w-32 overflow-hidden border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900${menuClassName ? ` ${menuClassName}` : ""}`}
       >
+        {menuHeader && (
+          <div className="border-b border-slate-200 px-2.5 py-2 text-[11px] font-medium leading-4 text-slate-600 dark:border-slate-700 dark:text-slate-300">
+            {menuHeader}
+          </div>
+        )}
         {options.map((option) => {
           const selected = value === option.value;
           return (

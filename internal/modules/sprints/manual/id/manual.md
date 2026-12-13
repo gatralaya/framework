@@ -6,7 +6,7 @@ Modul Sprint mengelompokkan task aktif dalam satu workspace. Backlog bukan sprin
 
 ## Membuka Sprint
 
-Pilih Sprint pada menu utama lalu pilih workspace. Satu workspace dapat memiliki banyak sprint.
+Pilih Sprint pada menu utama lalu pilih workspace pada area switcher di atas navigasi kiri. Pada layar kecil, buka navigasi untuk menemukan switcher yang sama. Satu workspace dapat memiliki banyak sprint.
 
 ## Membuat dan mengubah sprint
 

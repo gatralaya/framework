@@ -198,6 +198,36 @@ afterEach(() => {
 });
 
 describe("SprintsApp", () => {
+  it("shows workspace switching in the left navigation header", async () => {
+    api.listWorkspaces.mockResolvedValue({
+      workspaces: [
+        workspace,
+        {
+          ...workspace,
+          id: "workspace-2",
+          name: "Second Workspace",
+          type: "shared" as const,
+        },
+      ],
+    });
+    render(<SprintsApp />);
+
+    await screen.findByRole("heading", { name: sprint.name });
+    const [switcher] = screen.getAllByTitle("Second Workspace");
+    expect(switcher).toBeTruthy();
+    fireEvent.click(switcher!);
+
+    await waitFor(() => {
+      expect(api.listOverview).toHaveBeenCalledWith(
+        "owner@example.com",
+        "workspace-2",
+      );
+    });
+    expect(new URL(window.location.href).searchParams.get("workspace")).toBe(
+      "workspace-2",
+    );
+  });
+
   it("shows Tabler icons beside the sprint edit and delete buttons", async () => {
     render(<SprintsApp />);
 

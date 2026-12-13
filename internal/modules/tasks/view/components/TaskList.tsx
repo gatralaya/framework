@@ -155,7 +155,7 @@ export function TaskList({
                 : "space-y-2.5"
             }
           >
-            <header className="flex items-center justify-between gap-3 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+            <header className="flex items-center justify-between gap-1.5 border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
               <div
                 draggable={!busy}
                 onDragStart={(event) => {
@@ -164,12 +164,12 @@ export function TaskList({
                 }}
                 onDragEnd={() => setDropTargetGroup(null)}
                 title={t("tasks.groups.drag")}
-                className="flex min-w-0 cursor-grab items-center gap-2 active:cursor-grabbing"
+                className="flex min-w-0 flex-1 cursor-grab items-center gap-1.5 sm:gap-2 active:cursor-grabbing"
               >
                 <svg
                   aria-hidden="true"
                   viewBox="0 0 12 12"
-                  className="h-3 w-3 shrink-0 fill-slate-400"
+                  className="hidden h-3 w-3 shrink-0 fill-slate-400 sm:block"
                 >
                   <circle cx="3" cy="2" r="1" />
                   <circle cx="9" cy="2" r="1" />
@@ -180,17 +180,17 @@ export function TaskList({
                 </svg>
                 <h3
                   id={`${groupID}-heading`}
-                  className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100"
+                  className="min-w-0 truncate text-xs font-semibold leading-5 text-slate-800 sm:text-sm dark:text-slate-100"
                 >
                   <span
                     aria-hidden="true"
-                    className={`mr-2 inline-block h-2 w-2 rounded-full ${TASK_STATUS_DOT[status] ?? "bg-slate-400"}`}
+                    className={`mr-1.5 inline-block h-2 w-2 rounded-full sm:mr-2 ${TASK_STATUS_DOT[status] ?? "bg-slate-400"}`}
                   />
                   {group.is_default
                     ? t(`tasks.status.${status}`)
                     : group.name}
                 </h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="shrink-0 text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
                   {groupItems.length}
                 </span>
               </div>
@@ -207,16 +207,18 @@ export function TaskList({
                     aria-label={t("tasks.add_to_status", {
                       status: t(`tasks.status.${status}`),
                     })}
-                    className="inline-flex h-8 items-center justify-center gap-1 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
+                    className="inline-flex h-7 items-center justify-center gap-1 px-2 text-xs font-medium text-slate-600 sm:h-8 sm:px-2.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
                   >
-                    + {t("tasks.create_task")}
+                    <span aria-hidden="true">+</span>
+                    {" "}
+                    <span className="hidden sm:inline">{t("tasks.create_task")}</span>
                   </Button>
                 )}
                 <Button
                   variant="bare"
                   disabled={busy || group.position === 0}
                   onClick={() => onMoveGroup(group.id, group.position - 1)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-xs"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center p-0 text-xs sm:h-8 sm:w-8"
                   aria-label={t("tasks.groups.move_up")}
                 >
                   ↑
@@ -225,7 +227,7 @@ export function TaskList({
                   variant="bare"
                   disabled={busy || group.position === groups.length - 1}
                   onClick={() => onMoveGroup(group.id, group.position + 1)}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-xs"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center p-0 text-xs sm:h-8 sm:w-8"
                   aria-label={t("tasks.groups.move_down")}
                 >
                   ↓
@@ -251,7 +253,7 @@ export function TaskList({
                       }));
                     }
                   }}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center p-0 text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center p-0 text-slate-600 sm:h-8 sm:w-8 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
                 >
                   {isCollapsed ? (
                     <IconChevronDown

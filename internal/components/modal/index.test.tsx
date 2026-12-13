@@ -94,6 +94,32 @@ describe("Modal", () => {
     ).toBeTruthy();
   });
 
+  it("menempatkan titleAction sejajar dengan title", async () => {
+    render(
+      <Modal
+        open
+        title="Rencanakan minggu pertama"
+        titleAction={<button type="button">Lihat</button>}
+        closeLabel="Close task details"
+        onClose={vi.fn()}
+      >
+        <p>Task notes</p>
+      </Modal>,
+    );
+
+    const dialog = await screen.findByRole("dialog");
+    const heading = within(dialog).getByRole("heading", {
+      name: "Rencanakan minggu pertama",
+    });
+    const action = within(dialog).getByRole("button", { name: "Lihat" });
+
+    expect(heading.parentElement?.className).toContain("items-start");
+    expect(
+      heading.compareDocumentPosition(action) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("mengikuti panel utama hanya saat layout task-main dipilih", async () => {
     const main = document.createElement("section");
     main.setAttribute("data-app-shell-main", "true");

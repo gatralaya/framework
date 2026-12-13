@@ -143,7 +143,14 @@ describe("App dashboard", () => {
     const featureCards = within(cards)
       .getAllByRole("link")
       .filter((link) => (link.className ?? "").includes("min-h-40"));
-    expect(featureCards.map((link) => link.getAttribute("href"))).toEqual(["/auth", "/tasks"]);
+    expect(featureCards.map((link) => link.getAttribute("href"))).toEqual([
+      "/auth",
+      "/tasks",
+      "/tasks?view=backlog",
+    ]);
+    for (const card of featureCards) {
+      expect(card.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+    }
   });
 
   it("dashboard uses the full main panel with spacious responsive feature cards", async () => {
@@ -162,7 +169,7 @@ describe("App dashboard", () => {
     expect(featureGrid?.className).toContain("md:grid-cols-2");
     expect(featureGrid?.className).toContain("xl:grid-cols-3");
     expect(featureGrid?.className).toContain("flex-1");
-    expect(within(main).getAllByRole("link")).toHaveLength(2);
+    expect(within(main).getAllByRole("link")).toHaveLength(3);
   });
 
   it("link kartu fitur mengikuti URL navigasi yang memakai namespace pengguna", async () => {
@@ -181,7 +188,9 @@ describe("App dashboard", () => {
     await screen.findByText(t("app.dashboard.user", { email }));
     const cards = within(screen.getByRole("main")).getAllByRole("link");
     const navigationLinks = within(nav()).getAllByRole("link");
-    for (const card of cards.filter((link) => (link.className ?? "").includes("min-h-40"))) {
+    for (const card of cards
+      .filter((link) => (link.className ?? "").includes("min-h-40"))
+      .filter((link) => link.getAttribute("href") !== `/${email}/tasks?view=backlog`)) {
       expect(navigationLinks.map((link) => link.getAttribute("href"))).toContain(
         card.getAttribute("href"),
       );
@@ -190,7 +199,11 @@ describe("App dashboard", () => {
       cards
         .filter((link) => (link.className ?? "").includes("min-h-40"))
         .map((link) => link.getAttribute("href")),
-    ).toEqual([`/${email}/auth`, `/${email}/tasks`]);
+    ).toEqual([
+      `/${email}/auth`,
+      `/${email}/tasks`,
+      `/${email}/tasks?view=backlog`,
+    ]);
   });
 
   it("dropdown avatar membuka logout", async () => {

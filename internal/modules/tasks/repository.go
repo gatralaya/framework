@@ -654,8 +654,8 @@ func isTaskSchemaBusy(err error) bool {
 }
 
 // SeedStarterTasks menambahkan enam tugas awal secara idempoten ke workspace personal.
-func SeedStarterTasks(db *sql.DB, ownerID, lang, now, sprintID string) error {
-	if sprintID == "" {
+func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string) error {
+	if len(sprintIDs) == 0 || sprintIDs[0] == "" {
 		return ErrSprintRequiredForStarterSeed
 	}
 	repository := NewRepository(db)
@@ -689,10 +689,8 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now, sprintID string) error {
 			if err != nil {
 				return err
 			}
-			sprintAssociation := (*string)(nil)
-			if index < 3 {
-				sprintAssociation = stringPointer(sprintID)
-			}
+			sprintAssociation := starterSprintAssociation(index, sprintIDs)
+			startedAt, dueDate := starterTaskDates(index, now)
 			if existing != nil {
 				if existing.OwnerID != ownerID || existing.WorkspaceID != workspace.ID ||
 					existing.CreatedByID != ownerID || !starterTitleMatches(existing.Title, index) ||
@@ -712,6 +710,8 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now, sprintID string) error {
 				Status:      TaskStatusTodo,
 				Position:    nextPosition,
 				SprintID:    sprintAssociation,
+				StartedAt:   startedAt,
+				DueDate:     dueDate,
 				CreatedAt:   now,
 				UpdatedAt:   now,
 			}
@@ -726,13 +726,53 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now, sprintID string) error {
 			if err != nil {
 				return err
 			}
-			expectedSprint := (*string)(nil)
-			if index < 3 {
-				expectedSprint = stringPointer(sprintID)
-			}
+			expectedSprint := starterSprintAssociation(index, sprintIDs)
 			if task == nil || task.Status != TaskStatusTodo || task.ArchivedAt != nil ||
 				task.WorkspaceID != workspace.ID || !sameStringPointer(task.SprintID, expectedSprint) {
 				return fmt.Errorf("starter task %d failed seed validation", index+1)
+			}
+		}
+
+		for parentIndex := 0; parentIndex < 4; parentIndex++ {
+			parentID := starterTaskID(ownerID, workspace.ID, parentIndex)
+			parent, err := getTaskTx(ctx, tx, parentID)
+			if err != nil {
+				return err
+			}
+			if parent == nil {
+				continue
+			}
+			for subtaskIndex := 0; subtaskIndex < 2; subtaskIndex++ {
+				subtaskID := starterSubtaskID(ownerID, workspace.ID, parentIndex, subtaskIndex)
+				existing, err := getTaskTx(ctx, tx, subtaskID)
+				if err != nil {
+					return err
+				}
+				if existing != nil {
+					continue
+				}
+				startedAt, dueDate := starterSubtaskDates(parentIndex, subtaskIndex, now)
+				title := starterSubtaskTitle(lang, parentIndex, subtaskIndex)
+				subtask := &Task{
+					ID:           subtaskID,
+					OwnerID:      ownerID,
+					WorkspaceID:  workspace.ID,
+					CreatedByID:  ownerID,
+					Title:        title,
+					Details:      "",
+					Status:       TaskStatusTodo,
+					Position:     nextPosition,
+					SprintID:     starterSprintAssociation(parentIndex, sprintIDs),
+					StartedAt:    startedAt,
+					DueDate:      dueDate,
+					CreatedAt:    now,
+					UpdatedAt:    now,
+					ParentTaskID: parentID,
+				}
+				if err := insertTask(ctx, tx, subtask); err != nil {
+					return err
+				}
+				nextPosition++
 			}
 		}
 		return nil
@@ -744,8 +784,53 @@ func starterTaskID(ownerID, workspaceID string, index int) string {
 	return "starter-" + hex.EncodeToString(sum[:])
 }
 
+func starterSubtaskID(ownerID, workspaceID string, parentIndex, subtaskIndex int) string {
+	sum := sha256.Sum256([]byte(ownerID + "\x00" + workspaceID + "\x00subtask\x00" +
+		strconv.Itoa(parentIndex) + "\x00" + strconv.Itoa(subtaskIndex)))
+	return "starter-subtask-" + hex.EncodeToString(sum[:])
+}
+
+func starterTaskDates(index int, now string) (*string, *string) {
+	base := time.Now().UTC()
+	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
+		base = parsed.UTC()
+	}
+	offset := index
+	if sprintIndex := starterSprintIndex(index); sprintIndex >= 0 {
+		offset = sprintIndex * 7
+	}
+	start := base.AddDate(0, 0, offset).Format(time.RFC3339)
+	due := base.AddDate(0, 0, offset+3).Format(time.RFC3339)
+	return &start, &due
+}
+
+func starterSubtaskDates(parentIndex, subtaskIndex int, now string) (*string, *string) {
+	base := time.Now().UTC()
+	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
+		base = parsed.UTC()
+	}
+	start := base.AddDate(0, 0, parentIndex*7+subtaskIndex).Format(time.RFC3339)
+	due := base.AddDate(0, 0, parentIndex*7+subtaskIndex+2).Format(time.RFC3339)
+	return &start, &due
+}
+
+func starterSubtaskTitle(lang string, parentIndex, subtaskIndex int) string {
+	if lang == "en" {
+		english := []string{
+			"Break down the goal",
+			"Confirm acceptance criteria",
+		}
+		return english[subtaskIndex]
+	}
+	indonesian := []string{
+		"Uraikan tujuan",
+		"Konfirmasi kriteria selesai",
+	}
+	return indonesian[subtaskIndex]
+}
+
 func starterTitleMatches(title string, index int) bool {
-	if index < 0 || index >= 6 {
+	if index < 0 || index >= len(starterTaskTitles("id")) {
 		return false
 	}
 	return title == starterTaskTitles("id")[index] || title == starterTaskTitles("en")[index]
@@ -758,6 +843,31 @@ func sameStringPointer(left, right *string) bool {
 	return *left == *right
 }
 
+func starterSprintIndex(index int) int {
+	switch {
+	case index < 4:
+		return 0
+	case index < 7:
+		return 1
+	case index < 9:
+		return 2
+	case index < 11:
+		return 3
+	case index < 13:
+		return 4
+	default:
+		return -1
+	}
+}
+
+func starterSprintAssociation(index int, sprintIDs []string) *string {
+	sprintIndex := starterSprintIndex(index)
+	if sprintIndex < 0 || sprintIndex >= len(sprintIDs) {
+		return nil
+	}
+	return stringPointer(sprintIDs[sprintIndex])
+}
+
 func starterTaskTitles(lang string) []string {
 	if lang == "en" {
 		return []string{
@@ -767,6 +877,15 @@ func starterTaskTitles(lang string) []string {
 			"Collect ideas",
 			"Set priorities",
 			"Record follow-ups",
+			"Review sprint goals",
+			"Prepare release checklist",
+			"Document team decisions",
+			"Improve onboarding",
+			"Clean up project backlog",
+			"Plan the next milestone",
+			"Prepare demo",
+			"Review customer feedback",
+			"Measure team velocity",
 		}
 	}
 	return []string{
@@ -776,6 +895,15 @@ func starterTaskTitles(lang string) []string {
 		"Kumpulkan ide",
 		"Siapkan prioritas",
 		"Catat tindak lanjut",
+		"Tinjau target sprint",
+		"Siapkan checklist rilis",
+		"Dokumentasikan keputusan tim",
+		"Tingkatkan onboarding",
+		"Rapikan backlog proyek",
+		"Rencanakan milestone berikutnya",
+		"Siapkan demo",
+		"Tinjau umpan balik pelanggan",
+		"Ukuran kecepatan tim",
 	}
 }
 

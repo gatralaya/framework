@@ -36,7 +36,10 @@ import { TaskList } from "./components/TaskList";
 import { TaskBoard } from "./components/TaskBoard";
 import { TaskArchive } from "./components/TaskArchive";
 import { TaskManual } from "./components/TaskManual";
-import { ArchiveRetentionForm } from "./components/ArchiveRetentionForm";
+import {
+  ArchiveRetentionForm,
+  MobileArchiveRetentionMenu,
+} from "./components/ArchiveRetentionForm";
 import { TaskLoadingSkeleton } from "./components/TaskLoadingSkeleton";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {
@@ -74,7 +77,8 @@ type Props = {
   currentUserID?: string;
 };
 
-const TASK_VIEWS = ["board", "list", "archive"] as const;
+const TASK_TAB_VIEWS = ["board", "list", "archive"] as const;
+const TASK_VIEWS = ["backlog", ...TASK_TAB_VIEWS] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
 
 const LAST_WORKSPACE_KEY = "tasks.workspace";
@@ -146,7 +150,7 @@ function readTaskRoute(username: string): TaskRoute {
   const workspace = url.searchParams.get("workspace") ?? "";
   const query = canonicalTaskQuery(url.searchParams.get("q"));
   const sprint =
-    view === "archive"
+    view === "archive" || view === "backlog"
       ? ""
       : canonicalTaskQuery(url.searchParams.get("sprint"));
   const basePath = `/${encodeURIComponent(username)}/tasks`;
@@ -175,7 +179,7 @@ function canonicalTaskPath(
   params.set("view", view);
   const canonicalQuery = canonicalTaskQuery(query);
   if (canonicalQuery) params.set("q", canonicalQuery);
-  if (view !== "archive" && sprint) params.set("sprint", sprint);
+  if (view !== "archive" && view !== "backlog" && sprint) params.set("sprint", sprint);
   return `/${username}/tasks?${params.toString()}${hash}`;
 }
 
@@ -356,7 +360,11 @@ export function TasksPage({
     () =>
       view === "archive"
         ? items
-        : filterTasksBySprint(items, selectedSprint),
+        : view === "backlog"
+          ? items.filter(
+              (item) => !item.sprint_id && item.status === "todo",
+            )
+          : filterTasksBySprint(items, selectedSprint),
     [items, selectedSprint, view],
   );
   const filteredItems = useMemo(
@@ -955,17 +963,19 @@ export function TasksPage({
   ) => {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    const currentIndex = TASK_VIEWS.indexOf(current);
+    const currentIndex = TASK_TAB_VIEWS.indexOf(
+      current as (typeof TASK_TAB_VIEWS)[number],
+    );
     const nextIndex =
       event.key === "Home"
         ? 0
         : event.key === "End"
-          ? TASK_VIEWS.length - 1
+          ? TASK_TAB_VIEWS.length - 1
           : (currentIndex +
               (event.key === "ArrowRight" ? 1 : -1) +
-              TASK_VIEWS.length) %
-            TASK_VIEWS.length;
-    const next = TASK_VIEWS[nextIndex];
+              TASK_TAB_VIEWS.length) %
+            TASK_TAB_VIEWS.length;
+    const next = TASK_TAB_VIEWS[nextIndex];
     if (!next) return;
     onViewChange(next);
     document.getElementById(`tasks-tab-${next}`)?.focus();
@@ -982,13 +992,13 @@ export function TasksPage({
           {workspaceError}
         </p>
       )}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
         <div
           role="tablist"
           aria-label={t("tasks.views")}
-          className="inline-flex gap-1 border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+          className="grid grid-cols-3 gap-1 border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto dark:border-slate-800 dark:bg-slate-900"
         >
-          {TASK_VIEWS.map((tab) => (
+          {TASK_TAB_VIEWS.map((tab) => (
             <button
               key={tab}
               id={`tasks-tab-${tab}`}
@@ -999,7 +1009,7 @@ export function TasksPage({
               tabIndex={view === tab ? 0 : -1}
               onClick={() => onViewChange(tab)}
               onKeyDown={(event) => handleTabKeyDown(event, tab)}
-              className={`px-3 py-1.5 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              className={`min-w-0 px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 view === tab
                   ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -1009,26 +1019,37 @@ export function TasksPage({
             </button>
           ))}
         </div>
-        <div className="relative ml-auto flex min-w-48 max-w-xs flex-1 items-center">
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => onQueryChange(event.currentTarget.value)}
-            aria-label={t("tasks.search.label")}
-            placeholder={t("tasks.search.placeholder")}
-            className="h-9 w-full border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-          />
-          {query.length > 0 && (
-            <Button
-              type="button"
-              variant="bare"
-              onClick={() => onQueryChange("")}
-              aria-label={t("tasks.search.clear")}
-              title={t("tasks.search.clear")}
-              className="absolute right-0 inline-flex h-9 w-9 items-center justify-center p-0 text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:text-slate-200"
-            >
-              <span aria-hidden="true">×</span>
-            </Button>
+        <div className="flex w-full items-center gap-2 sm:ml-auto sm:min-w-48 sm:max-w-xs sm:flex-1">
+          <div className="relative flex min-w-0 flex-1 items-center">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => onQueryChange(event.currentTarget.value)}
+              aria-label={t("tasks.search.label")}
+              placeholder={t("tasks.search.placeholder")}
+              className="h-9 w-full border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+            />
+            {query.length > 0 && (
+              <Button
+                type="button"
+                variant="bare"
+                onClick={() => onQueryChange("")}
+                aria-label={t("tasks.search.clear")}
+                title={t("tasks.search.clear")}
+                className="absolute right-0 inline-flex h-9 w-9 items-center justify-center p-0 text-slate-500 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-400 dark:hover:text-slate-200"
+              >
+                <span aria-hidden="true">×</span>
+              </Button>
+            )}
+          </div>
+          {view === "archive" && !loadingArchive && (
+            <div className="shrink-0 sm:hidden">
+              <MobileArchiveRetentionMenu
+                settings={archiveSettings}
+                busy={busy}
+                onSaveSettings={saveArchiveSettings}
+              />
+            </div>
           )}
         </div>
         {view === "archive" ? (
@@ -1041,7 +1062,7 @@ export function TasksPage({
           )
         ) : addingGroup ? (
             <form
-              className="ml-auto flex items-center gap-2"
+              className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto"
               onSubmit={async (event) => {
                 event.preventDefault();
                 const ok = await addGroup(groupName);
@@ -1088,7 +1109,7 @@ export function TasksPage({
               onClick={() => setAddingGroup(true)}
               aria-label={t("tasks.groups.add")}
               title={t("tasks.groups.add")}
-              className="ml-auto inline-flex h-9 items-center justify-center gap-2 border border-slate-300 px-3 text-xs font-medium leading-none dark:border-slate-700"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 border border-slate-300 px-3 text-xs font-medium leading-none sm:ml-auto sm:w-auto dark:border-slate-700"
             >
               <span aria-hidden="true">+</span>
               <span>{t("tasks.groups.add")}</span>
@@ -1106,7 +1127,8 @@ export function TasksPage({
       <div
         id="tasks-view-panel"
         role="tabpanel"
-        aria-labelledby={`tasks-tab-${view}`}
+        aria-label={view === "backlog" ? t("tasks.view.backlog") : undefined}
+        aria-labelledby={view === "backlog" ? undefined : `tasks-tab-${view}`}
         tabIndex={0}
       >
         {loadingTasks ? (
@@ -1165,6 +1187,38 @@ export function TasksPage({
               searchActive
                 ? (listSearchCollapsed ?? listCollapsed)
                 : listCollapsed
+            }
+            onCollapsedChange={handleListCollapseChange}
+            onAddSubtask={addSubtask}
+            loadingSubtasks={loadingTasks}
+            username={username}
+            workspaceID={activeWorkspaceID}
+            currentUserID={currentUserID}
+            isWorkspaceOwner={activeWorkspace?.role === "owner"}
+          />
+        ) : view === "backlog" ? (
+          <TaskList
+            items={filteredItems}
+            groups={groups.filter((group) => group.id === "todo")}
+            members={members}
+            busy={busy}
+            onAddTask={add}
+            onStatusChange={(item, status) => void moveTask(item, status)}
+            onMove={(item, position) =>
+              void moveTask(item, item.status, position)
+            }
+            onMoveGroup={moveGroup}
+            onRemove={(id) => void remove(id)}
+            onArchive={(id) => void archive(id)}
+            onUpdateTask={saveTask}
+            onAssign={assign}
+            allTasks={items}
+            searching={searchActive && items.length > 0}
+            searchEmpty={searchEmpty}
+            collapsedState={
+              searchActive
+                ? (listSearchCollapsed ?? listCollapsed)
+                : { ...listCollapsed, todo: false }
             }
             onCollapsedChange={handleListCollapseChange}
             onAddSubtask={addSubtask}
@@ -1370,7 +1424,7 @@ export function TasksApp() {
       }
       onNavigate={navigate}
       headerActions={
-        route.view !== "archive" && (
+        route.view !== "archive" && route.view !== "backlog" && (
           <TaskSprintFilter
             sprints={sprints}
             value={route.sprint}
@@ -1379,7 +1433,7 @@ export function TasksApp() {
         )
       }
       contentClassName="max-w-7xl"
-      mainClassName="tasks-scroll overflow-x-auto px-4 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
+      mainClassName="tasks-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
       rightPanel={<TaskManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >

@@ -9,6 +9,9 @@ see belong to that workspace.
   order.
 - **List** shows tasks grouped by status. Use the arrows on a card to change
   its order.
+- **Backlog** is a dedicated view for active **To do** tasks that are not in a
+  sprint. Use this view to create and manage tasks that have not been assigned
+  to a sprint.
 - **Archive** contains archived tasks. Restore a task to make it active again,
   or delete it if it is no longer needed.
 
@@ -58,7 +61,8 @@ Archive continues to behave as before.
 - The **×** button deletes a task. A parent task cannot be deleted while it
   still has subtasks, active or archived; delete the subtasks one by one first.
   Subtasks are never deleted automatically.
-- Completed tasks can also be archived. Archiving and restoring apply to each
+- Completed tasks can be moved to Archive. Use **Move completed tasks to Archive after**
+  to set the automatic move interval in days. Archiving and restoring apply to each
   task on its own; other tasks are not archived or restored along with it.
 
 ## Subtasks

@@ -113,7 +113,9 @@ export function TaskCard({
   const [isEditing, setIsEditing] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [titleDraft, setTitleDraft] = useState(item.title);
-  const [detailsDraft, setDetailsDraft] = useState(item.details);
+  const [detailsDraft, setDetailsDraft] = useState(
+    item.details.trim() ? item.details : item.title,
+  );
   const [startedAtDraft, setStartedAtDraft] = useState(() =>
     toDateTimeLocalValue(item.started_at ?? ""),
   );
@@ -140,7 +142,7 @@ export function TaskCard({
 
   const openDetails = () => {
     setTitleDraft(item.title);
-    setDetailsDraft(item.details);
+    setDetailsDraft(item.details.trim() ? item.details : item.title);
     setStartedAtDraft(toDateTimeLocalValue(item.started_at ?? ""));
     setDueDateDraft(toDateTimeLocalValue(item.due_date ?? ""));
     setIsEditing(true);
@@ -151,7 +153,7 @@ export function TaskCard({
     if (!trimmedTitle) throw new Error(t("err.empty_title"));
     return onUpdateTask(item, {
       title: trimmedTitle,
-      details: content,
+      details: content.trim() ? content : trimmedTitle,
       started_at: startedAtDraft ? fromDateTimeLocalValue(startedAtDraft) : null,
       due_date: dueDateDraft
         ? fromDateTimeLocalValue(dueDateDraft)
@@ -161,7 +163,7 @@ export function TaskCard({
 
   const detailsUnchanged =
     titleDraft === item.title &&
-    detailsDraft === item.details &&
+    detailsDraft === (item.details.trim() ? item.details : item.title) &&
     startedAtDraft === toDateTimeLocalValue(item.started_at ?? "") &&
     dueDateDraft === toDateTimeLocalValue(item.due_date ?? "");
 
@@ -355,6 +357,24 @@ export function TaskCard({
               })}
             </p>
           )}
+          {(item.started_at || item.due_date) && (
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+              {item.started_at && (
+                <time dateTime={item.started_at}>
+                  {t("tasks.started_at", {
+                    date: formatTaskDateTime(item.started_at),
+                  })}
+                </time>
+              )}
+              {item.due_date && (
+                <time dateTime={item.due_date}>
+                  {t("tasks.due_date", {
+                    date: formatTaskDateTime(item.due_date),
+                  })}
+                </time>
+              )}
+            </div>
+          )}
         </div>
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
@@ -404,24 +424,6 @@ export function TaskCard({
             )}
           </div>
         </div>
-        {(item.started_at || item.due_date) && (
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
-            {item.started_at && (
-              <time dateTime={item.started_at}>
-                {t("tasks.started_at", {
-                  date: formatTaskDateTime(item.started_at),
-                })}
-              </time>
-            )}
-            {item.due_date && (
-              <time dateTime={item.due_date}>
-                {t("tasks.due_date", {
-                  date: formatTaskDateTime(item.due_date),
-                })}
-              </time>
-            )}
-          </div>
-        )}
         {assignError && !isEditing && (
           <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">
             {assignError}
@@ -462,7 +464,7 @@ export function TaskCard({
                   </div>
                 )}
               </div>
-              {item.details.trim() !== "" && (
+              {(item.details.trim() !== "" || item.title.trim() !== "") && (
                 <section aria-labelledby={`task-details-view-${item.id}`}>
                   <h3
                     id={`task-details-view-${item.id}`}
@@ -472,7 +474,7 @@ export function TaskCard({
                   </h3>
                   <div className="border border-slate-200 p-2.5 dark:border-slate-800">
                     <MarkdownPreview
-                      content={item.details}
+                      content={item.details.trim() ? item.details : item.title}
                       emptyLabel={t("tasks.preview_empty")}
                     />
                   </div>
@@ -485,7 +487,7 @@ export function TaskCard({
         initialPreview
         description={
           <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
+            <div className="flex items-center gap-x-1.5 gap-y-1 text-[11px] whitespace-nowrap">
               <TaskStatusMenu
                 taskID={item.id}
                 idSuffix="details"

@@ -79,8 +79,8 @@ func TestProvisioningRetryContinuesWithoutDuplicateUser(t *testing.T) {
 		t.Fatalf("status provisioning akhir = %+v, want complete/seeded", state)
 	}
 	tasksInTenant, err := tasks.NewRepository(mustOpenTenant(t, root, res.User.ID)).ListTasks(res.User.ID)
-	if err != nil || len(tasksInTenant) != 6 {
-		t.Fatalf("task tenant = %d, err=%v; want 6", len(tasksInTenant), err)
+	if err != nil || len(tasksInTenant) != 23 {
+		t.Fatalf("task tenant = %d, err=%v; want 23", len(tasksInTenant), err)
 	}
 	matches, err := filepath.Glob(filepath.Join(root, "*", "main.db"))
 	if err != nil {

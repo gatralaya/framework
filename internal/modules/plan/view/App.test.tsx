@@ -30,6 +30,7 @@ vi.mock("../../workspaces/view/components/WorkspacePills", () => ({
 vi.mock("./api", () => ({
   listWorkspaces: vi.fn(),
   listOverview: vi.fn(),
+  assignTask: vi.fn(),
   updateTaskSchedule: vi.fn(),
   updateSprintSchedule: vi.fn(),
 }));

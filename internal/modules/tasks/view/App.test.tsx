@@ -54,6 +54,23 @@ function withTestTaskWorkspace(
 }
 
 describe("TasksPage", () => {
+  it("menyediakan Backlog lewat route tanpa menampilkannya sebagai tab", () => {
+    vi.stubGlobal("fetch", withTestTaskWorkspace(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({ tasks: [], groups: [] }),
+      }),
+    ));
+    render(<TasksPage username="test@example.com" view="backlog" />);
+
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      t("tasks.view.board"),
+      t("tasks.view.list"),
+      t("tasks.view.archive"),
+    ]);
+  });
+
   it("memfilter tugas aktif All, Backlog, dan sprint tanpa mengubah item", () => {
     const backlog = {
       id: "backlog",
@@ -345,7 +362,7 @@ describe("TasksPage", () => {
     expect(screen.queryByText(t("tasks.search.no_results"))).toBeNull();
   });
 
-  it.each(["board", "list", "archive"] as const)(
+  it.each(["backlog", "board", "list", "archive"] as const)(
     "menampilkan skeleton yang sesuai dengan tampilan %s",
     (view) => {
       vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
@@ -373,6 +390,11 @@ describe("TasksPage", () => {
       } else if (view === "list") {
         expect(groups).toHaveLength(3);
         expect(groups.every((group) => group.children.length === 1)).toBe(true);
+        expect(groups[0]?.querySelector("header")?.className).toContain(
+          "bg-slate-100",
+        );
+      } else if (view === "backlog") {
+        expect(groups).toHaveLength(1);
         expect(groups[0]?.querySelector("header")?.className).toContain(
           "bg-slate-100",
         );
@@ -1560,6 +1582,6 @@ describe("TasksPage", () => {
     const main = document.querySelector("main");
     expect(main?.className).toContain("tasks-scroll");
     expect(main?.className).toContain("overflow-y-auto");
-    expect(main?.className).toContain("overflow-x-auto");
+    expect(main?.className).not.toContain("overflow-x-auto");
   });
 });
