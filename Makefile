@@ -1,4 +1,4 @@
-.PHONY: dev build test e2e lint tidy run deploy
+.PHONY: dev build test e2e lint tidy lockfile run deploy
 
 dev:
 	GATRA_DEV=1 air
@@ -25,6 +25,9 @@ lint:
 tidy:
 	go mod tidy
 	bun install
+
+lockfile:
+	bun run check:lockfile
 
 module:
 	@if [ -z "$(name)" ]; then echo "Usage: make module name=<snake_case_name>"; exit 1; fi

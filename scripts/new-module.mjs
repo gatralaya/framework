@@ -6,6 +6,7 @@
 //    atau: make module name=<name>
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const root = process.cwd();
 const raw = (process.argv[2] || "").trim();
@@ -956,6 +957,16 @@ if (!builtins.includes(importLine)) {
   fs.writeFileSync(builtinsPath, builtins);
 }
 
+if (fs.existsSync(path.join(root, "package.json")) && fs.existsSync(path.join(root, "bun.lock"))) {
+  const lockSync = spawnSync("bun", ["install", "--lockfile-only"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  if (lockSync.status !== 0) {
+    fail("modul dibuat, tetapi bun.lock gagal diperbarui");
+  }
+}
+
 console.log(`✅ Modul "${name}" dibuat di internal/modules/${name}`);
 console.log(`   route:  GET /${name}  +  /api/${name} (GET/POST/PATCH/DELETE)`);
-console.log(`   next:   bun install && make lint && make test`);
+console.log(`   next:   make lint && make test`);

@@ -16,7 +16,8 @@
     "test:fe": "bun run vitest run",
     "fmt": "gofmt -w .",
     "lint": "golangci-lint run ./... && bun run eslint 'internal/modules/**/*.{ts,tsx}'",
-    "tsc": "tsc --noEmit"
+    "tsc": "tsc --noEmit",
+    "check:lockfile": "bun install --frozen-lockfile --dry-run"
   },
   "dependencies": {
     "@tabler/icons-react": "^3.55.0",
