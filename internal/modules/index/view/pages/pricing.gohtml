@@ -49,6 +49,27 @@
           <h2 class="font-semibold">{{ .T "pricing.cloud.notice" }}</h2>
           <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">{{ .T "pricing.cloud.notice_desc" }}</p>
         </div>
+        <section class="card mb-5 rounded-none p-5 text-left" aria-labelledby="payg-transparency-title">
+          <h2 id="payg-transparency-title" class="font-semibold">{{ .T "pricing.payg_transparency.title" }}</h2>
+          <div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div class="border-l-2 border-sky-500 pl-3">
+              <h3 class="text-sm font-semibold">{{ .T "pricing.payg_transparency.paid_title" }}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.payg_transparency.paid_desc" }}</p>
+            </div>
+            <div class="border-l-2 border-indigo-500 pl-3">
+              <h3 class="text-sm font-semibold">{{ .T "pricing.payg_transparency.measure_title" }}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.payg_transparency.measure_desc" }}</p>
+            </div>
+            <div class="border-l-2 border-violet-500 pl-3">
+              <h3 class="text-sm font-semibold">{{ .T "pricing.payg_transparency.bill_title" }}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.payg_transparency.bill_desc" }}</p>
+            </div>
+            <div class="border-l-2 border-emerald-500 pl-3">
+              <h3 class="text-sm font-semibold">{{ .T "pricing.payg_transparency.control_title" }}</h3>
+              <p class="mt-1 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "pricing.payg_transparency.control_desc" }}</p>
+            </div>
+          </div>
+        </section>
         <div class="grid gap-4 lg:grid-cols-2">
           <article class="card flex flex-col rounded-none p-5 text-left">
             <span class="text-xs font-semibold uppercase tracking-[0.16em] text-sky-600 dark:text-sky-400">{{ .T "pricing.free.sublabel" }}</span>

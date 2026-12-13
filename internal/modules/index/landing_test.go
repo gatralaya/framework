@@ -100,17 +100,17 @@ func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
 		{
 			lang: "id",
 			expected: []string{
-				"Bangun sistem kerja sesuai kebutuhan.",
-				"Bayar sesuai pemakaian.",
-				"Mulai sederhana. Berkembang bersama bisnis Anda.",
+				"Bangun aplikasi sesuai alur bisnis Anda.",
+				"Mulai kecil. Berkembang tanpa membangun ulang.",
+				"Mulai dari Tasks. Kembangkan CRM, operasional, atau layanan pelanggan.",
 			},
 		},
 		{
 			lang: "en",
 			expected: []string{
-				"Build a work system around your needs.",
-				"Pay for what you use.",
-				"Start simple. Grow with your business.",
+				"Build applications around your business flow.",
+				"Start small. Grow without rebuilding.",
+				"Start with Tasks. Grow into CRM, operations, or customer service.",
 			},
 		},
 	}
@@ -195,6 +195,36 @@ func TestLandingLanguageSwitchIsCompact(t *testing.T) {
 	}
 	if strings.Count(html, `class="inline-flex h-full items-center justify-center rounded-none px-1.5`) != 2 {
 		t.Fatal("landing language switch buttons do not have compact padding")
+	}
+}
+
+func TestLandingExplainsBusinessApplicationsAndBenefits(t *testing.T) {
+	id := renderLandingWithLocales(t, "id")
+	for _, want := range []string{
+		"Potensi pengembangan",
+		"Dari Tasks menjadi aplikasi bisnis",
+		"Kelola prospek sampai penjualan",
+		"Ubah permintaan menjadi penyerahan",
+		"Pantau tiket sampai selesai",
+		"Fitur baru tidak harus membuat ulang fondasi",
+	} {
+		if !strings.Contains(id, want) {
+			t.Errorf("Indonesian landing missing business narrative %q", want)
+		}
+	}
+
+	en := renderLandingWithLocales(t, "en")
+	for _, want := range []string{
+		"Application potential",
+		"From Tasks to business applications",
+		"Manage leads through sales",
+		"Turn requests into deliveries",
+		"Track tickets through resolution",
+		"New features do not have to rebuild the foundation",
+	} {
+		if !strings.Contains(en, want) {
+			t.Errorf("English landing missing business narrative %q", want)
+		}
 	}
 }
 
@@ -604,7 +634,7 @@ func TestLandingFeatureIconsAreCenteredAboveText(t *testing.T) {
 func TestLandingHighlightsTaskManagementFeatures(t *testing.T) {
 	html := renderLandingWithLocales(t, "en")
 	for _, want := range []string{
-		"Everything needed to manage work",
+		"Start with tasks, grow into operations",
 		"Task management",
 		"Subtasks and collaboration",
 		"Workspaces",
@@ -619,7 +649,7 @@ func TestLandingHighlightsTaskManagementFeatures(t *testing.T) {
 
 	htmlID := renderLandingWithLocales(t, "id")
 	for _, want := range []string{
-		"Semua yang dibutuhkan untuk mengelola pekerjaan",
+		"Mulai dari tugas, lanjutkan ke operasional",
 		"Manajemen tugas",
 		"Subtask dan kolaborasi",
 		"Workspace",

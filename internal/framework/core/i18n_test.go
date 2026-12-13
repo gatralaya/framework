@@ -10,10 +10,10 @@ func TestLoadAndTranslate(t *testing.T) {
 	if err := Load("../../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if got := T("id", "landing.title"); got != "Gatra Framework — Manajemen Tugas sebagai Inti, Dibangun Sesuai Kebutuhan Anda" {
+	if got := T("id", "landing.title"); got != "Gatra Framework — Fondasi untuk Aplikasi Bisnis yang Mudah Dikembangkan" {
 		t.Errorf("id landing.title = %q", got)
 	}
-	if got := T("en", "landing.title"); got != "Gatra Framework — Task Management at the Core, Built Around Your Needs" {
+	if got := T("en", "landing.title"); got != "Gatra Framework — A Foundation for Business Apps You Can Grow" {
 		t.Errorf("en landing.title = %q", got)
 	}
 	if got := T("id", "docs.brand"); got != "Gatra Framework" {

@@ -112,6 +112,22 @@ func TestCommunityQuickstartCTAAlignsWithOtherPlanCTAs(t *testing.T) {
 	}
 }
 
+func TestPricingPAYGExplainsPaymentMeasurementAndBilling(t *testing.T) {
+	html := renderPricing(t, "en")
+	for _, want := range []string{
+		"How PAYG will be explained before billing",
+		"What you pay",
+		"How usage is measured",
+		"When you are billed",
+		"Usage control",
+		"There is no billing today",
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("PAYG transparency missing %q", want)
+		}
+	}
+}
+
 func TestCloudPlanPricesDoNotRepeatPlanNames(t *testing.T) {
 	html := renderPricing(t, "en")
 	for _, duplicated := range []string{
