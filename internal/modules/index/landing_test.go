@@ -128,6 +128,44 @@ func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
 	}
 }
 
+func TestLandingUsesOnePrimaryBusinessFoundationPositioning(t *testing.T) {
+	for _, lang := range []string{"id", "en"} {
+		html := renderLandingWithLocales(t, lang)
+		for _, conflicting := range []string{
+			"Task Management at the Core",
+			"Manajemen Tugas sebagai Inti",
+			"Satu aplikasi, banyak kemungkinan",
+			"One app, many possibilities",
+		} {
+			if strings.Contains(html, conflicting) {
+				t.Errorf("%s landing contains conflicting legacy positioning %q", lang, conflicting)
+			}
+		}
+	}
+
+	id := renderLandingWithLocales(t, "id")
+	for _, want := range []string{
+		"Satu fondasi, berbagai aplikasi bisnis",
+		"Bangun aplikasi sesuai alur bisnis Anda.",
+		"Mulai dari Tasks",
+	} {
+		if !strings.Contains(id, want) {
+			t.Errorf("Indonesian landing missing primary positioning %q", want)
+		}
+	}
+
+	en := renderLandingWithLocales(t, "en")
+	for _, want := range []string{
+		"One foundation, many business applications",
+		"Build applications around your business flow.",
+		"Start with Tasks",
+	} {
+		if !strings.Contains(en, want) {
+			t.Errorf("English landing missing primary positioning %q", want)
+		}
+	}
+}
+
 func TestLandingThemeToggleIsPlain(t *testing.T) {
 	html := renderLanding(t)
 
