@@ -43,7 +43,7 @@ run: build
 	./gatra
 
 deploy: test
-	./scripts/deploy-gce.sh --bump $(DEPLOY_BUMP_VALUE)
+	GATRA_DEPLOY_TESTS_RUN=1 ./scripts/deploy-gce.sh --bump $(DEPLOY_BUMP_VALUE)
 
 # Allow `make deploy major`, `make deploy minor`, and `make deploy patch`.
 major minor patch:

@@ -72,6 +72,19 @@ parse_args() {
   done
 }
 
+# Run the quality gate before configuration, version calculation, build, or deployment.
+run_quality_gate() {
+  if [[ "${GATRA_DEPLOY_TESTS_RUN:-}" == "1" ]]; then
+    return 0
+  fi
+
+  echo "Running quality gate before deployment..."
+  if ! (cd "$ROOT_DIR" && make test); then
+    echo "Quality gate failed. Deployment stopped; version and GitHub state were not changed." >&2
+    exit 1
+  fi
+}
+
 # Calculate the next semantic version without changing the working tree.
 calculate_release_version() {
   case "$BUMP_KIND" in
@@ -131,6 +144,17 @@ persist_release_version() {
     fi
     git -C "$ROOT_DIR" tag "$tag"
     echo "Created release tag: $tag"
+    if git -C "$ROOT_DIR" remote get-url origin >/dev/null 2>&1; then
+      git -C "$ROOT_DIR" push origin "refs/tags/$tag"
+      echo "Pushed release tag to GitHub: $tag"
+      gh release create "$tag" \
+        --repo gatralaya/framework \
+        --title "Gatra Framework $tag" \
+        --notes "Release $tag."
+      echo "Created GitHub release: $tag"
+    else
+      echo "No git origin configured; release tag remains local: $tag" >&2
+    fi
   fi
 }
 
@@ -165,7 +189,7 @@ require_command() {
 # Check for all local tools used to build and deploy a release.
 check_dependencies() {
   local command
-  for command in go bun gcloud tar python3 curl; do
+  for command in go bun gcloud tar python3 curl gh; do
     require_command "$command"
   done
 }
@@ -174,6 +198,13 @@ check_gcloud_auth() {
   ACTIVE_ACCOUNT="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
   if [[ -z "$ACTIVE_ACCOUNT" ]]; then
     echo "No active gcloud account. Run 'gcloud auth login' first." >&2
+    exit 1
+  fi
+}
+
+check_github_auth() {
+  if ! gh auth status >/dev/null 2>&1; then
+    echo "GitHub CLI is not authenticated. Run 'gh auth login' first." >&2
     exit 1
   fi
 }
@@ -215,6 +246,7 @@ check_iap_ssh() {
 preflight() {
   check_dependencies
   check_gcloud_auth
+  check_github_auth
   check_instance
   get_instance_ipv6
   BASE_URL="https://$HOSTNAME"
@@ -488,6 +520,7 @@ print_deployment_instructions() {
 # Execute deployment stages in order; always remove the local temporary build.
 main() {
   parse_args "$@"
+  run_quality_gate
   load_deploy_config
   apply_config
   validate_config

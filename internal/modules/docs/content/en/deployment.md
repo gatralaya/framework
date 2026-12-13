@@ -53,6 +53,11 @@ Run:
 ./scripts/deploy-gce.sh
 ```
 
+Deployment always runs the repository test suite before calculating or changing
+the release version. If testing fails, no version file, Git tag, GitHub release,
+build, upload, or VM deployment is performed. `make deploy` runs the test suite
+once, while invoking the deploy script directly runs it automatically.
+
 Each deployment creates the next semantic release version. Use `patch` when no
 type is specified, or choose `minor` or `major` explicitly:
 
@@ -65,8 +70,9 @@ make deploy major
 
 The deploy script also accepts `--bump patch`, `--bump minor`, or
 `--bump major`. Major bumps reset minor and patch to zero; minor bumps reset
-patch to zero. The current release is stored in `VERSION` and tagged locally
-after the release is installed.
+patch to zero. The current release is stored in `VERSION`, tagged locally, and
+pushed to the `origin` Git remote after the release is installed. The deploy
+script also creates a GitHub Release with the same tag.
 
 After deployment, create a proxied AAAA record for `GATRA_HOSTNAME` pointing to
 the instance's external IPv6 address. Configure a Cloudflare Origin Rule to

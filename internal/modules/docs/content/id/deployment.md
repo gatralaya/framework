@@ -52,6 +52,12 @@ Jalankan:
 ./scripts/deploy-gce.sh
 ```
 
+Deployment selalu menjalankan rangkaian test repository sebelum menghitung atau
+mengubah versi rilis. Jika test gagal, file versi, Git tag, GitHub release,
+build, upload, maupun deployment VM tidak dijalankan. `make deploy` menjalankan
+test sekali, sedangkan skrip deployment yang dipanggil langsung menjalankannya
+secara otomatis.
+
 Setiap deployment membuat versi rilis semantik berikutnya. Tanpa pilihan,
 deployment memakai bump `patch`; gunakan `minor` atau `major` secara eksplisit:
 
@@ -64,8 +70,9 @@ make deploy major
 
 Skrip deployment juga menerima `--bump patch`, `--bump minor`, atau
 `--bump major`. Bump major mengubah minor dan patch menjadi nol; bump minor
-mengubah patch menjadi nol. Rilis saat ini disimpan di `VERSION` dan diberi tag
-lokal setelah rilis berhasil dipasang.
+mengubah patch menjadi nol. Rilis saat ini disimpan di `VERSION`, diberi tag
+lokal, lalu didorong ke Git remote `origin` setelah rilis berhasil dipasang.
+Skrip deployment juga membuat GitHub Release dengan tag yang sama.
 
 Setelah deployment, buat rekaman AAAA yang diproksi untuk `GATRA_HOSTNAME`
 menunjuk ke alamat IPv6 eksternal instance. Konfigurasikan Cloudflare Origin
