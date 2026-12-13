@@ -72,7 +72,8 @@ Skrip deployment juga menerima `--bump patch`, `--bump minor`, atau
 `--bump major`. Bump major mengubah minor dan patch menjadi nol; bump minor
 mengubah patch menjadi nol. Rilis saat ini disimpan di `VERSION`, diberi tag
 lokal, lalu didorong ke Git remote `origin` setelah rilis berhasil dipasang.
-Skrip deployment juga membuat GitHub Release dengan tag yang sama.
+Skrip deployment hanya meng-commit `VERSION` ke branch aktif, mendorong branch,
+membuat tag, mendorong tag, lalu membuat GitHub Release dengan tag yang sama.
 
 Setelah deployment, buat rekaman AAAA yang diproksi untuk `GATRA_HOSTNAME`
 menunjuk ke alamat IPv6 eksternal instance. Konfigurasikan Cloudflare Origin

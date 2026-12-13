@@ -72,7 +72,8 @@ The deploy script also accepts `--bump patch`, `--bump minor`, or
 `--bump major`. Major bumps reset minor and patch to zero; minor bumps reset
 patch to zero. The current release is stored in `VERSION`, tagged locally, and
 pushed to the `origin` Git remote after the release is installed. The deploy
-script also creates a GitHub Release with the same tag.
+script commits only `VERSION` to the current branch, pushes that branch, creates
+the tag, pushes the tag, and creates a GitHub Release with the same tag.
 
 After deployment, create a proxied AAAA record for `GATRA_HOSTNAME` pointing to
 the instance's external IPv6 address. Configure a Cloudflare Origin Rule to

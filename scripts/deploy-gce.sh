@@ -138,10 +138,35 @@ persist_release_version() {
 
   if git -C "$ROOT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
     local tag="v$RELEASE_VERSION"
+    local branch
     if git -C "$ROOT_DIR" rev-parse "refs/tags/$tag" >/dev/null 2>&1; then
       echo "Release tag already exists: $tag" >&2
       exit 1
     fi
+
+    branch="$(git -C "$ROOT_DIR" symbolic-ref --short HEAD 2>/dev/null || true)"
+    if [[ -z "$branch" ]]; then
+      echo "Cannot commit release version in detached HEAD state." >&2
+      exit 1
+    fi
+
+    git -C "$ROOT_DIR" add -- VERSION
+    if git -C "$ROOT_DIR" diff --cached --quiet -- VERSION; then
+      echo "VERSION already contains $RELEASE_VERSION; no release commit needed."
+    else
+      git -C "$ROOT_DIR" commit \
+        -m "chore: release $tag" \
+        -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+      echo "Committed release version $RELEASE_VERSION on branch $branch."
+    fi
+
+    if git -C "$ROOT_DIR" remote get-url origin >/dev/null 2>&1; then
+      git -C "$ROOT_DIR" push origin "HEAD:$branch"
+      echo "Pushed branch $branch to GitHub."
+    else
+      echo "No git origin configured; release commit remains local on branch $branch." >&2
+    fi
+
     git -C "$ROOT_DIR" tag "$tag"
     echo "Created release tag: $tag"
     if git -C "$ROOT_DIR" remote get-url origin >/dev/null 2>&1; then
