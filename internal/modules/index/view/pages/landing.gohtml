@@ -58,9 +58,23 @@
       </p>
 
       <div class="mx-auto mt-6 flex w-full max-w-sm flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center">
-        <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary w-full h-12 px-5 py-3 text-sm sm:w-auto">{{ .T "landing.hero.cta_primary" }}</a>
+        <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary inline-flex w-full h-12 items-center justify-center gap-2 px-5 py-3 text-sm sm:w-auto">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+            <path d="M4 19.5v-15a2.5 2.5 0 0 1 2.5 -2.5h11a2.5 2.5 0 0 1 2.5 2.5v15a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5z" />
+            <path d="M8 7h8" />
+            <path d="M8 11h6" />
+          </svg>
+          {{ .T "landing.hero.cta_primary" }}
+        </a>
         {{if not .User}}
-        <a href="/app" class="btn w-full h-12 border border-slate-200 bg-white/70 px-5 py-3 text-sm text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto">{{ .T "landing.hero.cta_secondary" }}</a>
+        <a href="/app" class="btn inline-flex w-full h-12 items-center justify-center gap-2 border border-slate-200 bg-white/70 px-5 py-3 text-sm text-slate-700 shadow-sm backdrop-blur hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+            <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
+            <path d="M9 12h12" />
+            <path d="M18 9l3 3l-3 3" />
+          </svg>
+          {{ .T "landing.hero.cta_secondary" }}
+        </a>
         {{end}}
       </div>
 
@@ -708,17 +722,49 @@
       </div>
       <div class="mt-8 grid gap-4 md:grid-cols-3">
         <article class="card rounded-none p-5">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-400">{{ .T "landing.potential.crm.label" }}</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-sky-600 dark:text-sky-400">{{ .T "landing.potential.crm.label" }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+                <path d="M9 7m-4 0a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
+                <path d="M3 21v-2a4 4 0 0 1 4 -4h4a4 4 0 0 1 4 4v2" />
+                <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                <path d="M21 21v-2a4 4 0 0 0 -3 -3.85" />
+              </svg>
+            </span>
+          </div>
           <h3 class="mt-2 text-lg font-semibold">{{ .T "landing.potential.crm.title" }}</h3>
           <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "landing.potential.crm.desc" }}</p>
         </article>
         <article class="card rounded-none p-5">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">{{ .T "landing.potential.ops.label" }}</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">{{ .T "landing.potential.ops.label" }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+                <path d="M3 21h18" />
+                <path d="M5 21v-12l5 -3v15" />
+                <path d="M19 21v-12l-5 -3v15" />
+                <path d="M9 21v-6h6v6" />
+                <path d="M9 9h6" />
+                <path d="M10 12h4" />
+              </svg>
+            </span>
+          </div>
           <h3 class="mt-2 text-lg font-semibold">{{ .T "landing.potential.ops.title" }}</h3>
           <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "landing.potential.ops.desc" }}</p>
         </article>
         <article class="card rounded-none p-5">
-          <span class="text-xs font-semibold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-400">{{ .T "landing.potential.service.label" }}</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-violet-600 dark:text-violet-400">{{ .T "landing.potential.service.label" }}</span>
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 dark:bg-violet-950/50 dark:text-violet-400">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+                <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+                <path d="M18 19c0 1.657 -2.686 3 -6 3" />
+                <path d="M4 14a2 2 0 0 1 2 -2h1v6h-1a2 2 0 0 1 -2 -2v-2z" />
+                <path d="M20 14a2 2 0 0 0 -2 -2h-1v6h1a2 2 0 0 0 2 -2v-2z" />
+              </svg>
+            </span>
+          </div>
           <h3 class="mt-2 text-lg font-semibold">{{ .T "landing.potential.service.title" }}</h3>
           <p class="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{{ .T "landing.potential.service.desc" }}</p>
         </article>
@@ -880,8 +926,22 @@
           {{ .T "landing.cta.desc" }}
         </p>
         <div class="relative mx-auto mt-8 flex w-full max-w-sm flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:items-center sm:gap-4">
-          <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary w-full px-5 py-3 text-sm sm:w-auto sm:px-7 sm:text-base">{{ .T "landing.cta.secondary" }}</a>
-          <a href="/app" class="btn w-full border border-slate-300 bg-white/80 px-5 py-3 text-sm text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto sm:px-7 sm:text-base">{{ .T "landing.cta.app" }}</a>
+          <a href="/docs/{{ .Lang }}/quickstart" class="btn btn-primary inline-flex w-full items-center justify-center gap-2 px-5 py-3 text-sm sm:w-auto sm:px-7 sm:text-base">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+              <path d="M4 19.5v-15a2.5 2.5 0 0 1 2.5 -2.5h11a2.5 2.5 0 0 1 2.5 2.5v15a2.5 2.5 0 0 1 -2.5 2.5h-11a2.5 2.5 0 0 1 -2.5 -2.5z" />
+              <path d="M8 7h8" />
+              <path d="M8 11h6" />
+            </svg>
+            {{ .T "landing.cta.secondary" }}
+          </a>
+          <a href="/app" class="btn inline-flex w-full items-center justify-center gap-2 border border-slate-300 bg-white/80 px-5 py-3 text-sm text-slate-700 shadow-sm hover:bg-white dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto sm:px-7 sm:text-base">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+              <path d="M14 8v-2a2 2 0 0 0 -2 -2h-7a2 2 0 0 0 -2 2v12a2 2 0 0 0 2 2h7a2 2 0 0 0 2 -2v-2" />
+              <path d="M9 12h12" />
+              <path d="M18 9l3 3l-3 3" />
+            </svg>
+            {{ .T "landing.cta.app" }}
+          </a>
         </div>
       </div>
     </section>

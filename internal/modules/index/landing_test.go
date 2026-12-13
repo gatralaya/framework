@@ -19,8 +19,14 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	if !strings.Contains(html, `window.scrollTo({ top: 0, behavior: "smooth" })`) {
 		t.Errorf("expected back-to-top button to scroll to top smoothly")
 	}
+	if strings.Count(html, `class="h-4 w-4 shrink-0"`) < 4 {
+		t.Errorf("expected relevant Tabler icons on quickstart and app CTA buttons")
+	}
 	if strings.Count(html, `href="#aplikasi"`) != 2 {
 		t.Errorf("expected potential links in desktop and mobile headers")
+	}
+	if strings.Count(html, `class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg`) != 3 {
+		t.Errorf("expected relevant Tabler icons on all three application potential cards")
 	}
 	if strings.Count(html, "background-color:currentColor") != 2 {
 		t.Errorf("expected both landing brand icons to use currentColor mask")
@@ -280,17 +286,17 @@ func TestLandingExplainsBusinessApplicationsAndBenefits(t *testing.T) {
 func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 	html := renderLanding(t)
 
-	if got := strings.Count(html, "btn-primary w-full"); got != 2 {
+	if got := strings.Count(html, "btn-primary inline-flex w-full"); got != 2 {
 		t.Errorf("expected both primary CTA buttons to fill the mobile column, got %d", got)
 	}
-	if got := strings.Count(html, "class=\"btn w-full"); got != 2 {
+	if got := strings.Count(html, "class=\"btn inline-flex w-full"); got != 2 {
 		t.Errorf("expected both secondary CTA buttons to fill the mobile column, got %d", got)
 	}
 	for _, want := range []string{
 		"mx-auto mt-6 flex w-full max-w-sm flex-col items-stretch",
 		"relative mx-auto mt-8 flex w-full max-w-sm flex-col items-stretch",
-		`class="btn btn-primary w-full h-12`,
-		`class="btn w-full h-12`,
+		`class="btn btn-primary inline-flex w-full h-12`,
+		`class="btn inline-flex w-full h-12`,
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("expected mobile CTA layout to stack within a constrained full-width container containing %q", want)
