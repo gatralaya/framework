@@ -259,9 +259,8 @@ export function AppShell({
         }`}
       >
         {/* Bar atas mobile: logo, hamburger menu, dan kontrol utilitas. */}
-        <header className={`${HEADER} justify-between gap-2 px-3 md:hidden`}>
+        <header className={`${HEADER} relative z-40 justify-between gap-2 px-3 md:hidden`}>
           <div className="flex min-w-0 items-center gap-2">
-            <BrandMark />
             <Button
               variant="bare"
               type="button"
@@ -283,12 +282,13 @@ export function AppShell({
                 <path d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </Button>
+            <BrandMark />
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {rightHeader}
-            {mobileActions}
             <LangSwitch />
             <ThemeSwitch />
+            {mobileActions}
           </div>
         </header>
 

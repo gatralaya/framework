@@ -13,6 +13,7 @@ import { Dropdown } from "../../../components/dropdown";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { AssigneeAvatar } from "../../tasks/view/components/AssigneeAvatar";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
+import { SprintManual } from "./components/SprintManual";
 import { createTask } from "../../tasks/view/api";
 import { TASK_STATUS_DOT, type TaskGroup } from "../../tasks/view/types";
 import {
@@ -427,6 +428,7 @@ export function SprintsApp() {
       onNavigate={navigate}
       contentClassName="max-w-5xl"
       mainClassName="px-5 py-6 sm:px-7 sm:py-7 lg:px-8"
+      rightPanel={<SprintManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >
       <div className="space-y-5">

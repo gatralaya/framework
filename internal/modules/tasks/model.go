@@ -75,6 +75,27 @@ type NullableString struct {
 	Value *string
 }
 
+// NullableStringSlice membedakan field array yang tidak dikirim dari null atau array.
+type NullableStringSlice struct {
+	Set   bool
+	Value []string
+}
+
+// UnmarshalJSON mencatat keberadaan field array dan nilainya.
+func (n *NullableStringSlice) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
+		n.Value = nil
+		return nil
+	}
+	var value []string
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Value = value
+	return nil
+}
+
 // UnmarshalJSON mencatat keberadaan field dan nilainya.
 func (n *NullableString) UnmarshalJSON(data []byte) error {
 	n.Set = true
@@ -119,6 +140,8 @@ type Task struct {
 
 	// ParentTaskID kosong untuk task biasa; relasi ditetapkan saat pembuatan.
 	ParentTaskID string `json:"parent_task_id"`
+	// DependencyTaskIDs berisi ID task pendahulu eksplisit dalam workspace yang sama.
+	DependencyTaskIDs []string `json:"dependency_task_ids,omitempty"`
 	// Parent hanya metadata tampilan dan tidak disimpan ke collection.
 	Parent *TaskParent `json:"parent,omitempty"`
 
@@ -171,14 +194,15 @@ type CreateRequest struct {
 
 // UpdateRequest adalah body pembaruan tugas.
 type UpdateRequest struct {
-	Title       *string        `json:"title"`
-	Details     *string        `json:"details"`
-	Status      *TaskStatus    `json:"status"`
-	Position    *int64         `json:"position"`
-	WorkspaceID *string        `json:"workspace_id"`
-	AssigneeID  NullableString `json:"assignee_id"`
-	StartedAt   NullableString `json:"started_at"`
-	DueDate     NullableString `json:"due_date"`
+	Title             *string             `json:"title"`
+	Details           *string             `json:"details"`
+	Status            *TaskStatus         `json:"status"`
+	Position          *int64              `json:"position"`
+	WorkspaceID       *string             `json:"workspace_id"`
+	AssigneeID        NullableString      `json:"assignee_id"`
+	StartedAt         NullableString      `json:"started_at"`
+	DueDate           NullableString      `json:"due_date"`
+	DependencyTaskIDs NullableStringSlice `json:"dependency_task_ids"`
 }
 
 // TaskResponse adalah respons tugas.

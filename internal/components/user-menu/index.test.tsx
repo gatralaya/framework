@@ -27,6 +27,8 @@ describe("UserMenu", () => {
   it("membuka dropdown akun berisi email dan logout", () => {
     render(<UserMenu user={{ id: "u1", email: "a@b.c" }} />);
     const avatar = screen.getByRole("button", { name: "a@b.c" });
+    expect(avatar.className).toContain("max-md:!h-7");
+    expect(avatar.className).toContain("max-md:!w-7");
     fireEvent.click(avatar);
     const menu = screen.getByRole("menu");
     expect(within(menu).getByText("a@b.c")).toBeTruthy();
@@ -56,7 +58,8 @@ describe("UserMenu", () => {
 
     render(<SessionUserMenu />);
     const skeleton = screen.getByRole("status", { name: t("auth.form.loading") });
-    expect(skeleton.className).toContain("h-8 w-8");
+    expect(skeleton.className).toContain("max-md:!h-7");
+    expect(skeleton.className).toContain("max-md:!w-7");
     expect(skeleton.querySelector(".animate-pulse")).toBeNull();
 
     resolveResponse({

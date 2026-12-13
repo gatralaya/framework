@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 type IconProps = {
   className?: string;
   style?: CSSProperties;
+  "aria-hidden"?: boolean | "true" | "false";
 };
 
 // Ikon bersama. Mark logo memakai path yang sama dengan logo Gatralaya dan

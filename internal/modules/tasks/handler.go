@@ -455,7 +455,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, ErrInvalidStatus) || errors.Is(err, ErrInvalidPosition) ||
 			errors.Is(err, ErrAssigneeNotMember) || errors.Is(err, ErrWorkspaceMismatch) ||
-			errors.Is(err, ErrInvalidTaskDateTime) {
+			errors.Is(err, ErrInvalidTaskDateTime) || errors.Is(err, ErrInvalidDependency) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 			return
 		}

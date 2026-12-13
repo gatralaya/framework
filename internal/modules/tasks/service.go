@@ -531,6 +531,17 @@ func (s *Service) UpdateTaskByID(userID, taskID string, req UpdateRequest) (*Tas
 		}
 		req.DueDate.Value = &normalized
 	}
+	if req.DependencyTaskIDs.Set {
+		dependencies, err := s.validateDependencies(
+			task.WorkspaceID,
+			task.ID,
+			req.DependencyTaskIDs.Value,
+		)
+		if err != nil {
+			return nil, err
+		}
+		req.DependencyTaskIDs.Value = dependencies
+	}
 	if req.AssigneeID.Set {
 		if err := s.validateAssignee(task.WorkspaceID, req.AssigneeID.Value); err != nil {
 			return nil, err
@@ -785,6 +796,68 @@ func (s *Service) validateParentTask(workspaceID, parentTaskID string) error {
 	return nil
 }
 
+func (s *Service) validateDependencies(
+	workspaceID, taskID string,
+	dependencyIDs []string,
+) ([]string, error) {
+	normalized := make([]string, 0, len(dependencyIDs))
+	seen := make(map[string]struct{}, len(dependencyIDs))
+	for _, dependencyID := range dependencyIDs {
+		dependencyID = strings.TrimSpace(dependencyID)
+		if dependencyID == "" || dependencyID == taskID {
+			return nil, ErrInvalidDependency
+		}
+		if _, exists := seen[dependencyID]; exists {
+			continue
+		}
+		seen[dependencyID] = struct{}{}
+		dependency, err := s.repo.GetTaskInWorkspace(dependencyID, workspaceID)
+		if err != nil || dependency == nil || dependency.ArchivedAt != nil {
+			return nil, ErrInvalidDependency
+		}
+		cyclic, err := s.dependencyPathExists(
+			workspaceID,
+			dependencyID,
+			taskID,
+			make(map[string]bool),
+		)
+		if err != nil || cyclic {
+			return nil, ErrInvalidDependency
+		}
+		normalized = append(normalized, dependencyID)
+	}
+	return normalized, nil
+}
+
+func (s *Service) dependencyPathExists(
+	workspaceID, currentID, targetID string,
+	visited map[string]bool,
+) (bool, error) {
+	if currentID == targetID {
+		return true, nil
+	}
+	if visited[currentID] {
+		return false, nil
+	}
+	visited[currentID] = true
+	task, err := s.repo.GetTaskInWorkspace(currentID, workspaceID)
+	if err != nil || task == nil || task.ArchivedAt != nil {
+		return false, err
+	}
+	for _, dependencyID := range task.DependencyTaskIDs {
+		cyclic, err := s.dependencyPathExists(
+			workspaceID,
+			dependencyID,
+			targetID,
+			visited,
+		)
+		if err != nil || cyclic {
+			return cyclic, err
+		}
+	}
+	return false, nil
+}
+
 func normalizeTaskDateTime(value string) (string, error) {
 	parsed, err := time.Parse(time.RFC3339, value)
 	if err != nil {
@@ -844,6 +917,8 @@ var (
 	ErrInvalidTaskDateTime = errors.New("tanggal dan waktu tugas tidak valid")
 	// ErrInvalidParentTask dikembalikan saat parent tidak ada, diarsipkan, lintas workspace, atau berupa subtask.
 	ErrInvalidParentTask = errors.New("parent task tidak valid")
+	// ErrInvalidDependency dikembalikan saat dependency tidak aktif, lintas workspace, atau membentuk siklus.
+	ErrInvalidDependency = errors.New("dependency task tidak valid")
 	// ErrParentHasSubtasks dikembalikan saat parent masih memiliki subtask aktif maupun terarsip.
 	ErrParentHasSubtasks = errors.New("parent masih memiliki subtask")
 	// ErrWorkspaceNotFound adalah alias error modul workspaces.

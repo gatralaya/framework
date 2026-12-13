@@ -108,6 +108,7 @@ describe("App dashboard", () => {
     }>((resolve) => {
       resolveResponse = resolve;
     });
+
     vi.stubGlobal("fetch", vi.fn(() => pending));
 
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
@@ -123,6 +124,14 @@ describe("App dashboard", () => {
       json: async () => ({ user: { id: "u1", email: "a@b.c" } }),
     });
     expect(await within(controls).findByRole("button", { name: "a@b.c" })).toBeTruthy();
+  });
+
+  it("menyembunyikan pill environment pada mobile", () => {
+    render(<App initial={{ env: "development" }} />);
+    const env = screen.getAllByText("development")[0]?.parentElement;
+    if (!env) throw new Error("environment pill not found");
+    expect(env.className).toContain("hidden");
+    expect(env.className).toContain("md:inline-flex");
   });
 
   it("kartu fitur = menu selain dashboard & halaman aktif", async () => {
@@ -149,6 +158,7 @@ describe("App dashboard", () => {
     expect(main.className).toContain("xl:px-10");
 
     const featureGrid = layout?.lastElementChild;
+    expect(featureGrid?.className).toContain("grid-cols-2");
     expect(featureGrid?.className).toContain("md:grid-cols-2");
     expect(featureGrid?.className).toContain("xl:grid-cols-3");
     expect(featureGrid?.className).toContain("flex-1");

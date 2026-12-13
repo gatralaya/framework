@@ -62,6 +62,61 @@ afterEach(() => {
 });
 
 describe("AppShell mobile navigation", () => {
+  it("places the hamburger before the brand on mobile", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={null}
+        rightHeader={null}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const trigger = screen.getByRole("button", { name: t("app.nav.open") });
+    const brand = screen.getAllByRole("link", { name: "Gatra Framework" })[0];
+    if (!brand) throw new Error("brand link not found");
+    expect(trigger.compareDocumentPosition(brand)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("keeps the mobile header above the desktop header stacking layer", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={null}
+        rightHeader={null}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const trigger = screen.getByRole("button", { name: t("app.nav.open") });
+    expect(trigger.closest("header")?.className).toContain("z-40");
+  });
+
+  it("places mobile account actions at the far right of the header", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={null}
+        rightHeader={<span data-testid="env">development</span>}
+        mobileActions={<span data-testid="avatar">Avatar</span>}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const env = screen.getAllByTestId("env")[0];
+    const avatar = screen.getAllByTestId("avatar")[0];
+    if (!env || !avatar) throw new Error("mobile header controls not found");
+    expect(env.parentElement?.className).toContain("gap-1");
+    expect(env.compareDocumentPosition(avatar)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
   it("opens a native dialog from the hamburger and closes after navigation", async () => {
     const onNavigate = vi.fn();
     render(

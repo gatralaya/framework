@@ -14,10 +14,41 @@ func TestBuiltInModulesRegister(t *testing.T) {
 	for i, status := range statuses {
 		got[i] = status.Name
 	}
+
 	sort.Strings(got)
 
-	want := []string{"auth", "docs", "index", "jobs", "mailer", "scheduler", "sprints", "tasks", "workspaces"}
+	want := []string{"auth", "docs", "index", "jobs", "mailer", "plan", "scheduler", "sprints", "tasks", "workspaces"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("built-in modules = %v, want %v", got, want)
+	}
+}
+
+func TestPlanMenuFollowsSprints(t *testing.T) {
+	app, err := framework.New(framework.Config{
+		Port:        "0",
+		DatabaseURL: ":memory:",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+	app.MountModules()
+
+	menu := framework.Menu()
+	sprintsIndex := -1
+	planIndex := -1
+	for index, item := range menu {
+		switch item.Key {
+		case "sprints":
+			sprintsIndex = index
+		case "plan":
+			planIndex = index
+		}
+	}
+	if sprintsIndex == -1 || planIndex == -1 {
+		t.Fatalf("menu items not registered: %#v", menu)
+	}
+	if planIndex != sprintsIndex+1 {
+		t.Fatalf("plan menu index = %d, sprints index = %d; plan must be directly below sprints", planIndex, sprintsIndex)
 	}
 }

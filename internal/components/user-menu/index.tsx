@@ -54,11 +54,11 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
       <div
         role="status"
         aria-label={t("auth.form.loading")}
-        className="relative flex h-8 w-8 shrink-0 items-center justify-center"
+        className="relative flex h-8 w-8 shrink-0 items-center justify-center max-md:!h-7 max-md:!w-7"
       >
         <span
           aria-hidden="true"
-          className="h-8 w-8 rounded-full bg-slate-200 dark:bg-slate-800"
+          className="h-8 w-8 rounded-full bg-slate-200 max-md:!h-7 max-md:!w-7 dark:bg-slate-800"
         />
       </div>
     );
@@ -75,6 +75,7 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
       <Avatar
         email={user.email}
         size={32}
+        className="max-md:!h-7 max-md:!w-7 max-md:!text-[12.6px]"
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}

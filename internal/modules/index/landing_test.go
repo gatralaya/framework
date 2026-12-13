@@ -56,6 +56,42 @@ func TestLandingLinksToQuickstart(t *testing.T) {
 	}
 }
 
+func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
+	tests := []struct {
+		lang     string
+		expected []string
+	}{
+		{
+			lang: "id",
+			expected: []string{
+				"Bangun sistem kerja sesuai kebutuhan.",
+				"Bayar sesuai pemakaian.",
+				"Mulai sederhana. Berkembang bersama bisnis Anda.",
+			},
+		},
+		{
+			lang: "en",
+			expected: []string{
+				"Build a work system around your needs.",
+				"Pay for what you use.",
+				"Start simple. Grow with your business.",
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		html := renderLandingWithLocales(t, tc.lang)
+		for _, want := range tc.expected {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s landing hero missing %q", tc.lang, want)
+			}
+		}
+		if !strings.Contains(html, `class="gradient-text mx-auto mt-4 max-w-4xl`) {
+			t.Errorf("%s landing hero subtitle is not styled as the gradient subtitle", tc.lang)
+		}
+	}
+}
+
 func TestLandingThemeToggleIsPlain(t *testing.T) {
 	html := renderLanding(t)
 
@@ -153,52 +189,97 @@ func TestLandingCTAsFillMobileWidthAndStack(t *testing.T) {
 
 func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 	tests := []struct {
-		lang          string
-		alt           string
-		archiveAlt    string
-		listAlt       string
-		workspacesAlt string
-		dashboardAlt  string
-		carouselRole  string
-		slideRole     string
+		lang             string
+		alt              string
+		archiveAlt       string
+		listAlt          string
+		detailAlt        string
+		taskEditAlt      string
+		subtaskDetailAlt string
+		subtaskEditAlt   string
+		workspacesAlt    string
+		sprintsAlt       string
+		planAlt          string
+		dashboardAlt     string
+		carouselRole     string
+		slideRole        string
 	}{
 		{
-			lang:          "id",
-			alt:           "Pratinjau board Tasks Gatra Framework dalam workspace",
-			archiveAlt:    "Pratinjau arsip Tasks Gatra Framework dalam workspace",
-			listAlt:       "Pratinjau tampilan daftar Tasks Gatra Framework dalam workspace",
-			workspacesAlt: "Pratinjau halaman Workspaces Gatra Framework",
-			dashboardAlt:  "Pratinjau dashboard workspace Gatra Framework",
-			carouselRole:  "karusel",
-			slideRole:     "slide",
+			lang:             "id",
+			alt:              "Pratinjau board Tasks Gatra Framework dalam workspace",
+			archiveAlt:       "Pratinjau arsip Tasks Gatra Framework dalam workspace",
+			listAlt:          "Pratinjau tampilan daftar Tasks Gatra Framework dalam workspace",
+			detailAlt:        "Pratinjau tampilan detail tugas Gatra Framework",
+			taskEditAlt:      "Pratinjau tampilan edit tugas Gatra Framework",
+			subtaskDetailAlt: "Pratinjau tampilan detail subtask Gatra Framework",
+			subtaskEditAlt:   "Pratinjau tampilan edit subtask Gatra Framework",
+			workspacesAlt:    "Pratinjau halaman Workspaces Gatra Framework",
+			sprintsAlt:       "Pratinjau halaman Sprint Gatra Framework",
+			planAlt:          "Pratinjau halaman Rencana Gatra Framework",
+			dashboardAlt:     "Pratinjau dashboard workspace Gatra Framework",
+			carouselRole:     "karusel",
+			slideRole:        "slide",
 		},
 		{
-			lang:          "en",
-			alt:           "Preview of the Gatra Framework Tasks board in a workspace",
-			archiveAlt:    "Preview of the Gatra Framework Tasks archive in a workspace",
-			listAlt:       "Preview of the Gatra Framework Tasks list in a workspace",
-			workspacesAlt: "Preview of the Gatra Framework Workspaces page",
-			dashboardAlt:  "Preview of the Gatra Framework workspace dashboard",
-			carouselRole:  "carousel",
-			slideRole:     "slide",
+			lang:             "en",
+			alt:              "Preview of the Gatra Framework Tasks board in a workspace",
+			archiveAlt:       "Preview of the Gatra Framework Tasks archive in a workspace",
+			listAlt:          "Preview of the Gatra Framework Tasks list in a workspace",
+			detailAlt:        "Preview of the Gatra Framework task detail view",
+			taskEditAlt:      "Preview of the Gatra Framework task edit view",
+			subtaskDetailAlt: "Preview of the Gatra Framework subtask detail view",
+			subtaskEditAlt:   "Preview of the Gatra Framework subtask edit view",
+			workspacesAlt:    "Preview of the Gatra Framework Workspaces page",
+			sprintsAlt:       "Preview of the Gatra Framework Sprints page",
+			planAlt:          "Preview of the Gatra Framework Plan page",
+			dashboardAlt:     "Preview of the Gatra Framework workspace dashboard",
+			carouselRole:     "carousel",
+			slideRole:        "slide",
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.lang, func(t *testing.T) {
 			html := renderLandingWithLocales(t, test.lang)
-			if !strings.Contains(html, `src="/static/images/tasks-board-preview.webp"`) ||
+			if !strings.Contains(html, `src="/static/images/captures/tasks-board-desktop.webp"`) ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-board-mobile.webp"`) ||
 				!strings.Contains(html, `alt="`+test.alt+`"`) {
 				t.Fatalf("expected localized landing preview image with alt %q", test.alt)
 			}
-			firstPreview := strings.Index(html, `src="/static/images/tasks-board-preview.webp"`)
-			secondPreview := strings.Index(html, `src="/static/images/tasks-archive-preview.webp"`)
-			thirdPreview := strings.Index(html, `src="/static/images/tasks-list-preview.webp"`)
-			fourthPreview := strings.Index(html, `src="/static/images/workspaces-preview.webp"`)
-			fifthPreview := strings.Index(html, `src="/static/images/dashboard-preview.webp"`)
-			if secondPreview == -1 || secondPreview < firstPreview ||
+			firstPreview := strings.Index(html, `src="/static/images/captures/tasks-board-desktop.webp"`)
+			detailPreview := strings.Index(html, `src="/static/images/captures/tasks-board-detail-modal-desktop.webp"`)
+			taskEditPreview := strings.Index(html, `src="/static/images/captures/tasks-board-edit-modal-desktop.webp"`)
+			subtaskDetailPreview := strings.Index(html, `src="/static/images/captures/tasks-board-subtask-detail-modal-desktop.webp"`)
+			subtaskEditPreview := strings.Index(html, `src="/static/images/captures/tasks-board-subtask-edit-modal-desktop.webp"`)
+			secondPreview := strings.Index(html, `src="/static/images/captures/tasks-archive-desktop.webp"`)
+			thirdPreview := strings.Index(html, `src="/static/images/captures/tasks-list-desktop.webp"`)
+			fourthPreview := strings.Index(html, `src="/static/images/captures/workspaces-desktop.webp"`)
+			fifthPreview := strings.Index(html, `src="/static/images/dashboard-desktop.webp"`)
+			sprintsPreview := strings.Index(html, `src="/static/images/captures/sprints-desktop.webp"`)
+			planPreview := strings.Index(html, `src="/static/images/captures/plan-desktop.webp"`)
+			if secondPreview == -1 || secondPreview < subtaskEditPreview ||
 				!strings.Contains(html, `alt="`+test.archiveAlt+`"`) {
-				t.Fatalf("expected localized archive preview as the second landing image with alt %q", test.archiveAlt)
+				t.Fatalf("expected localized archive preview after task and subtask views with alt %q", test.archiveAlt)
+			}
+			if detailPreview == -1 || detailPreview < firstPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-board-detail-modal-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.detailAlt+`"`) {
+				t.Fatalf("expected localized task detail preview with alt %q", test.detailAlt)
+			}
+			if taskEditPreview == -1 || taskEditPreview < detailPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-board-edit-modal-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.taskEditAlt+`"`) {
+				t.Fatalf("expected localized task edit preview with alt %q", test.taskEditAlt)
+			}
+			if subtaskDetailPreview == -1 || subtaskDetailPreview < taskEditPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-board-subtask-detail-modal-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.subtaskDetailAlt+`"`) {
+				t.Fatalf("expected localized subtask detail preview with alt %q", test.subtaskDetailAlt)
+			}
+			if subtaskEditPreview == -1 || subtaskEditPreview < subtaskDetailPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/tasks-board-subtask-edit-modal-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.subtaskEditAlt+`"`) {
+				t.Fatalf("expected localized subtask edit preview with alt %q", test.subtaskEditAlt)
 			}
 			if thirdPreview == -1 || thirdPreview < secondPreview ||
 				!strings.Contains(html, `alt="`+test.listAlt+`"`) {
@@ -209,25 +290,37 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				t.Fatalf("expected localized Workspaces preview as the fourth landing image with alt %q", test.workspacesAlt)
 			}
 			if fifthPreview == -1 || fifthPreview < fourthPreview ||
+				!strings.Contains(html, `srcset="/static/images/dashboard-mobile.webp"`) ||
 				!strings.Contains(html, `alt="`+test.dashboardAlt+`"`) {
 				t.Fatalf("expected localized dashboard preview as the fifth landing image with alt %q", test.dashboardAlt)
 			}
-			if got := strings.Count(html, `object-fit: cover`); got != 5 {
-				t.Fatalf("expected all five carousel images to fill their frames, got %d", got)
+			if sprintsPreview == -1 || sprintsPreview < fourthPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/sprints-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.sprintsAlt+`"`) {
+				t.Fatalf("expected localized Sprints preview with alt %q", test.sprintsAlt)
 			}
-			if got := strings.Count(html, `width="1408"`); got != 5 {
-				t.Fatalf("expected all five carousel images to share the frame width, got %d", got)
+			if planPreview == -1 || planPreview < sprintsPreview ||
+				!strings.Contains(html, `srcset="/static/images/captures/plan-mobile.webp"`) ||
+				!strings.Contains(html, `alt="`+test.planAlt+`"`) {
+				t.Fatalf("expected localized Plan preview with alt %q", test.planAlt)
 			}
-			if got := strings.Count(html, `height="731"`); got != 5 {
-				t.Fatalf("expected all five carousel images to share the frame height, got %d", got)
+			if got := strings.Count(html, `object-fit: cover`); got != 11 {
+				t.Fatalf("expected all eleven carousel images to fill their frames, got %d", got)
 			}
-			if got := strings.Count(html, `blur-xl`); got != 5 {
-				t.Fatalf("expected the preview glow to remain on all five slides, got %d", got)
+			if got := strings.Count(html, `width="1440"`); got != 11 {
+				t.Fatalf("expected all eleven carousel images to share the frame width, got %d", got)
+			}
+			if got := strings.Count(html, `height="900"`); got != 11 {
+				t.Fatalf("expected all eleven carousel images to share the frame height, got %d", got)
+			}
+			if got := strings.Count(html, `blur-xl`); got != 11 {
+				t.Fatalf("expected the preview glow to remain on all eleven slides, got %d", got)
 			}
 			for _, want := range []string{
 				`data-preview-carousel`,
 				`data-preview-slide`,
-				`aspect-ratio: 1408 / 731`,
+				`aspect-[1440/900]`,
+				`max-md:aspect-[390/844]`,
 				`data-carousel-previous aria-label=`,
 				`data-carousel-next aria-label=`,
 				`data-carousel-toggle`,
@@ -236,6 +329,9 @@ func TestLandingShowsLocalizedWorkspacePreviewsBelowCenteredHero(t *testing.T) {
 				`aria-roledescription="` + test.slideRole + `"`,
 				`prefers-reduced-motion: reduce`,
 				`transition: opacity 500ms ease-in-out`,
+				`text-[2rem]`,
+				`text-2xl`,
+				`text-balance`,
 			} {
 				if !strings.Contains(html, want) {
 					t.Errorf("expected landing preview carousel to include %q", want)

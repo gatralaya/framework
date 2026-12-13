@@ -7,6 +7,10 @@ const ITEMS = [
   { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },
   { key: "auth", href: "/auth", labelKey: "app.menu.auth" },
   { key: "tasks", href: "/tasks", labelKey: "app.menu.tasks" },
+  { key: "workspaces", href: "/workspaces", labelKey: "app.menu.workspaces" },
+  { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
+  { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
+  { key: "docs", href: "/docs", labelKey: "app.menu.docs" },
 ];
 
 const TASK_ITEMS = [
@@ -91,7 +95,10 @@ describe("SiteNav", () => {
       const svg = link.querySelector("svg");
       expect(svg).toBeTruthy();
       expect(svg?.getAttribute("aria-hidden")).toBe("true");
-      expect(svg?.getAttribute("stroke")).toBe("currentColor");
+      expect(
+        svg?.getAttribute("fill") === "currentColor" ||
+          svg?.getAttribute("stroke") === "currentColor",
+      ).toBe(true);
     }
   });
 

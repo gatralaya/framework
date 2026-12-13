@@ -174,7 +174,7 @@ async function run() {
   const me = await call("GET", "/api/auth/me", { cookie: owner.cookie, expected: 200 });
   assert(me.json.user.id === owner.userID, "id user pada /api/auth/me tidak sesuai");
 
-  step("shell halaman SPA workspaces & tasks");
+  step("shell halaman SPA workspaces, tasks, sprints & plan");
   const tasksShell = await call("GET", `${ownerScope}/tasks?view=board`, {
     cookie: owner.cookie,
     expected: 200,
@@ -190,6 +190,11 @@ async function run() {
     expected: 200,
   });
   assert(sprintsShell.text.includes('id="app"'), "shell halaman sprints tidak ditemukan");
+  const planShell = await call("GET", `${ownerScope}/plan`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(planShell.text.includes('id="app"'), "shell halaman plan tidak ditemukan");
 
   // ---------- WORKSPACES ----------
   step("workspaces: personal workspace ter-buat saat signup");

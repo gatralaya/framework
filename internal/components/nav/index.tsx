@@ -1,6 +1,18 @@
 import { useId, useState, type ComponentType, type MouseEvent } from "react";
+import {
+  IconArchive,
+  IconBook2,
+  IconChecklist,
+  IconLayoutDashboard,
+  IconLayoutKanban,
+  IconList,
+  IconLock,
+  IconRunSprint,
+  IconTimelineEvent,
+  IconUsersGroup,
+} from "@tabler/icons-react";
 import { t } from "../../modules/index/view/i18n";
-import { AuthIcon, DashboardIcon, LinkIcon, TasksIcon } from "../icons";
+import { LinkIcon } from "../icons";
 
 // MenuItem mencerminkan framework.MenuItem di Go: dikirim SSR lewat
 // __INITIAL_DATA__.menu dari registry modul (framework.RegisterMenu), bukan daftar
@@ -17,10 +29,20 @@ export type MenuItem = {
 
 // MENU_ICONS memetakan key modul ke ikon SVG yang relevan. Modul baru yang
 // belum terdaftar otomatis memakai LinkIcon sebagai cadangan.
-const MENU_ICONS: Record<string, ComponentType<{ className?: string }>> = {
-  dashboard: DashboardIcon,
-  auth: AuthIcon,
-  tasks: TasksIcon,
+const MENU_ICONS: Record<
+  string,
+  ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
+> = {
+  dashboard: IconLayoutDashboard,
+  auth: IconLock,
+  tasks: IconChecklist,
+  workspaces: IconUsersGroup,
+  sprints: IconRunSprint,
+  plan: IconTimelineEvent,
+  docs: IconBook2,
+  "tasks-board": IconLayoutKanban,
+  "tasks-list": IconList,
+  "tasks-archive": IconArchive,
 };
 
 function menuIcon(key: string) {
@@ -189,7 +211,7 @@ export function SiteNav({
                   iconOnly ? "justify-center" : ""
                 } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
               >
-                <Icon className={iconClassName} />
+                <Icon className={iconClassName} aria-hidden="true" />
                 <span className={iconOnly ? "sr-only" : undefined}>
                   {t(item.labelKey)}
                 </span>
@@ -221,7 +243,7 @@ export function SiteNav({
                   }))
                 }
               >
-                <Icon className={iconClassName} />
+                <Icon className={iconClassName} aria-hidden="true" />
                 <span className={iconOnly ? "sr-only" : undefined}>
                   {t(item.labelKey)}
                 </span>
@@ -291,7 +313,7 @@ export function SiteNav({
                 iconOnly ? "justify-center" : ""
               } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
             >
-              <Icon className={iconClassName} />
+              <Icon className={iconClassName} aria-hidden="true" />
               <span className={iconOnly ? "sr-only" : undefined}>
                 {t(item.labelKey)}
               </span>
@@ -309,7 +331,7 @@ export function SiteNav({
             } ${active ? ACTIVE : IDLE}`}
             onClick={(event) => handleNavigate(event, item.href)}
           >
-            <Icon className={iconClassName} />
+            <Icon className={iconClassName} aria-hidden="true" />
             <span className={iconOnly ? "sr-only" : undefined}>
               {t(item.labelKey)}
             </span>

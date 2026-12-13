@@ -1261,6 +1261,9 @@ func (r *Repository) UpdateTaskInWorkspace(
 		if req.DueDate.Set {
 			task.DueDate = req.DueDate.Value
 		}
+		if req.DependencyTaskIDs.Set {
+			task.DependencyTaskIDs = req.DependencyTaskIDs.Value
+		}
 		if req.AssigneeID.Set {
 			task.AssigneeID = req.AssigneeID.Value
 			task.AssignedByID = nil

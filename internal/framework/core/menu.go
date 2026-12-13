@@ -13,6 +13,7 @@ type MenuItem struct {
 	ExpandLabelKey   string     `json:"expandLabelKey,omitempty"`
 	CollapseLabelKey string     `json:"collapseLabelKey,omitempty"`
 	Children         []MenuItem `json:"children,omitempty"`
+	AfterKey         string     `json:"-"`
 }
 
 // dashboardMenu adalah entri bawaan untuk halaman /app; selalu pertama.
@@ -47,7 +48,34 @@ func Menu() []MenuItem {
 	if !IsMenuExcluded(dashboardMenu.Key) {
 		out = append(out, dashboardMenu)
 	}
-	for _, it := range registered {
+	ordered := append([]MenuItem(nil), registered...)
+	for _, item := range registered {
+		if item.AfterKey == "" {
+			continue
+		}
+		target := -1
+		source := -1
+		for i := range ordered {
+			if ordered[i].Key == item.AfterKey {
+				target = i
+			}
+			if ordered[i].Key == item.Key {
+				source = i
+			}
+		}
+		if target == -1 || source == -1 || source == target+1 {
+			continue
+		}
+		moved := ordered[source]
+		ordered = append(ordered[:source], ordered[source+1:]...)
+		if source < target {
+			target--
+		}
+		ordered = append(ordered, MenuItem{})
+		copy(ordered[target+2:], ordered[target+1:])
+		ordered[target+1] = moved
+	}
+	for _, it := range ordered {
 		if IsMenuExcluded(it.Key) {
 			continue
 		}

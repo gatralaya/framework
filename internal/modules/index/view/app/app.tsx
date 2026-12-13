@@ -19,7 +19,7 @@ function DashboardSkeleton({ featureCount }: { featureCount: number }) {
     >
       <div className="min-h-56 w-full animate-pulse rounded-none bg-slate-200 dark:bg-slate-800"></div>
       {featureCount > 0 && (
-        <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: featureCount }, (_, index) => (
             <div
               key={index}
@@ -65,7 +65,7 @@ export function App({ initial }: { initial: Initial }) {
       rightPanel={<DashboardManual />}
       mainClassName="px-6 py-8 md:px-8 xl:px-10"
       rightHeader={
-        <span className="inline-flex h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+        <span className="hidden h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur md:inline-flex dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
           <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
           <span className="truncate">{env}</span>
         </span>
@@ -97,7 +97,7 @@ export function App({ initial }: { initial: Initial }) {
           </Card>
 
           {features.length > 0 && (
-            <div className="grid flex-1 auto-rows-fr grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-4 md:grid-cols-2 xl:grid-cols-3">
               {features.map((item) => (
                 <a
                   key={item.key}

@@ -17,7 +17,9 @@
     --color-emerald-400: oklch(76.5% 0.177 163.223);
     --color-emerald-500: oklch(69.6% 0.17 162.48);
     --color-emerald-600: oklch(59.6% 0.145 163.225);
+    --color-teal-500: oklch(70.4% 0.14 182.503);
     --color-teal-600: oklch(60% 0.118 184.704);
+    --color-teal-700: oklch(51.1% 0.096 186.391);
     --color-cyan-500: oklch(71.5% 0.143 215.221);
     --color-sky-50: oklch(97.7% 0.013 236.62);
     --color-sky-300: oklch(82.8% 0.111 230.318);
@@ -365,6 +367,9 @@
   .isolate {
     isolation: isolate;
   }
+  .\!z-50 {
+    z-index: 50 !important;
+  }
   .z-10 {
     z-index: 10;
   }
@@ -445,6 +450,9 @@
   }
   .mt-12 {
     margin-top: calc(var(--spacing) * 12);
+  }
+  .mt-\[0\.35rem\] {
+    margin-top: 0.35rem;
   }
   .mt-auto {
     margin-top: auto;
@@ -529,6 +537,9 @@
   }
   .table {
     display: table;
+  }
+  .aspect-\[1440\/900\] {
+    aspect-ratio: 1440/900;
   }
   .\!h-7 {
     height: calc(var(--spacing) * 7) !important;
@@ -625,6 +636,9 @@
   }
   .max-h-\[90dvh\] {
     max-height: 90dvh;
+  }
+  .max-h-\[calc\(100dvh-12rem\)\] {
+    max-height: calc(100dvh - 12rem);
   }
   .max-h-\[calc\(100vh-7rem\)\] {
     max-height: calc(100vh - 7rem);
@@ -878,8 +892,14 @@
   .animate-pulse {
     animation: var(--animate-pulse);
   }
+  .cursor-crosshair {
+    cursor: crosshair;
+  }
   .cursor-default {
     cursor: default;
+  }
+  .cursor-ew-resize {
+    cursor: ew-resize;
   }
   .cursor-grab {
     cursor: grab;
@@ -916,6 +936,9 @@
   }
   .grid-cols-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+  .grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .grid-cols-\[repeat\(3\,minmax\(18rem\,20rem\)\)\] {
     grid-template-columns: repeat(3,minmax(18rem,20rem));
@@ -1289,6 +1312,21 @@
   }
   .bg-slate-950 {
     background-color: var(--color-slate-950);
+  }
+  .bg-teal-500 {
+    background-color: var(--color-teal-500);
+  }
+  .bg-teal-500\/60 {
+    background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 60%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-teal-500) 60%, transparent);
+    }
+  }
+  .bg-teal-700\/70 {
+    background-color: color-mix(in srgb, oklch(51.1% 0.096 186.391) 70%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-teal-700) 70%, transparent);
+    }
   }
   .bg-transparent {
     background-color: transparent;
@@ -1698,6 +1736,9 @@
   .pl-5 {
     padding-left: calc(var(--spacing) * 5);
   }
+  .pl-12 {
+    padding-left: calc(var(--spacing) * 12);
+  }
   .text-center {
     text-align: center;
   }
@@ -1748,6 +1789,9 @@
   .text-\[0\.85em\] {
     font-size: 0.85em;
   }
+  .text-\[2rem\] {
+    font-size: 2rem;
+  }
   .text-\[9px\] {
     font-size: 9px;
   }
@@ -1775,10 +1819,6 @@
   .leading-7 {
     --tw-leading: calc(var(--spacing) * 7);
     line-height: calc(var(--spacing) * 7);
-  }
-  .leading-\[1\.05\] {
-    --tw-leading: 1.05;
-    line-height: 1.05;
   }
   .leading-\[1\.08\] {
     --tw-leading: 1.08;
@@ -1839,6 +1879,9 @@
   .tracking-wider {
     --tw-tracking: var(--tracking-wider);
     letter-spacing: var(--tracking-wider);
+  }
+  .text-balance {
+    text-wrap: balance;
   }
   .break-words {
     overflow-wrap: break-word;
@@ -2289,6 +2332,20 @@
   .disabled\:opacity-60:disabled {
     opacity: 60%;
   }
+  @media (width < 48rem) {
+    .max-md\:aspect-\[390\/844\] {
+      aspect-ratio: 390/844;
+    }
+    .max-md\:\!h-7 {
+      height: calc(var(--spacing) * 7) !important;
+    }
+    .max-md\:\!w-7 {
+      width: calc(var(--spacing) * 7) !important;
+    }
+    .max-md\:\!text-\[12\.6px\] {
+      font-size: 12.6px !important;
+    }
+  }
   @media (width >= 40rem) {
     .sm\:inset-0 {
       inset: 0px;
@@ -2467,6 +2524,10 @@
     }
     .sm\:pb-28 {
       padding-bottom: calc(var(--spacing) * 28);
+    }
+    .sm\:text-2xl {
+      font-size: var(--text-2xl);
+      line-height: var(--tw-leading, var(--text-2xl--line-height));
     }
     .sm\:text-4xl {
       font-size: var(--text-4xl);
