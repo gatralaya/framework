@@ -15,6 +15,9 @@ git -C "$TMP_DIR" config user.name "Gatra Test"
 git -C "$TMP_DIR" config user.email "test@gatra.local"
 git -C "$TMP_DIR" add VERSION
 git -C "$TMP_DIR" commit -q -m "test: initial version"
+git -C "$TMP_DIR" tag -a v0.0.4 -m "Gatra Framework v0.0.4"
+git -C "$TMP_DIR" commit -q --allow-empty -m "feat: add release notes sample"
+SAMPLE_COMMIT="$(git -C "$TMP_DIR" rev-parse HEAD)"
 
 assert_bump() {
   local kind="$1"
@@ -40,5 +43,21 @@ if [[ "$(git -C "$TMP_DIR" log -1 --format=%s)" != "chore: release v0.0.5" ]]; t
 fi
 if ! git -C "$TMP_DIR" rev-parse "refs/tags/v0.0.5" >/dev/null 2>&1; then
   echo "Release tag v0.0.5 was not created." >&2
+  exit 1
+fi
+if ! git -C "$TMP_DIR" log -1 --format=%B | grep -Fq "## Release notes"; then
+  echo "Release commit does not contain release notes." >&2
+  exit 1
+fi
+if ! git -C "$TMP_DIR" log -1 --format=%B | grep -Fq -- "feat: add release notes sample"; then
+  echo "Release commit does not contain the feature commit." >&2
+  exit 1
+fi
+if ! git -C "$TMP_DIR" log -1 --format=%B | grep -Fq -- "https://github.com/gatralaya/framework/commit/$SAMPLE_COMMIT"; then
+  echo "Release commit does not contain the feature commit link." >&2
+  exit 1
+fi
+if ! git -C "$TMP_DIR" for-each-ref --format='%(contents)' refs/tags/v0.0.5 | grep -Fq "## Release notes"; then
+  echo "Release tag does not contain release notes." >&2
   exit 1
 fi

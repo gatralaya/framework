@@ -133,6 +133,28 @@ calculate_release_version() {
 }
 
 # Persist and tag a release only after the uploaded app has been installed.
+generate_release_notes() {
+  local previous_tag
+  previous_tag="$(git -C "$ROOT_DIR" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)"
+
+  local commits
+  local commit_format='- [`%h`](https://github.com/gatralaya/framework/commit/%H) — %s'
+  if [[ -n "$previous_tag" ]]; then
+    commits="$(git -C "$ROOT_DIR" log --reverse --pretty=format:"$commit_format" \
+      --invert-grep --regexp-ignore-case --grep='^chore: release ' \
+      "$previous_tag..HEAD")"
+  else
+    commits="$(git -C "$ROOT_DIR" log --reverse --pretty=format:"$commit_format" \
+      --invert-grep --regexp-ignore-case --grep='^chore: release ' \
+      HEAD)"
+  fi
+
+  if [[ -z "$commits" ]]; then
+    commits="- Tidak ada perubahan tambahan."
+  fi
+  printf '## Release notes\n\n%s' "$commits"
+}
+
 persist_release_version() {
   printf '%s\n' "$RELEASE_VERSION" >"$ROOT_DIR/VERSION"
 
@@ -150,12 +172,18 @@ persist_release_version() {
       exit 1
     fi
 
+    local release_notes
+    release_notes="$(generate_release_notes)"
+    local tag_message
+    tag_message="Gatra Framework $tag"$'\n\n'"$release_notes"
+
     git -C "$ROOT_DIR" add -- VERSION
     if git -C "$ROOT_DIR" diff --cached --quiet -- VERSION; then
       echo "VERSION already contains $RELEASE_VERSION; no release commit needed."
     else
       git -C "$ROOT_DIR" commit \
         -m "chore: release $tag" \
+        -m "$release_notes" \
         -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
       echo "Committed release version $RELEASE_VERSION on branch $branch."
     fi
@@ -167,15 +195,15 @@ persist_release_version() {
       echo "No git origin configured; release commit remains local on branch $branch." >&2
     fi
 
-    git -C "$ROOT_DIR" tag "$tag"
-    echo "Created release tag: $tag"
+    git -C "$ROOT_DIR" tag -a "$tag" --cleanup=verbatim -m "$tag_message"
+    echo "Created annotated release tag: $tag"
     if git -C "$ROOT_DIR" remote get-url origin >/dev/null 2>&1; then
       git -C "$ROOT_DIR" push origin "refs/tags/$tag"
       echo "Pushed release tag to GitHub: $tag"
       gh release create "$tag" \
         --repo gatralaya/framework \
         --title "Gatra Framework $tag" \
-        --notes "Release $tag."
+        --notes "$release_notes"
       echo "Created GitHub release: $tag"
     else
       echo "No git origin configured; release tag remains local: $tag" >&2
