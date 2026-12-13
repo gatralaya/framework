@@ -81,6 +81,61 @@ func TestLandingHeaderMobileLogoMatchesHamburgerHeight(t *testing.T) {
 	}
 }
 
+func TestLandingHeaderMobileNavigationHasIcons(t *testing.T) {
+	html := renderLanding(t)
+	headerStart := strings.Index(html, "<header")
+	headerEnd := strings.Index(html, "</header>")
+	if headerStart == -1 || headerEnd == -1 {
+		t.Fatal("expected landing header")
+	}
+	header := html[headerStart:headerEnd]
+	mobileStart := strings.Index(header, `id="mobile-navigation"`)
+	if mobileStart == -1 {
+		t.Fatal("expected mobile navigation")
+	}
+	mobile := header[mobileStart:]
+	for _, link := range []string{`href="#fitur"`, `href="#aplikasi"`, `href="#mulai"`, `href="/pricing"`} {
+		pos := strings.Index(mobile, link)
+		if pos == -1 {
+			t.Fatalf("expected mobile navigation link %q", link)
+		}
+		prefix := mobile[pos:]
+		tagEnd := strings.Index(prefix, ">")
+		if tagEnd == -1 {
+			t.Fatalf("expected complete mobile navigation link %q", link)
+		}
+		tag := prefix[:tagEnd]
+		if !strings.Contains(tag, `flex items-center gap-2`) {
+			t.Fatalf("expected mobile navigation link %q to use icon layout", link)
+		}
+	}
+}
+
+func TestLandingFooterIncludesMadeInLocation(t *testing.T) {
+	for _, tc := range []struct {
+		lang     string
+		location string
+	}{
+		{lang: "id", location: "Dibuat di Tulungagung, Jawa Timur, Indonesia."},
+		{lang: "en", location: "Made in Tulungagung, East Java, Indonesia."},
+	} {
+		html := renderLandingWithLocales(t, tc.lang)
+		if !strings.Contains(html, tc.location) {
+			t.Errorf("%s landing footer missing location %q", tc.lang, tc.location)
+		}
+	}
+}
+
+func TestLandingFooterCopyrightAndNoteStayOnSameLineGroup(t *testing.T) {
+	html := renderLanding(t)
+	if !strings.Contains(html, `© 2026`) {
+		t.Fatal("expected the landing footer copyright")
+	}
+	if !strings.Contains(html, `sm:flex-row sm:items-center sm:justify-between`) {
+		t.Fatal("expected footer copyright and note on opposite sides at desktop")
+	}
+}
+
 func TestAppLayoutIncludesFavicon(t *testing.T) {
 	tmpl, err := parseTemplates(template.FuncMap{
 		"safe":  func(s string) template.HTML { return template.HTML(s) },
@@ -613,8 +668,8 @@ func TestLandingHeaderNavigationUsesFilledTablerIcons(t *testing.T) {
 		t.Fatal("expected landing header")
 	}
 	header := html[headerStart:headerEnd]
-	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 3 {
-		t.Fatalf("expected 3 filled navigation icons, got %d", got)
+	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 6 {
+		t.Fatalf("expected 6 filled desktop and mobile navigation icons, got %d", got)
 	}
 	for _, href := range []string{`href="#fitur"`, `href="#mulai"`, `href="/pricing"`} {
 		if !strings.Contains(header, href) {

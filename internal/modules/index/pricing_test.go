@@ -175,8 +175,8 @@ func TestPricingHeaderUsesSectionLinks(t *testing.T) {
 			t.Errorf("pricing header missing internal section link %q", want)
 		}
 	}
-	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 2 {
-		t.Errorf("expected 2 filled pricing navigation icons, got %d", got)
+	if got := strings.Count(header, `fill="currentColor" class="h-4 w-4 shrink-0"`); got != 4 {
+		t.Errorf("expected 4 filled desktop and mobile pricing navigation icons, got %d", got)
 	}
 	if strings.Contains(header, `/docs/`) {
 		t.Error("pricing header should use internal section links instead of documentation links")
