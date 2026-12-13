@@ -131,25 +131,32 @@ type SearchResult struct {
 
 type Store struct {
 	db          *sql.DB
-	schemaMu    sync.RWMutex
-	schemaCache map[string]*Collection
+	schemaCache *schemaCache
 }
+
+type schemaCache struct {
+	mu      sync.RWMutex
+	schemas map[string]*Collection
+}
+
+var dbSchemaCaches sync.Map
 
 // New membuat Store yang terikat pada satu database SQLite.
 func New(db *sql.DB) *Store {
-	return &Store{db: db, schemaCache: make(map[string]*Collection)}
+	cache, _ := dbSchemaCaches.LoadOrStore(db, &schemaCache{schemas: make(map[string]*Collection)})
+	return &Store{db: db, schemaCache: cache.(*schemaCache)}
 }
 
 func (s *Store) setCachedSchema(schema *Collection) {
-	s.schemaMu.Lock()
-	s.schemaCache[schema.Name] = cloneCollection(schema)
-	s.schemaMu.Unlock()
+	s.schemaCache.mu.Lock()
+	s.schemaCache.schemas[schema.Name] = cloneCollection(schema)
+	s.schemaCache.mu.Unlock()
 }
 
 func (s *Store) invalidateSchema(collectionName string) {
-	s.schemaMu.Lock()
-	delete(s.schemaCache, collectionName)
-	s.schemaMu.Unlock()
+	s.schemaCache.mu.Lock()
+	delete(s.schemaCache.schemas, collectionName)
+	s.schemaCache.mu.Unlock()
 }
 
 func cloneCollection(collection *Collection) *Collection {
@@ -276,9 +283,9 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 	if err := validateCollectionName(collectionName); err != nil {
 		return nil, err
 	}
-	s.schemaMu.RLock()
-	cached := s.schemaCache[collectionName]
-	s.schemaMu.RUnlock()
+	s.schemaCache.mu.RLock()
+	cached := s.schemaCache.schemas[collectionName]
+	s.schemaCache.mu.RUnlock()
 	if cached != nil {
 		return cloneCollection(cached), nil
 	}

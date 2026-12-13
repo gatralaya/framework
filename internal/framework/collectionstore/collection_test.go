@@ -188,6 +188,30 @@ func TestAddBooleanFieldAndCacheInvalidation(t *testing.T) {
 	}
 }
 
+func TestSchemaCacheSharedAcrossStoresOnSameDB(t *testing.T) {
+	ctx := context.Background()
+	store1 := testStore(t)
+	store2 := New(store1.db)
+	spec := CollectionSpec{Name: "shared-cache"}
+	if _, err := store1.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store1.CollectionSchema(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	if err := store2.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText, Indexed: true}); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := store1.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := findField(schema, "region")
+	if field == nil || !field.Indexed {
+		t.Fatalf("store lain tidak melihat skema terbaru: %+v", schema.Fields)
+	}
+}
+
 func TestCollectionStorageLimitsOptionalMetadataAndCompositeUniqueIndex(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
