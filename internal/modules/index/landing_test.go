@@ -16,6 +16,12 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	if strings.Count(html, "background-color:currentColor") != 2 {
 		t.Errorf("expected both landing brand icons to use currentColor mask")
 	}
+	if strings.Count(html, "vdev") != 1 {
+		t.Errorf("expected one app version pill beside the header brand mark")
+	}
+	if strings.Count(html, "dark:bg-white dark:text-slate-950") != 1 {
+		t.Errorf("expected the header version pill to invert in dark theme")
+	}
 	if strings.Contains(html, `<img src="/static/favicon.svg"`) {
 		t.Errorf("expected configured brand icons to render as masks, not images")
 	}
@@ -101,16 +107,14 @@ func TestLandingHeroUsesLocalizedHeadlineAndSubtitle(t *testing.T) {
 			lang: "id",
 			expected: []string{
 				"Bangun aplikasi sesuai alur bisnis Anda.",
-				"Mulai kecil. Berkembang tanpa membangun ulang.",
-				"Mulai dari Tasks. Kembangkan CRM, operasional, atau layanan pelanggan.",
+				"Mulai dari Tasks. Kembangkan CRM, operasional, layanan pelanggan, dan kebutuhan bisnis lainnya.",
 			},
 		},
 		{
 			lang: "en",
 			expected: []string{
 				"Build applications around your business flow.",
-				"Start small. Grow without rebuilding.",
-				"Start with Tasks. Grow into CRM, operations, or customer service.",
+				"Start with Tasks. Grow into CRM, operations, customer service, and more.",
 			},
 		},
 	}

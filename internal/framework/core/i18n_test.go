@@ -52,6 +52,9 @@ func TestPageData(t *testing.T) {
 	if got := d.T("app.tab_tasks"); got != "Tasks" {
 		t.Errorf("PageData.T = %q", got)
 	}
+	if got := d.AppVersion(); got != "dev" {
+		t.Errorf("PageData.AppVersion = %q, want dev", got)
+	}
 }
 
 func TestResolve(t *testing.T) {

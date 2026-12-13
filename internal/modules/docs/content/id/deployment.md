@@ -52,6 +52,21 @@ Jalankan:
 ./scripts/deploy-gce.sh
 ```
 
+Setiap deployment membuat versi rilis semantik berikutnya. Tanpa pilihan,
+deployment memakai bump `patch`; gunakan `minor` atau `major` secara eksplisit:
+
+```bash
+make deploy
+make deploy patch
+make deploy minor
+make deploy major
+```
+
+Skrip deployment juga menerima `--bump patch`, `--bump minor`, atau
+`--bump major`. Bump major mengubah minor dan patch menjadi nol; bump minor
+mengubah patch menjadi nol. Rilis saat ini disimpan di `VERSION` dan diberi tag
+lokal setelah rilis berhasil dipasang.
+
 Setelah deployment, buat rekaman AAAA yang diproksi untuk `GATRA_HOSTNAME`
 menunjuk ke alamat IPv6 eksternal instance. Konfigurasikan Cloudflare Origin
 Rule agar cocok dengan hostname tersebut dan timpa port tujuan menjadi

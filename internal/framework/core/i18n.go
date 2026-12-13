@@ -22,6 +22,7 @@ var (
 	mu           sync.RWMutex
 	dicts        = map[string]map[string]string{}
 	assetVersion = "dev"
+	appVersion   = "dev"
 )
 
 // Load membaca semua berkas bahasa dari dir (mis. "locales").
@@ -82,6 +83,11 @@ func (d PageData) T(key string) string {
 // AssetVersion mengembalikan versi aset yang ditanam saat build.
 func (PageData) AssetVersion() string {
 	return assetVersion
+}
+
+// AppVersion mengembalikan versi aplikasi yang ditanam saat build.
+func (PageData) AppVersion() string {
+	return appVersion
 }
 
 // SetCookie menyimpan pilihan bahasa pengguna (bertahan 1 tahun).

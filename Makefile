@@ -1,4 +1,8 @@
-.PHONY: dev build test e2e lint tidy lockfile run deploy
+.PHONY: dev build test e2e lint tidy lockfile run deploy major minor patch
+
+DEPLOY_BUMP ?= patch
+BUMP_GOAL := $(firstword $(filter major minor patch,$(MAKECMDGOALS)))
+DEPLOY_BUMP_VALUE := $(if $(BUMP_GOAL),$(BUMP_GOAL),$(if $(filter major minor patch,$(DEPLOY_BUMP)),$(DEPLOY_BUMP),patch))
 
 dev:
 	GATRA_DEV=1 air
@@ -11,6 +15,7 @@ test:
 	go test -race ./... -count=1
 	bun run tsc --noEmit
 	bun run vitest run
+	bash scripts/test-version-bump.sh
 
 e2e:
 	bun run e2e
@@ -38,4 +43,8 @@ run: build
 	./gatra
 
 deploy: test
-	./scripts/deploy-gce.sh
+	./scripts/deploy-gce.sh --bump $(DEPLOY_BUMP_VALUE)
+
+# Allow `make deploy major`, `make deploy minor`, and `make deploy patch`.
+major minor patch:
+	@:

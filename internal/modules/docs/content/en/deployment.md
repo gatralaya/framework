@@ -53,6 +53,21 @@ Run:
 ./scripts/deploy-gce.sh
 ```
 
+Each deployment creates the next semantic release version. Use `patch` when no
+type is specified, or choose `minor` or `major` explicitly:
+
+```bash
+make deploy
+make deploy patch
+make deploy minor
+make deploy major
+```
+
+The deploy script also accepts `--bump patch`, `--bump minor`, or
+`--bump major`. Major bumps reset minor and patch to zero; minor bumps reset
+patch to zero. The current release is stored in `VERSION` and tagged locally
+after the release is installed.
+
 After deployment, create a proxied AAAA record for `GATRA_HOSTNAME` pointing to
 the instance's external IPv6 address. Configure a Cloudflare Origin Rule to
 match that hostname and override the destination port to `GATRA_PORT`. The

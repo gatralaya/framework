@@ -20,12 +20,15 @@ BUILD_DIR=""
 RELEASE_ID=""
 REMOTE_STAGE=""
 MAILER_ENV_FILE=""
+BUMP_KIND="patch"
+RELEASE_VERSION=""
 
 usage() {
   cat <<'EOF'
-Usage: scripts/deploy-gce.sh
+Usage: scripts/deploy-gce.sh [--bump major|minor|patch]
 
 Build and deploy GatraFramework to the configured GCE instance and port.
+The release version is read from VERSION and defaults to patch when --bump is omitted.
 The new firewall rule allows only Cloudflare IPv6 source ranges.
 
 Copy .env.cloudflare.example to .env.cloudflare and set the deployment values.
@@ -48,6 +51,18 @@ parse_args() {
         usage
         exit 0
         ;;
+      --bump)
+        if (($# < 2)); then
+          echo "Missing value for --bump: expected major, minor, or patch." >&2
+          exit 2
+        fi
+        BUMP_KIND="$2"
+        shift 2
+        ;;
+      major|minor|patch)
+        BUMP_KIND="$1"
+        shift
+        ;;
       *)
         echo "Unknown option: $1" >&2
         usage >&2
@@ -55,6 +70,68 @@ parse_args() {
         ;;
     esac
   done
+}
+
+# Calculate the next semantic version without changing the working tree.
+calculate_release_version() {
+  case "$BUMP_KIND" in
+    major|minor|patch) ;;
+    *)
+      echo "Invalid bump kind: $BUMP_KIND (expected major, minor, or patch)." >&2
+      exit 2
+      ;;
+  esac
+
+  local version_file="$ROOT_DIR/VERSION"
+  local current
+  if [[ -f "$version_file" ]]; then
+    current="$(tr -d '[:space:]' <"$version_file")"
+  else
+    current="0.0.0"
+  fi
+  if [[ ! "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+    echo "Invalid semantic version in $version_file: $current" >&2
+    exit 2
+  fi
+
+  local major="${BASH_REMATCH[1]}"
+  local minor="${BASH_REMATCH[2]}"
+  local patch="${BASH_REMATCH[3]}"
+  case "$BUMP_KIND" in
+    major)
+      major=$((major + 1))
+      minor=0
+      patch=0
+      ;;
+    minor)
+      minor=$((minor + 1))
+      patch=0
+      ;;
+    patch)
+      patch=$((patch + 1))
+      ;;
+  esac
+  RELEASE_VERSION="$major.$minor.$patch"
+  if git -C "$ROOT_DIR" rev-parse "refs/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then
+    echo "Next release tag already exists: v$RELEASE_VERSION" >&2
+    exit 2
+  fi
+  echo "Release version: $RELEASE_VERSION ($BUMP_KIND)."
+}
+
+# Persist and tag a release only after the uploaded app has been installed.
+persist_release_version() {
+  printf '%s\n' "$RELEASE_VERSION" >"$ROOT_DIR/VERSION"
+
+  if git -C "$ROOT_DIR" rev-parse --git-dir >/dev/null 2>&1; then
+    local tag="v$RELEASE_VERSION"
+    if git -C "$ROOT_DIR" rev-parse "refs/tags/$tag" >/dev/null 2>&1; then
+      echo "Release tag already exists: $tag" >&2
+      exit 1
+    fi
+    git -C "$ROOT_DIR" tag "$tag"
+    echo "Created release tag: $tag"
+  fi
 }
 
 # Fail early on missing settings and values that would make deploy unsafe.
@@ -251,7 +328,7 @@ PY
 )"
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
       go build -trimpath \
-        -ldflags "-X github.com/gatralaya/framework/internal/framework.assetVersion=$asset_version" \
+        -ldflags "-X github.com/gatralaya/framework/internal/framework/core.assetVersion=$asset_version -X github.com/gatralaya/framework/internal/framework/core.appVersion=$RELEASE_VERSION" \
         -o "$BUILD_DIR/gatraframework" ./cmd/gatra
   )
 
@@ -402,7 +479,7 @@ purge_cloudflare_cache() {
 }
 
 print_deployment_instructions() {
-  echo "Deployment complete. Configure Cloudflare:"
+  echo "Deployment complete (v$RELEASE_VERSION). Configure Cloudflare:"
   echo "  Proxied AAAA: $HOSTNAME -> $EXTERNAL_IPV6"
   echo "  Origin Rule: match http.host eq \"$HOSTNAME\", override destination port to $PORT"
   echo "  Origin protocol must be HTTP (for example, Cloudflare SSL mode Flexible)."
@@ -419,13 +496,17 @@ main() {
   trap cleanup EXIT
 
   prepare_mailer_env
+  calculate_release_version
   build_release
   package_release
   upload_release
   install_release
+  persist_release_version
   configure_firewall
   purge_cloudflare_cache
   print_deployment_instructions
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
