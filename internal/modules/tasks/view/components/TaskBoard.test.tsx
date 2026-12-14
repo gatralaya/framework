@@ -140,7 +140,7 @@ describe("TaskBoard", () => {
     expect(board.closest(".overflow-x-auto")).toBeTruthy();
   });
 
-  it("membatasi lebar kolom Kanban dan membiarkan kartu mengisi kolom", () => {
+  it("membatasi lebar kolom Board dan membiarkan kartu mengisi kolom", () => {
     render(
       <TaskBoard
         items={[task]}
@@ -193,7 +193,7 @@ describe("TaskBoard", () => {
     expect(heading.nextElementSibling?.textContent).toBe("2");
   });
 
-  it("menggunakan ikon chevron pada kontrol urut grup Kanban", () => {
+  it("menggunakan ikon chevron pada kontrol urut grup Board", () => {
     const onMoveGroup = vi.fn();
     render(
       <TaskBoard
@@ -607,7 +607,7 @@ describe("TaskBoard", () => {
     ).toBeTruthy();
   });
 
-  it("tidak menampilkan ringkasan detail pada kartu kanban", () => {
+  it("tidak menampilkan ringkasan detail pada kartu Board", () => {
     const details = "Bahas prioritas dan susun jadwal.";
     render(
       <TaskBoard

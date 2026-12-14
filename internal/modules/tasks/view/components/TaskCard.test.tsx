@@ -535,7 +535,7 @@ describe("TaskCard assignment", () => {
   });
 });
 
-describe("TaskCard kanban header", () => {
+describe("TaskCard board header", () => {
   it("places the delete button at the top-right of each board card", () => {
     renderCard(baseTask);
     const article = document.querySelector<HTMLElement>(
