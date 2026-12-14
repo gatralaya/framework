@@ -280,6 +280,9 @@ func parsePage() *template.Template {
 > Bundle otomatis ter-deteksi oleh `scripts/modules.mjs` → ikut `bun run build`.
 > Nama file output `static/js/<nama>.js` harus sama dengan yang dipanggil
 > shell manage atau halaman publik SSR bila membutuhkan JavaScript enhancement.
+> Setelah menambah atau mengubah manifest workspace, sinkronkan `bun.lock`
+> dengan `bun install --lockfile-only`, lalu verifikasi memakai
+> `bun run check:lockfile`. Generator modul menjalankan sinkronisasi ini otomatis.
 
 ### 4b. view/api.ts
 ```ts
@@ -493,6 +496,7 @@ Verifikasi hasil akhir:
 
 - [ ] Semua file modul dibuat di `internal/modules/<nama>/`
 - [ ] `package.json` punya script `build`
+- [ ] `bun.lock` sinkron dengan manifest workspace (`bun run check:lockfile`)
 - [ ] Blank import ditambah di `internal/framework/builtins/modules.go`
 - [ ] Key i18n ditambahkan ke `locales/id.json` dan `locales/en.json`
 - [ ] Tes Go + Vitest ditulis dan lulus

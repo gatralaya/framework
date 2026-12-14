@@ -37,6 +37,9 @@
         "mermaid": "^12.4.1",
       },
     },
+    "internal/modules/insights": {
+      "name": "@gatra/insights",
+    },
     "internal/modules/plan": {
       "name": "@gatra/plan",
     },
@@ -172,6 +175,8 @@
     "@gatra/auth": ["@gatra/auth@workspace:internal/modules/auth"],
 
     "@gatra/docs": ["@gatra/docs@workspace:internal/modules/docs"],
+
+    "@gatra/insights": ["@gatra/insights@workspace:internal/modules/insights"],
 
     "@gatra/plan": ["@gatra/plan@workspace:internal/modules/plan"],
 
