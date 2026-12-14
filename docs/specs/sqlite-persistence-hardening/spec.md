@@ -4,7 +4,18 @@
 **Owner/approver:** Human approver
 **Approved:** 2026-12-14
 **Updated:** 2026-12-14
-**Related evidence:** `internal/framework/core/database.go`, `internal/framework/collectionstore/collection.go`, `internal/framework/collectionstore/collection_test.go`
+**Related evidence:** `internal/framework/core/database.go`, `internal/framework/core/database_test.go`, `internal/framework/collectionstore/collection.go`, `internal/framework/collectionstore/collection_test.go`
+
+## Implementation status
+
+Perubahan R1-R4 telah diimplementasikan.
+
+- R1: foreign-key dan busy timeout disematkan pada DSN SQLite.
+- R2: `AddField` menambahkan kolom dan indeks dalam satu transaksi.
+- R3: `DropField` menghapus indeks dependensi, membangun ulang indeks komposit yang tersisa, lalu drop kolom dalam satu transaksi.
+- R4: schema cache pointer-`*sql.DB` dihilangkan sehingga pembacaan schema selalu berasal dari database aktual.
+
+Paket core dan collection store, paket auth/jobs/scheduler, serta lint sudah lulus. `make test` juga lulus pada saat implementasi spek ini, termasuk suite Go race, TypeScript, dan Vitest.
 
 ## 1. Problem and context
 
@@ -84,7 +95,7 @@ Untuk field baru yang optional:
 - Indeks tunggal field, bila field bertipe `Indexed=true`, harus dibuat dalam transaksi yang sama.
 - Commit gagal harus mengembalikan transaksi dan tidak boleh meninggalkan kolom baru.
 - Index creation gagal harus mengembalikan transaksi dan tidak boleh meninggalkan kolom baru.
-- Schema cache hanya boleh diinvalidasikan setelah seluruh operasi berhasil.
+- Schema hanya boleh dibaca sebagai baru setelah seluruh operasi berhasil; implementasi dapat menghilangkan cache atau menginvalidasi cache.
 
 ### FR-04 [Must] Backward compatibility
 
@@ -104,18 +115,18 @@ Saat `DropField` menghapus field metadata:
 - Operasi yang melibatkan kolom dan indeks terkait harus dijalankan dalam satu transaksi.
 - Indeks komposit yang tetap dapat dipertahankan tanpa kolom yang dihapus harus dibangun ulang dengan urutan dan unique constraint yang sama.
 - Jika operasi gagal, schema dan indeks sebelumnya harus tetap utuh.
-- Schema cache hanya boleh diinvalidasikan setelah commit berhasil.
+- Schema hanya boleh dianggap berubah setelah commit berhasil.
 
 Pelaksanaan `DROP COLUMN` pada SQLite yang tidak mendukung operasi tersebut tidak boleh dibungkus sebagai keberhasilan; error asli atau error implementasi yang eksplisit harus dikembalikan.
 
-### FR-06 [Must] Schema cache tidak boleh stale setelah DDL Store
+### FR-06 [Must] Schema tidak boleh stale setelah DDL Store
 
 Setelah operasi Store yang mengubah schema berhasil atau gagal:
 
-- `CreateCollection`, `DropCollection`, `AddField`, `RenameField`, `SetFieldIndexed`, dan `DropField` harus memperbarui atau menginvalidasi cache schema.
+- `CreateCollection`, `DropCollection`, `AddField`, `RenameField`, `SetFieldIndexed`, dan `DropField` harus memperbarui atau menetralkan cache schema.
 - Operasi berhasil pada satu Store yang terhubung ke `*sql.DB` yang sama harus terlihat oleh Store lain yang memakai pool itu.
-- Operasi schema yang dilakukan dari Store lain atau dari koneksi SQL lain dalam proses yang sama harus tidak menyebabkan cache tetap stale secara permanen.
-- Implementasi boleh memakai cache lengkap, invalidasi berbasis verifikasi schema, atau tidak memakai cache, selama kondisi operasional di atas terbukti.
+- Operasi schema yang dilakukan dari Store lain atau dari koneksi SQL lain dalam proses yang sama harus tidak membuat pembacaan schema berikutnya tetap stale.
+- Implementasi boleh memakai cache lengkap, invalidasi berbasis verifikasi schema, atau pembacaan schema langsung, selama kondisi operasional di atas terbukti.
 - Sinkronisasi lintas proses tidak masuk scope; spec ini tidak menjanjikan DDL konsisten yang dilakukan melalui dua proses aplikasi bersamaan.
 
 ### NFR-01 [Must] Reliability
@@ -204,7 +215,7 @@ Then parameter tersebut tidak diduplikasi pada DSN akhir.
 
 Given sebuah koleksi telah dibuat dan field baru belum ada,
 When `AddField` menambahkan field optional tanpa indeks,
-Then kolom baru tersedia dan schema cache mencerminkan kolom tersebut setelah commit.
+Then kolom baru tersedia dan pembacaan schema berikutnya mencerminkan kolom tersebut setelah commit.
 
 ### AC-05 (covers FR-03)
 
@@ -240,7 +251,7 @@ Then indeks lama yang mereferensikan field dihapus dan indeks komposit yang ters
 
 Given `DropField` gagal saat drop index, drop column, atau rebuild index,
 When operasi mengembalikan error,
-Then schema dan seluruh indeks sebelumnya tetap utuh dan schema cache tidak berubah menjadi schema baru yang belum commit.
+Then schema dan seluruh indeks sebelumnya tetap utuh dan pembacaan schema berikutnya tidak memperlihatkan perubahan yang belum commit.
 
 ### AC-11 (covers FR-06)
 
@@ -260,12 +271,12 @@ Then Store pada DB lain tidak boleh mempertahankan hasil schema lama secara perm
 |---|---|---|---|
 | T1 | Perbarui `framework.Open` agar foreign-key dan busy timeout selalu tersedia pada DSN, tanpa duplikasi parameter. | — | AC-01–AC-03 |
 | T2 | Tambahkan tes foreign-key pada koneksi pool pertama dan koneksi pengganti tanpa bergantung pada lifetime satu jam. | T1 | AC-01, AC-02 |
-| T3 | Refactor `Store.AddField` agar penambahan kolom dan indeks dijalankan dalam satu transaksi dan schema cache diinvalidasikan setelah commit. | — | AC-04–AC-05 |
+| T3 | Refactor `Store.AddField` agar penambahan kolom dan indeks dijalankan dalam satu transaksi. Pembacaan schema kembali membaca definisi aktual setelah commit. | — | AC-04–AC-05 |
 | T4 | Tambahkan tes kegagalan indeks yang membuktikan rollback kolom dalam `AddField`. | T3 | AC-06 |
 | T5 | Refactor `Store.DropField` agar membaca dependensi indeks, menghapus indeks terlibat, menjalankan drop/rebuild, dan commit dalam satu transaksi. | — | AC-08–AC-10 |
 | T6 | Tambahkan tes `DropField` untuk indeks tunggal, indeks komposit, dan rollback kegagalan. | T5 | AC-08–AC-10 |
-| T7 | Perbaiki invalidasi dan konsistensi schema cache agar Store lain pada pool atau proses yang sama tidak mempertahankan schema lama setelah DDL berhasil atau gagal. | T3, T5 | AC-11–AC-12 |
-| T8 | Tambahkan tes cache lintas Store dan lintas pool SQLite yang membuka file yang sama. | T7 | AC-11–AC-12 |
+| T7 | Hilangkan atau sinkronkan cache schema agar Store lain pada pool atau proses yang sama tidak mempertahankan schema lama setelah DDL berhasil atau gagal. | T3, T5 | AC-11–AC-12 |
+| T8 | Tambahkan tes konsistensi lintas Store dan lintas pool SQLite yang membuka file yang sama. | T7 | AC-11–AC-12 |
 | T9 | Jalankan test target serta regresi store/core untuk memastikan perilaku lama tetap dipertahankan. | T1–T8 | AC-07 |
 
 ## 10. Validation, rollout, and operations

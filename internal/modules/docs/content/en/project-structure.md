@@ -64,3 +64,16 @@ Use `internal/framework/` for shared runtime behavior and
 `internal/components/` for UI primitives used across modules. Keep feature
 specific behavior in its owning module rather than adding shared abstractions
 prematurely.
+
+## SQLite persistence
+
+Databases are opened by `internal/framework/core/database.go`. The
+`busy_timeout`, foreign-key, and transaction-lock settings are included in the
+DSN so every connection created by the pool keeps the same configuration.
+`:memory:` databases continue to use a single connection.
+
+Feature modules use `internal/framework/collectionstore/` for collection
+schemas and records. Adding or removing fields is atomic with its related
+indexes. Schema reads always obtain the current SQLite definition, preventing
+stale cached data after DDL performed through another Store or pool in the
+same process.

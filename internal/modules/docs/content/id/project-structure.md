@@ -66,3 +66,16 @@ Gunakan `internal/framework/` untuk perilaku runtime bersama dan
 `internal/components/` untuk primitif UI yang dipakai lintas modul. Pertahankan
 perilaku khusus fitur pada modul pemiliknya daripada menambahkan abstraksi
 bersama terlalu dini.
+
+## Penyimpanan SQLite
+
+Database dibuka oleh `internal/framework/core/database.go`. Konfigurasi
+`busy_timeout`, foreign-key, dan transaction lock disematkan pada DSN sehingga
+tetap aktif pada setiap koneksi yang dibuat oleh pool. Database `:memory:`
+tetap memakai satu koneksi.
+
+Modul fitur menggunakan `internal/framework/collectionstore/` untuk skema dan
+data koleksi. Penambahan atau penghapusan field bersifat atomik bersama indeks
+yang terkait. Pembacaan schema selalu mengambil definisi aktual dari SQLite,
+sehingga perubahan DDL dari Store atau pool lain dalam proses yang sama tidak
+dipertahankan sebagai cache lama.

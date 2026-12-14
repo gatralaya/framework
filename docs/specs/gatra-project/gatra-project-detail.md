@@ -65,6 +65,14 @@ Urutan pengerjaan dan prasyarat tugas tercantum di
 - Gunakan `WithTransaction` untuk perubahan kanonis dalam satu database owner.
   Control DB hanya menyimpan data global user/auth; perubahan referensi di
   tenant member tidak berbagi transaksi SQLite dengan tenant owner.
+- Konfigurasi foreign-key dan busy timeout harus tersedia pada setiap koneksi
+  pool SQLite melalui DSN. Jangan bergantung hanya pada satu eksekusi PRAGMA
+  setelah pool dibuka.
+- Evolusi field collection harus atomik. `AddField` menambahkan kolom dan indeks
+  dalam satu transaksi. `DropField` menghapus indeks dependensi dan membangun
+  ulang indeks komposit yang tersisa sebelum commit.
+- Pembacaan schema tidak boleh mempertahankan stale cache setelah DDL dari Store
+  atau pool lain dalam proses yang sama.
 
 ## 3. Koleksi workspace kanonis di tenant owner
 
