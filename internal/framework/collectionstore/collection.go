@@ -9,7 +9,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	appid "github.com/gatralaya/framework/internal/framework/id"
@@ -130,33 +129,12 @@ type SearchResult struct {
 }
 
 type Store struct {
-	db          *sql.DB
-	schemaCache *schemaCache
+	db *sql.DB
 }
-
-type schemaCache struct {
-	mu      sync.RWMutex
-	schemas map[string]*Collection
-}
-
-var dbSchemaCaches sync.Map
 
 // New membuat Store yang terikat pada satu database SQLite.
 func New(db *sql.DB) *Store {
-	cache, _ := dbSchemaCaches.LoadOrStore(db, &schemaCache{schemas: make(map[string]*Collection)})
-	return &Store{db: db, schemaCache: cache.(*schemaCache)}
-}
-
-func (s *Store) setCachedSchema(schema *Collection) {
-	s.schemaCache.mu.Lock()
-	s.schemaCache.schemas[schema.Name] = cloneCollection(schema)
-	s.schemaCache.mu.Unlock()
-}
-
-func (s *Store) invalidateSchema(collectionName string) {
-	s.schemaCache.mu.Lock()
-	delete(s.schemaCache.schemas, collectionName)
-	s.schemaCache.mu.Unlock()
+	return &Store{db: db}
 }
 
 func cloneCollection(collection *Collection) *Collection {
@@ -274,7 +252,6 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 		Fields:  cloneFields(spec.Fields),
 		Indexes: cloneIndexes(spec.Indexes),
 	}
-	s.setCachedSchema(collection)
 	return cloneCollection(collection), nil
 }
 
@@ -283,17 +260,10 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 	if err := validateCollectionName(collectionName); err != nil {
 		return nil, err
 	}
-	s.schemaCache.mu.RLock()
-	cached := s.schemaCache.schemas[collectionName]
-	s.schemaCache.mu.RUnlock()
-	if cached != nil {
-		return cloneCollection(cached), nil
-	}
 	schema, err := collectionSchema(ctx, s.db, collectionName)
 	if err != nil {
 		return nil, err
 	}
-	s.setCachedSchema(schema)
 	return cloneCollection(schema), nil
 }
 
@@ -383,9 +353,6 @@ func (s *Store) DropCollection(ctx context.Context, collectionName string) error
 		return fmt.Errorf("%w: %s", ErrCollectionFound, collectionName)
 	}
 	_, err = s.db.ExecContext(ctx, "DROP TABLE "+quoteIdentifier(collectionName))
-	if err == nil {
-		s.invalidateSchema(collectionName)
-	}
 	return err
 }
 
@@ -417,26 +384,21 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 	if field.Type == FieldBoolean {
 		columnDef += " CHECK (" + quoteIdentifier("meta_"+field.Key) + " IN (0, 1))"
 	}
-	if _, err := s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s",
 		quoteIdentifier(collectionName), quoteIdentifier("meta_"+field.Key), columnDef)); err != nil {
 		return err
 	}
-	s.invalidateSchema(collectionName)
 	if field.Indexed {
-		tx, err := s.db.BeginTx(ctx, nil)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = tx.Rollback() }()
 		if err := createColumnIndex(ctx, tx, collectionName, []string{field.Key}, false); err != nil {
 			return err
 		}
-		if err := tx.Commit(); err != nil {
-			return err
-		}
-		s.invalidateSchema(collectionName)
 	}
-	return nil
+	return tx.Commit()
 }
 
 // RenameField mengganti nama kolom metadata secara eksplisit.
@@ -468,9 +430,6 @@ func (s *Store) RenameField(ctx context.Context, collectionName, oldKey, newKey 
 	}
 	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s",
 		quoteIdentifier(collectionName), quoteIdentifier("meta_"+oldKey), quoteIdentifier("meta_"+newKey)))
-	if err == nil {
-		s.invalidateSchema(collectionName)
-	}
 	return err
 }
 
@@ -495,12 +454,44 @@ func (s *Store) DropField(ctx context.Context, collectionName, key string) error
 	if !found {
 		return fmt.Errorf("%w: %s", ErrFieldUnknown, key)
 	}
-	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s",
-		quoteIdentifier(collectionName), quoteIdentifier("meta_"+key)))
-	if err == nil {
-		s.invalidateSchema(collectionName)
+
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
 	}
-	return err
+	defer func() { _ = tx.Rollback() }()
+
+	indexes, err := indexesReferencingField(ctx, tx, collectionName, key)
+	if err != nil {
+		return err
+	}
+	for _, indexName := range indexes {
+		if _, err := tx.ExecContext(ctx, "DROP INDEX "+quoteIdentifier(indexName)); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s DROP COLUMN %s",
+		quoteIdentifier(collectionName), quoteIdentifier("meta_"+key))); err != nil {
+		return err
+	}
+	for i, index := range schema.Indexes {
+		if !indexContains(index.Fields, key) {
+			continue
+		}
+		fields := []string{}
+		for _, field := range index.Fields {
+			if field != key {
+				fields = append(fields, field)
+			}
+		}
+		if len(fields) == 0 {
+			continue
+		}
+		if err := createNamedIndex(ctx, tx, collectionName, i, fields, index.Unique); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // SetFieldIndexed menambah atau menghapus indeks satu kolom.
@@ -536,7 +527,6 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	s.invalidateSchema(collectionName)
 	return nil
 }
 
@@ -1091,6 +1081,78 @@ func (s *Store) validateExisting(ctx context.Context, spec CollectionSpec) (*Col
 
 func columnIndexName(collectionName, key string) string {
 	return "idx_" + collectionName + "_" + key
+}
+
+func indexContains(fields []string, key string) bool {
+	for _, field := range fields {
+		if field == key {
+			return true
+		}
+	}
+	return false
+}
+
+func indexesReferencingField(ctx context.Context, tx *sql.Tx, collectionName, key string) ([]string, error) {
+	rows, err := tx.QueryContext(ctx, "PRAGMA index_list("+quoteIdentifier(collectionName)+")")
+	if err != nil {
+		return nil, err
+	}
+	type indexInfo struct {
+		name   string
+		origin string
+	}
+	found := []indexInfo{}
+	for rows.Next() {
+		var seq, unique, partial int
+		var name, origin string
+		if err := rows.Scan(&seq, &name, &unique, &origin, &partial); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		found = append(found, indexInfo{name: name, origin: origin})
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	target := "meta_" + key
+	names := []string{}
+	for _, info := range found {
+		if info.origin != "c" {
+			continue
+		}
+		infoRows, err := tx.QueryContext(ctx, "PRAGMA index_info("+quoteIdentifier(info.name)+")")
+		if err != nil {
+			return nil, err
+		}
+		references := false
+		for infoRows.Next() {
+			var seq, cid int
+			var name string
+			if err := infoRows.Scan(&seq, &cid, &name); err != nil {
+				_ = infoRows.Close()
+				return nil, err
+			}
+			if name == target {
+				references = true
+			}
+		}
+		if err := infoRows.Err(); err != nil {
+			_ = infoRows.Close()
+			return nil, err
+		}
+		if err := infoRows.Close(); err != nil {
+			return nil, err
+		}
+		if references {
+			names = append(names, info.name)
+		}
+	}
+	return names, nil
 }
 
 func createColumnIndex(ctx context.Context, tx *sql.Tx, collectionName string, fields []string, unique bool) error {

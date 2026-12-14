@@ -109,6 +109,88 @@ func TestCreateSchemaInsertGetSearchAndUpdate(t *testing.T) {
 	}
 }
 
+func TestAddFieldIndexedRollbackOnIndexFailure(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := customerSpec()
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.ExecContext(ctx, "CREATE INDEX "+quoteIdentifier("idx_customer-records_region")+" ON "+quoteIdentifier(spec.Name)+" (meta_score)"); err != nil {
+		t.Fatal(err)
+	}
+
+	err := store.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText, Indexed: true})
+	if err == nil {
+		t.Fatal("AddField seharusnya gagal karena nama indeks bentrok")
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findField(schema, "region") != nil {
+		t.Fatalf("kolom region tertinggal setelah rollback: %+v", schema.Fields)
+	}
+}
+
+func TestDropFieldRemovesSingleAndCompositeIndexes(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := customerSpec()
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DropField(ctx, spec.Name, "external_id"); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findField(schema, "external_id") != nil {
+		t.Fatal("field external_id masih ada")
+	}
+	for _, index := range schema.Indexes {
+		if len(index.Fields) > 0 && index.Fields[0] == "external_id" {
+			t.Fatalf("indeks komposit masih mereferensikan external_id: %+v", index)
+		}
+	}
+}
+
+func TestSeparateDBPoolsReadLatestSchema(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "shared.db")
+	db1, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db2, err := sql.Open("sqlite", path)
+	if err != nil {
+		_ = db1.Close()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db1.Close() })
+	t.Cleanup(func() { _ = db2.Close() })
+
+	store1 := New(db1)
+	store2 := New(db2)
+	spec := CollectionSpec{Name: "shared-pools", Fields: []Field{{Key: "name", Type: FieldText}}}
+	if _, err := store1.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := store2.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText, Indexed: true}); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := store1.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	field := findField(schema, "region")
+	if field == nil || !field.Indexed {
+		t.Fatalf("Store lintas pool tidak membaca schema terbaru: %+v", schema.Fields)
+	}
+}
+
 func TestEnsureSchemaAndFieldOperations(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)

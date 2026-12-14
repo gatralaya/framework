@@ -23,16 +23,24 @@ type DB struct {
 
 // Open membuka koneksi SQLite dengan pengaturan aman untuk satu instance.
 func Open(dsn string) (*DB, error) {
+	isMemory := dsn == ":memory:" || strings.HasPrefix(dsn, ":memory:?") || strings.HasPrefix(dsn, "file::memory:")
 	// busy_timeout harus berlaku untuk setiap koneksi dalam pool, bukan hanya
 	// koneksi yang dipakai saat PRAGMA dijalankan.
-	if dsn != ":memory:" && !strings.Contains(dsn, "_pragma=busy_timeout") {
+	if !strings.Contains(dsn, "_pragma=busy_timeout") {
 		if strings.Contains(dsn, "?") {
 			dsn += "&_pragma=busy_timeout(5000)"
 		} else {
 			dsn += "?_pragma=busy_timeout(5000)"
 		}
 	}
-	if dsn != ":memory:" && !strings.Contains(dsn, "_txlock") {
+	if !strings.Contains(dsn, "_pragma=foreign_keys") {
+		if strings.Contains(dsn, "?") {
+			dsn += "&_pragma=foreign_keys(1)"
+		} else {
+			dsn += "?_pragma=foreign_keys(1)"
+		}
+	}
+	if !strings.Contains(dsn, "_txlock") {
 		if strings.Contains(dsn, "?") {
 			dsn += "&_txlock=immediate"
 		} else {
@@ -41,7 +49,7 @@ func Open(dsn string) (*DB, error) {
 	}
 
 	// Buat direktori parent agar file database bisa dibuat otomatis.
-	if dsn != ":memory:" && !strings.Contains(dsn, "://") {
+	if !isMemory && !strings.Contains(dsn, "://") {
 		path := strings.SplitN(dsn, "?", 2)[0]
 		if dir := filepath.Dir(path); dir != "" && dir != "." {
 			if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -75,7 +83,7 @@ func Open(dsn string) (*DB, error) {
 	// semua request mengantri (gejala "pending" di DevTools); beri ruang
 	// agar konkurensi request tidak saling memblokir.
 	maxConns := 8
-	if dsn == ":memory:" {
+	if isMemory {
 		// Setiap koneksi :memory: adalah database terpisah; batasi satu koneksi
 		// agar semua operasi memakai database yang sama.
 		maxConns = 1
