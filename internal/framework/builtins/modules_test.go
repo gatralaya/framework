@@ -17,7 +17,7 @@ func TestBuiltInModulesRegister(t *testing.T) {
 
 	sort.Strings(got)
 
-	want := append([]string{"auth", "docs", "index", "jobs", "mailer", "plan", "scheduler", "sprints", "tasks", "workspaces"}, generatedPrivateModules...)
+	want := append([]string{"auth", "docs", "index", "insights", "jobs", "mailer", "plan", "scheduler", "sprints", "tasks", "workspaces"}, generatedPrivateModules...)
 	sort.Strings(want)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("built-in modules = %v, want %v", got, want)
@@ -38,12 +38,15 @@ func TestPlanMenuFollowsSprints(t *testing.T) {
 	menu := framework.Menu()
 	sprintsIndex := -1
 	planIndex := -1
+	insightsIndex := -1
 	for index, item := range menu {
 		switch item.Key {
 		case "sprints":
 			sprintsIndex = index
 		case "plan":
 			planIndex = index
+		case "insights":
+			insightsIndex = index
 		}
 	}
 	if sprintsIndex == -1 || planIndex == -1 {
@@ -51,5 +54,8 @@ func TestPlanMenuFollowsSprints(t *testing.T) {
 	}
 	if planIndex != sprintsIndex+1 {
 		t.Fatalf("plan menu index = %d, sprints index = %d; plan must be directly below sprints", planIndex, sprintsIndex)
+	}
+	if insightsIndex != planIndex+1 {
+		t.Fatalf("insights menu index = %d, plan index = %d; insights must be directly below plan", insightsIndex, planIndex)
 	}
 }

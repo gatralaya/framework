@@ -120,10 +120,43 @@ func Register(a *framework.App) {
 		log.Printf("module=tasks job=tasks.maintenance status=ok archived_tasks=%d deleted_jobs=%d", archivedTasks, deletedJobs)
 		return nil
 	})
+	jobs.RegisterHandler("tasks.status_projection", func(ctx context.Context, _ []byte) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		processed := 0
+		store := collectionstore.New(a.DB().DB)
+		result, err := store.Search(ctx, collectionstore.UsersCollection, collectionstore.SearchOptions{
+			Limit: collectionstore.MaxSearchLimit,
+		})
+		if err != nil {
+			return err
+		}
+		for _, user := range result.Documents {
+			tenantDB, err := a.TenantDatabases().Open(user.ID)
+			if err != nil {
+				return err
+			}
+			batch, processErr := ProcessStatusOutboxBatch(ctx, tenantDB.DB, statusProjectionBatchSize)
+			tenantDB.Release()
+			if processErr != nil {
+				return processErr
+			}
+			processed += batch
+		}
+		log.Printf("module=tasks job=tasks.status_projection status=ok processed_events=%d", processed)
+		return nil
+	})
 	scheduler.RegisterSchedule(scheduler.Schedule{
 		Name:    "tasks.daily_maintenance",
 		Every:   24 * time.Hour,
 		JobName: "tasks.maintenance",
+		Payload: func() []byte { return []byte(`{}`) },
+	})
+	scheduler.RegisterSchedule(scheduler.Schedule{
+		Name:    "tasks.status_projection",
+		Every:   10 * time.Second,
+		JobName: "tasks.status_projection",
 		Payload: func() []byte { return []byte(`{}`) },
 	})
 }

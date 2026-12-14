@@ -1,0 +1,26 @@
+// Package insights registers the workspace insights module.
+package insights
+
+import (
+	"github.com/gatralaya/framework/internal/framework/core"
+)
+
+func init() {
+	framework.RegisterModuleNamed("insights", Register)
+}
+
+// Register installs the standalone insights API routes.
+func Register(a *framework.App) {
+	handler := NewHandler(a.DB().DB, a.TenantDatabases()).WithBaseURL(a.Config().BaseURL)
+	framework.RegisterMenu(framework.MenuItem{
+		Key:      "insights",
+		Href:     "/insights",
+		LabelKey: "app.menu.insights",
+		DescKey:  "app.dashboard.insights_desc",
+		AfterKey: "plan",
+	})
+	a.RegisterUserMount(framework.Group{
+		Prefix: "/{username}",
+		Routes: routes(handler),
+	})
+}

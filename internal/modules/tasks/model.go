@@ -16,6 +16,70 @@ const (
 	DefaultArchiveAfterDays            = 7
 )
 
+// StatusChangeEvent merekam perubahan status task tanpa konten task.
+type StatusChangeEvent struct {
+	ID           string     `json:"id"`
+	WorkspaceID  string     `json:"workspace_id"`
+	TaskID       string     `json:"task_id"`
+	BeforeStatus TaskStatus `json:"before_status"`
+	AfterStatus  TaskStatus `json:"after_status"`
+	BeforeIsDone bool       `json:"before_is_done"`
+	AfterIsDone  bool       `json:"after_is_done"`
+	ChangedAt    string     `json:"changed_at"`
+	ProcessedAt  *string    `json:"processed_at,omitempty"`
+}
+
+// StatusTaskState stores the first start and first completion in a metric projection.
+type StatusTaskState struct {
+	WorkspaceID      string  `json:"workspace_id"`
+	TaskID           string  `json:"task_id"`
+	FirstStartedAt   *string `json:"first_started_at,omitempty"`
+	FirstCompletedAt *string `json:"first_completed_at,omitempty"`
+	UpdatedAt        string  `json:"updated_at"`
+}
+
+// StatusDailyProjection aggregates first completions in UTC date buckets.
+type StatusDailyProjection struct {
+	WorkspaceID     string `json:"workspace_id"`
+	BucketDate      string `json:"bucket_date"`
+	ThroughputCount int64  `json:"throughput_count"`
+	UpdatedAt       string `json:"updated_at"`
+}
+
+// StatusProjection describes the freshness of an asynchronous workspace projection.
+type StatusProjection struct {
+	WorkspaceID        string `json:"workspace_id"`
+	LastEventChangedAt string `json:"last_event_changed_at"`
+	LastProcessedAt    string `json:"last_processed_at"`
+	LastUpdatedAt      string `json:"last_updated_at"`
+}
+
+// InsightsSnapshot summarizes active tasks for a workspace.
+type InsightsSnapshot struct {
+	ActiveTotal     int64            `json:"active_total"`
+	UnassignedTotal int64            `json:"unassigned_total"`
+	OverdueTotal    int64            `json:"overdue_total"`
+	StatusCounts    map[string]int64 `json:"status_counts"`
+}
+
+// InsightsReport combines the current snapshot with projected historical metrics.
+type InsightsReport struct {
+	Snapshot            InsightsSnapshot `json:"snapshot"`
+	Period              InsightsPeriod   `json:"period"`
+	Throughput          int64            `json:"throughput"`
+	CycleMedianSeconds  int64            `json:"cycle_median_seconds"`
+	CycleTaskCount      int64            `json:"cycle_task_count"`
+	HistoryAvailable    bool             `json:"history_available"`
+	ProjectionUpdatedAt *string          `json:"projection_updated_at"`
+}
+
+// InsightsPeriod defines an UTC report range.
+type InsightsPeriod struct {
+	Start  string `json:"start"`
+	End    string `json:"end"`
+	Preset string `json:"preset,omitempty"`
+}
+
 // Valid melaporkan apakah status termasuk workflow yang didukung.
 func (s TaskStatus) Valid() bool {
 	return s != "" && len(s) <= 128

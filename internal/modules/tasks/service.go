@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -60,6 +61,127 @@ func (s *Service) ListWorkspaces(userID string) ([]workspaces.Workspace, error) 
 // ListWorkspaceMembers mengembalikan anggota workspace untuk anggota aktif.
 func (s *Service) ListWorkspaceMembers(userID, workspaceID string) ([]workspaces.WorkspaceMember, error) {
 	return s.workspaces.ListWorkspaceMembers(userID, workspaceID)
+}
+
+// InsightsReport builds an authorized workspace snapshot and projected metrics.
+func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*InsightsReport, error) {
+	if _, err := s.requireMembership(workspaceID, userID); err != nil {
+		return nil, err
+	}
+	startTime, err := time.Parse(time.RFC3339, start)
+	if err != nil {
+		return nil, ErrInvalidInsightsPeriod
+	}
+	endTime, err := time.Parse(time.RFC3339, end)
+	if err != nil {
+		return nil, ErrInvalidInsightsPeriod
+	}
+	if endTime.Before(startTime) {
+		return nil, ErrInvalidInsightsPeriod
+	}
+
+	tasks, err := s.repo.ListWorkspaceTasks(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	groups, err := s.repo.ListWorkspaceTaskGroups(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	snapshot := InsightsSnapshot{
+		StatusCounts: make(map[string]int64, len(groups)),
+	}
+	now := time.Now().UTC()
+	for i := range tasks {
+		if tasks[i].ArchivedAt != nil {
+			continue
+		}
+		snapshot.ActiveTotal++
+		statusID := string(tasks[i].Status)
+		snapshot.StatusCounts[statusID]++
+		if tasks[i].AssigneeID == nil || strings.TrimSpace(*tasks[i].AssigneeID) == "" {
+			snapshot.UnassignedTotal++
+		}
+		if tasks[i].DueDate != nil {
+			if due, parseErr := time.Parse(time.RFC3339Nano, *tasks[i].DueDate); parseErr == nil &&
+				due.Before(now) {
+				done := false
+				for j := range groups {
+					if groups[j].ID == statusID && groups[j].IsDone {
+						done = true
+						break
+					}
+				}
+				if !done {
+					snapshot.OverdueTotal++
+				}
+			}
+		}
+	}
+	dailyStart := startTime.UTC().Format(time.DateOnly)
+	dailyEnd := endTime.UTC().Format(time.DateOnly)
+	daily, err := s.repo.StatusDailyInPeriod(workspaceID, dailyStart, dailyEnd)
+	if err != nil {
+		return nil, err
+	}
+	var throughput int64
+	for i := range daily {
+		throughput += daily[i].ThroughputCount
+	}
+
+	states, err := s.repo.StatusStatesInCompletionPeriod(workspaceID, start, end)
+	if err != nil {
+		return nil, err
+	}
+	durations := make([]int64, 0, len(states))
+	for i := range states {
+		if states[i].FirstStartedAt == nil || states[i].FirstCompletedAt == nil {
+			continue
+		}
+		started, err := time.Parse(time.RFC3339Nano, *states[i].FirstStartedAt)
+		if err != nil {
+			started, err = time.Parse(time.RFC3339, *states[i].FirstStartedAt)
+		}
+		completed, err2 := time.Parse(time.RFC3339Nano, *states[i].FirstCompletedAt)
+		if err2 != nil {
+			completed, err2 = time.Parse(time.RFC3339, *states[i].FirstCompletedAt)
+		}
+		if err != nil || err2 != nil {
+			continue
+		}
+		duration := int64(completed.Sub(started).Seconds())
+		if duration >= 0 {
+			durations = append(durations, duration)
+		}
+	}
+	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
+	var median int64
+	if len(durations) > 0 {
+		middle := len(durations) / 2
+		if len(durations)%2 == 1 {
+			median = durations[middle]
+		} else {
+			median = (durations[middle-1] + durations[middle]) / 2
+		}
+	}
+
+	projection, err := s.repo.StatusProjectionForWorkspace(workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	report := &InsightsReport{
+		Snapshot:           snapshot,
+		Period:             InsightsPeriod{Start: startTime.UTC().Format(time.RFC3339), End: endTime.UTC().Format(time.RFC3339)},
+		Throughput:         throughput,
+		CycleMedianSeconds: median,
+		CycleTaskCount:     int64(len(durations)),
+		HistoryAvailable:   projection != nil,
+	}
+	if projection != nil {
+		updatedAt := projection.LastUpdatedAt
+		report.ProjectionUpdatedAt = &updatedAt
+	}
+	return report, nil
 }
 
 func (s *Service) requireOwner(workspaceID, userID string) (*workspaces.Workspace, error) {
@@ -870,6 +992,8 @@ func normalizeTaskDateTime(value string) (string, error) {
 }
 
 var (
+	// ErrInvalidInsightsPeriod dikembalikan saat rentang laporan tidak valid.
+	ErrInvalidInsightsPeriod = errors.New("rentang laporan tidak valid")
 	// ErrEmptyTitle dikembalikan saat judul kosong.
 	ErrEmptyTitle = errors.New("judul wajib diisi")
 	// ErrTaskNotFound dikembalikan saat tugas tidak ditemukan atau tidak dapat diakses.

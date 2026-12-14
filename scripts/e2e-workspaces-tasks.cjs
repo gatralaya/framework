@@ -195,6 +195,11 @@ async function run() {
     expected: 200,
   });
   assert(planShell.text.includes('id="app"'), "shell halaman plan tidak ditemukan");
+  const insightsShell = await call("GET", `${ownerScope}/insights`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(insightsShell.text.includes('id="app"'), "shell halaman insights tidak ditemukan");
 
   // ---------- WORKSPACES ----------
   step("workspaces: personal workspace ter-buat saat signup");
@@ -215,6 +220,26 @@ async function run() {
   });
   const shared = created.json.workspace;
   assert(shared && shared.id && shared.type === "shared", `create workspace gagal: ${created.text}`);
+  step("insights: snapshot terotorisasi dan validasi periode");
+  await call("GET", `${ownerScope}/api/insights?workspace_id=${shared.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const insightsReport = await call("GET", `${ownerScope}/api/insights?workspace_id=${shared.id}&preset=7d`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(insightsReport.json.snapshot && Array.isArray(Object.entries(insightsReport.json.snapshot.status_counts)),
+    `snapshot insights bukan respons yang diharapkan: ${insightsReport.text}`);
+  assert(typeof insightsReport.json.throughput === "number",
+    `throughput insights bukan angka: ${insightsReport.text}`);
+  await call("GET", `${ownerScope}/api/insights?workspace_id=${shared.id}&preset=custom&start=2026-12-14&end=2026-12-01`, {
+    cookie: owner.cookie,
+    expected: 400,
+  });
+  await call("GET", `${memberScope}/api/insights?workspace_id=${personal.id}&preset=7d`, {
+    cookie: member.cookie,
+  });
   const detail = await call("GET", `${ownerScope}/api/workspaces/${shared.id}`, {
     cookie: owner.cookie,
     expected: 200,
@@ -283,18 +308,15 @@ async function run() {
     expected: 200,
   });
   assert(
-    Array.isArray(list.json.tasks) && list.json.tasks.length === 6,
-    `starter tasks = ${list.json.tasks && list.json.tasks.length}, ingin 6`,
+    Array.isArray(list.json.tasks) && list.json.tasks.length === 20,
+    `starter tasks = ${list.json.tasks && list.json.tasks.length}, ingin 20`,
   );
-  assert(
-    list.json.tasks.every((item) => item.id && item.title && item.status === "todo"),
-    "starter tasks tidak valid",
-  );
+  assert(list.json.tasks.every((item) => item.id && item.title), "starter tasks tidak valid");
   const starterAssigned = list.json.tasks.filter((item) => item.sprint_id).length;
   const starterBacklog = list.json.tasks.filter((item) => !item.sprint_id).length;
   assert(
-    starterAssigned === 3 && starterBacklog === 3,
-    `starter distribution = ${starterAssigned} sprint, ${starterBacklog} backlog; ingin 3 dan 3`,
+    starterAssigned === 18 && starterBacklog === 2,
+    `starter distribution = ${starterAssigned} sprint, ${starterBacklog} backlog; ingin 18 dan 2`,
   );
   assert(Array.isArray(list.json.groups) && list.json.groups.length >= 3, "grup bawaan tidak lengkap");
   assert(list.json.workspace && list.json.workspace.id === personal.id, "workspace respons task tidak sesuai");

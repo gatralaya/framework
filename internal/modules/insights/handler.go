@@ -1,0 +1,185 @@
+// Package insights — handler laporan Ringkasan Workspace.
+package insights
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"html/template"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/tasks"
+	"github.com/gatralaya/framework/internal/modules/workspaces"
+)
+
+// Handler serves workspace insights from projections.
+type Handler struct {
+	controlDB    *sql.DB
+	tenants      *framework.TenantDatabaseResolver
+	store        *collectionstore.Store
+	pageTemplate *template.Template
+	baseURL      string
+}
+
+// NewHandler creates an insights API handler.
+func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *Handler {
+	return &Handler{
+		controlDB:    controlDB,
+		tenants:      tenants,
+		store:        collectionstore.New(controlDB),
+		pageTemplate: parsePage(),
+	}
+}
+
+// WithBaseURL configures page metadata.
+func (h *Handler) WithBaseURL(baseURL string) *Handler {
+	h.baseURL = baseURL
+	return h
+}
+
+func (h *Handler) page(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.resolveUserID(r); !ok {
+		framework.ExpireSessionCookie(w)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
+		return
+	}
+	lang := framework.Resolve(r)
+	data, _ := json.Marshal(map[string]any{
+		"path":  r.URL.RequestURI(),
+		"lang":  lang,
+		"menu":  framework.Menu(),
+		"brand": framework.Brand(),
+	})
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	page := struct {
+		InitialData template.JS
+		OGImage     string
+		framework.PageData
+	}{
+		InitialData: template.JS(data),
+		OGImage:     framework.OGImageURL(h.baseURL),
+		PageData:    framework.PageData{Lang: lang},
+	}
+	if err := h.pageTemplate.ExecuteTemplate(w, "index.gohtml", page); err != nil {
+		log.Printf("render insights page: %v", err)
+	}
+}
+
+func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
+	userID, ok := framework.CurrentUser(r)
+	if !ok {
+		return "", false
+	}
+	username := strings.TrimPrefix(r.PathValue("username"), "@")
+	if username == "" {
+		return userID, true
+	}
+	result, err := h.store.Search(context.Background(), collectionstore.UsersCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{
+			Field: "email_norm",
+			Op:    collectionstore.OpEqual,
+			Value: strings.ToLower(username),
+		}},
+		Limit: 1,
+	})
+	if err != nil || len(result.Documents) == 0 {
+		return "", false
+	}
+	return userID, result.Documents[0].ID == userID
+}
+
+func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+	start, end, preset, ok := parsePeriod(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+
+	ownerID, err := workspaces.OwnerIDFromWorkspaceID(workspaceID)
+	if err != nil {
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+		return
+	}
+	db, err := h.tenants.Open(ownerID)
+	if err != nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	defer db.Release()
+
+	repo := tasks.NewRepository(db.DB).WithUserDB(h.controlDB)
+	if err := repo.EnsureCollections(); err != nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	service := tasks.NewService(repo)
+	report, err := service.InsightsReport(userID, workspaceID, start, end)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) || errors.Is(err, tasks.ErrTaskNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		if errors.Is(err, tasks.ErrInvalidInsightsPeriod) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+			return
+		}
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	report.Period.Preset = preset
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func parsePeriod(r *http.Request) (string, string, string, bool) {
+	now := time.Now().UTC()
+	preset := strings.TrimSpace(r.URL.Query().Get("preset"))
+	if preset == "" {
+		preset = "7d"
+	}
+	if preset == "custom" {
+		startDate := strings.TrimSpace(r.URL.Query().Get("start"))
+		endDate := strings.TrimSpace(r.URL.Query().Get("end"))
+		start, err := time.Parse("2006-01-02", startDate)
+		if err != nil {
+			return "", "", "", false
+		}
+		end, err := time.Parse("2006-01-02", endDate)
+		if err != nil || end.Before(start) {
+			return "", "", "", false
+		}
+		end = time.Date(end.Year(), end.Month(), end.Day(), 23, 59, 59, 0, time.UTC)
+		return start.Format(time.RFC3339), end.Format(time.RFC3339), preset, true
+	}
+	days := 7
+	switch preset {
+	case "14d":
+		days = 14
+	case "30d":
+		days = 30
+	case "7d":
+	default:
+		return "", "", "", false
+	}
+	start := now.AddDate(0, 0, -days)
+	return start.Format(time.RFC3339), now.Format(time.RFC3339), preset, true
+}

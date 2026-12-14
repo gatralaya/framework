@@ -3,11 +3,14 @@ package tasks
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/internal/modules/workspaces"
 	_ "modernc.org/sqlite"
 )
 
@@ -678,5 +681,246 @@ func TestArchiveExpiredTasksHonorsCanceledContext(t *testing.T) {
 	}
 	if archived != 0 {
 		t.Fatalf("archived = %d, want 0", archived)
+	}
+}
+
+func TestStatusChangeOutboxIsAtomicAndDeletedWithTask(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	service := NewService(repo)
+
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := service.CreateTaskInWorkspace(
+		"user-1", workspace.ID, "Status event task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task = assignTaskToSprintForTest(t, service, task)
+
+	review, err := service.CreateTaskGroup("user-1", "Review")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reviewStatus := TaskStatus(review.ID)
+	updated, err := service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &reviewStatus})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Status != reviewStatus {
+		t.Fatalf("status = %q, want %q", updated.Status, reviewStatus)
+	}
+
+	store := collectionstore.New(db)
+	result, err := store.Search(context.Background(), taskStatusOutboxCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: task.ID},
+		},
+		Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Documents) != 1 {
+		t.Fatalf("status events = %d, want 1", len(result.Documents))
+	}
+	event := result.Documents[0].Metadata
+	if event["before_status"] != "todo" || event["after_status"] != string(reviewStatus) ||
+		event["before_is_done"] != false || event["after_is_done"] != false {
+		t.Fatalf("status event metadata = %+v", event)
+	}
+
+	title := "Title changed only"
+	if _, err := service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Title: &title}); err != nil {
+		t.Fatal(err)
+	}
+	result, err = store.Search(context.Background(), taskStatusOutboxCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: task.ID},
+		},
+		Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Documents) != 1 {
+		t.Fatalf("non-status update created event; events = %d", len(result.Documents))
+	}
+
+	if err := service.DeleteTaskByID("user-1", task.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, err = store.Search(context.Background(), taskStatusOutboxCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: task.ID},
+		},
+		Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Documents) != 0 {
+		t.Fatalf("status events remain after task delete = %d", len(result.Documents))
+	}
+}
+
+func TestStatusProjectionBatchIsIdempotent(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	service := NewService(repo)
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := service.CreateTaskInWorkspace(
+		"user-1", workspace.ID, "Projection task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task = assignTaskToSprintForTest(t, service, task)
+
+	inProgress := TaskStatusInProgress
+	task, err = service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &inProgress})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := TaskStatusDone
+	task, err = service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &done})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	processed, err := ProcessStatusOutboxBatch(context.Background(), db, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processed != 2 {
+		t.Fatalf("processed events = %d, want 2", processed)
+	}
+
+	store := collectionstore.New(db)
+	stateRecord, err := store.Get(context.Background(), taskStatusTaskStateCollection,
+		statusTaskStateDocumentID(workspace.ID, task.ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var state StatusTaskState
+	if err := json.Unmarshal(stateRecord.Payload, &state); err != nil {
+		t.Fatal(err)
+	}
+	if state.FirstStartedAt == nil || state.FirstCompletedAt == nil {
+		t.Fatalf("state missing start/completion: %+v", state)
+	}
+
+	projectionRecord, err := store.Get(context.Background(), taskStatusProjectionCollection, workspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projection StatusProjection
+	if err := json.Unmarshal(projectionRecord.Payload, &projection); err != nil {
+		t.Fatal(err)
+	}
+	if projection.LastUpdatedAt == "" || projection.LastProcessedAt == "" {
+		t.Fatalf("projection freshness missing: %+v", projection)
+	}
+
+	processedAgain, err := ProcessStatusOutboxBatch(context.Background(), db, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processedAgain != 2 {
+		t.Fatalf("second batch processed = %d, want 2 (events are retried but deduplicated)", processedAgain)
+	}
+	dailyResult, err := store.Search(context.Background(), taskStatusDailyCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
+		},
+		Limit: 10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dailyResult.Documents) != 1 {
+		t.Fatalf("daily projections = %d, want 1", len(dailyResult.Documents))
+	}
+	var daily StatusDailyProjection
+	if err := json.Unmarshal(dailyResult.Documents[0].Payload, &daily); err != nil {
+		t.Fatal(err)
+	}
+	if daily.ThroughputCount != 1 {
+		t.Fatalf("throughput count = %d, want 1", daily.ThroughputCount)
+	}
+
+	if err := service.DeleteTaskByID("user-1", task.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(context.Background(), taskStatusTaskStateCollection,
+		statusTaskStateDocumentID(workspace.ID, task.ID)); !errors.Is(err, collectionstore.ErrDocumentFound) {
+		t.Fatalf("task state remained after delete: %v", err)
+	}
+}
+
+func TestInsightsReportUsesProjectionAndSnapshot(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	service := NewService(repo)
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := service.CreateTaskInWorkspace(
+		"user-1", workspace.ID, "Insights task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task = assignTaskToSprintForTest(t, service, task)
+	inProgress := TaskStatusInProgress
+	if _, err := service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &inProgress}); err != nil {
+		t.Fatal(err)
+	}
+	done := TaskStatusDone
+	if _, err := service.UpdateTaskByID("user-1", task.ID, UpdateRequest{Status: &done}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProcessStatusOutboxBatch(context.Background(), db, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now().UTC()
+	start := now.Add(-24 * time.Hour).Format(time.RFC3339)
+	end := now.Add(time.Hour).Format(time.RFC3339)
+	report, err := service.InsightsReport("user-1", workspace.ID, start, end)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Snapshot.ActiveTotal != 1 {
+		t.Fatalf("active total = %d, want 1", report.Snapshot.ActiveTotal)
+	}
+	if report.Snapshot.StatusCounts[string(done)] != 1 {
+		t.Fatalf("done count = %d, want 1", report.Snapshot.StatusCounts[string(done)])
+	}
+	if report.Throughput != 1 {
+		t.Fatalf("throughput = %d, want 1", report.Throughput)
+	}
+	if !report.HistoryAvailable || report.ProjectionUpdatedAt == nil {
+		t.Fatalf("projection freshness missing: %+v", report)
+	}
+	if report.CycleTaskCount != 1 || report.CycleMedianSeconds < 0 {
+		t.Fatalf("cycle report = %+v", report)
+	}
+
+	if _, err := service.InsightsReport("other-user", workspace.ID, start, end); !errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+		t.Fatalf("non-member report error = %v, want workspace not found", err)
+	}
+	if _, err := service.InsightsReport("user-1", workspace.ID, end, start); !errors.Is(err, ErrInvalidInsightsPeriod) {
+		t.Fatalf("invalid period error = %v, want ErrInvalidInsightsPeriod", err)
 	}
 }

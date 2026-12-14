@@ -53,6 +53,7 @@ const MENU_ICONS: Record<
   tasks: IconChecklist,
   workspaces: IconUsersGroup,
   sprints: IconRunSprint,
+  insights: IconChartBar,
   plan: IconTimelineEvent,
   docs: IconBook2,
   "tasks-board": IconLayoutKanban,

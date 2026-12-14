@@ -24,6 +24,11 @@ const (
 	taskGroupsCollection           = "task_groups_v2"
 	taskSettingsCollection         = "task_settings_v2"
 	taskCountersCollection         = "task_counters"
+	taskStatusOutboxCollection     = "task_status_outbox"
+	taskStatusProcessedCollection  = "task_status_processed"
+	taskStatusTaskStateCollection  = "task_status_task_state"
+	taskStatusDailyCollection      = "task_status_daily"
+	taskStatusProjectionCollection = "task_status_projection"
 	jsonContentType                = "application/json"
 )
 
@@ -356,6 +361,11 @@ func (r *Repository) DeleteWorkspace(workspaceID string) error {
 			taskGroupsCollection,
 			taskSettingsCollection,
 			taskCountersCollection,
+			taskStatusOutboxCollection,
+			taskStatusProcessedCollection,
+			taskStatusTaskStateCollection,
+			taskStatusDailyCollection,
+			taskStatusProjectionCollection,
 			workspaceInvitationsCollection,
 			workspaceMembersCollection,
 			workspaceRefsCollection,

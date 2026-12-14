@@ -7,6 +7,7 @@ import _ "github.com/gatralaya/framework/internal/modules/index"
 import (
 	_ "github.com/gatralaya/framework/internal/modules/auth"
 	_ "github.com/gatralaya/framework/internal/modules/docs"
+	_ "github.com/gatralaya/framework/internal/modules/insights"
 	_ "github.com/gatralaya/framework/internal/modules/jobs"
 	_ "github.com/gatralaya/framework/internal/modules/mailer"
 	_ "github.com/gatralaya/framework/internal/modules/plan"

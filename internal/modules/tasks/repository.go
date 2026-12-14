@@ -17,16 +17,22 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
 
 const (
-	taskItemsCollection      = "task_items"
-	taskGroupsCollection     = "task_groups_v2"
-	taskSettingsCollection   = "task_settings_v2"
-	taskCommentsCollection   = "task_comments"
-	taskMigrationsCollection = "task_migrations"
-	taskJSONContentType      = "application/json"
+	taskItemsCollection            = "task_items"
+	taskGroupsCollection           = "task_groups_v2"
+	taskSettingsCollection         = "task_settings_v2"
+	taskCommentsCollection         = "task_comments"
+	taskMigrationsCollection       = "task_migrations"
+	taskStatusOutboxCollection     = "task_status_outbox"
+	taskStatusProcessedCollection  = "task_status_processed"
+	taskStatusTaskStateCollection  = "task_status_task_state"
+	taskStatusDailyCollection      = "task_status_daily"
+	taskStatusProjectionCollection = "task_status_projection"
+	taskJSONContentType            = "application/json"
 )
 
 var (
@@ -112,6 +118,70 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		Name: taskMigrationsCollection,
 		Fields: []collectionstore.Field{
 			{Key: "applied_at", Type: collectionstore.FieldText, Required: true},
+		},
+	},
+	{
+		Name: taskStatusOutboxCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "before_status", Type: collectionstore.FieldText, Required: true},
+			{Key: "after_status", Type: collectionstore.FieldText, Required: true},
+			{Key: "before_is_done", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "after_is_done", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "processed_at", Type: collectionstore.FieldText},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "changed_at"}},
+			{Fields: []string{"workspace_id", "task_id", "changed_at"}},
+		},
+	},
+	{
+		Name: taskStatusProcessedCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "changed_at"}},
+		},
+	},
+	{
+		Name: taskStatusTaskStateCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "first_started_at", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "first_completed_at", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "first_completed_at"}},
+			{Fields: []string{"workspace_id", "task_id"}},
+		},
+	},
+	{
+		Name: taskStatusDailyCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "bucket_date", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "throughput_count", Type: collectionstore.FieldInteger, Required: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "bucket_date"}, Unique: true},
+		},
+	},
+	{
+		Name: taskStatusProjectionCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "last_event_changed_at", Type: collectionstore.FieldText, Required: true},
+			{Key: "last_processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "last_updated_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		},
 	},
 }
@@ -203,7 +273,7 @@ func (r *Repository) migrateUnassignedTasksToTodo(ctx context.Context) error {
 			if task.ArchivedAt != nil || task.SprintID != nil || task.Status == TaskStatusTodo {
 				continue
 			}
-			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, Now(), false); err != nil {
 				return err
 			}
 			task.CompletedAt = nil
@@ -1300,7 +1370,7 @@ func (r *Repository) SetSprintInWorkspace(id, workspaceID string, sprintID *stri
 		}
 		if sprintID == nil {
 			if task.Status != TaskStatusTodo {
-				if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+				if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true); err != nil {
 					return err
 				}
 			}
@@ -1345,10 +1415,26 @@ func UnassignSprintTasksTx(
 			return err
 		}
 		if task.ArchivedAt == nil && task.Status != TaskStatusTodo {
-			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil); err != nil {
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true); err != nil {
 				return err
 			}
 		} else if task.ArchivedAt != nil {
+			if task.Status != TaskStatusTodo {
+				beforeIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+				if err != nil {
+					return err
+				}
+				afterIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, TaskStatusTodo)
+				if err != nil {
+					return err
+				}
+				if err := insertStatusChangeEventTx(
+					ctx, tx, task.WorkspaceID, task.ID, task.Status, TaskStatusTodo,
+					beforeIsDone, afterIsDone, now,
+				); err != nil {
+					return err
+				}
+			}
 			task.Status = TaskStatusTodo
 		}
 		task.CompletedAt = nil
@@ -1389,7 +1475,7 @@ func (r *Repository) UpdateTaskInWorkspace(
 			requestedPosition = *req.Position
 		}
 		if newStatus != task.Status || requestedPosition != task.Position {
-			if err := moveTaskTx(ctx, tx, task, newStatus, req.Position); err != nil {
+			if err := moveTaskTx(ctx, tx, task, newStatus, req.Position, now, true); err != nil {
 				return err
 			}
 		}
@@ -1463,6 +1549,15 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 		}
 		if len(children) > 0 {
 			return ErrParentHasSubtasks
+		}
+		if _, err := tx.DeleteMany(ctx, taskStatusOutboxCollection, []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+			{Field: "task_id", Op: collectionstore.OpEqual, Value: id},
+		}); err != nil {
+			return err
+		}
+		if err := removeStatusTaskContributionTx(ctx, tx, workspaceID, id); err != nil {
+			return err
 		}
 		if _, err := tx.DeleteMany(ctx, taskCommentsCollection, []collectionstore.Filter{
 			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
@@ -2378,6 +2473,8 @@ func moveTaskTx(
 	task *Task,
 	newStatus TaskStatus,
 	requestedPosition *int64,
+	changedAt string,
+	recordEvent bool,
 ) error {
 	oldStatus := task.Status
 	oldGroup, err := tasksByGroupTx(ctx, tx, task.WorkspaceID, oldStatus, false)
@@ -2423,7 +2520,89 @@ func moveTaskTx(
 		}
 	}
 	task.Position = newPosition
+	if recordEvent && oldStatus != newStatus {
+		beforeIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, oldStatus)
+		if err != nil {
+			return err
+		}
+		afterIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, newStatus)
+		if err != nil {
+			return err
+		}
+		if err := insertStatusChangeEventTx(
+			ctx, tx, task.WorkspaceID, task.ID, oldStatus, newStatus,
+			beforeIsDone, afterIsDone, changedAt,
+		); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func taskStatusDoneTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID string,
+	status TaskStatus,
+) (bool, error) {
+	if status == TaskStatusTodo {
+		return false, nil
+	}
+	record, err := tx.Get(ctx, taskGroupsCollection, groupDocumentID(workspaceID, string(status)))
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	group, err := decodeTaskGroup(record)
+	if err != nil {
+		return false, err
+	}
+	return group.IsDone, nil
+}
+
+func insertStatusChangeEventTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, taskID string,
+	beforeStatus, afterStatus TaskStatus,
+	beforeIsDone, afterIsDone bool,
+	changedAt string,
+) error {
+	eventID, err := appid.NewULID()
+	if err != nil {
+		return err
+	}
+	event := StatusChangeEvent{
+		ID:           eventID,
+		WorkspaceID:  workspaceID,
+		TaskID:       taskID,
+		BeforeStatus: beforeStatus,
+		AfterStatus:  afterStatus,
+		BeforeIsDone: beforeIsDone,
+		AfterIsDone:  afterIsDone,
+		ChangedAt:    changedAt,
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Insert(ctx, taskStatusOutboxCollection, collectionstore.Document{
+		ID:          eventID,
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata: map[string]any{
+			"workspace_id":   workspaceID,
+			"task_id":        taskID,
+			"before_status":  string(beforeStatus),
+			"after_status":   string(afterStatus),
+			"before_is_done": beforeIsDone,
+			"after_is_done":  afterIsDone,
+			"changed_at":     changedAt,
+		},
+	})
+	return err
 }
 
 func compactTaskPositions(ctx context.Context, tx *collectionstore.Tx, tasks []Task, excludedID string) error {
