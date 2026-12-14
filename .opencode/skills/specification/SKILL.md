@@ -31,11 +31,11 @@ jumlah baris atau file; utamakan dampak produk, risiko, dan kebutuhan keputusan.
   menjadi petunjuk, tetapi tidak menghapus kebutuhan spec jika dampak objektif
   perubahan ternyata mayor.
 
-Untuk permintaan minor, planner tidak membuat folder/dokumen spec, tidak
-meminta approval spec, dan tidak memulai workflow planner-orchestrator-builder-
-reviewer. Sampaikan klasifikasi dan alasannya secara singkat, lalu biarkan
-implementasi dilanjutkan langsung dari permintaan pengguna. Jalur minor tetap
-harus mengikuti konvensi kode, tes terfokus, dan review yang memang relevan.
+Untuk permintaan minor, jangan membuat spec, meminta approval spec, atau
+memulai workflow planner-orchestrator-builder-reviewer. Sampaikan klasifikasi
+dan alasan secara singkat. Jika pengguna meminta implementasi, lanjutkan melalui
+jalur implementasi biasa tanpa spec atau handoff perencanaan tambahan. Tetap
+ikuti konvensi kode dan validasi terfokus yang relevan.
 
 ## Prinsip
 
@@ -59,73 +59,56 @@ harus mengikuti konvensi kode, tes terfokus, dan review yang memang relevan.
    requirement ke acceptance criteria dan task/validasi yang membuktikannya.
    Jangan membuat matriks formal terpisah jika referensi ID di bagian sudah
    cukup.
-6. **Proporsional.** Terapkan bagian yang relevan terhadap dampak fitur. Untuk
-   kualitas atau risiko yang tidak berubah, tulis “tidak berubah/tidak berlaku”
-   dengan alasan singkat; jangan menambah proses enterprise yang tidak memberi
-   nilai.
+6. **Proporsional dan ringkas.** Sertakan hanya detail yang memengaruhi scope,
+   keputusan, implementasi, atau validasi. Jangan mengisi bagian dengan
+   “tidak berubah/tidak berlaku”; hilangkan saja bila tidak relevan.
 7. **Scope terkunci.** Tulis non-goal dan batas eksplisit. Perubahan terhadap
    keputusan yang telah disetujui memerlukan keputusan manusia baru dan revisi
    spec sebelum implementasi.
 
+## Efisiensi konteks dan token
+
+- Buat spec sesingkat mungkin, tetapi tetap mandiri dan dapat diuji. Hindari
+  mengulang masalah, requirement, keputusan, atau kriteria di beberapa bagian.
+- Gunakan konteks dan bukti yang sudah tersedia. Telusuri hanya file/sumber yang
+  relevan; pilih pencarian dan cuplikan terarah daripada membaca atau merangkum
+  area repo yang luas.
+- Catat referensi sumber, bukan salinan panjang kode, dokumen, log, atau chat.
+  Jangan mengulang discovery atau mendelegasikan pekerjaan bila tidak menambah
+  bukti/keputusan yang diperlukan.
+- Jangan membuat matriks traceability, tabel, atau subbagian terpisah jika
+  tautan ringkas di requirement, kriteria, dan task sudah cukup.
+- Jangan menulis spec untuk jalur minor. Untuk spec mayor, gabungkan bagian
+  terkait dan hilangkan bagian opsional yang tidak berdampak; jangan membuat
+  placeholder atau daftar “N/A”.
+
 ## Prosedur discovery
 
-1. Ringkas tujuan, pengguna/aktor, dan konteks penggunaan dari permintaan
-   manusia.
-2. Telusuri repo dan dokumen yang paling relevan untuk memetakan perilaku
-   sekarang, integrasi, pola yang harus dipertahankan, serta duplikasi atau
-   konflik spesifikasi. Jangan mengklaim telah memeriksa sesuatu yang belum
-   dibaca.
-3. Catat fakta dan sumbernya; pisahkan asumsi yang dapat diterima dari
-   pertanyaan terbuka.
-4. Klarifikasi keputusan material sebelum menetapkan requirement, termasuk
-   perilaku normal dan edge case, permission, scope data, perubahan API/data,
-   backward compatibility, dan rollout bila terdampak.
-5. Jika beberapa opsi sama-sama masuk akal, jelaskan trade-off singkat dan minta
-   keputusan manusia. Rekomendasi boleh diberikan, tetapi jangan menandainya
-   sebagai keputusan yang disetujui.
-6. Susun spec, lakukan checklist kesiapan di bawah, lalu serahkan untuk approval
-   manusia.
+1. Ambil tujuan dan konteks dari permintaan; periksa repo/dokumen hanya untuk
+   fakta yang memengaruhi perilaku, batas, integrasi, atau validasi.
+2. Pisahkan fakta (dengan referensi), asumsi, keputusan, dan pertanyaan terbuka.
+   Jangan mengklaim telah memeriksa sumber yang belum dibaca.
+3. Klarifikasi hanya keputusan yang material dan belum terjawab. Ringkas opsi
+   serta trade-off; jangan menandai rekomendasi sebagai keputusan.
+4. Susun spec ringkas, cek kesiapan, lalu minta approval manusia.
 
 ## Struktur spesifikasi
 
-Gunakan urutan ini. Bagian boleh digabung untuk pekerjaan kecil, tetapi jangan
-menghilangkan informasi yang diperlukan untuk mengimplementasikan dan menguji
-perilaku.
+Untuk spec mayor, pastikan informasi berikut tersedia; gabungkan dalam beberapa
+bagian yang jelas, bukan satu heading per butir:
 
-1. **Metadata** — judul, status (`Draft`, `Ready for approval`, atau
-   `Approved`), pemilik/approver, tanggal pembaruan, dan referensi terkait.
-2. **Masalah dan konteks** — pengguna terdampak, kondisi sekarang dengan bukti,
-   serta alasan perubahan.
-3. **Tujuan dan ukuran keberhasilan** — hasil produk yang diharapkan dan metrik
-   atau indikator yang dapat diamati. Jangan mengarang target angka; tandai
-   target yang menunggu keputusan.
-4. **Scope dan non-goals** — apa yang termasuk, tidak termasuk, serta batas
-   produk/teknis yang eksplisit.
-5. **Aktor dan alur pengguna** — aktor, prasyarat, alur utama, alternatif, dan
-   hasil yang terlihat. Gabungkan dengan requirement bila fitur sederhana.
-6. **Functional requirements (`FR-*`)** — perilaku bernomor, termasuk state
-   loading/empty/error, validasi, permission, dan edge case yang relevan.
-7. **Quality attributes (`NFR-*`)** — pertimbangkan keamanan/privasi, aksesibilitas,
-   performa, reliabilitas, observability, kompatibilitas, lokalisasi, dan
-   operasional. Untuk aspek relevan, tulis persyaratan yang dapat diverifikasi;
-   untuk aspek di luar dampak, nyatakan tidak berubah/tidak berlaku.
-8. **Data dan kontrak teknis** — API, event, skema, ownership, retention,
-   integrasi, dependency, serta batas kompatibilitas bila berubah. Pisahkan
-   constraint yang wajib dari usulan solusi implementasi.
-9. **Keputusan, asumsi, risiko, dan open questions** — bedakan keputusan yang
-   disetujui (catat pemilik/tanggal bila tersedia), asumsi sementara, risiko
-   beserta mitigasi, dan pertanyaan yang belum terjawab. Spec belum siap untuk
-   approval bila pertanyaan terbuka mengubah scope atau perilaku material.
-10. **Acceptance criteria (`AC-*`)** — kondisi yang terlihat dan dapat diuji,
-    masing-masing merujuk requirement. Gunakan Given/When/Then untuk alur atau
-    state kompleks; untuk perubahan sederhana, bullet observabel sudah cukup.
-    Sertakan kasus negatif/edge yang penting dan hasil/error yang diharapkan.
-11. **Task backlog (`T1..Tn`)** — unit kerja koheren dengan output dan validasi
-    yang jelas; nyatakan dependency hanya jika benar-benar diperlukan. Hindari
-    task yang hanya daftar file atau task terlalu besar untuk direview.
-12. **Validation, rollout, dan operasi** — petakan test/check ke AC; sebutkan
-    migrasi, rollout/rollback, monitoring, atau dukungan bila perubahan
-    memerlukannya. Jangan mensyaratkan langkah operasional yang tidak relevan.
+1. **Metadata dan konteks** — judul, status, owner/approver, tanggal; masalah,
+   pengguna terdampak, bukti, tujuan, ukuran keberhasilan, scope, dan non-goals.
+2. **Kebutuhan dan batas** — aktor/alur serta requirement (`FR-*`); constraint
+   data/API/integrasi/kompatibilitas dan quality attribute (`NFR-*`) hanya jika
+   terdampak. Pisahkan keputusan, asumsi, risiko, dan pertanyaan terbuka bila ada.
+3. **Kriteria dan pelaksanaan** — acceptance criteria (`AC-*`) yang dapat diuji,
+   task koheren (`T1..Tn`) dan validasi. Nyatakan dependency, rollout, migrasi,
+   monitoring, atau operasi hanya bila dibutuhkan.
+
+Jangan mengarang target angka atau menetapkan solusi internal tanpa kebutuhan.
+Spec belum siap approval bila masih ada pertanyaan terbuka yang mengubah scope
+atau perilaku material.
 
 ## Kualitas acceptance criteria dan backlog
 
@@ -135,15 +118,14 @@ perilaku.
   respons yang diharapkan jika relevan.
 - Kriteria tidak boleh menentukan detail implementasi internal kecuali detail
   tersebut adalah constraint yang disetujui.
-- Prioritaskan requirement (`Must`, `Should`, `Could`, `Won't`) bila fitur dapat
-  dipisah ke beberapa rilis. Prioritas adalah keputusan scope; jangan
-  menurunkannya tanpa persetujuan manusia.
+- Gunakan prioritas (`Must`, `Should`, `Could`, `Won't`) hanya bila scope memang
+  dibagi ke beberapa rilis; jangan mengubah prioritas tanpa persetujuan.
 - Pastikan semua `FR-*` yang wajib memiliki satu atau lebih `AC-*`; setiap `AC-*`
   tercakup oleh task dan validasi.
-- Backlog tidak boleh menghapus keputusan/open question yang belum selesai.
-  Jangan mulai implementasi atas bagian yang masih menunggu persetujuan.
-- Perubahan besar sebaiknya mencakup validasi integrasi/E2E dan rencana rollout;
-  perubahan kecil cukup dengan test terfokus yang membuktikan kriterianya.
+- Backlog tidak boleh menyamarkan keputusan terbuka sebagai asumsi. Jangan mulai
+  implementasi atas bagian yang menunggu persetujuan.
+- Untuk perubahan besar, tentukan validasi integrasi/E2E dan rollout yang perlu;
+  cakupan lain cukup divalidasi secara terfokus.
 
 ## Approval dan status
 
@@ -160,21 +142,16 @@ perilaku.
 ## Checklist sebelum handoff
 
 - [ ] Masalah, aktor, kondisi sekarang, dan hasil yang diinginkan jelas.
-- [ ] Fakta penting memiliki sumber; asumsi dan keputusan dipisahkan.
-- [ ] Scope/non-goals serta dampak akses, data, API, dan kompatibilitas jelas.
-- [ ] Risiko dan quality attributes relevan dipertimbangkan secara proporsional.
-- [ ] Semua requirement dapat dipahami tanpa riwayat chat mentah.
-- [ ] Acceptance criteria dapat diuji dan mencakup kondisi gagal/edge yang penting.
-- [ ] Requirement, acceptance criteria, backlog, dan validasi saling tertelusur.
-- [ ] Dependency backlog benar dan tidak ada keputusan material yang disamarkan
-  sebagai asumsi.
-- [ ] Status, pemilik approval, open questions, dan tanggal pembaruan akurat.
-- [ ] Tidak ada kontradiksi antarbagian atau klaim yang belum didukung bukti.
+- [ ] Fakta penting bersumber; scope, keputusan, asumsi, dan pertanyaan terbuka jelas.
+- [ ] Requirement dan acceptance criteria dapat dipahami mandiri, diuji, serta
+  saling tertelusur ke task/validasi.
+- [ ] Risiko, dependency, status approval, dan operasi yang relevan tercakup.
+- [ ] Spec ringkas, konsisten, tanpa klaim yang belum didukung bukti.
 
 ## Skeleton untuk spec baru
 
-Gunakan sebagai titik awal, lalu hapus/gabung bagian yang tidak relevan dengan
-alasan yang jelas. Jangan mengisi placeholder dengan asumsi yang belum disetujui.
+Gunakan sebagai titik awal; gabungkan atau hapus bagian yang tidak relevan.
+Jangan mengisi placeholder dengan asumsi yang belum disetujui.
 
 ```markdown
 # <Nama Fitur> — Specification
@@ -206,7 +183,7 @@ alasan yang jelas. Jangan mengisi placeholder dengan asumsi yang belum disetujui
 
 - Ikuti lokasi yang ditentukan manusia atau konvensi spec yang sudah ada. Jika
   tidak ditentukan, gunakan `docs/specs/<slug>/spec.md`.
-- Berikan `@orchestrator` path spec, status, ringkasan scope, requirement IDs,
-  keputusan/open questions, dependency utama, dan hasil checklist.
-- Jangan menulis kode atau memulai implementasi. Jangan pernah mengubah status
-  menjadi `Approved` atas nama manusia.
+- Handoff ke `@orchestrator` cukup memuat path, status, scope, requirement IDs,
+  keputusan/pertanyaan terbuka, dependency utama, dan hasil checklist.
+- Untuk spec mayor, jangan mulai implementasi sebelum approval eksplisit.
+  Jangan pernah mengubah status menjadi `Approved` atas nama manusia.
