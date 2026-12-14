@@ -106,7 +106,7 @@
             aria-hidden="false"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.preview_alt" }}"
+            aria-label="{{ .T "landing.hero.dashboard_preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -115,13 +115,13 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-board-mobile.webp"
+                srcset="/static/images/captures/dashboard-mobile.webp"
               />
               <img
-                src="/static/images/captures/tasks-board-desktop.webp"
-                alt="{{ .T "landing.hero.preview_alt" }}"
+                src="/static/images/captures/dashboard-desktop.webp"
+                alt="{{ .T "landing.hero.dashboard_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 fetchpriority="high"
                 decoding="async"
@@ -139,7 +139,7 @@
             aria-hidden="true"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.task_detail_preview_alt" }}"
+            aria-label="{{ .T "landing.hero.workspaces_preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -148,13 +148,13 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-board-detail-modal-mobile.webp"
+                srcset="/static/images/captures/workspaces-mobile.webp"
               />
               <img
-                src="/static/images/captures/tasks-board-detail-modal-desktop.webp"
-                alt="{{ .T "landing.hero.task_detail_preview_alt" }}"
+                src="/static/images/captures/workspaces-desktop.webp"
+                alt="{{ .T "landing.hero.workspaces_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -171,7 +171,7 @@
             aria-hidden="true"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.task_edit_preview_alt" }}"
+            aria-label="{{ .T "landing.hero.backlog_preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -180,13 +180,13 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-board-edit-modal-mobile.webp"
+                srcset="/static/images/captures/tasks-backlog-mobile.webp"
               />
               <img
-                src="/static/images/captures/tasks-board-edit-modal-desktop.webp"
-                alt="{{ .T "landing.hero.task_edit_preview_alt" }}"
+                src="/static/images/captures/tasks-backlog-desktop.webp"
+                alt="{{ .T "landing.hero.backlog_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -203,7 +203,7 @@
             aria-hidden="true"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.subtask_detail_preview_alt" }}"
+            aria-label="{{ .T "landing.hero.preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -212,77 +212,13 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-board-subtask-detail-modal-mobile.webp"
+                srcset="/static/images/captures/tasks-board-mobile.webp"
               />
               <img
-                src="/static/images/captures/tasks-board-subtask-detail-modal-desktop.webp"
-                alt="{{ .T "landing.hero.subtask_detail_preview_alt" }}"
+                src="/static/images/captures/tasks-board-desktop.webp"
+                alt="{{ .T "landing.hero.preview_alt" }}"
                 width="1440"
-                height="900"
-                loading="eager"
-                decoding="async"
-                class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
-                style="width: 100%; height: 100%; object-fit: contain;"
-              />
-            </picture>
-          </figure>
-
-          <figure
-            class="absolute inset-0"
-            style="opacity: 0; transition: opacity 500ms ease-in-out;"
-            data-preview-slide
-            hidden
-            aria-hidden="true"
-            role="group"
-            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.subtask_edit_preview_alt" }}"
-          >
-            <div
-              aria-hidden="true"
-              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
-            ></div>
-            <picture>
-              <source
-                media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-board-subtask-edit-modal-mobile.webp"
-              />
-              <img
-                src="/static/images/captures/tasks-board-subtask-edit-modal-desktop.webp"
-                alt="{{ .T "landing.hero.subtask_edit_preview_alt" }}"
-                width="1440"
-                height="900"
-                loading="eager"
-                decoding="async"
-                class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
-                style="width: 100%; height: 100%; object-fit: contain;"
-              />
-            </picture>
-          </figure>
-
-          <figure
-            class="absolute inset-0"
-            style="opacity: 0; transition: opacity 500ms ease-in-out;"
-            data-preview-slide
-            hidden
-            aria-hidden="true"
-            role="group"
-            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.archive_preview_alt" }}"
-          >
-            <div
-              aria-hidden="true"
-              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
-            ></div>
-            <picture>
-              <source
-                media="(max-width: 767px)"
-                srcset="/static/images/captures/tasks-archive-mobile.webp"
-              />
-              <img
-                src="/static/images/captures/tasks-archive-desktop.webp"
-                alt="{{ .T "landing.hero.archive_preview_alt" }}"
-                width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -314,7 +250,7 @@
                 src="/static/images/captures/tasks-list-desktop.webp"
                 alt="{{ .T "landing.hero.list_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -331,7 +267,7 @@
             aria-hidden="true"
             role="group"
             aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.workspaces_preview_alt" }}"
+            aria-label="{{ .T "landing.hero.archive_preview_alt" }}"
           >
             <div
               aria-hidden="true"
@@ -340,13 +276,13 @@
             <picture>
               <source
                 media="(max-width: 767px)"
-                srcset="/static/images/captures/workspaces-mobile.webp"
+                srcset="/static/images/captures/tasks-archive-mobile.webp"
               />
               <img
-                src="/static/images/captures/workspaces-desktop.webp"
-                alt="{{ .T "landing.hero.workspaces_preview_alt" }}"
+                src="/static/images/captures/tasks-archive-desktop.webp"
+                alt="{{ .T "landing.hero.archive_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -355,37 +291,6 @@
             </picture>
           </figure>
 
-          <figure
-            class="absolute inset-0"
-            style="opacity: 0; transition: opacity 500ms ease-in-out;"
-            data-preview-slide
-            hidden
-            aria-hidden="true"
-            role="group"
-            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
-            aria-label="{{ .T "landing.hero.backlog_preview_alt" }}"
-          >
-            <div
-              aria-hidden="true"
-              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
-            ></div>
-            <picture>
-              <source
-                media="(max-width: 767px)"
-                srcset="/static/images/captures/sprints-create-filled-mobile.webp"
-              />
-              <img
-                src="/static/images/captures/sprints-create-filled-desktop.webp"
-                alt="{{ .T "landing.hero.backlog_preview_alt" }}"
-                width="1440"
-                height="900"
-                loading="eager"
-                decoding="async"
-                class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
-                style="width: 100%; height: 100%; object-fit: contain;"
-              />
-            </picture>
-          </figure>
           <figure
             class="absolute inset-0"
             style="opacity: 0; transition: opacity 500ms ease-in-out;"
@@ -409,7 +314,7 @@
                 src="/static/images/captures/sprints-desktop.webp"
                 alt="{{ .T "landing.hero.sprints_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
@@ -441,7 +346,71 @@
                 src="/static/images/captures/plan-desktop.webp"
                 alt="{{ .T "landing.hero.plan_preview_alt" }}"
                 width="1440"
-                height="900"
+                height="1000"
+                loading="eager"
+                decoding="async"
+                class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+                style="width: 100%; height: 100%; object-fit: contain;"
+              />
+            </picture>
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.insights_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <picture>
+              <source
+                media="(max-width: 767px)"
+                srcset="/static/images/captures/insights-mobile.webp"
+              />
+              <img
+                src="/static/images/captures/insights-desktop.webp"
+                alt="{{ .T "landing.hero.insights_preview_alt" }}"
+                width="1440"
+                height="1000"
+                loading="eager"
+                decoding="async"
+                class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"
+                style="width: 100%; height: 100%; object-fit: contain;"
+              />
+            </picture>
+          </figure>
+
+          <figure
+            class="absolute inset-0"
+            style="opacity: 0; transition: opacity 500ms ease-in-out;"
+            data-preview-slide
+            hidden
+            aria-hidden="true"
+            role="group"
+            aria-roledescription="{{ .T "landing.hero.preview_slide_role" }}"
+            aria-label="{{ .T "landing.hero.usage_preview_alt" }}"
+          >
+            <div
+              aria-hidden="true"
+              class="absolute -inset-2 rounded-2xl bg-gradient-to-r from-cyan-500/40 via-indigo-500/45 to-fuchsia-500/40 opacity-70 blur-xl"
+            ></div>
+            <picture>
+              <source
+                media="(max-width: 767px)"
+                srcset="/static/images/captures/usage-mobile.webp"
+              />
+              <img
+                src="/static/images/captures/usage-desktop.webp"
+                alt="{{ .T "landing.hero.usage_preview_alt" }}"
+                width="1440"
+                height="1000"
                 loading="eager"
                 decoding="async"
                 class="relative block rounded-xl border border-slate-700/80 shadow-2xl shadow-indigo-950/30"

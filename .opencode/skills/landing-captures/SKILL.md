@@ -5,8 +5,8 @@ description: Re-capture desktop/mobile screenshots used in the Gatra landing-pag
 
 # Landing UI Captures
 
-Gunakan skill ini untuk mengambil ulang screenshot yang ditampilkan di landing page
-dan mengganti aset lama secara konsisten.
+Gunakan skill ini untuk mengambil ulang screenshot halaman aplikasi setelah login
+yang ditampilkan di landing-page carousel.
 
 ## Lokasi aset
 
@@ -24,20 +24,19 @@ dan mengganti aset lama secara konsisten.
 
 ```bash
 bun run captures
-bun run captures -- --target=board --viewport=mobile
-bun run captures -- --target=task-create --target=task-detail --viewport=desktop
+bun run captures -- --target=tasks-board --viewport=mobile
+bun run captures -- --target=tasks-backlog --target=tasks-list --viewport=desktop
 ```
 
-`bun run captures` mengambil semua target desktop dan mobile:
+`bun run captures` mengambil semua target desktop dan mobile dalam urutan navigasi:
 
-- Board, create task, view task, edit task
-- Create/view/edit subtask
-- Archive
-- Task list
+- Dashboard
 - Workspaces
+- Tasks: backlog, board, list, archive
 - Sprints
-- Sprints create-filled form
 - Plan
+- Insights
+- Usage
 
 Untuk target `plan`, buka atau expand Sprint pertama sebelum screenshot agar
 task-task dalam sprint terlihat.
@@ -45,7 +44,7 @@ task-task dalam sprint terlihat.
 Argument:
 
 - `--viewport=desktop|mobile|all`
-- `--target=board|task-create|task-detail|task-edit|subtask-create|subtask-detail|subtask-edit|archive|list|workspaces|sprints|sprints-create-filled|plan`
+- `--target=dashboard|workspaces|tasks-backlog|tasks-board|tasks-list|tasks-archive|sprints|plan|insights|usage`
 - `CAPTURE_BASE_URL` untuk override URL aplikasi
 - `CAPTURE_EMAIL` untuk override akun capture
 
@@ -54,12 +53,13 @@ Argument:
 Script mengambil PNG sementara lalu mengubahnya menjadi WebP quality 88 dan
 menghapus PNG. Setelah capture:
 
-1. Jalankan `file static/images/captures/*.webp` bila perlu memverifikasi format.
-2. Jalankan `go test ./internal/modules/index -count=1`.
-3. Periksa git diff aset sebelum melaporkan hasil.
+1. Pastikan setiap target menghasilkan versi desktop dan mobile `.webp`.
+2. Jalankan `file static/images/captures/*.webp` untuk memverifikasi format.
+3. Jalankan `go test ./internal/modules/index -count=1`.
+4. Periksa git diff aset sebelum melaporkan hasil.
 
 ## Target referensi
 
-Tambahkan target baru pada script dan skill jika landing menambahkan preview
-baru. Jangan menghapus aset lama yang masih dirujuk landing sampai
-`landing.gohtml` dan test-nya diperbarui.
+Perbarui target script, carousel, locale, dan test bersamaan bila navigasi
+aplikasi berubah. Hapus hanya aset gambar lama yang tidak lagi dipakai setelah
+daftar referensi carousel diperbarui.
