@@ -1,39 +1,74 @@
-<h1 align="center">
-  <img src="./static/favicon.svg" alt="" width="30" align="absmiddle" style="background-color: #0f172a; padding: 3px; border-radius: 5px; margin-right: 10px;" />
-  <span style="font-size: 32px; vertical-align: middle;">Gatra Framework</span>
-</h1>
+# Gatra Framework
 
-<p align="center"><strong>Dari ide ke aplikasi, tanpa jalan berliku.</strong></p>
+[![CI](https://github.com/gatralaya/framework/actions/workflows/ci.yml/badge.svg)](https://github.com/gatralaya/framework/actions/workflows/ci.yml)
 
-Gatra Framework memberi Anda ruang untuk berfokus pada hal yang paling penting: membangun
-pengalaman digital yang benar-benar berguna bagi penggunanya.
+Gatra Framework is a full-stack framework for building modular web applications
+with Go, React, and TypeScript. It uses a **modular monolith** architecture:
+feature modules are colocated in the codebase and run together in one Go
+process.
 
-Mulai dari langkah pertama yang sederhana. Pengguna masuk cukup dengan email dan
-kode sekali pakai—tanpa kata sandi, tanpa formulir pendaftaran. Lebih sedikit
-hambatan untuk mulai, lebih banyak alasan untuk kembali.
+## Highlights
 
-## Produk yang tumbuh bersama ide Anda
+- Go backend with React and TypeScript frontends.
+- Feature-oriented modules that keep routes, business logic, and UI together.
+- SQLite storage, including separate tenant databases.
+- Passwordless sign-in with email one-time codes.
+- Built-in modules for workspaces, tasks, documentation, and background jobs.
 
-Mulai dari kebutuhan hari ini, lalu kembangkan saat waktunya tepat. Gatra Framework
-membantu menjaga proses tetap terarah agar Anda bisa terus bergerak dari
-gagasan menuju sesuatu yang bisa digunakan.
+Learn more in the [introduction](./internal/modules/docs/content/en/introduction.md)
+or explore the [documentation](./internal/modules/docs/content/en/).
 
-**Penasaran?** [Kenali Gatra Framework](./internal/modules/docs/content/id/introduction.md)
-atau [mulai menjelajah](./internal/modules/docs/content/id/quickstart.md).
+## Quick start
 
-## Lisensi
+### Prerequisites
 
-Gatra Framework menggunakan dual-license:
+- Go 1.27.1 or later
+- [Bun](https://bun.sh/) 1.4.5
+- Make
+- [Air](https://github.com/air-verse/air) for development reloads
 
-- [GNU Affero General Public License v3](./LICENSE) untuk penggunaan komunitas,
-  riset, proyek open-source, dan penggunaan internal yang mematuhi kewajiban
-  source-code copyleft.
-- [Lisensi komersial](./COMMERCIAL-LICENSE.md) bagi white-label, closed-source
-  SaaS, enterprise, OEM, dan penggunaan yang tidak ingin terikat oleh
-  kewajiban AGPLv3.
+### Run locally
 
-Kontribusi wajib mengikuti [Contributor License Agreement](./CLA.md). Kontribusi
-tanpa persetujuan CLA yang berlaku tidak dapat digabungkan ke repositori.
+```bash
+git clone https://github.com/gatralaya/framework.git
+cd framework
+cp .env.example .env
+bun install
+go install github.com/air-verse/air@latest
+make dev
+```
 
-Untuk lisensi komersial, dukungan enterprise, atau integrasi khusus, hubungi
-[commercial@gatralaya.com](mailto:commercial@gatralaya.com).
+Ensure `GOPATH/bin` is on your `PATH` so `make dev` can find `air`. Open
+[http://localhost:3000](http://localhost:3000) or
+[http://localhost:3000/app](http://localhost:3000/app).
+
+See the [Quickstart guide](./internal/modules/docs/content/en/quickstart.md) for
+details.
+
+## Development
+
+```bash
+make build  # Build frontend assets and the Go binary
+make test   # Run Go and frontend tests
+make lint   # Run formatting, Go, TypeScript, and ESLint checks
+```
+
+For project architecture and module guidance, see
+[Project structure](./internal/modules/docs/content/en/project-structure.md),
+[Modules](./internal/modules/docs/content/en/modules.md), and
+[Testing](./internal/modules/docs/content/en/testing.md).
+
+## Contributing
+
+Contributions are welcome. Please read the [Contributor License Agreement](./CLA.md);
+a valid CLA is required before a contribution can be merged. Run `make test`
+and `make lint` before submitting a pull request.
+
+## License
+
+Gatra Framework is dual-licensed under the
+[GNU Affero General Public License v3](./LICENSE) or a separate
+[commercial license](./COMMERCIAL-LICENSE.md). See the
+[commercial-use guide](./internal/modules/docs/content/en/licensing-commercial-use.md)
+for an overview. Contributions are subject to the
+[Contributor License Agreement](./CLA.md).
