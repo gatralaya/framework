@@ -9,6 +9,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 )
 
 func TestConcurrentOpenSameUserSharesDatabase(t *testing.T) {
@@ -79,6 +81,42 @@ func TestEvictionWaitsForActiveLease(t *testing.T) {
 	defer reopened.Release()
 	if reopened.DB == db {
 		t.Fatal("resolver memakai kembali handle yang sudah dievict")
+	}
+}
+
+func TestTenantEvictionReleasesSchemaCache(t *testing.T) {
+	t.Setenv("TENANT_IDLE_TTL", "1ms")
+	resolver := NewTenantDatabaseResolver("/tmp/control.db", t.TempDir())
+	t.Cleanup(func() { _ = resolver.Close(t.Context()) })
+
+	handle, err := resolver.Open("schema-cache-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := collectionstore.New(handle.DB)
+	spec := collectionstore.CollectionSpec{Name: "eviction-cache"}
+	if _, err := store.CreateCollection(context.Background(), spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CollectionSchema(context.Background(), spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	handle.Release()
+
+	time.Sleep(5 * time.Millisecond)
+	resolver.evictIdle()
+
+	reopened, err := resolver.Open("schema-cache-user")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reopened.Release()
+	if _, err := reopened.Exec(`DROP TABLE "eviction-cache"`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = collectionstore.New(reopened.DB).CollectionSchema(context.Background(), spec.Name)
+	if !errors.Is(err, collectionstore.ErrCollectionFound) {
+		t.Fatalf("CollectionSchema after eviction = %v; want ErrCollectionFound", err)
 	}
 }
 

@@ -19,7 +19,10 @@ func testStore(t *testing.T) *Store {
 	if err != nil {
 		t.Fatalf("buka SQLite: %v", err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
+	t.Cleanup(func() {
+		_ = db.Close()
+		EvictSchemaCache(db)
+	})
 	return New(db)
 }
 
@@ -170,8 +173,14 @@ func TestSeparateDBPoolsReadLatestSchema(t *testing.T) {
 		_ = db1.Close()
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db1.Close() })
-	t.Cleanup(func() { _ = db2.Close() })
+	t.Cleanup(func() {
+		_ = db1.Close()
+		EvictSchemaCache(db1)
+	})
+	t.Cleanup(func() {
+		_ = db2.Close()
+		EvictSchemaCache(db2)
+	})
 
 	store1 := New(db1)
 	store2 := New(db2)
@@ -295,6 +304,65 @@ func TestSchemaCacheSharedAcrossStoresOnSameDB(t *testing.T) {
 	field := findField(schema, "region")
 	if field == nil || !field.Indexed {
 		t.Fatalf("store lain tidak melihat skema terbaru: %+v", schema.Fields)
+	}
+}
+
+func TestEvictSchemaCacheAfterLastPoolCloses(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "shared-cache.db")
+	db1, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db2, err := sql.Open("sqlite", path)
+	if err != nil {
+		_ = db1.Close()
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = db1.Close()
+		EvictSchemaCache(db1)
+		_ = db2.Close()
+		EvictSchemaCache(db2)
+	})
+
+	store1 := New(db1)
+	store2 := New(db2)
+	spec := CollectionSpec{Name: "evict-cache"}
+	if _, err := store1.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store1.CollectionSchema(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store2.CollectionSchema(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	entry := store1.cache
+	if entry == nil || store2.cache != entry {
+		t.Fatal("pool untuk file yang sama tidak berbagi cache")
+	}
+
+	if err := db1.Close(); err != nil {
+		t.Fatal(err)
+	}
+	EvictSchemaCache(db1)
+	schemaCaches.Lock()
+	retained := schemaCaches.entries[entry.key] == entry
+	schemaCaches.Unlock()
+	if !retained {
+		t.Fatal("cache bersama terhapus sebelum pool terakhir ditutup")
+	}
+
+	if err := db2.Close(); err != nil {
+		t.Fatal(err)
+	}
+	EvictSchemaCache(db2)
+	schemaCaches.Lock()
+	_, retained = schemaCaches.entries[entry.key]
+	schemaCaches.Unlock()
+	if retained {
+		t.Fatal("cache tidak terhapus setelah pool terakhir ditutup")
 	}
 }
 

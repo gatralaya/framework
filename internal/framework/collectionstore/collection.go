@@ -137,8 +137,10 @@ type Store struct {
 }
 
 type schemaCacheEntry struct {
-	mu      sync.Mutex
-	schemas map[string]*Collection
+	mu        sync.Mutex
+	key       string
+	schemas   map[string]*Collection
+	databases map[*sql.DB]struct{}
 }
 
 // New membuat Store yang terikat pada satu database SQLite.
@@ -148,8 +150,12 @@ func New(db *sql.DB) *Store {
 
 var schemaCaches = struct {
 	sync.Mutex
-	entries map[string]*schemaCacheEntry
-}{entries: make(map[string]*schemaCacheEntry)}
+	entries   map[string]*schemaCacheEntry
+	databases map[*sql.DB]*schemaCacheEntry
+}{
+	entries:   make(map[string]*schemaCacheEntry),
+	databases: make(map[*sql.DB]*schemaCacheEntry),
+}
 
 func (s *Store) schemaCacheEntry(ctx context.Context) (*schemaCacheEntry, error) {
 	s.cacheMu.Lock()
@@ -194,13 +200,48 @@ func (s *Store) schemaCacheEntry(ctx context.Context) (*schemaCacheEntry, error)
 
 	schemaCaches.Lock()
 	defer schemaCaches.Unlock()
-	entry := schemaCaches.entries[key]
+	entry := schemaCaches.databases[s.db]
 	if entry == nil {
-		entry = &schemaCacheEntry{schemas: make(map[string]*Collection)}
+		entry = schemaCaches.entries[key]
+	}
+	if entry == nil {
+		entry = &schemaCacheEntry{
+			key:       key,
+			schemas:   make(map[string]*Collection),
+			databases: make(map[*sql.DB]struct{}),
+		}
 		schemaCaches.entries[key] = entry
 	}
+	entry.databases[s.db] = struct{}{}
+	schemaCaches.databases[s.db] = entry
 	s.cache = entry
 	return entry, nil
+}
+
+// EvictSchemaCache releases the cache reference for a closed SQLite pool.
+// Shared file-backed entries remain until every registered pool is closed.
+func EvictSchemaCache(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	schemaCaches.Lock()
+	entry := schemaCaches.databases[db]
+	if entry == nil {
+		schemaCaches.Unlock()
+		return
+	}
+	delete(schemaCaches.databases, db)
+	delete(entry.databases, db)
+	evict := len(entry.databases) == 0 && schemaCaches.entries[entry.key] == entry
+	if evict {
+		delete(schemaCaches.entries, entry.key)
+	}
+	schemaCaches.Unlock()
+	if evict {
+		entry.mu.Lock()
+		clear(entry.schemas)
+		entry.mu.Unlock()
+	}
 }
 
 func cloneCollection(collection *Collection) *Collection {

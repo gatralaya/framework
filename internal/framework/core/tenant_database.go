@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/framework/metrics"
 )
@@ -192,7 +193,7 @@ func (r *TenantDatabaseResolver) tryOpen(userID string) (*TenantHandle, error) {
 		r.notifyIdleLocked()
 		r.mu.Unlock()
 		if db != nil {
-			_ = db.Close()
+			_ = closeTenantDB(db)
 		}
 		return nil, errResolverClosed
 	}
@@ -236,6 +237,12 @@ func (r *TenantDatabaseResolver) openDatabase(userID string) (*DB, error) {
 	db.SetConnMaxLifetime(r.connMaxLifetime)
 	db.SetConnMaxIdleTime(r.connMaxIdleTime)
 	return db, nil
+}
+
+func closeTenantDB(db *DB) error {
+	err := db.Close()
+	collectionstore.EvictSchemaCache(db.DB)
+	return err
 }
 
 func (r *TenantDatabaseResolver) lease(entry *tenantEntry) (*TenantHandle, error) {
@@ -316,7 +323,7 @@ func (r *TenantDatabaseResolver) evictIdle() {
 	}
 	r.mu.Unlock()
 	for _, entry := range victims {
-		if err := entry.db.Close(); err == nil {
+		if err := closeTenantDB(entry.db); err == nil {
 			tenantEvictions.With().Inc()
 		}
 	}
@@ -402,7 +409,7 @@ func (r *TenantDatabaseResolver) Close(ctx context.Context) error {
 			r.mu.Unlock()
 			var joined error
 			for _, entry := range entries {
-				if err := entry.db.Close(); err != nil {
+				if err := closeTenantDB(entry.db); err != nil {
 					joined = errors.Join(joined, err)
 				}
 			}
