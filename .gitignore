@@ -7,4 +7,7 @@ node_modules/
 *.ovpn
 /tmp/
 gatra
+/internal/framework/builtins/private_modules_gen.go
 /static/js/chunks/
+/static/js/usage.js
+/static/js/admin.js

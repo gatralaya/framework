@@ -1,26 +1,30 @@
-.PHONY: dev build test e2e lint tidy lockfile run deploy major minor patch
+.PHONY: dev build test e2e lint tidy lockfile run deploy major minor patch generate-module-imports
 
 DEPLOY_BUMP ?= patch
 BUMP_GOAL := $(firstword $(filter major minor patch,$(MAKECMDGOALS)))
 DEPLOY_BUMP_VALUE := $(if $(BUMP_GOAL),$(BUMP_GOAL),$(if $(filter major minor patch,$(DEPLOY_BUMP)),$(DEPLOY_BUMP),patch))
 
-dev:
-	GATRA_DEV=1 air
+generate-module-imports:
+	bash scripts/generate-module-imports.sh
 
-build:
+dev: generate-module-imports
+	set -a; if [ -f .env ]; then . ./.env; fi; set +a; GATRA_DEV=1 air
+
+build: generate-module-imports
 	bun run build
 	go build -o gatra ./cmd/gatra
 
-test:
+test: generate-module-imports
+	bash scripts/test-module-imports.sh
 	go test -race ./... -count=1
 	bun run tsc --noEmit
 	bun run vitest run
 	bash scripts/test-version-bump.sh
 
-e2e:
+e2e: generate-module-imports
 	bun run e2e
 
-lint:
+lint: generate-module-imports
 	gofmt -l .
 	go vet ./...
 	golangci-lint run ./...

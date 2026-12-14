@@ -1,7 +1,15 @@
-import { useId, useState, type ComponentType, type MouseEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ComponentType,
+  type MouseEvent,
+} from "react";
 import {
   IconArchive,
   IconBook2,
+  IconChartBar,
   IconChecklist,
   IconLayoutDashboard,
   IconLayoutKanban,
@@ -9,10 +17,12 @@ import {
   IconList,
   IconLock,
   IconRunSprint,
+  IconShieldCheck,
   IconTimelineEvent,
   IconUsersGroup,
 } from "@tabler/icons-react";
 import { t } from "../../modules/index/view/i18n";
+import { Avatar } from "../avatar";
 import { LinkIcon } from "../icons";
 
 // MenuItem mencerminkan framework.MenuItem di Go: dikirim SSR lewat
@@ -25,6 +35,8 @@ export type MenuItem = {
   descKey?: string;
   expandLabelKey?: string;
   collapseLabelKey?: string;
+  visibilityEndpoint?: string;
+  atEnd?: boolean;
   children?: MenuItem[];
 };
 
@@ -35,6 +47,8 @@ const MENU_ICONS: Record<
   ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
 > = {
   dashboard: IconLayoutDashboard,
+  admin: IconShieldCheck,
+  usage: IconChartBar,
   auth: IconLock,
   tasks: IconChecklist,
   workspaces: IconUsersGroup,
@@ -92,7 +106,9 @@ export function menuWithUsername(
     const alreadyNamespaced =
       item.href === prefix || item.href.startsWith(`${prefix}/`);
     const href =
-      item.href === "/" || alreadyNamespaced ? item.href : `${prefix}${item.href}`;
+      item.key === "admin" || item.href === "/" || alreadyNamespaced
+        ? item.href
+        : `${prefix}${item.href}`;
     return {
       ...item,
       href,
@@ -150,9 +166,160 @@ const ACTIVE =
 const IDLE =
   "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white";
 
+type VisibilityChecks = Record<string, boolean>;
+type CachedVisibility = { visible: boolean; checkedAt: number };
+const VISIBILITY_CACHE_TTL = 30_000;
+
+function visibilityKey(username: string, endpoint: string): string {
+  return `${username}:${endpoint}`;
+}
+
+function visibilityStorageKey(username: string, endpoint: string): string {
+  const value = visibilityKey(username, endpoint);
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = Math.imul(hash ^ value.charCodeAt(index), 16777619);
+  }
+  return `gatra:menu-visibility:${(hash >>> 0).toString(36)}`;
+}
+
+function readCachedVisibility(
+  username: string,
+  endpoint: string,
+): boolean | undefined {
+  const key = visibilityStorageKey(username, endpoint);
+  try {
+    const stored = window.sessionStorage.getItem(key);
+    if (!stored) return undefined;
+    const entry: unknown = JSON.parse(stored);
+    if (
+      typeof entry !== "object" ||
+      entry === null ||
+      !("visible" in entry) ||
+      typeof entry.visible !== "boolean" ||
+      !("checkedAt" in entry) ||
+      typeof entry.checkedAt !== "number" ||
+      Date.now() - entry.checkedAt > VISIBILITY_CACHE_TTL ||
+      entry.checkedAt > Date.now()
+    ) {
+      window.sessionStorage.removeItem(key);
+      return undefined;
+    }
+    return entry.visible;
+  } catch (error) {
+    console.warn("Could not read the navigation visibility cache:", error);
+    return undefined;
+  }
+}
+
+function writeCachedVisibility(
+  username: string,
+  endpoint: string,
+  visible: boolean,
+): void {
+  try {
+    const entry: CachedVisibility = { visible, checkedAt: Date.now() };
+    window.sessionStorage.setItem(
+      visibilityStorageKey(username, endpoint),
+      JSON.stringify(entry),
+    );
+  } catch (error) {
+    console.warn("Could not write the navigation visibility cache:", error);
+  }
+}
+
+function cachedVisibilityChecks(
+  items: MenuItem[],
+  username: string | undefined,
+): VisibilityChecks {
+  const checks: VisibilityChecks = {};
+  if (!username) return checks;
+  for (const item of items) {
+    if (item.visibilityEndpoint) {
+      const visible = readCachedVisibility(username, item.visibilityEndpoint);
+      if (visible !== undefined) {
+        checks[visibilityKey(username, item.visibilityEndpoint)] = visible;
+      }
+    }
+    if (item.children) {
+      Object.assign(checks, cachedVisibilityChecks(item.children, username));
+    }
+  }
+  return checks;
+}
+
+async function checkMenuVisibility(
+  item: MenuItem,
+  username: string,
+): Promise<boolean> {
+  if (!item.visibilityEndpoint) return true;
+  const cached = readCachedVisibility(username, item.visibilityEndpoint);
+  try {
+    const response = await fetch(`/${username}${item.visibilityEndpoint}`, {
+      method: "GET",
+      credentials: "include",
+    });
+    const visible = response.ok;
+    writeCachedVisibility(username, item.visibilityEndpoint, visible);
+    return visible;
+  } catch {
+    return cached ?? false;
+  }
+}
+
+function filterVisibleItems(
+  items: MenuItem[],
+  username: string | undefined,
+  checks: VisibilityChecks,
+): MenuItem[] {
+  return items.flatMap((item) => {
+    if (
+      item.visibilityEndpoint &&
+      (!username || checks[visibilityKey(username, item.visibilityEndpoint)] !== true)
+    ) {
+      return [];
+    }
+    return [
+      {
+        ...item,
+        children: item.children
+          ? filterVisibleItems(item.children, username, checks)
+          : undefined,
+      },
+    ];
+  });
+}
+
+async function resolveVisibility(
+  items: MenuItem[],
+  username: string,
+): Promise<VisibilityChecks> {
+  const checks: VisibilityChecks = {};
+  await Promise.all(
+    items.flatMap((item) => {
+      const endpoint = item.visibilityEndpoint;
+      const current = endpoint
+        ? checkMenuVisibility(item, username).then((visible) => {
+            checks[visibilityKey(username, endpoint)] = visible;
+          })
+        : Promise.resolve();
+      const children = item.children
+        ? resolveVisibility(item.children, username).then((result) =>
+            Object.assign(checks, result),
+          )
+        : Promise.resolve();
+      return [current, children];
+    }),
+  );
+  return checks;
+}
+
 // NAV_WRAP adalah kelas default untuk navigasi vertikal di sidebar dan dialog
 // navigasi mobile.
-const NAV_WRAP_BASE = "flex flex-col gap-1 overflow-y-auto md:min-h-0 md:flex-1";
+const NAV_WRAP_BASE =
+  "flex min-h-0 flex-1 flex-col overflow-y-auto md:overflow-hidden";
+const NAV_ITEMS_WRAP =
+  "flex flex-col gap-1 md:min-h-0 md:flex-1 md:overflow-y-auto";
 export const NAV_WRAP = `${NAV_WRAP_BASE} px-3 py-3 md:px-4 md:py-4`;
 const COMPACT_NAV_WRAP = `${NAV_WRAP_BASE} px-2 py-3 md:px-2 md:py-4`;
 
@@ -168,9 +335,29 @@ export function SiteNav({
   username,
   iconOnly = false,
 }: SiteNavProps) {
-  const list =
-    menuWithUsername(items ?? menuFromInitial() ?? fallbackMenu, username) ??
-    fallbackMenu;
+  const list = useMemo(
+    () =>
+      menuWithUsername(items ?? menuFromInitial() ?? fallbackMenu, username) ??
+      fallbackMenu,
+    [items, username],
+  );
+  const [visibilityChecks, setVisibilityChecks] = useState<VisibilityChecks>({});
+  useEffect(() => {
+    let active = true;
+    if (!username) return () => {
+      active = false;
+    };
+    void resolveVisibility(list, username).then((checks) => {
+      if (active) setVisibilityChecks((current) => ({ ...current, ...checks }));
+    });
+    return () => {
+      active = false;
+    };
+  }, [list, username]);
+  const visibleList = filterVisibleItems(list, username, {
+    ...cachedVisibilityChecks(list, username),
+    ...visibilityChecks,
+  });
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const itemBase = iconOnly ? COMPACT_BASE : BASE;
@@ -193,153 +380,185 @@ export function SiteNav({
     event.preventDefault();
     onNavigate(`${target.pathname}${target.search}${target.hash}`);
   };
+  const regularItems = visibleList.filter((item) => !item.atEnd);
+  const bottomItems = visibleList.filter((item) => item.atEnd);
+  const settingsLabel = t("app.nav.settings");
+  const settingsComingSoonLabel = t("app.nav.settings_coming_soon");
+  const renderMenuItem = (item: MenuItem) => {
+    const active = isActive(item, path);
+    const off = disabled?.(item) ?? false;
+    const Icon = menuIcon(item.key);
+    if (item.children?.length) {
+      if (off) {
+        return (
+          <span
+            key={item.key}
+            aria-disabled="true"
+            className={`${itemBase} ${
+              iconOnly ? "justify-center" : ""
+            } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+          >
+            <Icon className={iconClassName} aria-hidden="true" />
+            <span className={iconOnly ? "sr-only" : undefined}>
+              {t(item.labelKey)}
+            </span>
+          </span>
+        );
+      }
+      const isExpanded = expanded[item.key] ?? active;
+      const submenuID = `${navID}-nav-${item.key}-submenu`;
+      return (
+        <div key={item.key} className="flex shrink-0 flex-col">
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={submenuID}
+            aria-label={t(
+              isExpanded
+                ? item.collapseLabelKey ?? item.labelKey
+                : item.expandLabelKey ?? item.labelKey,
+            )}
+            className={`${itemBase} w-full ${
+              iconOnly ? "justify-center" : "justify-start"
+            } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              active ? ACTIVE : IDLE
+            }`}
+            onClick={() =>
+              setExpanded((current) => ({
+                ...current,
+                [item.key]: !isExpanded,
+              }))
+            }
+          >
+            <Icon className={iconClassName} aria-hidden="true" />
+            <span className={iconOnly ? "sr-only" : undefined}>
+              {t(item.labelKey)}
+            </span>
+            {!iconOnly && (
+              <span aria-hidden="true" className="ml-auto">
+                {isExpanded ? "−" : "+"}
+              </span>
+            )}
+          </button>
+          <div
+            id={submenuID}
+            hidden={iconOnly || !isExpanded}
+            className="ml-5 flex flex-col border-l border-slate-200 pl-2 dark:border-slate-800"
+          >
+            {item.children.map((child) => {
+              const childActive = isActive(child, path);
+              const childOff = disabled?.(child) ?? false;
+              if (childOff) {
+                return (
+                  <span
+                    key={child.key}
+                    aria-disabled="true"
+                    className={`${BASE} relative cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700"
+                    />
+                    {t(child.labelKey)}
+                  </span>
+                );
+              }
+              return (
+                <a
+                  key={child.key}
+                  href={child.href}
+                  aria-current={childActive ? "page" : undefined}
+                  className={`${BASE} relative w-full justify-start ${
+                    childActive
+                      ? "font-semibold text-slate-900 dark:text-slate-100"
+                      : IDLE
+                  }`}
+                  onClick={(event) => handleNavigate(event, child.href)}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
+                      childActive
+                        ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
+                        : "bg-slate-300 dark:bg-slate-700"
+                    }`}
+                  />
+                  {t(child.labelKey)}
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+    if (off) {
+      return (
+        <span
+          key={item.key}
+          aria-disabled="true"
+          className={`${itemBase} ${
+            iconOnly ? "justify-center" : ""
+          } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+        >
+          <Icon className={iconClassName} aria-hidden="true" />
+          <span className={iconOnly ? "sr-only" : undefined}>
+            {t(item.labelKey)}
+          </span>
+        </span>
+      );
+    }
+    return (
+      <a
+        key={item.key}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        title={iconOnly ? t(item.labelKey) : undefined}
+        className={`${itemBase} ${
+          iconOnly ? "justify-center" : ""
+        } ${active ? ACTIVE : IDLE}`}
+        onClick={(event) => handleNavigate(event, item.href)}
+      >
+        <Icon className={iconClassName} aria-hidden="true" />
+        <span className={iconOnly ? "sr-only" : undefined}>
+          {t(item.labelKey)}
+        </span>
+      </a>
+    );
+  };
 
   return (
     <nav
       aria-label={ariaLabel}
       className={className ?? (iconOnly ? COMPACT_NAV_WRAP : NAV_WRAP)}
     >
-      {list.map((item) => {
-        const active = isActive(item, path);
-        const off = disabled?.(item) ?? false;
-        const Icon = menuIcon(item.key);
-        if (item.children?.length) {
-          if (off) {
-            return (
-              <span
-                key={item.key}
-                aria-disabled="true"
-                className={`${itemBase} ${
-                  iconOnly ? "justify-center" : ""
-                } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
-              >
-                <Icon className={iconClassName} aria-hidden="true" />
-                <span className={iconOnly ? "sr-only" : undefined}>
-                  {t(item.labelKey)}
-                </span>
-              </span>
-            );
-          }
-          const isExpanded = expanded[item.key] ?? active;
-          const submenuID = `${navID}-nav-${item.key}-submenu`;
-          return (
-            <div key={item.key} className="flex shrink-0 flex-col">
-              <button
-                type="button"
-                aria-expanded={isExpanded}
-                aria-controls={submenuID}
-                aria-label={t(
-                  isExpanded
-                    ? item.collapseLabelKey ?? item.labelKey
-                    : item.expandLabelKey ?? item.labelKey,
-                )}
-                className={`${itemBase} w-full ${
-                  iconOnly ? "justify-center" : "justify-start"
-                } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
-                  active ? ACTIVE : IDLE
-                }`}
-                onClick={() =>
-                  setExpanded((current) => ({
-                    ...current,
-                    [item.key]: !isExpanded,
-                  }))
-                }
-              >
-                <Icon className={iconClassName} aria-hidden="true" />
-                <span className={iconOnly ? "sr-only" : undefined}>
-                  {t(item.labelKey)}
-                </span>
-                {!iconOnly && (
-                  <span aria-hidden="true" className="ml-auto">
-                    {isExpanded ? "−" : "+"}
-                  </span>
-                )}
-              </button>
-              <div
-                id={submenuID}
-                hidden={iconOnly || !isExpanded}
-                className="ml-5 flex flex-col border-l border-slate-200 pl-2 dark:border-slate-800"
-              >
-                {item.children.map((child) => {
-                  const childActive = isActive(child, path);
-                  const childOff = disabled?.(child) ?? false;
-                  if (childOff) {
-                    return (
-                      <span
-                        key={child.key}
-                        aria-disabled="true"
-                        className={`${BASE} relative cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className="absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700"
-                        />
-                        {t(child.labelKey)}
-                      </span>
-                    );
-                  }
-                  return (
-                    <a
-                      key={child.key}
-                      href={child.href}
-                      aria-current={childActive ? "page" : undefined}
-                      className={`${BASE} relative w-full justify-start ${
-                        childActive
-                          ? "font-semibold text-slate-900 dark:text-slate-100"
-                          : IDLE
-                      }`}
-                      onClick={(event) => handleNavigate(event, child.href)}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
-                          childActive
-                            ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
-                            : "bg-slate-300 dark:bg-slate-700"
-                        }`}
-                      />
-                      {t(child.labelKey)}
-                    </a>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        }
-        if (off) {
-          return (
-            <span
-              key={item.key}
-              aria-disabled="true"
-              className={`${itemBase} ${
+      <div className={NAV_ITEMS_WRAP}>{regularItems.map(renderMenuItem)}</div>
+      {(bottomItems.length > 0 || username) && (
+        <div className="flex shrink-0 flex-col gap-1 border-t border-slate-200/70 pt-2 dark:border-slate-800/70">
+          {bottomItems.map(renderMenuItem)}
+          {username && (
+            <div
+              role="group"
+              aria-label={`${settingsLabel} (${settingsComingSoonLabel})`}
+              title={settingsComingSoonLabel}
+              className={`flex h-10 shrink-0 items-center gap-2.5 px-2 text-sm font-medium text-slate-400 opacity-50 dark:text-slate-600 ${
                 iconOnly ? "justify-center" : ""
-              } cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+              }`}
             >
-              <Icon className={iconClassName} aria-hidden="true" />
+              <Avatar
+                email={username}
+                size={16}
+                disabled
+                aria-label={`${settingsLabel} (${settingsComingSoonLabel})`}
+                title={settingsComingSoonLabel}
+                className="cursor-not-allowed shadow-none hover:brightness-100"
+              />
               <span className={iconOnly ? "sr-only" : undefined}>
-                {t(item.labelKey)}
+                {settingsLabel}
               </span>
-            </span>
-          );
-        }
-        return (
-          <a
-            key={item.key}
-            href={item.href}
-            aria-current={active ? "page" : undefined}
-            title={iconOnly ? t(item.labelKey) : undefined}
-            className={`${itemBase} ${
-              iconOnly ? "justify-center" : ""
-            } ${active ? ACTIVE : IDLE}`}
-            onClick={(event) => handleNavigate(event, item.href)}
-          >
-            <Icon className={iconClassName} aria-hidden="true" />
-            <span className={iconOnly ? "sr-only" : undefined}>
-              {t(item.labelKey)}
-            </span>
-          </a>
-        );
-      })}
+            </div>
+          )}
+        </div>
+      )}
     </nav>
   );
 }

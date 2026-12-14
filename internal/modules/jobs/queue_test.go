@@ -271,7 +271,7 @@ func TestQueueRecoversRecentRunningAtStartupWithTTLZero(t *testing.T) {
 }
 
 func TestDedupeKeyReusableAfterTerminal(t *testing.T) {
-	q, db := testQueue(t)
+	q, _ := testQueue(t)
 	handlersMu.Lock()
 	handlers = map[string]Handler{}
 	handlersMu.Unlock()
@@ -282,12 +282,9 @@ func TestDedupeKeyReusableAfterTerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	var wg sync.WaitGroup
-	q.Start(ctx, &wg)
-	waitJobStatus(t, db, first.ID, "done")
-	cancel()
-	wg.Wait()
+	if !q.processDue(context.Background(), "test-worker") {
+		t.Fatal("queue tidak memproses job pertama")
+	}
 	second, err := q.Enqueue(context.Background(), EnqueueRequest{
 		Name: "test.dedupe", Payload: []byte(`{}`), DedupeKey: "reuse",
 	})

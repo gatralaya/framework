@@ -67,7 +67,10 @@ func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
 	return "", false
 }
 
-func (h *Handler) serviceForWorkspace(userID, workspaceID string) (*Service, error) {
+func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID string) (*Service, error) {
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		return nil, err
+	}
 	if h.tenants == nil {
 		return h.service, nil
 	}
@@ -145,7 +148,7 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -175,7 +178,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	req.WorkspaceID = workspaceID
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -204,7 +207,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -228,7 +231,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -256,7 +259,7 @@ func (h *Handler) assignTask(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -272,6 +275,10 @@ func (h *Handler) assignTask(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	lang := framework.Resolve(r)
+	if framework.IsChargeError(err) {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
 	switch {
 	case errors.Is(err, workspaces.ErrWorkspaceNotFound):
 		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.workspace_not_found"))

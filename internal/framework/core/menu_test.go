@@ -1,6 +1,28 @@
 package framework
 
-import "testing"
+import (
+	"encoding/json"
+	"reflect"
+	"testing"
+)
+
+func TestMenuVisibilityEndpointIsSerialized(t *testing.T) {
+	item := MenuItem{Key: "usage", VisibilityEndpoint: "/api/usage", AtEnd: true}
+	encoded, err := json.Marshal(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	if decoded["visibilityEndpoint"] != "/api/usage" {
+		t.Fatalf("visibility endpoint = %v, want /api/usage", decoded["visibilityEndpoint"])
+	}
+	if decoded["atEnd"] != true {
+		t.Fatalf("atEnd = %v, want true", decoded["atEnd"])
+	}
+}
 
 // TestMenuAutoFromModules memastikan menu /app tergenerate dari modul yang
 // terdaftar (dashboard selalu pertama) tanpa daftar hardcode di halaman.
@@ -25,6 +47,33 @@ func TestMenuAutoFromModules(t *testing.T) {
 	last := menu[len(menu)-1]
 	if last.Key != "z_test" || last.Href != "/z" {
 		t.Fatalf("entri terakhir harus z_test, dapat %+v", last)
+	}
+}
+
+func TestMenuPlacesUsageAndAdminAtEndIndependentOfRegistrationOrder(t *testing.T) {
+	before := len(registered)
+	RegisterMenu(MenuItem{Key: "z_admin", Href: "/admin", AfterKey: "z_usage", AtEnd: true})
+	RegisterMenu(MenuItem{Key: "z_other", Href: "/other"})
+	RegisterMenu(MenuItem{Key: "z_usage", Href: "/usage", AtEnd: true})
+	RegisterMenu(MenuItem{Key: "z_workspace", Href: "/workspaces"})
+	RegisterMenu(MenuItem{Key: "z_late", Href: "/late"})
+	t.Cleanup(func() {
+		menuMu.Lock()
+		registered = registered[:before]
+		menuMu.Unlock()
+	})
+
+	menu := Menu()
+	if len(menu) < 4 {
+		t.Fatalf("menu too short: %d", len(menu))
+	}
+	keys := make([]string, len(menu))
+	for index, item := range menu {
+		keys[index] = item.Key
+	}
+	want := []string{"dashboard", "z_other", "z_workspace", "z_late", "z_usage", "z_admin"}
+	if !reflect.DeepEqual(keys, want) {
+		t.Fatalf("menu order = %v, want %v", keys, want)
 	}
 }
 

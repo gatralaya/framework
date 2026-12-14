@@ -2,6 +2,7 @@
 package auth
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -294,6 +295,14 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("isi data awal tenant: %w", err)
+	}
+	if framework.UserProvisionedHook != nil {
+		if err := framework.UserProvisionedHook(context.Background(), user.ID); err != nil {
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan grant usage %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("beri grant usage awal: %w", err)
+		}
 	}
 	if err := s.repo.MarkProvisioningStep(user.ID, ProvisionStepSeeded, ProvisionStatusComplete, nil); err != nil {
 		return nil, err

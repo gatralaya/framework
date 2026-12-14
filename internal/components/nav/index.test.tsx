@@ -1,10 +1,20 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { menuWithUsername, SiteNav } from "./index";
 import { t } from "../../modules/index/view/i18n";
 
 const ITEMS = [
   { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },
+  { key: "admin", href: "/admin/billing", labelKey: "admin.nav" },
+  { key: "usage", href: "/usage", labelKey: "usage.nav" },
   { key: "auth", href: "/auth", labelKey: "app.menu.auth" },
   { key: "tasks", href: "/tasks", labelKey: "app.menu.tasks" },
   { key: "workspaces", href: "/workspaces", labelKey: "app.menu.workspaces" },
@@ -29,7 +39,11 @@ const TASK_ITEMS = [
   },
 ];
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+  vi.unstubAllGlobals();
+});
 
 describe("SiteNav", () => {
   it("memakai username pada menu kecuali docs", () => {
@@ -85,6 +99,15 @@ describe("SiteNav", () => {
     ]);
   });
 
+  it("membiarkan halaman Admin tetap pada root route", () => {
+    const menu = menuWithUsername(
+      [{ key: "admin", href: "/admin/billing", labelKey: "admin.nav" }],
+      "root@gatralaya.com",
+    ) ?? [];
+
+    expect(menu.map((item) => item.href)).toEqual(["/admin/billing"]);
+  });
+
   it("setiap item menu menampilkan ikon SVG yang relevan", () => {
     render(<SiteNav items={ITEMS} path="/app" />);
     const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
@@ -108,6 +131,74 @@ describe("SiteNav", () => {
       (svg) => svg.innerHTML,
     );
     expect(new Set(drawings).size).toBe(ITEMS.length);
+  });
+
+  it("pins atEnd items to a separate bottom navigation section", () => {
+    render(
+      <SiteNav
+        items={[
+          { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },
+          { key: "workspaces", href: "/workspaces", labelKey: "app.menu.workspaces" },
+          { key: "usage", href: "/usage", labelKey: "usage.nav", atEnd: true },
+          { key: "admin", href: "/admin/billing", labelKey: "admin.nav", atEnd: true },
+        ]}
+      />,
+    );
+    const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
+    const sections = nav.querySelectorAll(":scope > div");
+
+    expect(sections).toHaveLength(2);
+    expect(
+      Array.from(sections[0]?.querySelectorAll("a") ?? []).map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(["/app", "/workspaces"]);
+    expect(
+      Array.from(sections[1]?.querySelectorAll("a") ?? []).map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(["/usage", "/admin/billing"]);
+    expect(sections[1]?.className).toContain("shrink-0");
+  });
+
+  it("shows a disabled user Settings placeholder after pinned menu items", async () => {
+    const username = "root@gatralaya.com";
+    render(
+      <SiteNav
+        username={username}
+        items={[
+          { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },
+          { key: "usage", href: "/usage", labelKey: "usage.nav", atEnd: true },
+          {
+            key: "admin",
+            href: "/admin/billing",
+            labelKey: "admin.nav",
+            atEnd: true,
+          },
+        ]}
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const nav = screen.getByRole("navigation", { name: "Navigasi aplikasi" });
+    const sections = nav.querySelectorAll(":scope > div");
+    const pinnedSection = sections[1];
+    expect(
+      Array.from(pinnedSection?.querySelectorAll("a") ?? []).map((link) =>
+        link.getAttribute("href"),
+      ),
+    ).toEqual(["/root@gatralaya.com/usage", "/admin/billing"]);
+
+    const settings = within(nav).getByRole("button", {
+      name: `${t("app.nav.settings")} (${t("app.nav.settings_coming_soon")})`,
+    });
+    expect(settings.hasAttribute("disabled")).toBe(true);
+    expect(settings.textContent).toBe("R");
+    expect(settings.style.width).toBe("16px");
+    expect(settings.style.height).toBe("16px");
+    expect(settings.parentElement?.parentElement).toBe(pinnedSection);
   });
 
   it("modul baru tanpa ikon khusus memakai ikon cadangan", () => {
@@ -164,5 +255,76 @@ describe("SiteNav", () => {
     fireEvent.click(screen.getByRole("button", { name: t("tasks.menu.expand") }));
     fireEvent.click(screen.getByRole("link", { name: t("tasks.view.list") }));
     expect(onNavigate).toHaveBeenCalledWith("/tasks?view=list");
+  });
+
+  it("menampilkan item Usage owner setelah endpoint visibilitas mengizinkan", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <SiteNav
+        items={[
+          { key: "usage", href: "/usage", labelKey: "usage.nav", visibilityEndpoint: "/api/usage" },
+        ]}
+        username="owner@example.test"
+      />,
+    );
+
+    expect(await screen.findByRole("link", { name: t("usage.nav") })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/owner@example.test/api/usage",
+      expect.objectContaining({ method: "GET", credentials: "include" }),
+    );
+  });
+
+  it.each([
+    ["forbidden", async () => ({ ok: false })],
+    ["failed", async () => {
+      throw new Error("visibility request failed");
+    }],
+  ])("menyembunyikan item Usage saat pemeriksaan endpoint %s", async (_result, response) => {
+    const fetchMock = vi.fn(response);
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <SiteNav
+        items={[
+          { key: "usage", href: "/usage", labelKey: "usage.nav", visibilityEndpoint: "/api/usage" },
+        ]}
+        username="member@example.test"
+      />,
+    );
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(screen.queryByRole("link", { name: t("usage.nav") })).toBeNull();
+  });
+
+  it("uses a recent visibility result immediately while refreshing the menu", async () => {
+    const item = {
+      key: "usage",
+      href: "/usage",
+      labelKey: "usage.nav",
+      visibilityEndpoint: "/api/usage",
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true })));
+    const firstPage = render(<SiteNav items={[item]} username="owner@example.test" />);
+    expect(await screen.findByRole("link", { name: t("usage.nav") })).toBeTruthy();
+    firstPage.unmount();
+
+    let resolveRefresh!: (response: { ok: boolean }) => void;
+    const refresh = vi.fn(
+      () =>
+        new Promise<{ ok: boolean }>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    vi.stubGlobal("fetch", refresh);
+    render(<SiteNav items={[item]} username="owner@example.test" />);
+
+    expect(screen.getByRole("link", { name: t("usage.nav") })).toBeTruthy();
+    expect(refresh).toHaveBeenCalled();
+
+    resolveRefresh({ ok: false });
+    await waitFor(() =>
+      expect(screen.queryByRole("link", { name: t("usage.nav") })).toBeNull(),
+    );
   });
 });

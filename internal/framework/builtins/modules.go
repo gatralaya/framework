@@ -1,7 +1,7 @@
 // Package builtins imports the modules included in the Gatra server binary.
 package builtins
 
-// Keep this list explicit: every imported package registers itself during init.
+// Keep public modules explicit: every imported package registers itself during init.
 import _ "github.com/gatralaya/framework/internal/modules/index"
 
 import (
@@ -15,3 +15,5 @@ import (
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
 	_ "github.com/gatralaya/framework/internal/modules/workspaces"
 )
+
+var generatedPrivateModules []string

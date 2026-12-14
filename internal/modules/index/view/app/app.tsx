@@ -61,6 +61,7 @@ export function App({ initial }: { initial: Initial }) {
     (item) => item.key !== "dashboard" && item.href !== path,
   );
   const shortcutFeatures = features.flatMap((item) => {
+    if (item.visibilityEndpoint) return [];
     if (item.key !== "tasks") return [item];
     const backlogHref =
       item.href.split("?")[0] + "?view=backlog";
@@ -96,7 +97,7 @@ export function App({ initial }: { initial: Initial }) {
       title={
         <PageTitle>{t("app.menu.dashboard")}</PageTitle>
       }
-      nav={<SiteNav items={menu} path={path} />}
+      nav={<SiteNav items={menu} path={path} username={user?.email} />}
       rightPanel={<DashboardManual />}
       mainClassName="px-3 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10"
       rightHeader={

@@ -1,7 +1,11 @@
 {
   "private": true,
   "type": "module",
-  "workspaces": ["internal/modules/*"],
+  "workspaces": [
+    "internal/modules/*",
+    "!internal/modules/admin",
+    "!internal/modules/usage"
+  ],
   "scripts": {
     "dev": "go run ./cmd/gatra",
     "build": "bun run build:css && bun run build:web && bun scripts/build-modules.mjs",

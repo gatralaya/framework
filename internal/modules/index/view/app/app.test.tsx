@@ -50,6 +50,29 @@ describe("App dashboard", () => {
     expect(hrefs).toContain("/reports");
   });
 
+  it("owner-only menu stays out of dashboard shortcuts and is checked in navigation", async () => {
+    const email = "owner@example.test";
+    mockMe(200, { user: { id: "owner", email } });
+    const menu = [
+      ...MENU,
+      {
+        key: "usage",
+        href: "/usage",
+        labelKey: "usage.nav",
+        descKey: "usage.header",
+        visibilityEndpoint: "/api/usage",
+      },
+    ];
+    render(<App initial={{ env: "test", path: "/app", menu }} />);
+
+    expect(await screen.findByRole("link", { name: t("usage.nav") })).toBeTruthy();
+    await screen.findByText(t("app.dashboard.user", { email }));
+    const dashboardLinks = within(screen.getByRole("main"))
+      .getAllByRole("link")
+      .filter((link) => (link.className ?? "").includes("min-h-40"));
+    expect(dashboardLinks.map((link) => link.textContent)).not.toContain(t("usage.nav"));
+  });
+
   it("sapaan tamu saat /api/auth/me menolak", async () => {
     mockMe(401, { error: "unauthorized" });
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);

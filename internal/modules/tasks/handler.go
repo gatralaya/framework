@@ -90,7 +90,10 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 	return service, nil
 }
 
-func (h *Handler) serviceForWorkspace(userID, workspaceID string) (*Service, error) {
+func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID string) (*Service, error) {
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		return nil, err
+	}
 	if h.tenants == nil {
 		return h.service, nil
 	}
@@ -148,7 +151,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -185,7 +188,7 @@ func (h *Handler) listArchived(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		log.Printf("list archived: serviceForUser user=%s workspace=%s: %v", userID, workspaceID, err)
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
@@ -214,7 +217,7 @@ func (h *Handler) archiveSettings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -248,7 +251,7 @@ func (h *Handler) updateArchiveSettings(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -285,7 +288,7 @@ func (h *Handler) archive(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -327,7 +330,7 @@ func (h *Handler) restore(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -370,7 +373,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -433,7 +436,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -485,7 +488,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.tasks_failed")
 		return
@@ -521,7 +524,7 @@ func (h *Handler) listGroups(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskWorkspaceError(w, r, err, "err.task_group_failed")
 		return
@@ -554,7 +557,7 @@ func (h *Handler) createGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -588,7 +591,7 @@ func (h *Handler) updateGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -617,7 +620,7 @@ func (h *Handler) deleteGroup(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskGroupError(w, r, err)
 		return
@@ -649,7 +652,7 @@ func (h *Handler) listTaskComments(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskCommentError(w, r, err)
 		return
@@ -680,7 +683,7 @@ func (h *Handler) createTaskComment(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, strings.TrimSpace(req.WorkspaceID))
+	service, err := h.serviceForWorkspace(r, userID, strings.TrimSpace(req.WorkspaceID))
 	if err != nil {
 		h.writeTaskCommentError(w, r, err)
 		return
@@ -710,7 +713,7 @@ func (h *Handler) updateTaskComment(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskCommentError(w, r, err)
 		return
@@ -737,7 +740,7 @@ func (h *Handler) deleteTaskComment(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
 		return
 	}
-	service, err := h.serviceForWorkspace(userID, workspaceID)
+	service, err := h.serviceForWorkspace(r, userID, workspaceID)
 	if err != nil {
 		h.writeTaskCommentError(w, r, err)
 		return
@@ -754,6 +757,10 @@ func (h *Handler) deleteTaskComment(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) writeTaskCommentError(w http.ResponseWriter, r *http.Request, err error) {
 	lang := framework.Resolve(r)
+	if framework.IsChargeError(err) {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
 	switch {
 	case errors.Is(err, ErrTaskNotFound), errors.Is(err, ErrTaskCommentNotFound),
 		errors.Is(err, ErrWorkspaceNotFound), errors.Is(err, ErrWorkspaceMismatch):
@@ -785,6 +792,10 @@ func decodeTaskCommentBody(w http.ResponseWriter, r *http.Request, v any) error 
 
 func (h *Handler) writeTaskGroupError(w http.ResponseWriter, r *http.Request, err error) {
 	lang := framework.Resolve(r)
+	if framework.IsChargeError(err) {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
 	switch {
 	case errors.Is(err, ErrTaskGroupNotFound):
 		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.task_group_not_found"))
@@ -832,6 +843,10 @@ func (h *Handler) writeTaskWorkspaceError(
 	w http.ResponseWriter, r *http.Request, err error, fallbackKey string,
 ) {
 	lang := framework.Resolve(r)
+	if framework.IsChargeError(err) {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
 	switch {
 	case errors.Is(err, ErrWorkspaceNotFound):
 		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.workspace_not_found"))

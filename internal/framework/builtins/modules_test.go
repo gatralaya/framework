@@ -17,7 +17,8 @@ func TestBuiltInModulesRegister(t *testing.T) {
 
 	sort.Strings(got)
 
-	want := []string{"auth", "docs", "index", "jobs", "mailer", "plan", "scheduler", "sprints", "tasks", "workspaces"}
+	want := append([]string{"auth", "docs", "index", "jobs", "mailer", "plan", "scheduler", "sprints", "tasks", "workspaces"}, generatedPrivateModules...)
+	sort.Strings(want)
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("built-in modules = %v, want %v", got, want)
 	}
