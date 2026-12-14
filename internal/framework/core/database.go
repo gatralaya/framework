@@ -72,13 +72,6 @@ func Open(dsn string) (*DB, error) {
 	if _, err := db.Exec(`PRAGMA journal_mode = WAL`); err != nil {
 		log.Printf("peringatan PRAGMA journal_mode: %v", err)
 	}
-	if _, err := db.Exec(`PRAGMA foreign_keys = ON`); err != nil {
-		log.Printf("peringatan PRAGMA foreign_keys: %v", err)
-	}
-	if _, err := db.Exec(`PRAGMA busy_timeout = 5000`); err != nil {
-		log.Printf("peringatan PRAGMA busy_timeout: %v", err)
-	}
-
 	// SQLite WAL mendukung banyak pembaca paralel. Pool 1 koneksi memaksa
 	// semua request mengantri (gejala "pending" di DevTools); beri ruang
 	// agar konkurensi request tidak saling memblokir.

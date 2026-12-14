@@ -137,6 +137,7 @@ func TestDropFieldRemovesSingleAndCompositeIndexes(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
 	spec := customerSpec()
+	spec.Indexes[0].Unique = false
 	if _, err := store.CreateCollection(ctx, spec); err != nil {
 		t.Fatal(err)
 	}
@@ -176,6 +177,9 @@ func TestSeparateDBPoolsReadLatestSchema(t *testing.T) {
 	store2 := New(db2)
 	spec := CollectionSpec{Name: "shared-pools", Fields: []Field{{Key: "name", Type: FieldText}}}
 	if _, err := store1.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store1.CollectionSchema(ctx, spec.Name); err != nil {
 		t.Fatal(err)
 	}
 	if err := store2.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText, Indexed: true}); err != nil {
@@ -291,6 +295,83 @@ func TestSchemaCacheSharedAcrossStoresOnSameDB(t *testing.T) {
 	field := findField(schema, "region")
 	if field == nil || !field.Indexed {
 		t.Fatalf("store lain tidak melihat skema terbaru: %+v", schema.Fields)
+	}
+}
+
+func TestDropFieldRejectsRemovingUniqueCompositeIndexField(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{
+		Name: "unique-composite",
+		Fields: []Field{
+			{Key: "tenant_id", Type: FieldText, Required: true},
+			{Key: "email", Type: FieldText, Required: true},
+		},
+		Indexes: []IndexSpec{{Fields: []string{"tenant_id", "email"}, Unique: true}},
+	}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	for _, tenant := range []string{"tenant-a", "tenant-b"} {
+		if _, err := store.Insert(ctx, spec.Name, Document{
+			Payload: []byte("{}"), ContentType: "application/json",
+			Metadata: map[string]any{"tenant_id": tenant, "email": "same@example.com"},
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := store.DropField(ctx, spec.Name, "tenant_id"); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("DropField error = %v; want ErrInvalidSpec", err)
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if findField(schema, "tenant_id") == nil || len(schema.Indexes) != 1 || !schema.Indexes[0].Unique {
+		t.Fatalf("schema berubah setelah DropField ditolak: %+v", schema)
+	}
+}
+
+func TestCreateNamedIndexSkipsOccupiedPosition(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{
+		Name: "index-position",
+		Fields: []Field{
+			{Key: "region", Type: FieldText},
+			{Key: "tenant", Type: FieldText},
+		},
+	}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.db.ExecContext(ctx,
+		"CREATE INDEX "+quoteIdentifier("idx_index-position_composite_4")+" ON "+quoteIdentifier(spec.Name)+" (meta_tenant)",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := createNamedIndex(ctx, tx, spec.Name, 4, []string{"region"}, false); err != nil {
+		_ = tx.Rollback()
+		t.Fatal(err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	var exists int
+	if err := store.db.QueryRowContext(ctx,
+		"SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?)",
+		"idx_index-position_composite_5",
+	).Scan(&exists); err != nil {
+		t.Fatal(err)
+	}
+	if exists != 1 {
+		t.Fatal("indeks baru tidak memakai suffix bebas setelah bentrok nama")
 	}
 }
 

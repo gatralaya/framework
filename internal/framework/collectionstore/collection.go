@@ -6,9 +6,11 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	appid "github.com/gatralaya/framework/internal/framework/id"
@@ -129,12 +131,76 @@ type SearchResult struct {
 }
 
 type Store struct {
-	db *sql.DB
+	db      *sql.DB
+	cacheMu sync.Mutex
+	cache   *schemaCacheEntry
+}
+
+type schemaCacheEntry struct {
+	mu      sync.Mutex
+	schemas map[string]*Collection
 }
 
 // New membuat Store yang terikat pada satu database SQLite.
 func New(db *sql.DB) *Store {
 	return &Store{db: db}
+}
+
+var schemaCaches = struct {
+	sync.Mutex
+	entries map[string]*schemaCacheEntry
+}{entries: make(map[string]*schemaCacheEntry)}
+
+func (s *Store) schemaCacheEntry(ctx context.Context) (*schemaCacheEntry, error) {
+	s.cacheMu.Lock()
+	defer s.cacheMu.Unlock()
+	if s.cache != nil {
+		return s.cache, nil
+	}
+
+	rows, err := s.db.QueryContext(ctx, "PRAGMA database_list")
+	if err != nil {
+		return nil, err
+	}
+	var mainPath string
+	for rows.Next() {
+		var sequence int
+		var name, path string
+		if err := rows.Scan(&sequence, &name, &path); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if name == "main" {
+			mainPath = path
+			break
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return nil, err
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+
+	key := fmt.Sprintf("memory:%p", s.db)
+	if mainPath != "" {
+		path, err := filepath.Abs(filepath.Clean(mainPath))
+		if err != nil {
+			return nil, err
+		}
+		key = "file:" + path
+	}
+
+	schemaCaches.Lock()
+	defer schemaCaches.Unlock()
+	entry := schemaCaches.entries[key]
+	if entry == nil {
+		entry = &schemaCacheEntry{schemas: make(map[string]*Collection)}
+		schemaCaches.entries[key] = entry
+	}
+	s.cache = entry
+	return entry, nil
 }
 
 func cloneCollection(collection *Collection) *Collection {
@@ -192,6 +258,12 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 	if err := validateSpec(spec); err != nil {
 		return nil, err
 	}
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -247,6 +319,7 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	delete(cache.schemas, spec.Name)
 	collection := &Collection{
 		Name:    spec.Name,
 		Fields:  cloneFields(spec.Fields),
@@ -260,10 +333,24 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 	if err := validateCollectionName(collectionName); err != nil {
 		return nil, err
 	}
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return nil, err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	return s.collectionSchemaLocked(ctx, cache, collectionName)
+}
+
+func (s *Store) collectionSchemaLocked(ctx context.Context, cache *schemaCacheEntry, collectionName string) (*Collection, error) {
+	if schema := cache.schemas[collectionName]; schema != nil {
+		return cloneCollection(schema), nil
+	}
 	schema, err := collectionSchema(ctx, s.db, collectionName)
 	if err != nil {
 		return nil, err
 	}
+	cache.schemas[collectionName] = cloneCollection(schema)
 	return cloneCollection(schema), nil
 }
 
@@ -345,6 +432,12 @@ func (s *Store) DropCollection(ctx context.Context, collectionName string) error
 	if err := validateCollectionName(collectionName); err != nil {
 		return err
 	}
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	exists, err := s.collectionExists(ctx, collectionName)
 	if err != nil {
 		return err
@@ -353,6 +446,9 @@ func (s *Store) DropCollection(ctx context.Context, collectionName string) error
 		return fmt.Errorf("%w: %s", ErrCollectionFound, collectionName)
 	}
 	_, err = s.db.ExecContext(ctx, "DROP TABLE "+quoteIdentifier(collectionName))
+	if err == nil {
+		delete(cache.schemas, collectionName)
+	}
 	return err
 }
 
@@ -367,7 +463,13 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 	if field.Required {
 		return fmt.Errorf("%w: field baru harus optional", ErrInvalidSpec)
 	}
-	schema, err := s.CollectionSchema(ctx, collectionName)
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	schema, err := s.collectionSchemaLocked(ctx, cache, collectionName)
 	if err != nil {
 		return err
 	}
@@ -398,7 +500,11 @@ func (s *Store) AddField(ctx context.Context, collectionName string, field Field
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	delete(cache.schemas, collectionName)
+	return nil
 }
 
 // RenameField mengganti nama kolom metadata secara eksplisit.
@@ -412,7 +518,13 @@ func (s *Store) RenameField(ctx context.Context, collectionName, oldKey, newKey 
 	if err := validateFieldKey(newKey); err != nil {
 		return err
 	}
-	schema, err := s.CollectionSchema(ctx, collectionName)
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	schema, err := s.collectionSchemaLocked(ctx, cache, collectionName)
 	if err != nil {
 		return err
 	}
@@ -430,6 +542,9 @@ func (s *Store) RenameField(ctx context.Context, collectionName, oldKey, newKey 
 	}
 	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s",
 		quoteIdentifier(collectionName), quoteIdentifier("meta_"+oldKey), quoteIdentifier("meta_"+newKey)))
+	if err == nil {
+		delete(cache.schemas, collectionName)
+	}
 	return err
 }
 
@@ -441,7 +556,13 @@ func (s *Store) DropField(ctx context.Context, collectionName, key string) error
 	if err := validateFieldKey(key); err != nil {
 		return err
 	}
-	schema, err := s.CollectionSchema(ctx, collectionName)
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	schema, err := s.collectionSchemaLocked(ctx, cache, collectionName)
 	if err != nil {
 		return err
 	}
@@ -453,6 +574,11 @@ func (s *Store) DropField(ctx context.Context, collectionName, key string) error
 	}
 	if !found {
 		return fmt.Errorf("%w: %s", ErrFieldUnknown, key)
+	}
+	for _, index := range schema.Indexes {
+		if index.Unique && len(index.Fields) > 1 && indexContains(index.Fields, key) {
+			return fmt.Errorf("%w: field %s termasuk indeks UNIQUE komposit", ErrInvalidSpec, key)
+		}
 	}
 
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -491,12 +617,22 @@ func (s *Store) DropField(ctx context.Context, collectionName, key string) error
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	delete(cache.schemas, collectionName)
+	return nil
 }
 
 // SetFieldIndexed menambah atau menghapus indeks satu kolom.
 func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string, indexed bool) error {
-	schema, err := s.CollectionSchema(ctx, collectionName)
+	cache, err := s.schemaCacheEntry(ctx)
+	if err != nil {
+		return err
+	}
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	schema, err := s.collectionSchemaLocked(ctx, cache, collectionName)
 	if err != nil {
 		return err
 	}
@@ -527,6 +663,7 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 	if err := tx.Commit(); err != nil {
 		return err
 	}
+	delete(cache.schemas, collectionName)
 	return nil
 }
 
@@ -1170,7 +1307,21 @@ func createColumnIndex(ctx context.Context, tx *sql.Tx, collectionName string, f
 }
 
 func createNamedIndex(ctx context.Context, tx *sql.Tx, collectionName string, position int, fields []string, unique bool) error {
-	name := "idx_" + collectionName + "_composite_" + strconv.Itoa(position)
+	name := ""
+	for suffix := position; ; suffix++ {
+		candidate := "idx_" + collectionName + "_composite_" + strconv.Itoa(suffix)
+		var exists bool
+		if err := tx.QueryRowContext(ctx,
+			"SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?)",
+			candidate,
+		).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			name = candidate
+			break
+		}
+	}
 	parts := make([]string, len(fields))
 	for i, key := range fields {
 		parts[i] = quoteIdentifier("meta_" + key)
