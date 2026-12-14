@@ -58,4 +58,7 @@ func TestWorkspacesPageIncludesOpenGraphImage(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
 		t.Fatal("workspaces page is missing the Open Graph image")
 	}
+	if strings.Contains(recorder.Body.String(), "animate-pulse") {
+		t.Fatal("workspaces page should leave loading UI to React")
+	}
 }

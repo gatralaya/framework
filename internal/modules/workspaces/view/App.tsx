@@ -268,11 +268,6 @@ export function WorkspacesPage({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t("workspaces.list")}
           </h2>
-          {loading && (
-            <span aria-hidden="true" className="text-xs text-slate-500 dark:text-slate-400">
-              {t("workspaces.loading")}
-            </span>
-          )}
         </div>
         {loading ? (
           <WorkspaceListSkeleton />

@@ -1404,7 +1404,9 @@ export function TasksApp() {
         headerTrailing={<UserMenu user={null} loading={true} />}
       >
         <div className="w-full" aria-busy="true">
-          <div role="status" aria-busy="true"></div>
+          <div aria-hidden="true">
+            <TaskLoadingSkeleton view={route.view} />
+          </div>
         </div>
       </SiteShell>
     );

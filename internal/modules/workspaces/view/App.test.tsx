@@ -33,6 +33,7 @@ describe("WorkspacesPage", () => {
     expect(
       screen.getByRole("status", { name: t("workspaces.loading") }),
     ).toBeTruthy();
+    expect(screen.queryByText(t("workspaces.loading"))).toBeNull();
     expect(screen.queryByText(t("workspaces.empty"))).toBeNull();
     expect(screen.queryByText("Ruang khusus")).toBeNull();
     expect(fetchMock).not.toHaveBeenCalledWith(

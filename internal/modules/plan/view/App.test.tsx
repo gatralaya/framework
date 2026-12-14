@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../index/view/i18n";
 import * as api from "./api";
@@ -80,6 +80,51 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("PlanApp schedule rollback", () => {
+  it("shows a timeline skeleton until the default workspace overview loads", async () => {
+    window.history.replaceState(null, "", "/root@gatralaya.com/plan");
+    let resolveWorkspaces!: (value: { workspaces: Workspace[] }) => void;
+    let resolveOverview!: (value: {
+      sprints: Sprint[];
+      tasks: SprintTask[];
+      workspace: Workspace;
+    }) => void;
+    vi.mocked(api.listWorkspaces).mockReturnValue(
+      new Promise((resolve) => {
+        resolveWorkspaces = resolve;
+      }),
+    );
+    vi.mocked(api.listOverview).mockReturnValue(
+      new Promise((resolve) => {
+        resolveOverview = resolve;
+      }),
+    );
+
+    render(<PlanApp />);
+
+    const skeleton = screen.getByRole("status", { name: t("plan.loading") });
+    expect(skeleton.getAttribute("aria-busy")).toBe("true");
+    expect(skeleton.querySelector('[aria-hidden="true"]')?.children.length).toBeGreaterThan(0);
+    expect(api.listOverview).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveWorkspaces({ workspaces: [workspace] });
+    });
+    await waitFor(() => expect(api.listOverview).toHaveBeenCalled());
+    expect(
+      screen.getByRole("status", { name: t("plan.loading") }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      resolveOverview({ sprints: [sprint], tasks: [task], workspace });
+    });
+    expect(
+      await screen.findByRole("grid", { name: t("plan.chart_label") }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("status", { name: t("plan.loading") }),
+    ).toBeNull();
+  });
+
   it("restores task dates when update fails", async () => {
     vi.mocked(api.updateTaskSchedule).mockRejectedValue(
       new Error("save failed"),

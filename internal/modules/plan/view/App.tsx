@@ -54,10 +54,60 @@ function readWorkspaceID() {
   return new URL(window.location.href).searchParams.get("workspace") ?? "";
 }
 
+function PlanLoadingSkeleton() {
+  const block = "bg-slate-200 dark:bg-slate-800";
+  const bars = [
+    "col-span-3",
+    "col-start-2 col-span-2",
+    "col-start-3 col-span-3",
+    "col-start-4 col-span-2",
+    "col-span-2",
+    "col-start-2 col-span-3",
+  ];
+
+  return (
+    <div role="status" aria-label={t("plan.loading")} aria-busy="true">
+      <div aria-hidden="true" className="mx-auto flex h-full w-full max-w-5xl flex-col gap-2">
+        <div className="flex h-9 items-center gap-2">
+          <div className={`${block} h-3 w-24`} />
+          <div className={`${block} h-8 w-28`} />
+        </div>
+        <div className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+          <div className="grid h-10 grid-cols-[minmax(10rem,14rem)_repeat(6,minmax(3rem,1fr))] border-b border-slate-200 dark:border-slate-800">
+            <div className="border-r border-slate-200 dark:border-slate-800" />
+            {Array.from({ length: 6 }, (_, index) => (
+              <div
+                key={index}
+                className="border-r border-slate-200 p-3 last:border-r-0 dark:border-slate-800"
+              >
+                <div className={`${block} h-3 w-full`} />
+              </div>
+            ))}
+          </div>
+          {bars.map((bar, row) => (
+            <div
+              key={row}
+              className="grid h-10 grid-cols-[minmax(10rem,14rem)_repeat(6,minmax(3rem,1fr))] border-b border-slate-100 dark:border-slate-800/70"
+            >
+              <div className="flex items-center border-r border-slate-200 px-3 dark:border-slate-800">
+                <div className={`${block} h-3 w-28`} />
+              </div>
+              <div className="col-span-6 grid grid-cols-6 items-center gap-1 px-1">
+                <div className={`${block} ${bar} h-5`} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PlanApp() {
   const [user, , userLoading] = useCurrentUser();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceID, setWorkspaceID] = useState(readWorkspaceID);
+  const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [tasks, setTasks] = useState<SprintTask[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,9 +127,17 @@ export function PlanApp() {
   }, [user]);
 
   useEffect(() => {
-    if (!user?.email) return;
+    if (userLoading) return;
+    if (!user?.email) {
+      setWorkspacesLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    setWorkspacesLoaded(false);
     void listWorkspaces(user.email)
       .then((data) => {
+        if (cancelled) return;
         const items = data.workspaces ?? [];
         setWorkspaces(items);
         setWorkspaceID((current) => {
@@ -88,14 +146,22 @@ export function PlanApp() {
             items.find((item) => item.type === "personal") ?? items[0];
           return fallback?.id ?? "";
         });
+        setWorkspacesLoaded(true);
       })
       .catch((err) => {
+        if (cancelled) return;
         setError(errorMessage(err, t("plan.error_load")));
         setLoading(false);
+        setWorkspacesLoaded(true);
       });
-  }, [user?.email]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, userLoading]);
 
   useEffect(() => {
+    if (userLoading || !workspacesLoaded) return;
     if (!user?.email || !workspaceID) {
       setSprints([]);
       setLoading(false);
@@ -114,7 +180,7 @@ export function PlanApp() {
         setTasks([]);
       })
       .finally(() => setLoading(false));
-  }, [user?.email, workspaceID]);
+  }, [user?.email, userLoading, workspaceID, workspacesLoaded]);
 
   const changeWorkspace = (id: string) => {
     setWorkspaceID(id);
@@ -384,7 +450,7 @@ export function PlanApp() {
         contentClassName="h-full max-w-5xl"
         headerTrailing={<UserMenu user={null} loading={true} />}
       >
-        <div role="status" aria-busy="true" className="w-full" />
+        <PlanLoadingSkeleton />
       </SiteShell>
     );
   }
@@ -420,14 +486,8 @@ export function PlanApp() {
           </p>
         )}
 
-        {loading ? (
-          <p
-            role="status"
-            aria-busy="true"
-            className="text-sm text-slate-500 dark:text-slate-400"
-          >
-            {t("plan.loading")}
-          </p>
+        {loading || !workspacesLoaded ? (
+          <PlanLoadingSkeleton />
         ) : sprints.length === 0 ? (
           <p className="border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
             {t("plan.empty")}

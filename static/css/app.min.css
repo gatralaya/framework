@@ -423,6 +423,21 @@
   .col-span-2 {
     grid-column: span 2 / span 2;
   }
+  .col-span-3 {
+    grid-column: span 3 / span 3;
+  }
+  .col-span-6 {
+    grid-column: span 6 / span 6;
+  }
+  .col-start-2 {
+    grid-column-start: 2;
+  }
+  .col-start-3 {
+    grid-column-start: 3;
+  }
+  .col-start-4 {
+    grid-column-start: 4;
+  }
   .container {
     width: 100%;
     @media (width >= 40rem) {
@@ -804,6 +819,9 @@
   .w-40 {
     width: calc(var(--spacing) * 40);
   }
+  .w-44 {
+    width: calc(var(--spacing) * 44);
+  }
   .w-48 {
     width: calc(var(--spacing) * 48);
   }
@@ -821,6 +839,9 @@
   }
   .w-96 {
     width: calc(var(--spacing) * 96);
+  }
+  .w-\[4\.5rem\] {
+    width: 4.5rem;
   }
   .w-\[28rem\] {
     width: 28rem;
@@ -990,8 +1011,14 @@
   .grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .grid-cols-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
   .grid-cols-\[minmax\(0\,1fr\)_auto\] {
     grid-template-columns: minmax(0,1fr) auto;
+  }
+  .grid-cols-\[minmax\(10rem\,14rem\)_repeat\(6\,minmax\(3rem\,1fr\)\)\] {
+    grid-template-columns: minmax(10rem,14rem) repeat(6,minmax(3rem,1fr));
   }
   .grid-cols-\[repeat\(3\,minmax\(18rem\,20rem\)\)\] {
     grid-template-columns: repeat(3,minmax(18rem,20rem));
@@ -2295,6 +2322,10 @@
   .last\:mb-0:last-child {
     margin-bottom: 0px;
   }
+  .last\:border-r-0:last-child {
+    border-right-style: var(--tw-border-style);
+    border-right-width: 0px;
+  }
   .last\:border-b-0:last-child {
     border-bottom-style: var(--tw-border-style);
     border-bottom-width: 0px;
@@ -2585,6 +2616,9 @@
     }
     .sm\:w-9 {
       width: calc(var(--spacing) * 9);
+    }
+    .sm\:w-44 {
+      width: calc(var(--spacing) * 44);
     }
     .sm\:w-\[calc\(100\%-3rem\)\] {
       width: calc(100% - 3rem);

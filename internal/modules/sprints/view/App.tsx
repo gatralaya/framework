@@ -44,6 +44,76 @@ function readWorkspaceID() {
   return new URL(window.location.href).searchParams.get("workspace") ?? "";
 }
 
+function SprintLoadingSkeleton() {
+  const block = "bg-slate-200 dark:bg-slate-800";
+
+  return (
+    <div
+      role="status"
+      aria-label={t("sprints.loading")}
+      aria-busy="true"
+    >
+      <div aria-hidden="true" className="space-y-4">
+        {[0, 1].map((sprint) => (
+          <section
+            key={sprint}
+            className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+          >
+            <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
+              <div className="space-y-2">
+                <div className={`${block} h-4 w-32`} />
+                <div className={`${block} h-3 w-48 max-w-full`} />
+              </div>
+              <div className="flex gap-2">
+                <div className={`${block} h-9 w-28`} />
+                <div className={`${block} h-9 w-[4.5rem]`} />
+              </div>
+            </header>
+            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+              {[0, 1].map((task) => (
+                <li
+                  key={task}
+                  className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
+                >
+                  <div className="space-y-2">
+                    <div className={`${block} h-4 w-56 max-w-full`} />
+                    <div className="flex gap-2">
+                      <div className={`${block} h-3 w-20`} />
+                      <div className={`${block} h-3 w-24`} />
+                    </div>
+                  </div>
+                  <div className={`${block} h-9 w-full sm:w-44`} />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+        <section className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+          <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
+            <div className={`${block} h-4 w-24`} />
+            <div className={`${block} h-9 w-28`} />
+          </header>
+          {[0, 1].map((task) => (
+            <div
+              key={task}
+              className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-3 last:border-b-0 dark:border-slate-800 sm:px-4"
+            >
+              <div className="space-y-2">
+                <div className={`${block} h-4 w-56 max-w-full`} />
+                <div className="flex gap-2">
+                  <div className={`${block} h-3 w-20`} />
+                  <div className={`${block} h-3 w-24`} />
+                </div>
+              </div>
+              <div className={`${block} h-9 w-44`} />
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
+
 type DropTarget =
   | { kind: "sprint"; sprintID: string }
   | { kind: "backlog" }
@@ -55,6 +125,7 @@ export function SprintsApp() {
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [taskGroups, setTaskGroups] = useState<TaskGroup[]>([]);
   const [workspaceID, setWorkspaceID] = useState(readWorkspaceID);
+  const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -76,8 +147,16 @@ export function SprintsApp() {
   }, [user]);
 
   useEffect(() => {
-    if (!user?.email) return;
+    if (userLoading) return;
+    if (!user?.email) {
+      setWorkspacesLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    setWorkspacesLoaded(false);
     void listWorkspaces(user.email).then((data) => {
+      if (cancelled) return;
       const items = (data.workspaces ?? []) as Workspace[];
       setWorkspaces(items);
       if (!workspaceID && items.length > 0) {
@@ -85,8 +164,17 @@ export function SprintsApp() {
       } else if (workspaceID && !items.some((item) => item.id === workspaceID)) {
         setWorkspaceID(items[0]?.id ?? "");
       }
-    }).catch((err) => setError(errorMessage(err, t("sprints.error_load"))));
-  }, [user?.email]);
+      setWorkspacesLoaded(true);
+    }).catch((err) => {
+      if (cancelled) return;
+      setError(errorMessage(err, t("sprints.error_load")));
+      setWorkspacesLoaded(true);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, userLoading]);
 
   const load = async (id: string) => {
     if (!user?.email || !id) {
@@ -116,8 +204,8 @@ export function SprintsApp() {
   };
 
   useEffect(() => {
-    if (!userLoading) void load(workspaceID);
-  }, [user?.email, userLoading, workspaceID]);
+    if (!userLoading && workspacesLoaded) void load(workspaceID);
+  }, [user?.email, userLoading, workspaceID, workspacesLoaded]);
 
   const changeWorkspace = (id: string) => {
     setWorkspaceID(id);
@@ -498,8 +586,8 @@ export function SprintsApp() {
         </form>
         )}
 
-        {loading ? (
-          <p role="status" aria-busy="true" className="text-sm text-slate-500 dark:text-slate-400">{t("sprints.loading")}</p>
+        {loading || !workspacesLoaded ? (
+          <SprintLoadingSkeleton />
         ) : (
           <div className="space-y-4" aria-busy={busy}>
             {sprints.length === 0 && (

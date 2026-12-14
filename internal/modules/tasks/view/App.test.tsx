@@ -845,6 +845,20 @@ describe("TasksPage", () => {
     delete (window as unknown as { __INITIAL_DATA__?: typeof initialData }).__INITIAL_DATA__;
   });
 
+  it("menampilkan skeleton sesuai view saat sesi pengguna masih dimuat", () => {
+    window.history.replaceState(null, "", "/owner@example.com/tasks?view=list");
+    vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
+
+    render(<TasksApp />);
+
+    const groups = document.querySelectorAll('[aria-busy="true"] section');
+    expect(groups).toHaveLength(3);
+    expect(
+      Array.from(groups).every((group) => group.querySelector("header")),
+    ).toBe(true);
+    expect(screen.queryByRole("tab")).toBeNull();
+  });
+
   it("menormalkan q langsung dari URL dan mempertahankan view, workspace, serta hash", async () => {
     window.history.replaceState(
       null,

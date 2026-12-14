@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -198,6 +199,54 @@ afterEach(() => {
 });
 
 describe("SprintsApp", () => {
+  it("shows a sprint skeleton while the default workspace and overview load", async () => {
+    window.history.replaceState(null, "", "/root@gatralaya.com/sprints");
+    let resolveWorkspaces!: (value: { workspaces: (typeof workspace)[] }) => void;
+    let resolveOverview!: (value: {
+      sprints: (typeof sprint)[];
+      tasks: (typeof task)[];
+      workspace: typeof workspace;
+    }) => void;
+    api.listWorkspaces.mockReturnValue(
+      new Promise((resolve) => {
+        resolveWorkspaces = resolve;
+      }),
+    );
+    api.listOverview.mockReturnValue(
+      new Promise((resolve) => {
+        resolveOverview = resolve;
+      }),
+    );
+
+    render(<SprintsApp />);
+
+    const skeleton = screen.getByRole("status", {
+      name: t("sprints.loading"),
+    });
+    expect(skeleton.getAttribute("aria-busy")).toBe("true");
+    expect(skeleton.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    expect(skeleton.querySelectorAll("section")).toHaveLength(3);
+    expect(api.listOverview).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveWorkspaces({ workspaces: [workspace] });
+    });
+    await waitFor(() => expect(api.listOverview).toHaveBeenCalled());
+    expect(
+      screen.getByRole("status", { name: t("sprints.loading") }),
+    ).toBeTruthy();
+
+    await act(async () => {
+      resolveOverview({ sprints: [sprint], tasks: [task], workspace });
+    });
+    expect(
+      await screen.findByRole("heading", { name: sprint.name }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("status", { name: t("sprints.loading") }),
+    ).toBeNull();
+  });
+
   it("shows workspace switching in the left navigation header", async () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [
