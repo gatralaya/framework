@@ -32,6 +32,7 @@ function formatCycle(seconds: number) {
 export function InsightsApp() {
   const [user, , userLoading] = useCurrentUser();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspacesLoading, setWorkspacesLoading] = useState(true);
   const [workspaceID, setWorkspaceID] = useState(readParam("workspace"));
   const [groups, setGroups] = useState<TaskGroup[]>([]);
   const [report, setReport] = useState<InsightsReport | null>(null);
@@ -50,10 +51,12 @@ export function InsightsApp() {
   useEffect(() => {
     if (userLoading) return;
     if (!user?.email) {
+      setWorkspacesLoading(false);
       setLoading(false);
       return;
     }
     let cancelled = false;
+    setWorkspacesLoading(true);
     void listWorkspaces(user.email).then((data) => {
       if (cancelled) return;
       const items = data.workspaces ?? [];
@@ -61,8 +64,12 @@ export function InsightsApp() {
       setWorkspaceID((current) =>
         current && items.some((item) => item.id === current) ? current : items[0]?.id ?? "",
       );
+      setWorkspacesLoading(false);
     }).catch((err) => {
       if (cancelled) return;
+      setWorkspaces([]);
+      setWorkspaceID("");
+      setWorkspacesLoading(false);
       setError(err instanceof Error ? err.message : t("insights.error_load"));
       setLoading(false);
     });
@@ -70,8 +77,9 @@ export function InsightsApp() {
   }, [user?.email, userLoading]);
 
   useEffect(() => {
-    if (userLoading || !user?.email || !workspaceID) {
-      if (!userLoading && !workspaceID) setLoading(false);
+    if (userLoading || workspacesLoading) return;
+    if (!user?.email || !workspaceID) {
+      setLoading(false);
       return;
     }
     if (preset === "custom" && (!start || !end || end < start)) {
@@ -98,7 +106,7 @@ export function InsightsApp() {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [user?.email, userLoading, workspaceID, preset, start, end]);
+  }, [user?.email, userLoading, workspacesLoading, workspaceID, preset, start, end]);
 
   const active = useMemo(
     () => workspaces.find((item) => item.id === workspaceID),

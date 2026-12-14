@@ -54,6 +54,43 @@ describe("InsightsApp", () => {
     expect(screen.getByText("Done")).toBeTruthy();
   });
 
+  it("keeps the loading skeleton visible while workspaces are being fetched", async () => {
+    let resolveWorkspaces!: (value: {
+      workspaces: Array<{ id: string; name: string; type: "shared"; role: "owner" }>;
+    }) => void;
+    api.listWorkspaces.mockReturnValue(
+      new Promise((resolve) => {
+        resolveWorkspaces = resolve;
+      }),
+    );
+    api.listTaskGroups.mockResolvedValue({ groups: [] });
+    api.getInsights.mockResolvedValue({
+      snapshot: {
+        active_total: 3,
+        unassigned_total: 1,
+        overdue_total: 1,
+        status_counts: {},
+      },
+      period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
+      throughput: 2,
+      cycle_median_seconds: 86400,
+      cycle_task_count: 2,
+      history_available: true,
+    });
+
+    render(<InsightsApp />);
+
+    await waitFor(() => expect(api.listWorkspaces).toHaveBeenCalled());
+    expect(screen.getByRole("status")).toBeTruthy();
+
+    resolveWorkspaces({
+      workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
+    });
+
+    expect(await screen.findByText("3")).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("distinguishes an API error", async () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
