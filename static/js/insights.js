@@ -1,4 +1,4 @@
-import{a as m}from"./chunks/docs-chunk-YPK4QQEL.js";import{a as L}from"./chunks/docs-chunk-P2S22GGE.js";import{a as $}from"./chunks/docs-chunk-E7CNKC2E.js";import{e as U,f as j}from"./chunks/docs-chunk-4USKVL6X.js";import{H as W,J as M,a as sa,b as ra,c as R,d as s,e as b,f as I}from"./chunks/docs-chunk-ZOT6LJFK.js";import{d as p}from"./chunks/docs-chunk-HCFLTLHF.js";var J=p(ra());var n=p(sa());var E=`# Panduan Ringkasan
+import{a as m}from"./chunks/docs-chunk-U65FP7VD.js";import{a as L}from"./chunks/docs-chunk-26AV6YWI.js";import{a as $}from"./chunks/docs-chunk-TU4DNYOB.js";import{e as U,f as j}from"./chunks/docs-chunk-4WB4Z4MA.js";import{H as W,J as M,a as sa,b as ra,c as R,d as s,e as b,f as I}from"./chunks/docs-chunk-BRJ7RVC7.js";import{d as p}from"./chunks/docs-chunk-HCFLTLHF.js";var J=p(ra());var n=p(sa());var E=`# Panduan Ringkasan
 
 Ringkasan Workspace menampilkan kondisi task yang aktif dalam workspace yang
 sedang dipilih. Semua angka snapshot dan metrik tim hanya berasal dari workspace
