@@ -11,6 +11,7 @@ import {
   IconBook2,
   IconChartBar,
   IconChecklist,
+  IconCreditCard,
   IconLayoutDashboard,
   IconLayoutKanban,
   IconInbox,
@@ -48,7 +49,7 @@ const MENU_ICONS: Record<
 > = {
   dashboard: IconLayoutDashboard,
   admin: IconShieldCheck,
-  usage: IconChartBar,
+  usage: IconCreditCard,
   auth: IconLock,
   tasks: IconChecklist,
   workspaces: IconUsersGroup,
@@ -383,7 +384,6 @@ export function SiteNav({
   };
   const regularItems = visibleList.filter((item) => !item.atEnd);
   const bottomItems = visibleList.filter((item) => item.atEnd);
-  const settingsLabel = t("app.nav.settings");
   const settingsComingSoonLabel = t("app.nav.settings_coming_soon");
   const renderMenuItem = (item: MenuItem) => {
     const active = isActive(item, path);
@@ -539,7 +539,7 @@ export function SiteNav({
           {username && (
             <div
               role="group"
-              aria-label={`${settingsLabel} (${settingsComingSoonLabel})`}
+              aria-label={`${username} (${settingsComingSoonLabel})`}
               title={settingsComingSoonLabel}
               className={`flex h-10 shrink-0 items-center gap-2.5 px-2 text-sm font-medium text-slate-400 opacity-50 dark:text-slate-600 ${
                 iconOnly ? "justify-center" : ""
@@ -549,12 +549,12 @@ export function SiteNav({
                 email={username}
                 size={16}
                 disabled
-                aria-label={`${settingsLabel} (${settingsComingSoonLabel})`}
+                aria-label={`${username} (${settingsComingSoonLabel})`}
                 title={settingsComingSoonLabel}
                 className="cursor-not-allowed shadow-none hover:brightness-100"
               />
               <span className={iconOnly ? "sr-only" : undefined}>
-                {settingsLabel}
+                {username}
               </span>
             </div>
           )}

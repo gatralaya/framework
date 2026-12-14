@@ -96,7 +96,10 @@ const coreChunk = [...files].find((name) =>
 );
 if (!coreChunk) process.exit(0);
 
-const roots = [entryFile, resolve(chunksDir, coreChunk)];
+const entryFiles = (await readdir(resolve(root, "static/js")))
+  .filter((name) => name.endsWith(".js") && name !== "docs.js")
+  .map((name) => resolve(root, "static/js", name));
+const roots = [entryFile, ...entryFiles, resolve(chunksDir, coreChunk)];
 for (const prefix of ["flowDiagram", "elk", "dagre", "katex"]) {
   for (const name of files) {
     if (name.startsWith(`docs-${prefix}-`)) {

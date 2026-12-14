@@ -20,6 +20,7 @@ const ITEMS = [
   { key: "workspaces", href: "/workspaces", labelKey: "app.menu.workspaces" },
   { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
   { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
+  { key: "insights", href: "/insights", labelKey: "app.menu.insights" },
   { key: "docs", href: "/docs", labelKey: "app.menu.docs" },
 ];
 
@@ -161,7 +162,7 @@ describe("SiteNav", () => {
     expect(sections[1]?.className).toContain("shrink-0");
   });
 
-  it("shows a disabled user Settings placeholder after pinned menu items", async () => {
+  it("shows the disabled display name placeholder after pinned menu items", async () => {
     const username = "root@gatralaya.com";
     render(
       <SiteNav
@@ -191,14 +192,15 @@ describe("SiteNav", () => {
       ),
     ).toEqual(["/root@gatralaya.com/usage", "/admin/billing"]);
 
-    const settings = within(nav).getByRole("button", {
-      name: `${t("app.nav.settings")} (${t("app.nav.settings_coming_soon")})`,
+    const userPlaceholder = within(nav).getByRole("button", {
+      name: `${username} (${t("app.nav.settings_coming_soon")})`,
     });
-    expect(settings.hasAttribute("disabled")).toBe(true);
-    expect(settings.textContent).toBe("R");
-    expect(settings.style.width).toBe("16px");
-    expect(settings.style.height).toBe("16px");
-    expect(settings.parentElement?.parentElement).toBe(pinnedSection);
+    expect(userPlaceholder.hasAttribute("disabled")).toBe(true);
+    expect(userPlaceholder.textContent).toBe("R");
+    expect(userPlaceholder.style.width).toBe("16px");
+    expect(userPlaceholder.style.height).toBe("16px");
+    expect(userPlaceholder.parentElement?.parentElement).toBe(pinnedSection);
+    expect(userPlaceholder.nextElementSibling?.textContent).toBe(username);
   });
 
   it("modul baru tanpa ikon khusus memakai ikon cadangan", () => {

@@ -1580,7 +1580,7 @@ describe("TasksPage", () => {
     fireEvent.click(avatar);
 
     const menu = screen.getByRole("menu");
-    expect(screen.getByText("tasks@example.com")).toBeTruthy();
+    expect(within(menu).getByText("tasks@example.com")).toBeTruthy();
     expect(
       screen.getByRole("menuitem", { name: t("auth.card.logout") }),
     ).toBeTruthy();
