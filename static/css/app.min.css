@@ -342,6 +342,9 @@
   .top-10 {
     top: calc(var(--spacing) * 10);
   }
+  .top-12 {
+    top: calc(var(--spacing) * 12);
+  }
   .top-16 {
     top: calc(var(--spacing) * 16);
   }
@@ -366,6 +369,9 @@
   .right-0 {
     right: 0px;
   }
+  .right-2 {
+    right: calc(var(--spacing) * 2);
+  }
   .right-5 {
     right: calc(var(--spacing) * 5);
   }
@@ -389,6 +395,12 @@
   }
   .left-0 {
     left: 0px;
+  }
+  .left-1\/2 {
+    left: calc(1 / 2 * 100%);
+  }
+  .left-3 {
+    left: calc(var(--spacing) * 3);
   }
   .isolate {
     isolation: isolate;
@@ -708,6 +720,9 @@
   .max-h-\[calc\(100dvh-12rem\)\] {
     max-height: calc(100dvh - 12rem);
   }
+  .max-h-\[calc\(100vh-6rem\)\] {
+    max-height: calc(100vh - 6rem);
+  }
   .max-h-\[calc\(100vh-7rem\)\] {
     max-height: calc(100vh - 7rem);
   }
@@ -849,6 +864,9 @@
   .w-\[28rem\] {
     width: 28rem;
   }
+  .w-\[min\(44vw\,28rem\)\] {
+    width: min(44vw, 28rem);
+  }
   .w-fit {
     width: fit-content;
   }
@@ -941,6 +959,10 @@
   }
   .border-collapse {
     border-collapse: collapse;
+  }
+  .-translate-x-1\/2 {
+    --tw-translate-x: calc(calc(1 / 2 * 100%) * -1);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .-translate-x-full {
     --tw-translate-x: -100%;
@@ -1863,6 +1885,9 @@
   .pl-5 {
     padding-left: calc(var(--spacing) * 5);
   }
+  .pl-9 {
+    padding-left: calc(var(--spacing) * 9);
+  }
   .text-center {
     text-align: center;
   }
@@ -2443,6 +2468,9 @@
   .focus\:border-indigo-500:focus {
     border-color: var(--color-indigo-500);
   }
+  .focus\:border-sky-500:focus {
+    border-color: var(--color-sky-500);
+  }
   .focus\:border-transparent:focus {
     border-color: transparent;
   }
@@ -2464,6 +2492,12 @@
     --tw-ring-color: color-mix(in srgb, oklch(58.5% 0.233 277.117) 30%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
       --tw-ring-color: color-mix(in oklab, var(--color-indigo-500) 30%, transparent);
+    }
+  }
+  .focus\:ring-sky-500\/20:focus {
+    --tw-ring-color: color-mix(in srgb, oklch(68.5% 0.169 237.323) 20%, transparent);
+    @supports (color: color-mix(in lab, red, red)) {
+      --tw-ring-color: color-mix(in oklab, var(--color-sky-500) 20%, transparent);
     }
   }
   .focus\:outline-none:focus {
@@ -2871,6 +2905,9 @@
     }
     .md\:w-8 {
       width: calc(var(--spacing) * 8);
+    }
+    .md\:w-\[min\(36vw\,28rem\)\] {
+      width: min(36vw, 28rem);
     }
     .md\:w-full {
       width: 100%;

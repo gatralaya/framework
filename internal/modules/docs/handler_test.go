@@ -117,6 +117,21 @@ func TestDocsAPI(t *testing.T) {
 	}
 }
 
+func TestDocsSearchAPI(t *testing.T) {
+	h := NewHandler()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/docs/{lang}/search", h.docsSearchAPI)
+	req := httptest.NewRequest(http.MethodGet, "/api/docs/id/search?q=Gatra", nil)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	if w.Result().StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", w.Result().StatusCode)
+	}
+	if !strings.Contains(w.Body.String(), `"results"`) {
+		t.Fatalf("unexpected search body: %s", w.Body.String())
+	}
+}
+
 func TestLegacyDocsPageRedirectsToPreferredLocale(t *testing.T) {
 	h := NewHandler()
 	mux := http.NewServeMux()

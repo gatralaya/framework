@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"embed"
 	"fmt"
+	"html"
 	"html/template"
 	"io/fs"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -48,6 +50,7 @@ type docCatalog struct {
 }
 
 var catalogs map[string]*docCatalog
+var htmlTagPattern = regexp.MustCompile(`<[^>]*>`)
 
 func init() {
 	if err := loadDocs(); err != nil {
@@ -376,6 +379,46 @@ func FindPage(language, slug string) (DocPage, bool) {
 	}
 	p, ok := catalog.pages[slug]
 	return p, ok
+}
+
+// Search mencari halaman berdasarkan judul, deskripsi, section, heading, dan isi.
+func Search(language, query string) []DocSearchResult {
+	catalog := catalogs[language]
+	query = strings.ToLower(strings.TrimSpace(query))
+	if catalog == nil || query == "" {
+		return []DocSearchResult{}
+	}
+
+	results := make([]DocSearchResult, 0)
+	for _, slug := range catalog.order {
+		page := catalog.pages[slug]
+		parts := []string{
+			page.Title,
+			page.Description,
+			page.Section,
+			plainText(string(page.HTML)),
+		}
+		for _, heading := range page.Headings {
+			parts = append(parts, heading.Title)
+		}
+		if strings.Contains(strings.ToLower(strings.Join(parts, "\n")), query) {
+			results = append(results, DocSearchResult{
+				Slug:        page.Slug,
+				Title:       page.Title,
+				Description: page.Description,
+				Section:     page.Section,
+				Href:        "/docs/" + language + "/" + page.Slug,
+			})
+		}
+		if len(results) == 20 {
+			break
+		}
+	}
+	return results
+}
+
+func plainText(source string) string {
+	return html.UnescapeString(htmlTagPattern.ReplaceAllString(source, " "))
 }
 
 func isDocsLanguage(language string) bool {

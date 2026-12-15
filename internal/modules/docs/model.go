@@ -18,6 +18,15 @@ type DocItem struct {
 	Href        string `json:"href"`
 }
 
+// DocSearchResult adalah hasil pencarian halaman dokumentasi.
+type DocSearchResult struct {
+	Slug        string `json:"slug"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Section     string `json:"section"`
+	Href        string `json:"href"`
+}
+
 // DocHeading adalah item TOC di panel kanan.
 type DocHeading struct {
 	ID    string `json:"id"`

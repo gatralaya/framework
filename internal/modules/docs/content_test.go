@@ -144,6 +144,26 @@ func TestFindPageNotFound(t *testing.T) {
 	}
 }
 
+func TestSearchMatchesTitleDescriptionAndContent(t *testing.T) {
+	results := Search("id", "Gatra")
+	if len(results) == 0 {
+		t.Fatal("expected search results")
+	}
+	found := false
+	for _, result := range results {
+		if result.Slug != "" && result.Title != "" && result.Href == "/docs/id/"+result.Slug {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("unexpected search results: %+v", results)
+	}
+	if got := Search("id", " "); len(got) != 0 {
+		t.Fatalf("empty search returned %d results", len(got))
+	}
+}
+
 func TestPageView(t *testing.T) {
 	p, ok := FindPage("id", DefaultSlug("id"))
 	if !ok {

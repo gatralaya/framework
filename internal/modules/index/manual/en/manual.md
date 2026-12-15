@@ -1,19 +1,14 @@
 # Dashboard Guide
 
-The dashboard is the starting point for the Gatra Framework workspace. Use it to find
-available modules and open the area you want to work in.
+The dashboard lists the modules available in this Gatra Framework installation.
 
 ## Open a module
 
-- Select a module from the navigation on the left or a feature card in the main panel.
-- Select a card to enter the module described on that card.
-- The **Backlog** card opens the dedicated view for Todo tasks that are not assigned to a sprint.
-- Collapse the navigation when you need more room in the main panel.
+- Open a module from the left navigation or a feature card.
+- The **Backlog** card opens active **To do** tasks that are not in a sprint.
+- Collapse the navigation to make more room for your work.
 
 ## Account and preferences
 
-- Use the account menu in the top-right area to manage your session.
-- Use the theme control to switch between dark and light appearance.
-- Use the language control to choose Indonesian or English.
-
-The dashboard adapts to the modules enabled for this Gatra Framework installation.
+- Use the account menu, theme control, and language control in the top-right
+  area to manage your session and display preferences.

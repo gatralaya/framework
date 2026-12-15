@@ -1,22 +1,13 @@
 # Plan
 
-Plan shows the sprints and active tasks created in the active workspace. Use
-the workspace picker to switch context; the sprint list always follows the
-selected workspace.
+Plan shows sprints and active tasks in the selected workspace.
 
-Use the timeline scale picker to display periods by day, week, month, quarter,
-semester, or year. The Custom option lets you choose the number of days in each
-period.
-
-Expand a sprint with the expand button to show its active tasks. Sprint bars are
-indigo and task bars are teal. Use the add button in a sprint
-header to create a task directly in that sprint. Drag a task title onto another
-sprint header to move it between sprints.
-
-Drag a task bar or use the left/right arrow keys to move its start and due dates
-without changing duration. When valid dependency data is available, pink arrows show
-predecessor and successor tasks.
-
-Tasks or sprints without two valid dates remain visible without a bar. Use
-the chart arrow keys to scroll the timeline when the schedule is wider than
-the viewport.
+- Use the scale picker to set the timeline to days, weeks, months, quarters,
+  semesters, years, or a custom number of days.
+- Expand a sprint to see its tasks. Use the add button to create a task in that
+  sprint, or drag a task title to another sprint to move it.
+- Drag a task bar or use the left/right arrow keys to change its start and due
+  dates without changing its duration.
+- Pink arrows show task dependencies when available. Tasks or sprints without
+  valid start and end dates remain visible without a bar.
+- Use the chart arrows to scroll the timeline.

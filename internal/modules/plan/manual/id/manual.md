@@ -1,22 +1,13 @@
 # Plan
 
-Plan menampilkan sprint dan task aktif yang telah dibuat pada workspace aktif.
-Gunakan pemilih workspace untuk berpindah konteks; daftar sprint selalu mengikuti
-workspace yang dipilih.
+Plan menampilkan sprint dan task aktif pada workspace yang dipilih.
 
-Gunakan pemilih skala timeline untuk menampilkan periode per hari, minggu,
-bulan, kuartal, semester, atau tahun. Pilihan Custom memungkinkan menentukan
-jumlah hari per periode.
-
-Buka sprint dengan tombol expand untuk menampilkan task aktif miliknya. Batang
-indigo adalah bar sprint dan batang teal adalah task. Pilih tombol tambah pada
-header sprint untuk membuat task baru langsung di sprint tersebut. Seret judul
-task ke header sprint lain untuk memindahkannya antarsprint.
-
-Batang task dapat digeser atau dipindahkan dengan panah kiri/kanan untuk mengubah
-tanggal mulai dan jatuh tempo tanpa mengubah durasi. Jika dependency valid
-tersedia, panah pink menunjukkan task pendahulu dan penerus.
-
-Task atau sprint tanpa kedua tanggal yang valid tetap terlihat tanpa batang.
-Gunakan panah pada chart untuk menggulir timeline ketika jadwal lebih lebar
-daripada viewport.
+- Gunakan pemilih skala untuk mengatur timeline per hari, minggu, bulan,
+  kuartal, semester, tahun, atau jumlah hari kustom.
+- Expand sprint untuk melihat task. Gunakan tombol tambah untuk membuat task
+  di sprint, atau seret judul task ke sprint lain untuk memindahkannya.
+- Seret batang task atau gunakan tombol panah kiri/kanan untuk mengubah tanggal
+  mulai dan tenggat tanpa mengubah durasi.
+- Jika tersedia, panah merah muda menunjukkan dependency task. Task atau sprint
+  tanpa tanggal mulai dan selesai yang valid tetap tampil tanpa batang.
+- Gunakan panah chart untuk menggulir timeline.

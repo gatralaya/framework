@@ -159,6 +159,53 @@ describe("Mermaid diagrams", () => {
 });
 
 describe("docs navigation", () => {
+  it("searches documentation and clears the query", async () => {
+    const page: DocPage = {
+      slug: "introduction",
+      title: "Introduction",
+      description: "",
+      section: "Getting started",
+      html: "<p>Gatra Framework</p>",
+      headings: [],
+    };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        results: [
+          {
+            slug: "tasks-module",
+            title: "Tasks Module",
+            description: "Task workflow",
+            section: "Features",
+            href: "/docs/en/tasks-module",
+          },
+        ],
+      }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState(null, "", "/docs/en/introduction");
+
+    const { getByRole, getByText, queryByText } = render(
+      <DocsPage lang="en" sections={[]} page={page} />,
+    );
+
+    const search = getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "tasks" } });
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/docs/en/search?q=tasks",
+        expect.objectContaining({ credentials: "include", signal: expect.any(AbortSignal) }),
+      );
+      expect(getByText("Tasks Module")).toBeTruthy();
+    });
+    expect(window.location.search).toBe("?q=tasks");
+
+    fireEvent.click(getByRole("button", { name: /Clear search|Hapus pencarian/ }));
+    expect((search as HTMLInputElement).value).toBe("");
+    expect(queryByText("Tasks Module")).toBeNull();
+  });
+
   it("updates the page and URL without a full reload", async () => {
     const lang = "id" as const;
     const firstPage: DocPage = {

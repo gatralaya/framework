@@ -127,6 +127,18 @@ func (h *Handler) docsAPI(w http.ResponseWriter, r *http.Request) {
 	h.docsAPIForLanguage(w, r, language)
 }
 
+// docsSearchAPI mencari halaman dokumentasi dalam bahasa yang dipilih.
+func (h *Handler) docsSearchAPI(w http.ResponseWriter, r *http.Request) {
+	language := r.PathValue("lang")
+	if !isDocsLanguage(language) {
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.docs_not_found"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{
+		"results": Search(language, r.URL.Query().Get("q")),
+	})
+}
+
 // docsLegacyAPI mempertahankan endpoint API lama dengan bahasa pilihan pengguna.
 func (h *Handler) docsLegacyAPI(w http.ResponseWriter, r *http.Request) {
 	language := framework.Resolve(r)
