@@ -723,8 +723,22 @@ func isTaskSchemaBusy(err error) bool {
 		strings.Contains(message, "sqlite_busy")
 }
 
-// SeedStarterTasks menambahkan enam tugas awal secara idempoten ke workspace personal.
+// SeedStarterTasks menambahkan task awal secara idempoten ke workspace personal.
 func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string) error {
+	return seedStarterTasks(db, ownerID, lang, now, false, sprintIDs...)
+}
+
+// SeedStarterTasksWithStatusHistory seeds onboarding tasks and their status history.
+func SeedStarterTasksWithStatusHistory(db *sql.DB, ownerID, lang, now string, sprintIDs ...string) error {
+	return seedStarterTasks(db, ownerID, lang, now, true, sprintIDs...)
+}
+
+func seedStarterTasks(
+	db *sql.DB,
+	ownerID, lang, now string,
+	withStatusHistory bool,
+	sprintIDs ...string,
+) error {
 	if len(sprintIDs) == 0 || sprintIDs[0] == "" {
 		return ErrSprintRequiredForStarterSeed
 	}
@@ -761,7 +775,7 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 			}
 			sprintAssociation := starterSprintAssociation(index, sprintIDs)
 			startedAt, dueDate := starterTaskDates(index, now)
-			status, completedAt, archivedAt := starterTaskState(index, now)
+			finalStatus, completedAt, archivedAt := starterTaskState(index, now)
 			if existing != nil {
 				if existing.OwnerID != ownerID || existing.WorkspaceID != workspace.ID ||
 					existing.CreatedByID != ownerID || !starterTitleMatches(existing.Title, index) ||
@@ -770,6 +784,17 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 				}
 				continue
 			}
+			initialStatus := finalStatus
+			createdAt := now
+			seedArchivedAt := archivedAt
+			if withStatusHistory && finalStatus != TaskStatusTodo {
+				demoStartedAt, _ := starterDemoTransitionTimes(index, now)
+				startedAt = &demoStartedAt
+				createdAt = demoStartedAt
+				initialStatus = TaskStatusTodo
+				completedAt = nil
+				archivedAt = nil
+			}
 			task := &Task{
 				ID:          id,
 				OwnerID:     ownerID,
@@ -777,20 +802,42 @@ func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string
 				CreatedByID: ownerID,
 				Title:       title,
 				Details:     "",
-				Status:      status,
+				Status:      initialStatus,
 				Position:    nextPosition,
 				SprintID:    sprintAssociation,
 				StartedAt:   startedAt,
 				DueDate:     dueDate,
 				CompletedAt: completedAt,
 				ArchivedAt:  archivedAt,
-				CreatedAt:   now,
+				CreatedAt:   createdAt,
 				UpdatedAt:   now,
 			}
 			if err := insertTask(ctx, tx, task); err != nil {
 				return err
 			}
-			nextPosition++
+			if withStatusHistory && finalStatus != TaskStatusTodo {
+				demoStartedAt, demoCompletedAt := starterDemoTransitionTimes(index, now)
+				if err := moveTaskTx(ctx, tx, task, TaskStatusInProgress, nil, demoStartedAt, true); err != nil {
+					return err
+				}
+				if err := updateTaskTx(ctx, tx, task); err != nil {
+					return err
+				}
+				if finalStatus == TaskStatusDone {
+					if err := moveTaskTx(ctx, tx, task, TaskStatusDone, nil, demoCompletedAt, true); err != nil {
+						return err
+					}
+					task.CompletedAt = stringPointer(demoCompletedAt)
+					task.ArchivedAt = seedArchivedAt
+					task.UpdatedAt = now
+					if err := updateTaskTx(ctx, tx, task); err != nil {
+						return err
+					}
+				}
+			}
+			if finalStatus == TaskStatusTodo {
+				nextPosition++
+			}
 		}
 
 		for index := range titles {
@@ -889,6 +936,35 @@ func starterTaskState(index int, now string) (TaskStatus, *string, *string) {
 	default:
 		return TaskStatusDone, stringPointer(now), stringPointer(now)
 	}
+}
+
+func starterDemoTransitionTimes(index int, now string) (string, string) {
+	base := time.Now().UTC()
+	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
+		base = parsed.UTC()
+	}
+	if index >= 4 && index <= 7 {
+		startedAt := base.AddDate(0, 0, -(index - 2))
+		return startedAt.Format(time.RFC3339), ""
+	}
+	var completionDaysAgo int
+	switch index {
+	case 8:
+		completionDaysAgo = 1
+	case 9:
+		completionDaysAgo = 2
+	case 12:
+		completionDaysAgo = 3
+	case 13:
+		completionDaysAgo = 4
+	case 14:
+		completionDaysAgo = 5
+	default:
+		return now, now
+	}
+	completedAt := base.AddDate(0, 0, -completionDaysAgo)
+	startedAt := completedAt.AddDate(0, 0, -1)
+	return startedAt.Format(time.RFC3339), completedAt.Format(time.RFC3339)
 }
 
 func starterSubtaskDates(parentIndex, subtaskIndex int, now string) (*string, *string) {

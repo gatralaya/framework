@@ -290,7 +290,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 	for _, sprint := range starterSprints {
 		sprintIDs = append(sprintIDs, sprint.ID)
 	}
-	if err := tasks.SeedStarterTasks(seedDB, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
+	if err := tasks.SeedStarterTasksWithStatusHistory(seedDB, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}

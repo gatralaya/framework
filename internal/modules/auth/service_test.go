@@ -89,6 +89,10 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
+	existingTask, err := tasks.NewService(tasks.NewRepository(db)).CreateTask("existing-user", "Existing work")
+	if err != nil {
+		t.Fatal(err)
+	}
 	repo := NewRepository(db)
 	store := collectionstore.New(db)
 	if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
@@ -106,8 +110,19 @@ func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 	}
 
 	initialTasks, err := tasks.NewRepository(db).ListTasks("existing-user")
-	if err != nil || len(initialTasks) != 0 {
-		t.Fatalf("existing user's tasks = %d, err=%v; want no seeded tasks", len(initialTasks), err)
+	if err != nil || len(initialTasks) != 1 {
+		t.Fatalf("existing user's tasks = %d, err=%v; want only the existing task", len(initialTasks), err)
+	}
+	if initialTasks[0].ID != existingTask.ID || initialTasks[0].Title != existingTask.Title ||
+		initialTasks[0].Status != existingTask.Status {
+		t.Fatalf("existing user's task changed during login: got %+v, want %+v", initialTasks[0], existingTask)
+	}
+	processed, err := tasks.ProcessStatusOutboxBatch(context.Background(), db, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processed != 0 {
+		t.Fatalf("existing account produced %d synthetic status events; want none", processed)
 	}
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { t } from "../../index/view/i18n";
+import { getLang, t } from "../../index/view/i18n";
 import { PageTitle, SiteShell } from "../../index/view/shell";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
@@ -14,10 +14,33 @@ function readParam(name: string) {
   return new URL(window.location.href).searchParams.get(name) ?? "";
 }
 
+function getCustomRangeIssue(start: string, end: string) {
+  if (!start || !end) return "invalid";
+  const startDate = new Date(`${start}T00:00:00Z`);
+  const endDate = new Date(`${end}T00:00:00Z`);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
+    return "invalid";
+  }
+  const maxEndDate = new Date(startDate);
+  maxEndDate.setUTCFullYear(maxEndDate.getUTCFullYear() + 2);
+  return endDate > maxEndDate ? "too_long" : "";
+}
+
 function formatDate(value: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleDateString();
+}
+
+function formatChartDate(value: string, withYear = false) {
+  const date = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat(getLang() === "en" ? "en-US" : "id-ID", {
+    day: "numeric",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  }).format(date);
 }
 
 function formatCycle(seconds: number) {
@@ -27,6 +50,154 @@ function formatCycle(seconds: number) {
   if (days > 0) return `${days}d ${hours}h`;
   if (hours > 0) return `${hours}h`;
   return `${Math.floor(seconds / 60)}m`;
+}
+
+function ThroughputChart({
+  points,
+  historyAvailable,
+}: {
+  points: NonNullable<InsightsReport["throughput_by_day"]>;
+  historyAvailable: boolean;
+}) {
+  const width = 720;
+  const height = 250;
+  const left = 56;
+  const right = 20;
+  const top = 24;
+  const bottom = 190;
+  const chartWidth = width - left - right;
+  const chartHeight = bottom - top;
+  const maximum = points.reduce(
+    (value, point) => Math.max(value, point.throughput_count),
+    1,
+  );
+  const x = (index: number) =>
+    left + (points.length <= 1 ? chartWidth / 2 : (index * chartWidth) / (points.length - 1));
+  const y = (value: number) => bottom - (value / maximum) * chartHeight;
+  const line = points
+    .map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.throughput_count)}`)
+    .join(" ");
+  const yTicks = [...new Set([maximum, Math.ceil(maximum / 2), 0])];
+  const xTickIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
+
+  return (
+    <Card className="p-4">
+      <h2 className="font-semibold">{t("insights.chart.title")}</h2>
+      {!historyAvailable ? (
+        <p role="status" className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+          {t("insights.history.not_available")}
+        </p>
+      ) : (
+        <>
+          {points.length > 0 && (
+            <svg
+              viewBox={`0 0 ${width} ${height}`}
+              role="img"
+              aria-label={t("insights.chart.label")}
+              className="mt-3 h-auto w-full overflow-visible text-slate-500 dark:text-slate-400"
+            >
+              {yTicks.map((tick) => (
+                <g key={tick}>
+                  <line
+                    x1={left}
+                    x2={width - right}
+                    y1={y(tick)}
+                    y2={y(tick)}
+                    stroke="currentColor"
+                    strokeOpacity="0.2"
+                  />
+                  <text
+                    x={left - 10}
+                    y={y(tick) + 4}
+                    textAnchor="end"
+                    className="fill-current text-[12px]"
+                  >
+                    {tick}
+                  </text>
+                </g>
+              ))}
+              <line
+                x1={left}
+                x2={width - right}
+                y1={bottom}
+                y2={bottom}
+                stroke="currentColor"
+                strokeOpacity="0.5"
+              />
+              <path d={line} fill="none" stroke="#0284c7" strokeWidth="3" />
+              {points.map((point, index) => (
+                <circle
+                  key={point.bucket_date}
+                  cx={x(index)}
+                  cy={y(point.throughput_count)}
+                  r="4"
+                  fill="#0284c7"
+                >
+                  <title>
+                    {`${formatChartDate(point.bucket_date, true)}: ${point.throughput_count}`}
+                  </title>
+                </circle>
+              ))}
+              {xTickIndexes.map((index) => {
+                const point = points[index];
+                if (!point) return null;
+                return (
+                  <text
+                    key={point.bucket_date}
+                    x={x(index)}
+                    y={bottom + 22}
+                    textAnchor={index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"}
+                    className="fill-current text-[12px]"
+                  >
+                    {formatChartDate(point.bucket_date)}
+                  </text>
+                );
+              })}
+              <text
+                x={(left + width - right) / 2}
+                y={height - 3}
+                textAnchor="middle"
+                className="fill-current text-[12px]"
+              >
+                {t("insights.chart.axis.date")}
+              </text>
+              <text
+                transform={`translate(14 ${(top + bottom) / 2}) rotate(-90)`}
+                textAnchor="middle"
+                className="fill-current text-[12px]"
+              >
+                {t("insights.chart.axis.count")}
+              </text>
+            </svg>
+          )}
+          {points.length > 0 && (
+            <table className="sr-only">
+              <caption>{t("insights.chart.table_caption")}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{t("insights.chart.axis.date")}</th>
+                  <th scope="col">{t("insights.chart.axis.count")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {points.map((point) => (
+                  <tr key={point.bucket_date}>
+                    <th scope="row">{formatChartDate(point.bucket_date, true)}</th>
+                    <td>{point.throughput_count}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {points.length > 0 && points.every((point) => point.throughput_count === 0) && (
+            <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              {t("insights.chart.no_throughput")}
+            </p>
+          )}
+        </>
+      )}
+    </Card>
+  );
 }
 
 export function InsightsApp() {
@@ -82,7 +253,7 @@ export function InsightsApp() {
       setLoading(false);
       return;
     }
-    if (preset === "custom" && (!start || !end || end < start)) {
+    if (preset === "custom" && getCustomRangeIssue(start, end)) {
       setLoading(false);
       setError("");
       setReport(null);
@@ -131,8 +302,8 @@ export function InsightsApp() {
     window.history.replaceState(null, "", url.toString());
   };
 
-  const customRangeValid =
-    preset !== "custom" || (Boolean(start) && Boolean(end) && end >= start);
+  const customRangeIssue =
+    preset === "custom" ? getCustomRangeIssue(start, end) : "";
 
   return (
     <SiteShell
@@ -199,9 +370,13 @@ export function InsightsApp() {
           )}
         </div>
 
-        {preset === "custom" && !customRangeValid && (
+        {customRangeIssue && (
           <Card role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
-            {t("insights.period.invalid")}
+            {t(
+              customRangeIssue === "too_long"
+                ? "insights.period.too_long"
+                : "insights.period.invalid",
+            )}
           </Card>
         )}
 
@@ -221,6 +396,11 @@ export function InsightsApp() {
 
         {!loading && !error && report && (
           <>
+            {report.includes_synthetic_starter_activity && (
+              <Card role="status" className="p-4 text-sm text-amber-800 dark:text-amber-200">
+                {t("insights.sample_data.disclosure")}
+              </Card>
+            )}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Card className="p-4">
                 <p className="text-sm text-slate-500 dark:text-slate-400">{t("insights.snapshot.active")}</p>
@@ -274,18 +454,57 @@ export function InsightsApp() {
               </Card>
             </div>
 
+            <ThroughputChart
+              points={report.throughput_by_day ?? []}
+              historyAvailable={report.history_available}
+            />
+
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {t("insights.period.summary", {
+                start: formatDate(report.period.start),
+                end: formatDate(report.period.end),
+              })}
+            </p>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Card className="p-4">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {t("insights.metrics.throughput")}
+                </p>
+                <p className="mt-2 text-3xl font-semibold">
+                  {report.history_available ? report.throughput : "—"}
+                </p>
+                {!report.history_available && (
+                  <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    {t("insights.period.throughput_unavailable")}
+                  </p>
+                )}
+              </Card>
+              <Card className="p-4">
+                <p className="text-sm text-slate-500 dark:text-slate-400">
+                  {t("insights.metrics.cycle")}
+                </p>
+                {report.cycle_task_count > 0 ? (
+                  <>
+                    <p className="mt-2 text-3xl font-semibold">
+                      {formatCycle(report.cycle_median_seconds)}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                      {t("insights.metrics.cycle_count", { count: String(report.cycle_task_count) })}
+                    </p>
+                  </>
+                ) : (
+                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    {t("insights.history.empty")}
+                  </p>
+                )}
+              </Card>
+            </div>
+
             <Card className="p-4 text-sm text-slate-600 dark:text-slate-300">
-              <p>
-                {t("insights.period.summary", {
-                  start: formatDate(report.period.start),
-                  end: formatDate(report.period.end),
-                })}
-              </p>
               <p className="mt-2">{t("insights.throughput.definition")}</p>
               <p className="mt-1">{t("insights.cycle.definition")}</p>
-              {!report.history_available ? (
-                <p className="mt-2 font-medium">{t("insights.history.not_available")}</p>
-              ) : report.projection_updated_at ? (
+              {report.history_available && report.projection_updated_at ? (
                 <p className="mt-2">
                   {t("insights.projection.updated", { date: formatDate(report.projection_updated_at) })}
                 </p>

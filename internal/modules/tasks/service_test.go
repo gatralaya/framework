@@ -895,8 +895,9 @@ func TestInsightsReportUsesProjectionAndSnapshot(t *testing.T) {
 	}
 
 	now := time.Now().UTC()
-	start := now.Add(-24 * time.Hour).Format(time.RFC3339)
-	end := now.Add(time.Hour).Format(time.RFC3339)
+	startTime := time.Date(now.Year(), now.Month(), now.Day()-2, 0, 0, 0, 0, time.UTC)
+	start := startTime.Format(time.RFC3339)
+	end := now.Format(time.RFC3339)
 	report, err := service.InsightsReport("user-1", workspace.ID, start, end)
 	if err != nil {
 		t.Fatal(err)
@@ -910,6 +911,16 @@ func TestInsightsReportUsesProjectionAndSnapshot(t *testing.T) {
 	if report.Throughput != 1 {
 		t.Fatalf("throughput = %d, want 1", report.Throughput)
 	}
+	if len(report.ThroughputByDay) != 3 {
+		t.Fatalf("daily throughput points = %d, want 3: %+v", len(report.ThroughputByDay), report.ThroughputByDay)
+	}
+	if report.ThroughputByDay[0].BucketDate != startTime.Format(time.DateOnly) ||
+		report.ThroughputByDay[0].ThroughputCount != 0 ||
+		report.ThroughputByDay[1].ThroughputCount != 0 ||
+		report.ThroughputByDay[2].BucketDate != now.Format(time.DateOnly) ||
+		report.ThroughputByDay[2].ThroughputCount != 1 {
+		t.Fatalf("daily throughput = %+v, want zero-filled range with one completion today", report.ThroughputByDay)
+	}
 	if !report.HistoryAvailable || report.ProjectionUpdatedAt == nil {
 		t.Fatalf("projection freshness missing: %+v", report)
 	}
@@ -922,5 +933,34 @@ func TestInsightsReportUsesProjectionAndSnapshot(t *testing.T) {
 	}
 	if _, err := service.InsightsReport("user-1", workspace.ID, end, start); !errors.Is(err, ErrInvalidInsightsPeriod) {
 		t.Fatalf("invalid period error = %v, want ErrInvalidInsightsPeriod", err)
+	}
+}
+
+func TestInsightsReportHasEmptyDailySeriesWithoutHistory(t *testing.T) {
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC()
+	start := now.AddDate(0, 0, -2).Format(time.RFC3339)
+	report, err := service.InsightsReport(
+		"user-1", workspace.ID, start, now.Format(time.RFC3339),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.HistoryAvailable {
+		t.Fatal("history is available without a status projection")
+	}
+	if report.Throughput != 0 || len(report.ThroughputByDay) != 0 {
+		t.Fatalf("throughput report without history = %+v", report)
+	}
+	tooLongStart := now.AddDate(-3, 0, 0).Format(time.RFC3339)
+	if _, err := service.InsightsReport(
+		"user-1", workspace.ID, tooLongStart, now.Format(time.RFC3339),
+	); !errors.Is(err, ErrInvalidInsightsPeriod) {
+		t.Fatalf("period over two years error = %v, want ErrInvalidInsightsPeriod", err)
 	}
 }

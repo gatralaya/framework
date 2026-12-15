@@ -62,15 +62,23 @@ type InsightsSnapshot struct {
 	StatusCounts    map[string]int64 `json:"status_counts"`
 }
 
+// DailyThroughput is one UTC day in a workspace throughput report.
+type DailyThroughput struct {
+	BucketDate      string `json:"bucket_date"`
+	ThroughputCount int64  `json:"throughput_count"`
+}
+
 // InsightsReport combines the current snapshot with projected historical metrics.
 type InsightsReport struct {
-	Snapshot            InsightsSnapshot `json:"snapshot"`
-	Period              InsightsPeriod   `json:"period"`
-	Throughput          int64            `json:"throughput"`
-	CycleMedianSeconds  int64            `json:"cycle_median_seconds"`
-	CycleTaskCount      int64            `json:"cycle_task_count"`
-	HistoryAvailable    bool             `json:"history_available"`
-	ProjectionUpdatedAt *string          `json:"projection_updated_at"`
+	Snapshot                         InsightsSnapshot  `json:"snapshot"`
+	Period                           InsightsPeriod    `json:"period"`
+	Throughput                       int64             `json:"throughput"`
+	ThroughputByDay                  []DailyThroughput `json:"throughput_by_day"`
+	CycleMedianSeconds               int64             `json:"cycle_median_seconds"`
+	CycleTaskCount                   int64             `json:"cycle_task_count"`
+	HistoryAvailable                 bool              `json:"history_available"`
+	IncludesSyntheticStarterActivity bool              `json:"includes_synthetic_starter_activity"`
+	ProjectionUpdatedAt              *string           `json:"projection_updated_at"`
 }
 
 // InsightsPeriod defines an UTC report range.

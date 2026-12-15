@@ -1,4 +1,4 @@
-// Package insights — handler laporan Ringkasan Workspace.
+// Package insights — handler laporan Wawasan Workspace.
 package insights
 
 import (
@@ -26,6 +26,8 @@ type Handler struct {
 	pageTemplate *template.Template
 	baseURL      string
 }
+
+var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
 
 // NewHandler creates an insights API handler.
 func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *Handler {
@@ -109,8 +111,12 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		framework.WriteChargeError(w, r, err)
 		return
 	}
-	start, end, preset, ok := parsePeriod(r)
-	if !ok {
+	start, end, preset, err := parsePeriod(r)
+	if errors.Is(err, errInsightsPeriodTooLong) {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.insights_period_too_long"))
+		return
+	}
+	if err != nil {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
@@ -150,7 +156,7 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 	framework.JSON(w, http.StatusOK, report)
 }
 
-func parsePeriod(r *http.Request) (string, string, string, bool) {
+func parsePeriod(r *http.Request) (string, string, string, error) {
 	now := time.Now().UTC()
 	preset := strings.TrimSpace(r.URL.Query().Get("preset"))
 	if preset == "" {
@@ -161,14 +167,17 @@ func parsePeriod(r *http.Request) (string, string, string, bool) {
 		endDate := strings.TrimSpace(r.URL.Query().Get("end"))
 		start, err := time.Parse("2006-01-02", startDate)
 		if err != nil {
-			return "", "", "", false
+			return "", "", "", tasks.ErrInvalidInsightsPeriod
 		}
 		end, err := time.Parse("2006-01-02", endDate)
 		if err != nil || end.Before(start) {
-			return "", "", "", false
+			return "", "", "", tasks.ErrInvalidInsightsPeriod
+		}
+		if end.After(start.AddDate(2, 0, 0)) {
+			return "", "", "", errInsightsPeriodTooLong
 		}
 		end = time.Date(end.Year(), end.Month(), end.Day(), 23, 59, 59, 0, time.UTC)
-		return start.Format(time.RFC3339), end.Format(time.RFC3339), preset, true
+		return start.Format(time.RFC3339), end.Format(time.RFC3339), preset, nil
 	}
 	days := 7
 	switch preset {
@@ -178,8 +187,8 @@ func parsePeriod(r *http.Request) (string, string, string, bool) {
 		days = 30
 	case "7d":
 	default:
-		return "", "", "", false
+		return "", "", "", tasks.ErrInvalidInsightsPeriod
 	}
 	start := now.AddDate(0, 0, -days)
-	return start.Format(time.RFC3339), now.Format(time.RFC3339), preset, true
+	return start.Format(time.RFC3339), now.Format(time.RFC3339), preset, nil
 }

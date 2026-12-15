@@ -233,6 +233,31 @@ async function run() {
     `snapshot insights bukan respons yang diharapkan: ${insightsReport.text}`);
   assert(typeof insightsReport.json.throughput === "number",
     `throughput insights bukan angka: ${insightsReport.text}`);
+  const dailyThroughput = insightsReport.json.throughput_by_day;
+  assert(Array.isArray(dailyThroughput), `seri throughput harian tidak ditemukan: ${insightsReport.text}`);
+  assert(insightsReport.json.history_available === false && dailyThroughput.length === 0,
+    `riwayat baru seharusnya menghasilkan seri kosong: ${insightsReport.text}`);
+  assert(insightsReport.json.throughput === 0,
+    `throughput tanpa riwayat seharusnya nol: ${insightsReport.text}`);
+  assert(insightsReport.json.includes_synthetic_starter_activity === false,
+    `workspace bersama baru tidak boleh menandai data contoh: ${insightsReport.text}`);
+  const starterInsights = await call("GET", `${ownerScope}/api/insights?workspace_id=${personal.id}&preset=7d`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  assert(typeof starterInsights.json.includes_synthetic_starter_activity === "boolean",
+    `respons laporan starter harus menyertakan cakupan data contoh: ${starterInsights.text}`);
+  const excludedStarterInsights = await call(
+    "GET",
+    `${ownerScope}/api/insights?workspace_id=${personal.id}&preset=custom&start=2000-01-01&end=2000-01-02`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  assert(excludedStarterInsights.json.includes_synthetic_starter_activity === false,
+    `periode yang tidak mencakup starter tidak boleh menandai data contoh: ${excludedStarterInsights.text}`);
+  await call("GET", `${ownerScope}/api/insights?workspace_id=${shared.id}&preset=custom&start=2024-01-01&end=2026-01-02`, {
+    cookie: owner.cookie,
+    expected: 400,
+  });
   await call("GET", `${ownerScope}/api/insights?workspace_id=${shared.id}&preset=custom&start=2026-12-14&end=2026-12-01`, {
     cookie: owner.cookie,
     expected: 400,

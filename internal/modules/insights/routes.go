@@ -1,4 +1,4 @@
-// Package insights — route API dan halaman Ringkasan Workspace.
+// Package insights — route API dan halaman Wawasan Workspace.
 package insights
 
 import "github.com/gatralaya/framework/internal/framework/core"

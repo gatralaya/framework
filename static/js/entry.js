@@ -1,4 +1,4 @@
-import{a as w}from"./chunks/docs-chunk-U65FP7VD.js";import{a as N}from"./chunks/docs-chunk-TU4DNYOB.js";import{e as y,f as v}from"./chunks/docs-chunk-4WB4Z4MA.js";import{B as k,C as g,D as f,H as b,K as x,a as C,b as P,c,d as t,e as i}from"./chunks/docs-chunk-BRJ7RVC7.js";import{d as s}from"./chunks/docs-chunk-HCFLTLHF.js";var F=s(P(),1);var D=s(C(),1);var I=`# Panduan Dasbor
+import{a as w}from"./chunks/docs-chunk-TU5Q6S5T.js";import{a as N}from"./chunks/docs-chunk-CRRF4GCP.js";import{e as y,f as v}from"./chunks/docs-chunk-DZSF5GD5.js";import{B as k,C as g,D as f,H as b,K as x,a as C,b as P,c,d as t,e as i}from"./chunks/docs-chunk-QRKNFSFJ.js";import{d as s}from"./chunks/docs-chunk-HCFLTLHF.js";var F=s(P(),1);var D=s(C(),1);var I=`# Panduan Dasbor
 
 Dasbor adalah titik awal untuk ruang kerja Gatra Framework. Gunakan halaman ini untuk
 menemukan modul yang tersedia dan membuka area yang ingin Anda gunakan.

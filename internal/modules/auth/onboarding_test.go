@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/insights"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 )
@@ -20,7 +21,8 @@ type tasksStarterUser struct {
 
 func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	sent := stubOTPSender(t, false)
-	t.Setenv("GATRA_DEV", "1")
+	t.Setenv("GATRA_DEV", "")
+	t.Setenv("APP_ENV", "production")
 	cfg := framework.Default()
 	cfg.DatabaseURL = filepath.Join(t.TempDir(), "onboarding.db")
 	cfg.SessionSecret = "onboarding-test-secret"
@@ -39,6 +41,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	})
 	Register(app)
 	tasks.Register(app)
+	insights.Register(app)
 
 	server := httptest.NewServer(app.Mux())
 	defer server.Close()
@@ -61,14 +64,14 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if err := json.NewDecoder(requestResponse.Body).Decode(&otpResponse); err != nil {
 		t.Fatal(err)
 	}
-	if len(otpResponse.DevCode) != 6 || sent["e2e@example.com"] != "" {
+	if otpResponse.DevCode != "" || len(sent["e2e@example.com"]) != 6 {
 		t.Fatalf("OTP development code = %q; sent code = %q", otpResponse.DevCode, sent["e2e@example.com"])
 	}
 
 	verifyResponse, err := http.Post(
 		server.URL+"/api/auth/otp/verify",
 		"application/json",
-		strings.NewReader(`{"email":"e2e@example.com","code":"`+otpResponse.DevCode+`"}`),
+		strings.NewReader(`{"email":"e2e@example.com","code":"`+sent["e2e@example.com"]+`"}`),
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -120,6 +123,13 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	if assigned < 4 || backlog != 2 {
 		t.Fatalf("starter active distribution = %d sprint, %d backlog; want at least 4 sprint and 2 backlog", assigned, backlog)
 	}
+	processed, err := tasks.ProcessStatusOutboxBatch(context.Background(), tenantDB.DB, 50)
+	if err != nil {
+		t.Fatalf("process starter status history: %v", err)
+	}
+	if processed != 14 {
+		t.Fatalf("processed starter status events = %d, want 14", processed)
+	}
 	var sessionCookie *http.Cookie
 	for _, cookie := range verifyResponse.Cookies() {
 		if cookie.Name == "gatra_session" {
@@ -129,6 +139,39 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	}
 	if sessionCookie == nil {
 		t.Fatal("OTP verification did not set a session cookie")
+	}
+
+	reportRequest, err := http.NewRequest(
+		http.MethodGet,
+		server.URL+"/@e2e@example.com/api/insights?workspace_id="+personalWorkspace.ID,
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reportRequest.AddCookie(sessionCookie)
+	reportResponse, err := http.DefaultClient.Do(reportRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = reportResponse.Body.Close() }()
+	if reportResponse.StatusCode != http.StatusOK {
+		t.Fatalf("default insights report status = %d", reportResponse.StatusCode)
+	}
+	var report tasks.InsightsReport
+	if err := json.NewDecoder(reportResponse.Body).Decode(&report); err != nil {
+		t.Fatal(err)
+	}
+	if report.Period.Preset != "7d" || !report.HistoryAvailable || report.Throughput < 1 ||
+		report.CycleTaskCount < 1 || report.CycleMedianSeconds < 1 {
+		t.Fatalf("new-user default insights report is empty or not 7d: %+v", report)
+	}
+	var dailyThroughput int64
+	for _, day := range report.ThroughputByDay {
+		dailyThroughput += day.ThroughputCount
+	}
+	if dailyThroughput != report.Throughput {
+		t.Fatalf("daily throughput sum = %d; report total = %d", dailyThroughput, report.Throughput)
 	}
 
 	listRequest, err := http.NewRequest(

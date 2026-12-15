@@ -376,7 +376,7 @@ func TestLandingCarouselFollowsAuthenticatedNavigationOrder(t *testing.T) {
 		{"tasks-archive", "Pratinjau arsip Tasks Gatra Framework dalam workspace"},
 		{"sprints", "Pratinjau halaman Sprint Gatra Framework"},
 		{"plan", "Pratinjau halaman Rencana Gatra Framework"},
-		{"insights", "Pratinjau halaman Ringkasan Gatra Framework"},
+		{"insights", "Pratinjau halaman Wawasan Gatra Framework"},
 		{"usage", "Pratinjau halaman Penggunaan Gatra Framework"},
 	}
 	enSlides := []slide{

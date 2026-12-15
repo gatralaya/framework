@@ -34,29 +34,36 @@ func (r *Repository) StatusProjectionForWorkspace(workspaceID string) (*StatusPr
 
 // StatusDailyInPeriod reads indexed daily throughput projections for one workspace.
 func (r *Repository) StatusDailyInPeriod(workspaceID, start, end string) ([]StatusDailyProjection, error) {
-	result, err := r.store.Search(context.Background(), taskStatusDailyCollection, collectionstore.SearchOptions{
+	options := collectionstore.SearchOptions{
 		Filters: []collectionstore.Filter{
 			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
 			{Field: "bucket_date", Op: collectionstore.OpGreaterEq, Value: start},
 			{Field: "bucket_date", Op: collectionstore.OpLessEq, Value: end},
 		},
 		Limit: collectionstore.MaxSearchLimit,
-	})
-	if err != nil {
-		if errors.Is(err, collectionstore.ErrCollectionFound) {
-			return []StatusDailyProjection{}, nil
-		}
-		return nil, err
 	}
-	items := make([]StatusDailyProjection, 0, len(result.Documents))
-	for i := range result.Documents {
-		var item StatusDailyProjection
-		if err := json.Unmarshal(result.Documents[i].Payload, &item); err != nil {
+	items := make([]StatusDailyProjection, 0)
+	for {
+		result, err := r.store.Search(context.Background(), taskStatusDailyCollection, options)
+		if err != nil {
+			if errors.Is(err, collectionstore.ErrCollectionFound) {
+				return []StatusDailyProjection{}, nil
+			}
 			return nil, err
 		}
-		if item.WorkspaceID == workspaceID {
-			items = append(items, item)
+		for i := range result.Documents {
+			var item StatusDailyProjection
+			if err := json.Unmarshal(result.Documents[i].Payload, &item); err != nil {
+				return nil, err
+			}
+			if item.WorkspaceID == workspaceID {
+				items = append(items, item)
+			}
 		}
+		if result.NextCursor == "" {
+			break
+		}
+		options.Cursor = result.NextCursor
 	}
 	return items, nil
 }

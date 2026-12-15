@@ -1,38 +1,37 @@
-# Overview Guide
+# Insights Guide
 
-Workspace Overview shows the active task state in the currently selected
-workspace. All snapshot and team metrics are scoped to that workspace and are
-available to active members and owners.
+Insights shows tasks and metrics for the selected workspace. Data is limited
+to that workspace.
 
-## Selecting a workspace and period
+## Select a workspace and period
 
-- Use the workspace picker at the top of the page to switch projects.
-- **7 days**, **14 days**, and **30 days** are counted backward from the
-  request time in UTC.
-- Choose **Custom**, then enter start and end dates for a custom range. The end
-  date cannot precede the start date.
+- Use the workspace picker to select a workspace.
+- Choose 7, 14, or 30 days. Presets count backward in UTC.
+- For another range, choose **Custom**. The maximum range is two years.
 
-## Reading the snapshot
+## Snapshot
 
-- **Active tasks** counts every task that is not archived.
-- **Unassigned** counts active tasks that have no assignee.
-- **Overdue** counts unfinished active tasks whose due time has passed.
-- Tasks by status shows the active task count for each workflow status in the
-  workspace.
+- **Active tasks** are tasks that are not archived.
+- **Unassigned** counts active tasks without an assignee.
+- **Overdue** counts unfinished active tasks past their due date.
+- The status list shows active task counts for each status.
 
-Archived tasks are excluded from the snapshot. These values do not create
-individual rankings or performance assessments.
+Archived tasks are excluded from the snapshot.
 
-## Reading historical metrics
+## Metrics
 
-- **Throughput** counts tasks that first moved from an unfinished status to a
-  done status during the period. Reopening and completing a task again does not
-  count it twice.
-- **Median cycle time** is measured from the first change from Todo to an active
-  status, then to the first completion that occurs in the period. Subtasks are
-  counted as separate tasks.
-- If history is unavailable or no task qualifies, the page shows an unavailable
-  or empty state rather than zero as an implication of measured performance.
-- **Projection last updated** shows when background processing successfully
-  refreshed the metrics. If the projection is behind, the page identifies it as
-  stale data.
+- **Throughput** counts tasks that first move from an unfinished status to a
+  done status during the period. Reopening a task does not count it twice.
+- **Median cycle time** measures time from the first move out of Todo until the
+  first completion during the period. It is the median, not the average.
+  Subtasks are counted separately.
+- The chart shows the number of first completions per day. Days without
+  completions have a value of zero.
+- Cards below the chart show throughput and median cycle time.
+- New accounts receive sample starter-task history. Metrics include this data
+  and show a notice when the selected period includes it. Existing accounts
+  are not backfilled.
+
+If status history is unavailable, the page says so; this differs from a period
+with zero completed tasks. **Projection last updated** shows the date metrics
+were last processed.

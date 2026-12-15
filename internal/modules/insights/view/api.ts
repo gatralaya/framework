@@ -25,9 +25,14 @@ export type InsightsReport = {
     preset?: string;
   };
   throughput: number;
+  throughput_by_day: Array<{
+    bucket_date: string;
+    throughput_count: number;
+  }>;
   cycle_median_seconds: number;
   cycle_task_count: number;
   history_available: boolean;
+  includes_synthetic_starter_activity: boolean;
   projection_updated_at?: string;
 };
 

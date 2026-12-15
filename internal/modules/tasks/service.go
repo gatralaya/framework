@@ -79,6 +79,11 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 	if endTime.Before(startTime) {
 		return nil, ErrInvalidInsightsPeriod
 	}
+	firstDay := time.Date(startTime.UTC().Year(), startTime.UTC().Month(), startTime.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	lastDay := time.Date(endTime.UTC().Year(), endTime.UTC().Month(), endTime.UTC().Day(), 0, 0, 0, 0, time.UTC)
+	if lastDay.After(firstDay.AddDate(2, 0, 0)) {
+		return nil, ErrInvalidInsightsPeriod
+	}
 
 	tasks, err := s.repo.ListWorkspaceTasks(workspaceID)
 	if err != nil {
@@ -118,15 +123,15 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 			}
 		}
 	}
-	dailyStart := startTime.UTC().Format(time.DateOnly)
-	dailyEnd := endTime.UTC().Format(time.DateOnly)
+	dailyStart := firstDay.Format(time.DateOnly)
+	dailyEnd := lastDay.Format(time.DateOnly)
 	daily, err := s.repo.StatusDailyInPeriod(workspaceID, dailyStart, dailyEnd)
 	if err != nil {
 		return nil, err
 	}
-	var throughput int64
+	dailyCounts := make(map[string]int64, len(daily))
 	for i := range daily {
-		throughput += daily[i].ThroughputCount
+		dailyCounts[daily[i].BucketDate] += daily[i].ThroughputCount
 	}
 
 	states, err := s.repo.StatusStatesInCompletionPeriod(workspaceID, start, end)
@@ -134,7 +139,19 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 		return nil, err
 	}
 	durations := make([]int64, 0, len(states))
+	includesSyntheticStarterActivity := false
 	for i := range states {
+		if strings.HasPrefix(states[i].TaskID, "starter-") {
+			if states[i].FirstCompletedAt != nil {
+				completed, parseErr := time.Parse(time.RFC3339Nano, *states[i].FirstCompletedAt)
+				if parseErr != nil {
+					completed, parseErr = time.Parse(time.RFC3339, *states[i].FirstCompletedAt)
+				}
+				if parseErr == nil && !completed.Before(startTime) && !completed.After(endTime) {
+					includesSyntheticStarterActivity = true
+				}
+			}
+		}
 		if states[i].FirstStartedAt == nil || states[i].FirstCompletedAt == nil {
 			continue
 		}
@@ -169,13 +186,28 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 	if err != nil {
 		return nil, err
 	}
+	dailyThroughput := []DailyThroughput{}
+	var throughput int64
+	if projection != nil {
+		for day := firstDay; !day.After(lastDay); day = day.AddDate(0, 0, 1) {
+			bucketDate := day.Format(time.DateOnly)
+			count := dailyCounts[bucketDate]
+			dailyThroughput = append(dailyThroughput, DailyThroughput{
+				BucketDate:      bucketDate,
+				ThroughputCount: count,
+			})
+			throughput += count
+		}
+	}
 	report := &InsightsReport{
-		Snapshot:           snapshot,
-		Period:             InsightsPeriod{Start: startTime.UTC().Format(time.RFC3339), End: endTime.UTC().Format(time.RFC3339)},
-		Throughput:         throughput,
-		CycleMedianSeconds: median,
-		CycleTaskCount:     int64(len(durations)),
-		HistoryAvailable:   projection != nil,
+		Snapshot:                         snapshot,
+		Period:                           InsightsPeriod{Start: startTime.UTC().Format(time.RFC3339), End: endTime.UTC().Format(time.RFC3339)},
+		Throughput:                       throughput,
+		ThroughputByDay:                  dailyThroughput,
+		CycleMedianSeconds:               median,
+		CycleTaskCount:                   int64(len(durations)),
+		HistoryAvailable:                 projection != nil,
+		IncludesSyntheticStarterActivity: includesSyntheticStarterActivity,
 	}
 	if projection != nil {
 		updatedAt := projection.LastUpdatedAt
