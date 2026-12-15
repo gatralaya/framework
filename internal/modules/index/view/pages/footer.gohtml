@@ -12,6 +12,9 @@
               </svg>
             {{end}}
             <span class="text-sm font-semibold tracking-tight">{{if .Brand.Name}}{{.Brand.Name}}{{else}}{{ .T "landing.footer.brand" }}{{end}}</span>
+            <span class="inline-flex h-5 items-center rounded-full bg-slate-900 px-1.5 text-[10px] font-semibold leading-none tracking-wide text-white dark:bg-white dark:text-slate-950" title="Version {{ .AppVersion }}">
+              v{{ .AppVersion }}
+            </span>
           </a>
           <p class="mt-4 max-w-xs text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             {{ .T "landing.footer.tagline" }}

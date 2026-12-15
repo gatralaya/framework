@@ -31,17 +31,40 @@ func TestLandingBrandIconUsesCurrentColorMask(t *testing.T) {
 	if strings.Count(html, "background-color:currentColor") != 2 {
 		t.Errorf("expected both landing brand icons to use currentColor mask")
 	}
-	if strings.Count(html, "vdev") != 1 {
-		t.Errorf("expected one app version pill beside the header brand mark")
-	}
-	if strings.Count(html, "dark:bg-white dark:text-slate-950") != 1 {
-		t.Errorf("expected the header version pill to invert in dark theme")
-	}
 	if strings.Contains(html, `<img src="/static/favicon.svg"`) {
 		t.Errorf("expected configured brand icons to render as masks, not images")
 	}
 	if !strings.Contains(html, `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
 		t.Fatal("landing page is missing the Open Graph image")
+	}
+}
+
+func TestLandingVersionPillIsInFooter(t *testing.T) {
+	html := renderLanding(t)
+	headerEnd := strings.Index(html, "</header>")
+	footerStart := strings.Index(html, "<footer")
+	footerEnd := strings.Index(html, "</footer>")
+	if headerEnd == -1 || footerStart == -1 || footerEnd == -1 {
+		t.Fatal("expected landing header and footer")
+	}
+
+	if strings.Contains(html[:headerEnd], "vdev") {
+		t.Fatal("version pill should not appear in the header")
+	}
+	footer := html[footerStart:footerEnd]
+	brandStart := strings.Index(footer, `<a href="/"`)
+	if brandStart == -1 {
+		t.Fatal("expected footer brand link")
+	}
+	brandEnd := strings.Index(footer[brandStart:], "</a>")
+	if brandEnd == -1 {
+		t.Fatal("expected footer brand link to close")
+	}
+	brand := footer[brandStart : brandStart+brandEnd]
+	if strings.Count(html, "vdev") != 1 ||
+		!strings.Contains(brand, `title="Version dev"`) ||
+		!strings.Contains(brand, "dark:bg-white dark:text-slate-950") {
+		t.Fatal("expected one theme-aware app version pill beside the footer brand")
 	}
 }
 
@@ -78,6 +101,24 @@ func TestLandingHeaderMobileLogoMatchesHamburgerHeight(t *testing.T) {
 	}
 	if !strings.Contains(header, `data-mobile-nav-open-icon xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-8 w-8"`) {
 		t.Fatal("expected the hamburger icon to use the same 32px size")
+	}
+}
+
+func TestLandingHeaderBrandTitleIsDesktopOnly(t *testing.T) {
+	html := renderLanding(t)
+	headerStart := strings.Index(html, "<header")
+	headerEnd := strings.Index(html, "</header>")
+	if headerStart == -1 || headerEnd == -1 {
+		t.Fatal("expected landing header")
+	}
+	header := html[headerStart:headerEnd]
+	titleStart := strings.Index(header, `class="hidden text-sm font-semibold tracking-tight text-slate-900 dark:text-white md:inline"`)
+	if titleStart == -1 {
+		t.Fatal("expected the Gatra Framework brand title to appear only on desktop")
+	}
+	titleEnd := strings.Index(header[titleStart:], "</span>")
+	if titleEnd == -1 || !strings.Contains(header[titleStart:titleStart+titleEnd], "Gatra Framework") {
+		t.Fatal("expected the desktop brand title to read Gatra Framework")
 	}
 }
 
@@ -770,7 +811,7 @@ func renderLandingWithLocales(t *testing.T, lang string) string {
 		Desc:     "Test",
 		PageData: framework.PageData{Lang: lang},
 		Page:     "landing",
-		Brand:    framework.BrandConfig{Name: "Gatra", Icon: "/static/favicon.svg"},
+		Brand:    framework.BrandConfig{Name: "Gatra Framework", Icon: "/static/favicon.svg"},
 		BaseURL:  "https://example.test",
 		OGImage:  framework.OGImageURL("https://example.test"),
 		Year:     2026,
