@@ -9,7 +9,7 @@ import {
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../../modules/app/view/i18n";
-import { listTaskComments } from "../api";
+import { listTaskComments, uploadTaskAttachment } from "../api";
 import type { TaskGroup, TaskItem, WorkspaceMember } from "../types";
 import { TaskSubtasks } from "./TaskSubtasks";
 
@@ -18,6 +18,7 @@ vi.mock("../api", () => ({
   deleteTaskComment: vi.fn(),
   listTaskComments: vi.fn(),
   updateTaskComment: vi.fn(),
+  uploadTaskAttachment: vi.fn(),
 }));
 
 const parent: TaskItem = {
@@ -189,6 +190,181 @@ function rowFor(id: string) {
 }
 
 describe("TaskSubtasks", () => {
+  it("does not use the logged-in username when the workspace owner is unavailable", async () => {
+    const subtask = subtasks[1]!;
+    renderSubtasks({
+      subtasks: [subtask],
+      members: [
+        {
+          id: "user-1",
+          email: "member@example.com",
+          role: "member",
+          joined_at: "2026-12-01T00:00:00Z",
+        },
+      ],
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.edit", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    ) as HTMLTextAreaElement;
+
+    expect(
+      within(dialog).queryByLabelText(t("tasks.attachments.choose")),
+    ).toBeNull();
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "subtask.txt", { type: "text/plain" })],
+      },
+    });
+    expect(details.value).toBe("Detail lama");
+  });
+
+  it("uses the workspace owner's namespace when editing subtask attachments", async () => {
+    const subtask = subtasks[1]!;
+    renderSubtasks({
+      subtasks: [subtask],
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.edit", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
+    const details = within(dialog).getByLabelText(t("tasks.details_label"));
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "subtask.txt", { type: "text/plain" })],
+      },
+    });
+
+    expect((details as HTMLTextAreaElement).value).toMatch(
+      /\/other%40example\.com\/api\/tasks\/attachments\/workspace-1\/[^/]+\/subtask\.txt/,
+    );
+  });
+
+  it("uploads subtask attachments before updating the subtask", async () => {
+    const subtask = subtasks[1]!;
+    vi.mocked(listTaskComments).mockResolvedValue({
+      comments: [],
+      next_cursor: null,
+    });
+    vi.mocked(uploadTaskAttachment).mockResolvedValue({});
+    const callbacks = renderSubtasks({
+      subtasks: [subtask],
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.edit", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    ) as HTMLTextAreaElement;
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "subtask.txt", { type: "text/plain" })],
+      },
+    });
+    const attachmentID =
+      details.value.match(/attachments\/workspace-1\/([^/]+)\//)?.[1];
+    expect(attachmentID).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    );
+
+    await waitFor(() => expect(callbacks.onUpdate).toHaveBeenCalledOnce());
+    expect(uploadTaskAttachment).toHaveBeenCalledWith(
+      "other@example.com",
+      "workspace-1",
+      attachmentID,
+      expect.objectContaining({ name: "subtask.txt" }),
+    );
+    expect(
+      vi.mocked(uploadTaskAttachment).mock.invocationCallOrder[0],
+    ).toBeLessThan(callbacks.onUpdate.mock.invocationCallOrder[0]!);
+    expect(callbacks.onUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ id: subtask.id }),
+      expect.objectContaining({
+        details: expect.stringContaining(
+          `/other%40example.com/api/tasks/attachments/workspace-1/${attachmentID}/subtask.txt`,
+        ),
+      }),
+    );
+  });
+
+  it("does not update a subtask when its attachment upload fails", async () => {
+    const subtask = subtasks[1]!;
+    vi.mocked(listTaskComments).mockResolvedValue({
+      comments: [],
+      next_cursor: null,
+    });
+    const callbacks = renderSubtasks({
+      subtasks: [subtask],
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    vi.mocked(uploadTaskAttachment).mockRejectedValue(
+      new Error("Upload failed"),
+    );
+    fireEvent.click(
+      within(rowFor(subtask.id)).getByRole("button", {
+        name: t("tasks.subtasks.edit", { title: subtask.title }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(
+      within(dialog).getByRole("tab", { name: t("tasks.details_write") }),
+    );
+    fireEvent.drop(
+      within(dialog).getByLabelText(t("tasks.details_label")),
+      {
+        dataTransfer: {
+          types: ["Files"],
+          files: [new File(["data"], "subtask.txt", { type: "text/plain" })],
+        },
+      },
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole("alert")
+          .some((alert) => alert.textContent?.includes("Upload failed")),
+      ).toBe(true),
+    );
+    expect(callbacks.onUpdate).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("menampilkan empty state dan menyembunyikan progres saat tanpa subtask", () => {
     renderSubtasks({ subtasks: [] });
 

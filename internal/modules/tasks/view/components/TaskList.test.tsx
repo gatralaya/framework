@@ -298,6 +298,47 @@ describe("TaskList", () => {
     );
   });
 
+  it("tidak memakai username login saat namespace pemilik workspace belum tersedia", async () => {
+    render(
+      <TaskList
+        items={[]}
+        busy={false}
+        onAddTask={vi.fn().mockResolvedValue(true)}
+        onStatusChange={vi.fn()}
+        onMove={vi.fn()}
+        onArchive={vi.fn()}
+        onRemove={vi.fn()}
+        onUpdateTask={vi.fn().mockResolvedValue(undefined)}
+        username="member@example.com"
+        workspaceID="workspace-1"
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: t("tasks.add_to_status", {
+          status: t("tasks.status.todo"),
+        }),
+      }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    ) as HTMLTextAreaElement;
+
+    expect(
+      within(dialog).queryByLabelText(t("tasks.attachments.choose")),
+    ).toBeNull();
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "list.txt", { type: "text/plain" })],
+        getData: () => "",
+      },
+    });
+    expect(details.value).toBe("");
+  });
+
   it("membuat task tanpa waktu mulai", async () => {
     const onAddTask = vi.fn().mockResolvedValue(true);
     render(

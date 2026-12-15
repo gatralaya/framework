@@ -57,11 +57,18 @@ async function waitUp() {
 async function call(method, urlPath, options = {}) {
   const headers = {};
   if (options.cookie) headers.cookie = options.cookie;
-  if (options.body !== undefined) headers["content-type"] = "application/json";
+  if (options.body !== undefined) {
+    headers["content-type"] = options.contentType || "application/json";
+  }
   const response = await fetch(`${BASE}${urlPath}`, {
     method,
     headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body:
+      options.body === undefined
+        ? undefined
+        : options.rawBody
+          ? options.body
+          : JSON.stringify(options.body),
     redirect: "manual",
   });
   const text = await response.text();
@@ -82,6 +89,29 @@ async function call(method, urlPath, options = {}) {
     text,
     setCookie: response.headers.get("set-cookie"),
   };
+}
+
+async function uploadAttachment(ownerNamespace, workspaceID, attachmentID, filename, content, options = {}) {
+  const boundary = `----gatra-e2e-${Date.now()}-${attachmentID}`;
+  const body = Buffer.concat([
+    Buffer.from(
+      `--${boundary}\r\n` +
+        `Content-Disposition: form-data; name="file"; filename="${filename}"\r\n` +
+        "Content-Type: application/octet-stream\r\n\r\n",
+    ),
+    Buffer.from(content),
+    Buffer.from(`\r\n--${boundary}--\r\n`),
+  ]);
+  const path =
+    `/${encodeURIComponent(ownerNamespace)}/api/tasks/attachments/` +
+    `${encodeURIComponent(workspaceID)}/${encodeURIComponent(attachmentID)}/` +
+    encodeURIComponent(filename);
+  return call("POST", path, {
+    ...options,
+    body,
+    rawBody: true,
+    contentType: `multipart/form-data; boundary=${boundary}`,
+  });
 }
 
 function cookieFrom(result) {
@@ -167,6 +197,9 @@ async function run() {
   assert(health.json && health.json.status === "ok", `health tidak ok: ${health.text}`);
   await call("GET", `${ownerScope}/api/workspaces`, { expected: 401 });
   await call("GET", `${ownerScope}/api/tasks`, { expected: 401 });
+  await call("GET", `/${ownerEmail}/api/tasks/attachments/invalid/invalid/file.txt`, {
+    expected: 401,
+  });
 
   step("login owner & member lewat OTP mode dev");
   const owner = await signIn(ownerEmail);
@@ -325,6 +358,59 @@ async function run() {
   });
   assert(members.json.members.length === 2, `jumlah anggota = ${members.json.members.length}, ingin 2`);
   assert(members.json.members.some((item) => item.id === member.userID), "member tidak tercatat");
+
+  step("attachments: upload/download owner namespace, size, dan isolasi workspace");
+  const attachmentID = `attachment-${stamp}`;
+  const attachmentFilename = "report final.txt";
+  const attachmentContent = `attachment-${stamp}`;
+  const uploaded = await uploadAttachment(
+    ownerEmail,
+    shared.id,
+    attachmentID,
+    attachmentFilename,
+    attachmentContent,
+    { cookie: member.cookie, expected: 201 },
+  );
+  assert(
+    uploaded.json.attachment &&
+      uploaded.json.attachment.id === attachmentID &&
+      uploaded.json.attachment.workspace_id === shared.id &&
+      uploaded.json.attachment.url.includes("report%20final.txt"),
+    `upload attachment gagal: ${uploaded.text}`,
+  );
+  const attachmentPath =
+    `/${encodeURIComponent(ownerEmail)}/api/tasks/attachments/` +
+    `${encodeURIComponent(shared.id)}/${encodeURIComponent(attachmentID)}/` +
+    encodeURIComponent(attachmentFilename);
+  const downloaded = await call("GET", attachmentPath, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  assert(downloaded.text === attachmentContent, `download attachment salah: ${downloaded.text}`);
+  await call("GET", `${memberScope}/api/tasks/attachments/${shared.id}/${attachmentID}/${encodeURIComponent(attachmentFilename)}`, {
+    cookie: member.cookie,
+    expected: 404,
+  });
+  await call("GET", `${ownerScope}/api/tasks/attachments/${personal.id}/${attachmentID}/${encodeURIComponent(attachmentFilename)}`, {
+    cookie: member.cookie,
+    expected: 404,
+  });
+  await uploadAttachment(
+    ownerEmail,
+    personal.id,
+    `cross-workspace-${stamp}`,
+    "cross-workspace.txt",
+    "not allowed",
+    { cookie: member.cookie, expected: 404 },
+  );
+  await uploadAttachment(
+    ownerEmail,
+    shared.id,
+    `oversized-${stamp}`,
+    "oversized.bin",
+    Buffer.alloc(10 * 1024 * 1024 + 1, "x"),
+    { cookie: member.cookie, expected: 413 },
+  );
 
   // ---------- TASKS ----------
   step("tasks: starter tasks & pengaturan arsip");

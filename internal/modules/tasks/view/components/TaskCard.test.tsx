@@ -84,6 +84,7 @@ afterEach(() => {
   } else {
     Reflect.deleteProperty(HTMLDialogElement.prototype, "close");
   }
+  vi.unstubAllGlobals();
 });
 
 function renderCard(
@@ -593,6 +594,180 @@ describe("TaskCard board header", () => {
 });
 
 describe("TaskCard modal layout", () => {
+  it("does not use the logged-in username when the workspace owner is unavailable", async () => {
+    renderCard(baseTask, vi.fn(), {
+      members: [
+        {
+          id: "user-1",
+          email: "member@example.com",
+          role: "member",
+          joined_at: "2026-12-01T00:00:00Z",
+        },
+      ],
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    ) as HTMLTextAreaElement;
+
+    expect(
+      within(dialog).queryByLabelText(t("tasks.attachments.choose")),
+    ).toBeNull();
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "task.txt", { type: "text/plain" })],
+      },
+    });
+    expect(details.value).toBe(baseTask.title);
+  });
+
+  it("uses the workspace owner's namespace when editing task attachments", async () => {
+    renderCard(baseTask, vi.fn(), {
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+    });
+    const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    );
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "task.txt", { type: "text/plain" })],
+      },
+    });
+
+    expect((details as HTMLTextAreaElement).value).toMatch(
+      /\/other%40example\.com\/api\/tasks\/attachments\/workspace-1\/[^/]+\/task\.txt/,
+    );
+  });
+
+  it("uploads task attachments before updating the task", async () => {
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined);
+    const fetchMock = vi.fn((path: string) => {
+      const attachmentID =
+        path.match(/attachments\/workspace-1\/([^/]+)\//)?.[1] ?? "";
+      return Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            attachment: {
+              id: attachmentID,
+              workspace_id: "workspace-1",
+              filename: "task.txt",
+              url: path,
+              content_type: "text/plain",
+              size: 4,
+              created_at: "2026-12-15T00:00:00Z",
+            },
+          }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderCard(baseTask, vi.fn(), {
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+      onUpdateTask,
+    });
+    const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    const details = within(dialog).getByLabelText(
+      t("tasks.details_label"),
+    ) as HTMLTextAreaElement;
+    fireEvent.drop(details, {
+      dataTransfer: {
+        types: ["Files"],
+        files: [new File(["data"], "task.txt", { type: "text/plain" })],
+      },
+    });
+    const actualAttachmentID =
+      details.value.match(/attachments\/workspace-1\/([^/]+)\//)?.[1];
+    expect(actualAttachmentID).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    );
+
+    await waitFor(() => expect(onUpdateTask).toHaveBeenCalledOnce());
+    const attachmentCallIndex = fetchMock.mock.calls.findIndex(([path]) =>
+      String(path).includes("/api/tasks/attachments/"),
+    );
+    expect(attachmentCallIndex).toBeGreaterThanOrEqual(0);
+    expect(fetchMock.mock.invocationCallOrder[attachmentCallIndex]).toBeLessThan(
+      onUpdateTask.mock.invocationCallOrder[0]!,
+    );
+    expect(onUpdateTask).toHaveBeenCalledWith(
+      expect.objectContaining({ id: baseTask.id }),
+      expect.objectContaining({
+        details: expect.stringContaining(
+          `/other%40example.com/api/tasks/attachments/workspace-1/${actualAttachmentID}/task.txt`,
+        ),
+      }),
+    );
+  });
+
+  it("does not update a task when its attachment upload fails", async () => {
+    const onUpdateTask = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: () => Promise.resolve({ error: "Upload failed" }),
+      }),
+    );
+    renderCard(baseTask, vi.fn(), {
+      username: "member@example.com",
+      workspaceID: "workspace-1",
+      onUpdateTask,
+    });
+    const dialog = await openDetails();
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("tasks.details_edit_tab"),
+      }),
+    );
+    fireEvent.drop(
+      within(dialog).getByLabelText(t("tasks.details_label")),
+      {
+        dataTransfer: {
+          types: ["Files"],
+          files: [new File(["data"], "task.txt", { type: "text/plain" })],
+        },
+      },
+    );
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("tasks.details_save") }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(dialog)
+          .getAllByRole("alert")
+          .some((alert) => alert.textContent?.includes("Upload failed")),
+      ).toBe(true),
+    );
+    expect(onUpdateTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+  });
+
   it("uses the task title as default detail in View and keeps subtask creation in Edit", async () => {
     renderCard(baseTask, vi.fn(), { onAddSubtask: vi.fn() });
     const dialog = await openDetails();

@@ -14,6 +14,8 @@ func routes(h *Handler) []framework.Route {
 		{Method: "GET", Path: "/api/tasks/archived", Handler: h.listArchived, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/tasks/settings", Handler: h.archiveSettings, Access: framework.AccessPrivate},
 		{Method: "PATCH", Path: "/api/tasks/settings", Handler: h.updateArchiveSettings, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}", Handler: h.uploadAttachment, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}", Handler: h.downloadAttachment, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/tasks/groups", Handler: h.listGroups, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/tasks/groups", Handler: h.createGroup, Access: framework.AccessPrivate},
 		{Method: "PATCH", Path: "/api/tasks/groups/{id}", Handler: h.updateGroup, Access: framework.AccessPrivate},

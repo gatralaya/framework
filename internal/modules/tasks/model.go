@@ -16,6 +16,17 @@ const (
 	DefaultArchiveAfterDays            = 7
 )
 
+// Attachment describes a persisted task file and its authorized download URL.
+type Attachment struct {
+	ID          string `json:"id"`
+	WorkspaceID string `json:"workspace_id"`
+	Filename    string `json:"filename"`
+	URL         string `json:"url"`
+	ContentType string `json:"content_type"`
+	Size        int64  `json:"size"`
+	CreatedAt   string `json:"created_at"`
+}
+
 // StatusChangeEvent merekam perubahan status task tanpa konten task.
 type StatusChangeEvent struct {
 	ID           string     `json:"id"`

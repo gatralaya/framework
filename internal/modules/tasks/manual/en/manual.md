@@ -21,6 +21,23 @@ Create a task from a column or group. Select its title to view or edit details;
 set dates and an assignee as needed. Use the status menu to change the status
 of a task that is in a sprint.
 
+In the details editor when creating a task, editing a task, or editing a
+subtask, drag one or more files into the editor, choose files from your device,
+or paste an image from the clipboard. Files remain temporary in the browser
+and are added as Markdown links; pasted images are added as Markdown images. A
+local preview is shown for supported types; other types show their name, type,
+and size. Files larger than 10 MB are rejected. Remove an attachment from the
+list to remove its preview and every related link.
+
+When **Save** is selected, every pending attachment is uploaded to the active
+workspace folder under the workspace owner's namespace. The task or subtask
+changes only after every upload succeeds. If an upload fails, the dialog stays
+open, changes are not saved, and the attachments can be retried or removed.
+Canceling or closing the editor discards temporary attachments. Attachments can
+only be accessed by members of the workspace that owns them.
+After saving, select an attachment image in a task or subtask detail to open it
+in a viewer modal. Other file types remain regular links.
+
 Completed tasks can be moved to Archive. The retention setting controls when
 completed tasks are archived automatically. Archiving applies to each task
 independently. A parent task cannot be deleted while it has subtasks.

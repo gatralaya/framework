@@ -1,5 +1,7 @@
 import {
+  useCallback,
   useEffect,
+  useRef,
   useState,
   type FormEvent,
   type ReactNode,
@@ -11,6 +13,14 @@ import {
   MarkdownComposer,
   type MarkdownComposerLabels,
 } from "./MarkdownComposer";
+import {
+  MAX_ATTACHMENT_BYTES,
+  createPendingAttachment,
+  removeAttachmentMarkdown,
+  removeAttachmentsMarkdown,
+  type MarkdownComposerAttachmentContext,
+  type PendingAttachment,
+} from "./attachments";
 
 export type MarkdownComposerValue = {
   content: string;
@@ -50,6 +60,8 @@ type Props = {
   saveDisabled?: boolean;
   saveDisabledMessage?: string;
   labels: MarkdownComposerLabels;
+  attachment?: MarkdownComposerAttachmentContext;
+  uploadAttachment?: (attachment: PendingAttachment) => Promise<void>;
   onSave: (value: MarkdownComposerValue) => Promise<void>;
   onClose: () => void;
 };
@@ -73,27 +85,72 @@ export function MarkdownComposerModal({
   saveDisabled = false,
   saveDisabledMessage,
   labels,
+  attachment,
+  uploadAttachment,
   onSave,
   onClose,
 }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [attachmentError, setAttachmentError] = useState("");
+  const [pendingAttachments, setPendingAttachments] = useState<
+    PendingAttachment[]
+  >([]);
+  const pendingAttachmentsRef = useRef<PendingAttachment[]>([]);
+  const uploadedAttachmentIDsRef = useRef(new Set<string>());
   const [editing, setEditing] = useState(false);
   const hasDetailView = detailView !== undefined;
   const initialEditing =
     !hasDetailView || detailView?.initialTab === "edit";
   const viewing = hasDetailView && !editing;
 
+  const releaseAttachments = (attachments: PendingAttachment[]) => {
+    attachments.forEach((item) => {
+      if (item.previewURL && typeof URL.revokeObjectURL === "function") {
+        URL.revokeObjectURL(item.previewURL);
+      }
+    });
+  };
+
+  const clearPendingAttachments = useCallback(() => {
+    releaseAttachments(pendingAttachmentsRef.current);
+    pendingAttachmentsRef.current = [];
+    uploadedAttachmentIDsRef.current.clear();
+    setPendingAttachments([]);
+  }, []);
+
+  const discardPendingAttachments = useCallback(() => {
+    const attachments = pendingAttachmentsRef.current;
+    if (attachments.length > 0) {
+      onChange(removeAttachmentsMarkdown(value, attachments));
+    }
+    clearPendingAttachments();
+  }, [clearPendingAttachments, onChange, value]);
+
   useEffect(() => {
-    if (open) setSaveError("");
-  }, [open]);
+    if (open) {
+      setSaveError("");
+      setAttachmentError("");
+      return;
+    }
+    discardPendingAttachments();
+  }, [discardPendingAttachments, open]);
 
   useEffect(() => {
     setEditing(initialEditing);
   }, [open, initialEditing]);
 
+  useEffect(
+    () => () => {
+      releaseAttachments(pendingAttachmentsRef.current);
+    },
+    [],
+  );
+
   const close = () => {
     setSaveError("");
+    setAttachmentError("");
+    discardPendingAttachments();
     onClose();
   };
 
@@ -102,10 +159,22 @@ export function MarkdownComposerModal({
     setSaving(true);
     setSaveError("");
     try {
+      for (const pending of pendingAttachmentsRef.current) {
+        if (
+          !uploadAttachment ||
+          uploadedAttachmentIDsRef.current.has(pending.id)
+        ) {
+          continue;
+        }
+        await uploadAttachment(pending);
+        uploadedAttachmentIDsRef.current.add(pending.id);
+      }
       const saveValue: MarkdownComposerValue = { content: value };
       if (titleField) saveValue.title = titleField.value;
       await onSave(saveValue);
-      close();
+      clearPendingAttachments();
+      setSaveError("");
+      onClose();
     } catch (error: unknown) {
       setSaveError(
         error instanceof Error ? error.message : labels.saveErrorFallback,
@@ -114,6 +183,54 @@ export function MarkdownComposerModal({
       setSaving(false);
     }
   };
+
+  const addAttachments = (
+    files: File[],
+    _selection: { start: number; end: number },
+    source: "drop" | "picker" | "paste",
+  ) => {
+    if (!attachment) return [];
+    const rejected = files.filter(
+      (file) => file.size > MAX_ATTACHMENT_BYTES,
+    );
+    const accepted = files
+      .filter((file) => file.size <= MAX_ATTACHMENT_BYTES)
+      .map((file) => createPendingAttachment(file, attachment));
+    const next = [...pendingAttachmentsRef.current, ...accepted];
+    pendingAttachmentsRef.current = next;
+    setPendingAttachments(next);
+    setAttachmentError(
+      rejected.length > 0 && labels.attachments
+        ? rejected
+            .map((file) =>
+              labels.attachments?.tooLarge.replace("{name}", file.name),
+            )
+            .join(" ")
+        : "",
+    );
+    void source;
+    return accepted;
+  };
+
+  const removeAttachment = (pending: PendingAttachment) => {
+    const next = pendingAttachmentsRef.current.filter(
+      (item) => item.id !== pending.id,
+    );
+    pendingAttachmentsRef.current = next;
+    setPendingAttachments(next);
+    uploadedAttachmentIDsRef.current.delete(pending.id);
+    releaseAttachments([pending]);
+    onChange(removeAttachmentMarkdown(value, pending.target));
+  };
+
+  const attachmentEnabled =
+    attachment && labels.attachments
+      ? {
+          pending: pendingAttachments,
+          onAddFiles: addAttachments,
+          onRemove: removeAttachment,
+        }
+      : undefined;
 
   const editContent = (
     <>
@@ -141,7 +258,16 @@ export function MarkdownComposerModal({
             labels={labels}
             initialPreview={initialPreview}
             disabled={saving}
+            attachment={attachmentEnabled}
           />
+          {attachmentError && (
+            <p
+              role="alert"
+              className="mt-2 text-sm text-red-600 dark:text-red-400"
+            >
+              {attachmentError}
+            </p>
+          )}
           {saveError && (
             <p
               role="alert"
@@ -243,3 +369,9 @@ export function MarkdownComposerModal({
 }
 
 export type { MarkdownComposerLabels } from "./MarkdownComposer";
+export type {
+  MarkdownComposerAttachmentContext,
+  MarkdownComposerAttachmentLabels,
+  PendingAttachment,
+} from "./attachments";
+export { MAX_ATTACHMENT_BYTES } from "./attachments";

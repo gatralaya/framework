@@ -23,6 +23,7 @@ import {
 import { taskComposerLabels } from "./taskComposerLabels";
 import { TaskStatusMenu } from "./TaskStatusMenu";
 import { AssigneeAvatar } from "./AssigneeAvatar";
+import { uploadTaskAttachment } from "../api";
 
 export type TaskSubtaskUpdates = {
   title: string;
@@ -221,6 +222,8 @@ export function TaskSubtasks({
   const headingID = `subtasks-${parent.id}-heading`;
   const commentsWorkspaceID =
     workspaceID || activeEditing?.workspace_id || parent.workspace_id || "";
+  const ownerNamespace =
+    members.find((member) => member.role === "owner")?.email ?? "";
   const detailsDescription = activeEditing ? (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] md:flex-nowrap">
@@ -539,6 +542,12 @@ export function TaskSubtasks({
                       <MarkdownPreview
                         content={editing.details.trim() ? editing.details : editing.title}
                         emptyLabel={t("tasks.preview_empty")}
+                        attachmentViewer={{
+                          openLabel: t("tasks.attachments.viewer_open"),
+                          title: t("tasks.attachments.viewer_title"),
+                          closeLabel: t("tasks.attachments.viewer_close"),
+                          errorLabel: t("tasks.attachments.viewer_error"),
+                        }}
                       />
                     </div>
                   </section>
@@ -592,6 +601,22 @@ export function TaskSubtasks({
             t("tasks.details_saving"),
             t("tasks.subtasks.error_update"),
           )}
+          attachment={
+            commentsWorkspaceID && ownerNamespace
+              ? { workspaceID: commentsWorkspaceID, ownerNamespace }
+              : undefined
+          }
+          uploadAttachment={
+            commentsWorkspaceID && ownerNamespace
+              ? (pending) =>
+                  uploadTaskAttachment(
+                    ownerNamespace,
+                    commentsWorkspaceID,
+                    pending.id,
+                    pending.file,
+                  ).then(() => undefined)
+              : undefined
+          }
           onSave={saveEdit}
           onClose={() => setEditing(null)}
           persistentContent={

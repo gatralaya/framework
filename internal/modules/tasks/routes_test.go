@@ -4,11 +4,13 @@ import "testing"
 
 func TestRoutes(t *testing.T) {
 	want := map[string]bool{
-		"GET /tasks":                                        true,
-		"GET /api/tasks":                                    true,
-		"GET /api/tasks/archived":                           true,
-		"GET /api/tasks/settings":                           true,
-		"PATCH /api/tasks/settings":                         true,
+		"GET /tasks":                true,
+		"GET /api/tasks":            true,
+		"GET /api/tasks/archived":   true,
+		"GET /api/tasks/settings":   true,
+		"PATCH /api/tasks/settings": true,
+		"POST /api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}": true,
+		"GET /api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}":  true,
 		"GET /api/tasks/groups":                             true,
 		"POST /api/tasks/groups":                            true,
 		"PATCH /api/tasks/groups/{id}":                      true,

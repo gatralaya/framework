@@ -9,6 +9,7 @@ node_modules/
 .env.prod
 *.ovpn
 /tmp/
+/data/users/
 gatra
 /internal/framework/builtins/private_modules_gen.go
 /static/js/chunks/

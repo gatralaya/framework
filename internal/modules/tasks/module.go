@@ -4,6 +4,7 @@ package tasks
 import (
 	"context"
 	"log"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -22,7 +23,8 @@ func Register(a *framework.App) {
 	controlService := NewService(NewRepository(a.DB().DB))
 	handler := NewHandler(controlService, a.TenantDatabases()).
 		WithBaseURL(a.Config().BaseURL).
-		WithControlDB(a.DB().DB)
+		WithControlDB(a.DB().DB).
+		WithAttachmentRoot(attachmentRoot(a.Config()))
 
 	// Resolve {username} dari path URL ke ID pengguna via email.
 	store := collectionstore.New(a.DB().DB)
@@ -159,4 +161,15 @@ func Register(a *framework.App) {
 		JobName: "tasks.status_projection",
 		Payload: func() []byte { return []byte(`{}`) },
 	})
+}
+
+func attachmentRoot(config framework.Config) string {
+	if root := strings.TrimSpace(config.UserDatabaseDir); root != "" {
+		return root
+	}
+	if databaseURL := strings.TrimSpace(config.DatabaseURL); databaseURL != "" &&
+		databaseURL != ":memory:" && !strings.Contains(databaseURL, "://") {
+		return filepath.Join(filepath.Dir(databaseURL), "users")
+	}
+	return filepath.Join("data", "users")
 }

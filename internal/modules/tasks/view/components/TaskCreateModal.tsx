@@ -7,10 +7,13 @@ import {
 import { TextField } from "../../../../components/text-field";
 import { taskComposerLabels } from "./taskComposerLabels";
 import { fromDateTimeLocalValue, type TaskStatus } from "../types";
+import { uploadTaskAttachment } from "../api";
 
 type Props = {
   status: TaskStatus;
   loading: boolean;
+  workspaceID?: string;
+  ownerNamespace?: string;
   onAdd: (
     title: string,
     status: TaskStatus,
@@ -24,6 +27,8 @@ type Props = {
 export function TaskCreateModal({
   status,
   loading,
+  workspaceID = "",
+  ownerNamespace = "",
   onAdd,
   onCancel,
 }: Props) {
@@ -89,6 +94,22 @@ export function TaskCreateModal({
       onChange={setDetails}
       saveDisabled={loading || !title.trim()}
       labels={taskComposerLabels(t("tasks.add"), t("tasks.details_saving"), t("tasks.error_create"))}
+      attachment={
+        workspaceID && ownerNamespace
+          ? { workspaceID, ownerNamespace }
+          : undefined
+      }
+      uploadAttachment={
+        workspaceID && ownerNamespace
+          ? (pending) =>
+              uploadTaskAttachment(
+                ownerNamespace,
+                workspaceID,
+                pending.id,
+                pending.file,
+              ).then(() => undefined)
+          : undefined
+      }
       onSave={saveTask}
       onClose={onCancel}
     />

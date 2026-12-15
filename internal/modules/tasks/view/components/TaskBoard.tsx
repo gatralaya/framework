@@ -98,6 +98,8 @@ export function TaskBoard({
   const [editingName, setEditingName] = useState("");
   const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);
+  const ownerNamespace =
+    members.find((member) => member.role === "owner")?.email ?? "";
 
   const handleTaskDrop = (
     sourceID: string,
@@ -338,6 +340,8 @@ export function TaskBoard({
               <TaskCreateModal
                 status={status}
                 loading={busy}
+                workspaceID={workspaceID}
+                ownerNamespace={ownerNamespace}
                 onAdd={onAddTask}
                 onCancel={() => setCreatingStatus(null)}
               />

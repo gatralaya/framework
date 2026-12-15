@@ -103,6 +103,8 @@ export function TaskList({
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
   const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);
+  const ownerNamespace =
+    members.find((member) => member.role === "owner")?.email ?? "";
 
   const handleGroupDragOver = (
     event: DragEvent<HTMLElement>,
@@ -320,6 +322,8 @@ export function TaskList({
               <TaskCreateModal
                 status={status}
                 loading={busy}
+                workspaceID={workspaceID}
+                ownerNamespace={ownerNamespace}
                 onAdd={onAddTask}
                 onCancel={() => setCreatingStatus(null)}
               />

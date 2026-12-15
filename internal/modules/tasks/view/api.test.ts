@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { t } from "../../../modules/app/view/i18n";
 import {
   archiveTask,
   createTaskGroup,
@@ -19,11 +20,159 @@ import {
   updateTaskGroup,
   updateTask,
   updateTaskComment,
+  uploadTaskAttachment,
 } from "./api";
 
 const USERNAME = "test@example.com";
 
 describe("tasks api", () => {
+  it("mengunggah attachment lewat multipart ke namespace owner", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          attachment: {
+            id: "attachment-1",
+            workspace_id: "workspace-1",
+            filename: "report final.txt",
+            url: "/owner%40example.com/api/tasks/attachments/workspace-1/attachment-1/report%20final.txt",
+            content_type: "text/plain",
+            size: 8,
+            created_at: "2026-12-15T00:00:00Z",
+          },
+        }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new File(["report!!"], "report final.txt", { type: "text/plain" });
+
+    const result = await uploadTaskAttachment(
+      "owner@example.com",
+      "workspace-1",
+      "attachment-1",
+      file,
+    );
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/owner%40example.com/api/tasks/attachments/workspace-1/attachment-1/report%20final.txt",
+      expect.objectContaining({
+        method: "POST",
+        credentials: "include",
+      }),
+    );
+    const body = (fetchMock.mock.calls[0]?.[1] as RequestInit).body as FormData;
+    expect(body.get("file")).toBeInstanceOf(File);
+    expect((body.get("file") as File).name).toBe("report final.txt");
+    expect(result.attachment?.url).toContain("report%20final.txt");
+    vi.unstubAllGlobals();
+  });
+
+  it("menerima attachment yang sudah tersimpan setelah respons upload hilang", async () => {
+    const file = new File(["data"], "report.txt", { type: "text/plain" });
+    const path =
+      "/owner%40example.com/api/tasks/attachments/workspace-1/attachment-1/report.txt";
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("response lost"))
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        json: () => Promise.resolve({ error: "attachment already exists" }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        arrayBuffer: () => Promise.resolve(new TextEncoder().encode("data").buffer),
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      uploadTaskAttachment(
+        "owner@example.com",
+        "workspace-1",
+        "attachment-1",
+        file,
+      ),
+    ).rejects.toThrow(TypeError);
+    await expect(
+      uploadTaskAttachment(
+        "owner@example.com",
+        "workspace-1",
+        "attachment-1",
+        file,
+      ),
+    ).resolves.toEqual({});
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[1]?.[0]).toBe(path);
+    expect(fetchMock.mock.calls[1]?.[1]).toEqual(
+      expect.objectContaining({ method: "POST", credentials: "include" }),
+    );
+    expect(fetchMock.mock.calls[2]?.[0]).toBe(path);
+    expect(fetchMock.mock.calls[2]?.[1]).toEqual(
+      expect.objectContaining({ method: "GET", credentials: "include" }),
+    );
+    vi.unstubAllGlobals();
+  });
+
+  it("tetap menolak 409 bila attachment yang ada tidak sama", async () => {
+    const file = new File(["data"], "report.txt", { type: "text/plain" });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 409,
+          json: () => Promise.resolve({ error: "attachment already exists" }),
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          arrayBuffer: () =>
+            Promise.resolve(new TextEncoder().encode("other").buffer),
+        }),
+    );
+
+    await expect(
+      uploadTaskAttachment(
+        "owner@example.com",
+        "workspace-1",
+        "attachment-1",
+        file,
+      ),
+    ).rejects.toThrow(t("tasks.attachments.upload_failed"));
+    vi.unstubAllGlobals();
+  });
+
+  it("menolak respons attachment yang tidak cocok dengan link pending", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            attachment: {
+              id: "attachment-1",
+              workspace_id: "workspace-1",
+              filename: "report.txt",
+              url: "/wrong-link",
+              content_type: "text/plain",
+              size: 4,
+              created_at: "2026-12-15T00:00:00Z",
+            },
+          }),
+      }),
+    );
+
+    await expect(
+      uploadTaskAttachment(
+        "owner@example.com",
+        "workspace-1",
+        "attachment-1",
+        new File(["data"], "report.txt", { type: "text/plain" }),
+      ),
+    ).rejects.toThrow(t("tasks.attachments.upload_failed"));
+    vi.unstubAllGlobals();
+  });
+
   it("listTasks memanggil GET /{username}/api/tasks", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

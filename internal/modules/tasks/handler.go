@@ -25,6 +25,7 @@ type Handler struct {
 	controlDB   *sql.DB
 	lookupUser  func(email string) (string, bool)
 	lookupEmail func(userID string) (string, bool)
+	attachments attachmentStore
 }
 
 // WithControlDB configures the canonical users collection for task enrichment.
@@ -45,6 +46,12 @@ func NewHandler(service *Service, tenants ...*framework.TenantDatabaseResolver) 
 // WithBaseURL configures absolute URLs used by rendered page metadata.
 func (h *Handler) WithBaseURL(baseURL string) *Handler {
 	h.baseURL = baseURL
+	return h
+}
+
+// WithAttachmentRoot configures the owner/workspace attachment storage root.
+func (h *Handler) WithAttachmentRoot(root string) *Handler {
+	h.attachments.root = root
 	return h
 }
 

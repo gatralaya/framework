@@ -5,9 +5,12 @@ import type {
   TaskCommentThreadsResponse,
   TaskItem,
   TaskStatus,
+  TaskAttachment,
   Workspace,
   WorkspaceMember,
 } from "./types";
+import { t } from "../../../modules/app/view/i18n";
+import { attachmentTarget } from "../../../components/markdown-composer/attachments";
 
 async function request(path: string, opts: RequestInit = {}) {
   const res = await fetch(path, {
@@ -49,9 +52,82 @@ type SprintListResponse = {
   }>;
 };
 
+type TaskAttachmentUploadResponse = {
+  attachment?: TaskAttachment;
+};
+
+function buffersEqual(left: ArrayBuffer, right: ArrayBuffer) {
+  if (left.byteLength !== right.byteLength) return false;
+  const leftBytes = new Uint8Array(left);
+  const rightBytes = new Uint8Array(right);
+  return leftBytes.every((byte, index) => byte === rightBytes[index]);
+}
+
+async function validateExistingTaskAttachment(
+  path: string,
+  file: File,
+) {
+  try {
+    const response = await fetch(path, {
+      method: "GET",
+      credentials: "include",
+    });
+    if (!response.ok) throw new Error("attachment not found");
+    const [existing, uploaded] = await Promise.all([
+      response.arrayBuffer(),
+      file.arrayBuffer(),
+    ]);
+    if (!buffersEqual(existing, uploaded)) {
+      throw new Error("attachment does not match");
+    }
+  } catch {
+    throw new Error(t("tasks.attachments.upload_failed"));
+  }
+}
+
 function scoped(base: string, workspaceID?: string) {
   if (!workspaceID) return base;
   return `${base}?workspace_id=${encodeURIComponent(workspaceID)}`;
+}
+
+export async function uploadTaskAttachment(
+  ownerNamespace: string,
+  workspaceID: string,
+  attachmentID: string,
+  file: File,
+): Promise<TaskAttachmentUploadResponse> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  const path = attachmentTarget(
+    { ownerNamespace, workspaceID },
+    attachmentID,
+    file.name,
+  );
+  const response = await fetch(path, {
+    method: "POST",
+    body: form,
+    credentials: "include",
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    if (response.status === 409) {
+      await validateExistingTaskAttachment(path, file);
+      return {};
+    }
+    throw new Error(data.error || t("tasks.attachments.upload_failed"));
+  }
+  const uploaded = data?.attachment as TaskAttachment | undefined;
+  if (
+    !uploaded ||
+    uploaded.id !== attachmentID ||
+    uploaded.workspace_id !== workspaceID ||
+    uploaded.filename !== file.name ||
+    uploaded.url !== path ||
+    uploaded.size !== file.size
+  ) {
+    throw new Error(t("tasks.attachments.upload_failed"));
+  }
+  return { attachment: uploaded };
 }
 
 export async function listTasks(

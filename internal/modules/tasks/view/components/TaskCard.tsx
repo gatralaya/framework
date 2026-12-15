@@ -24,6 +24,7 @@ import { TaskSubtasks } from "./TaskSubtasks";
 import { TaskComments } from "./TaskComments";
 import { AssigneeAvatar } from "./AssigneeAvatar";
 import { formatRelativeTime } from "../taskDate";
+import { uploadTaskAttachment } from "../api";
 
 type Props = {
   item: TaskItem;
@@ -124,6 +125,8 @@ export function TaskCard({
   );
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
+  const ownerNamespace =
+    members.find((member) => member.role === "owner")?.email ?? "";
 
   // Subtask adalah task biasa: relasinya berasal dari data workspace, bukan state duplikat.
   const subtasks = item.parent_task_id
@@ -476,6 +479,12 @@ export function TaskCard({
                     <MarkdownPreview
                       content={item.details.trim() ? item.details : item.title}
                       emptyLabel={t("tasks.preview_empty")}
+                      attachmentViewer={{
+                        openLabel: t("tasks.attachments.viewer_open"),
+                        title: t("tasks.attachments.viewer_title"),
+                        closeLabel: t("tasks.attachments.viewer_close"),
+                        errorLabel: t("tasks.attachments.viewer_error"),
+                      }}
                     />
                   </div>
                 </section>
@@ -605,6 +614,25 @@ export function TaskCard({
           t("tasks.details_saving"),
           t("tasks.error_update"),
         )}
+        attachment={
+          (workspaceID || item.workspace_id) && ownerNamespace
+            ? {
+                workspaceID: workspaceID || item.workspace_id || "",
+                ownerNamespace,
+              }
+            : undefined
+        }
+        uploadAttachment={
+          (workspaceID || item.workspace_id) && ownerNamespace
+            ? (pending) =>
+                uploadTaskAttachment(
+                  ownerNamespace,
+                  workspaceID || item.workspace_id || "",
+                  pending.id,
+                  pending.file,
+                ).then(() => undefined)
+            : undefined
+        }
         onSave={saveTask}
         onClose={() => setIsEditing(false)}
       />

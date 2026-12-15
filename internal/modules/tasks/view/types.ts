@@ -110,6 +110,16 @@ export type TaskCommentThread = TaskComment & {
   has_more_replies: boolean;
 };
 
+export type TaskAttachment = {
+  id: string;
+  workspace_id: string;
+  filename: string;
+  url: string;
+  content_type: string;
+  size: number;
+  created_at: string;
+};
+
 export type TaskCommentThreadsResponse = {
   comments: TaskCommentThread[];
   next_cursor: string | null;
