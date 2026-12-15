@@ -857,6 +857,15 @@ describe("TasksPage", () => {
       Array.from(groups).every((group) => group.querySelector("header")),
     ).toBe(true);
     expect(screen.queryByRole("tab")).toBeNull();
+    expect(
+      document.querySelector('[data-task-loading-toolbar="true"]'),
+    ).not.toBeNull();
+    expect(document.querySelector("main")?.className).toContain(
+      "tasks-scroll",
+    );
+    expect(document.querySelector("main")?.className).toContain(
+      "px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8",
+    );
   });
 
   it("menormalkan q langsung dari URL dan mempertahankan view, workspace, serta hash", async () => {

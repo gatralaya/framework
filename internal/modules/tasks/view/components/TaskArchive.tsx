@@ -53,11 +53,11 @@ export function TaskArchive({
       {searchEmpty ? t("tasks.search.no_results") : t("tasks.archive.empty")}
     </p>
   ) : (
-    <div className="border border-slate-200 dark:border-slate-800">
+    <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       {items.map((item, index) => (
         <article
           key={item.id}
-          className={`flex flex-wrap items-center justify-between gap-2 bg-white px-2.5 py-1.5 dark:bg-slate-950 sm:px-3 ${
+          className={`grid min-h-20 gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4 sm:py-4 ${
             index < items.length - 1
               ? "border-b border-slate-100 dark:border-slate-800/70"
               : ""
@@ -65,7 +65,7 @@ export function TaskArchive({
         >
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <h3 className="break-words text-sm font-medium leading-5 text-slate-800 dark:text-slate-100">
+              <h3 className="break-words text-sm font-semibold leading-5 text-slate-800 sm:text-base dark:text-slate-100">
                 {item.title}
               </h3>
               {item.archived_at && (
@@ -80,12 +80,12 @@ export function TaskArchive({
               )}
             </div>
             {item.details && (
-              <p className="mt-0.5 line-clamp-1 whitespace-pre-wrap text-xs leading-4 text-slate-500 dark:text-slate-400">
+              <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-xs leading-5 text-slate-500 sm:text-sm dark:text-slate-400">
                 {item.details}
               </p>
             )}
             {(item.started_at || item.due_date) && (
-              <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
+              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] leading-4 text-slate-500 dark:text-slate-400">
                 {item.started_at && (
                   <time dateTime={item.started_at}>
                     {t("tasks.started_at", {
@@ -103,12 +103,12 @@ export function TaskArchive({
               </div>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
             <Button
               variant="bare"
               onClick={() => setSelectedTask(item)}
               aria-label={t("tasks.archive.view_task", { title: item.title })}
-              className="h-7 px-2 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
+              className="h-8 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
             >
               {t("tasks.archive.details")}
             </Button>
@@ -122,7 +122,7 @@ export function TaskArchive({
               aria-label={t("tasks.archive.restore_task", {
                 title: item.title,
               })}
-              className="h-7 px-2 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-900"
+              className="h-8 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-900"
             >
               {t("tasks.archive.restore")}
             </Button>

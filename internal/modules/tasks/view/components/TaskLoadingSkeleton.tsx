@@ -3,6 +3,7 @@ import { TASK_STATUSES } from "../types";
 
 type Props = {
   view: "board" | "list" | "backlog" | "archive";
+  announce?: boolean;
 };
 
 const BLOCK = "bg-slate-200 dark:bg-slate-800";
@@ -137,11 +138,11 @@ function BacklogSkeleton() {
 
 function ArchiveSkeleton() {
   return (
-    <div className="border border-slate-200 dark:border-slate-800">
+    <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
       {[0, 1, 2].map((item) => (
         <article
           key={item}
-          className="flex min-h-11 items-center justify-between gap-2 border-b border-slate-100 bg-white px-2.5 py-1.5 last:border-b-0 dark:border-slate-800/70 dark:bg-slate-950 sm:px-3"
+          className="grid min-h-20 gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0 dark:border-slate-800/70 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4 sm:py-4"
         >
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-2">
@@ -149,15 +150,15 @@ function ArchiveSkeleton() {
               <SkeletonBlock className="h-2.5 w-20" />
             </div>
             <SkeletonBlock className="mt-1 h-2.5 w-1/3" />
-            <div className="mt-1 flex gap-3">
+            <div className="mt-2 flex gap-4">
               <SkeletonBlock className="h-2.5 w-20" />
               <SkeletonBlock className="h-2.5 w-16" />
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <SkeletonBlock className="h-7 w-12" />
-            <SkeletonBlock className="h-7 w-14" />
-            <SkeletonBlock className="h-7 w-7" />
+          <div className="flex items-center gap-1.5 sm:justify-end">
+            <SkeletonBlock className="h-8 w-14" />
+            <SkeletonBlock className="h-8 w-16" />
+            <SkeletonBlock className="h-8 w-8" />
           </div>
         </article>
       ))}
@@ -165,12 +166,12 @@ function ArchiveSkeleton() {
   );
 }
 
-export function TaskLoadingSkeleton({ view }: Props) {
+export function TaskLoadingSkeleton({ view, announce = true }: Props) {
   return (
     <div
-      role="status"
-      aria-label={t("auth.form.loading")}
-      aria-busy="true"
+      role={announce ? "status" : undefined}
+      aria-label={announce ? t("auth.form.loading") : undefined}
+      aria-busy={announce ? "true" : undefined}
     >
       <div aria-hidden="true">
         {view === "board" ? (

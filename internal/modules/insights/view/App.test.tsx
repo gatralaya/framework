@@ -82,10 +82,10 @@ describe("InsightsApp", () => {
     expect(screen.getByText("Wawasan Workspace")).toBeTruthy();
     expect(await screen.findByText("3")).toBeTruthy();
     expect(screen.getByText("Done")).toBeTruthy();
-    expect(screen.getAllByText("Jumlah task selesai").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Lama pengerjaan (nilai tengah)").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1d 0h").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(t("insights.metrics.cycle_count", { count: "2" })).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Jumlah task selesai")).toHaveLength(1);
+    expect(screen.getAllByText("Lama pengerjaan (nilai tengah)")).toHaveLength(1);
+    expect(screen.getAllByText("1d 0h")).toHaveLength(1);
+    expect(screen.getAllByText(t("insights.metrics.cycle_count", { count: "2" }))).toHaveLength(1);
     expect(screen.getByRole("img", { name: t("insights.chart.label") })).toBeTruthy();
     const table = screen.getByRole("table", { name: t("insights.chart.table_caption") });
     expect(table.querySelectorAll("tbody tr")).toHaveLength(3);

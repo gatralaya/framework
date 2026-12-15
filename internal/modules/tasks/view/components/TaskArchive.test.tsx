@@ -96,6 +96,36 @@ describe("TaskArchive", () => {
     expect(screen.getByText(t("tasks.archive.empty"))).toBeTruthy();
   });
 
+  it("menampilkan baris arsip dengan ruang dan aksi responsif", () => {
+    render(
+      <TaskArchive
+        items={[
+          {
+            id: "archived-task",
+            title: "Archived task",
+            details: "Archived details",
+            status: "done",
+            position: 0,
+            started_at: null,
+            archived_at: "2026-12-10T12:00:00Z",
+            created_at: "2026-12-01T10:00:00Z",
+            updated_at: "2026-12-10T12:00:00Z",
+          },
+        ]}
+        loading={false}
+        busy={false}
+        onRestore={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const row = screen.getByRole("article");
+    expect(row.className).toContain("min-h-20");
+    expect(row.className).toContain("sm:grid-cols-[minmax(0,1fr)_auto]");
+    expect(row.className).toContain("sm:py-4");
+    expect(row.querySelector("h3")?.className).toContain("sm:text-base");
+  });
+
   it("membedakan arsip tanpa hasil pencarian dari arsip kosong", () => {
     render(
       <TaskArchive

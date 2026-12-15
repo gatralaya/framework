@@ -40,6 +40,7 @@ import {
   ArchiveRetentionForm,
   MobileArchiveRetentionMenu,
 } from "./components/ArchiveRetentionForm";
+import { TaskLoadingPage } from "./components/TaskLoadingPage";
 import { TaskLoadingSkeleton } from "./components/TaskLoadingSkeleton";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {
@@ -80,6 +81,8 @@ type Props = {
 const TASK_TAB_VIEWS = ["board", "list", "archive"] as const;
 const TASK_VIEWS = ["backlog", ...TASK_TAB_VIEWS] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
+const TASKS_MAIN_CLASS_NAME =
+  "tasks-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8";
 
 const LAST_WORKSPACE_KEY = "tasks.workspace";
 
@@ -1400,14 +1403,11 @@ export function TasksApp() {
         title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
         username={user?.email}
         contentClassName="max-w-7xl"
+        mainClassName={TASKS_MAIN_CLASS_NAME}
         rightPanel={<TaskManual />}
         headerTrailing={<UserMenu user={null} loading={true} />}
       >
-        <div className="w-full" aria-busy="true">
-          <div aria-hidden="true">
-            <TaskLoadingSkeleton view={route.view} />
-          </div>
-        </div>
+        <TaskLoadingPage view={route.view} />
       </SiteShell>
     );
   }
@@ -1435,7 +1435,7 @@ export function TasksApp() {
         )
       }
       contentClassName="max-w-7xl"
-      mainClassName="tasks-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8"
+      mainClassName={TASKS_MAIN_CLASS_NAME}
       rightPanel={<TaskManual />}
       headerTrailing={<UserMenu user={user} loading={userLoading} />}
     >

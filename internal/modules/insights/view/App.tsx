@@ -416,7 +416,14 @@ export function InsightsApp() {
               </Card>
               <Card className="p-4">
                 <p className="text-sm text-slate-500 dark:text-slate-400">{t("insights.metrics.throughput")}</p>
-                <p className="mt-2 text-3xl font-semibold">{report.throughput}</p>
+                <p className="mt-2 text-3xl font-semibold">
+                  {report.history_available ? report.throughput : "—"}
+                </p>
+                {!report.history_available && (
+                  <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                    {t("insights.period.throughput_unavailable")}
+                  </p>
+                )}
               </Card>
             </div>
 
@@ -465,41 +472,6 @@ export function InsightsApp() {
                 end: formatDate(report.period.end),
               })}
             </p>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Card className="p-4">
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {t("insights.metrics.throughput")}
-                </p>
-                <p className="mt-2 text-3xl font-semibold">
-                  {report.history_available ? report.throughput : "—"}
-                </p>
-                {!report.history_available && (
-                  <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    {t("insights.period.throughput_unavailable")}
-                  </p>
-                )}
-              </Card>
-              <Card className="p-4">
-                <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {t("insights.metrics.cycle")}
-                </p>
-                {report.cycle_task_count > 0 ? (
-                  <>
-                    <p className="mt-2 text-3xl font-semibold">
-                      {formatCycle(report.cycle_median_seconds)}
-                    </p>
-                    <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                      {t("insights.metrics.cycle_count", { count: String(report.cycle_task_count) })}
-                    </p>
-                  </>
-                ) : (
-                  <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-                    {t("insights.history.empty")}
-                  </p>
-                )}
-              </Card>
-            </div>
 
             <Card className="p-4 text-sm text-slate-600 dark:text-slate-300">
               <p className="mt-2">{t("insights.throughput.definition")}</p>
