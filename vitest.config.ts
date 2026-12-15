@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
+    include: ["internal/**/*.{test,spec}.{ts,tsx}"],
     maxWorkers: 2,
   },
 });

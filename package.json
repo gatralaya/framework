@@ -3,8 +3,7 @@
   "type": "module",
   "workspaces": [
     "internal/modules/*",
-    "!internal/modules/admin",
-    "!internal/modules/usage"
+    "internal/private/*"
   ],
   "scripts": {
     "dev": "go run ./cmd/gatra",
@@ -12,14 +11,15 @@
     "build:css": "bunx --bun postcss static/css/app.css -o static/css/app.min.css",
     "build:web": "bun scripts/build-modules.mjs",
     "watch:css": "bunx --bun postcss static/css/app.css -o static/css/app.min.css --watch",
-    "test:all": "go test ./... && bun run vitest run",
+    "test:all": "go test ./... && bun run test:modules && bun run vitest run",
     "e2e": "node scripts/e2e-workspaces-tasks.cjs",
     "captures": "bun scripts/capture-landing-captures.mjs",
     "test:generator": "node --test scripts/new-module-validation.mjs",
+    "test:modules": "node --test scripts/modules.test.mjs",
     "test:go": "go test ./...",
     "test:fe": "bun run vitest run",
     "fmt": "gofmt -w .",
-    "lint": "golangci-lint run ./... && bun run eslint 'internal/modules/**/*.{ts,tsx}'",
+    "lint": "golangci-lint run ./... && bun run eslint 'internal/modules/**/*.{ts,tsx}' 'internal/private/**/*.{ts,tsx}'",
     "tsc": "tsc --noEmit",
     "check:lockfile": "bun install --frozen-lockfile --dry-run"
   },

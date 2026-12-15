@@ -52,6 +52,12 @@
     "internal/modules/workspaces": {
       "name": "@gatra/workspaces",
     },
+    "internal/private/admin": {
+      "name": "@gatra/admin",
+    },
+    "internal/private/usage": {
+      "name": "@gatra/usage",
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -172,6 +178,8 @@
 
     "@exodus/bytes": ["@exodus/bytes@1.16.0", "", { "peerDependencies": { "@noble/hashes": "^1.8.0 || ^2.0.0" }, "optionalPeers": ["@noble/hashes"] }, "sha512-IcpW84uEn3N7ETtNZMlxKhfl6Pec8rUNGOTBtWbK1FKhJxIFAptZyVrvVRVBimAJxJCgc3PxepxkdWWG4DVzfA=="],
 
+    "@gatra/admin": ["@gatra/admin@workspace:internal/private/admin"],
+
     "@gatra/auth": ["@gatra/auth@workspace:internal/modules/auth"],
 
     "@gatra/docs": ["@gatra/docs@workspace:internal/modules/docs"],
@@ -183,6 +191,8 @@
     "@gatra/sprints": ["@gatra/sprints@workspace:internal/modules/sprints"],
 
     "@gatra/tasks": ["@gatra/tasks@workspace:internal/modules/tasks"],
+
+    "@gatra/usage": ["@gatra/usage@workspace:internal/private/usage"],
 
     "@gatra/workspaces": ["@gatra/workspaces@workspace:internal/modules/workspaces"],
 
