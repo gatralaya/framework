@@ -1,12 +1,3 @@
-[submodule "usage"]
-	path = internal/modules/usage
-	url = https://github.com/gatralaya/metrics
-[submodule "admin"]
-	path = internal/modules/admin
-	url = https://github.com/gatralaya/admin
-[submodule "billing"]
-	path = internal/modules/billing
-	url = https://github.com/gatralaya/billing
-[submodule "index"]
-	path = internal/modules/index
-	url = https://github.com/gatralaya/index
+[submodule "private"]
+	path = internal/private
+	url = https://github.com/gatralaya/private

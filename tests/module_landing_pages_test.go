@@ -45,23 +45,37 @@ func TestModuleLandingPages(t *testing.T) {
 		{name: "api me tanpa sesi", path: "/api/auth/me", status: http.StatusUnauthorized},
 	}
 
-	t.Run("CTA landing mengarahkan pengunjung ke quickstart dan aplikasi", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		a.Mux().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if moduleRegistered("index") {
+		t.Run("CTA landing mengarahkan pengunjung ke quickstart dan aplikasi", func(t *testing.T) {
+			w := httptest.NewRecorder()
+			a.Mux().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
 
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, harap %d", w.Code, http.StatusOK)
-		}
-		if got := strings.Count(w.Body.String(), `href="/docs/id/quickstart" class="btn btn-primary`); got != 2 {
-			t.Errorf("jumlah tombol CTA ke quickstart = %d, harap 2", got)
-		}
-		if got := strings.Count(w.Body.String(), `href="/app"`); got != 2 {
-			t.Errorf("jumlah tautan CTA ke aplikasi = %d, harap 2", got)
-		}
-		if strings.Contains(w.Body.String(), `href="/auth"`) {
-			t.Error("landing masih memiliki tautan langsung ke halaman auth")
-		}
-	})
+			if w.Code != http.StatusOK {
+				t.Fatalf("status = %d, harap %d", w.Code, http.StatusOK)
+			}
+			if got := strings.Count(w.Body.String(), `href="/docs/id/quickstart" class="btn btn-primary`); got != 2 {
+				t.Errorf("jumlah tombol CTA ke quickstart = %d, harap 2", got)
+			}
+			if got := strings.Count(w.Body.String(), `href="/app"`); got != 2 {
+				t.Errorf("jumlah tautan CTA ke aplikasi = %d, harap 2", got)
+			}
+			if strings.Contains(w.Body.String(), `href="/auth"`) {
+				t.Error("landing masih memiliki tautan langsung ke halaman auth")
+			}
+		})
+	} else {
+		t.Run("landing opsional mengarahkan tamu ke login", func(t *testing.T) {
+			w := httptest.NewRecorder()
+			a.Mux().ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+
+			if w.Code != http.StatusSeeOther {
+				t.Fatalf("status = %d, harap %d", w.Code, http.StatusSeeOther)
+			}
+			if got := w.Header().Get("Location"); got != "/login" {
+				t.Errorf("Location = %q, harap %q", got, "/login")
+			}
+		})
+	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -71,6 +85,7 @@ func TestModuleLandingPages(t *testing.T) {
 			if w.Code != tc.status {
 				t.Fatalf("status = %d, harap %d", w.Code, tc.status)
 			}
+
 			if tc.redirectTo != "" {
 				if got := w.Header().Get("Location"); got != tc.redirectTo {
 					t.Errorf("Location = %q, harap %q", got, tc.redirectTo)
@@ -125,5 +140,15 @@ func TestModuleLandingPages(t *testing.T) {
 				}
 			})
 		}
+
 	})
+}
+
+func moduleRegistered(name string) bool {
+	for _, status := range framework.ModuleStatuses() {
+		if status.Name == name {
+			return true
+		}
+	}
+	return false
 }

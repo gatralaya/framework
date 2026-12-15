@@ -7,7 +7,7 @@ if [[ $# -gt 1 ]]; then
 	exit 2
 fi
 
-MODULES_DIR="$ROOT_DIR/internal/modules"
+MODULES_DIR="$ROOT_DIR/internal/private"
 OUTPUT="$ROOT_DIR/internal/framework/builtins/private_modules_gen.go"
 
 modules=()
@@ -28,7 +28,7 @@ done
 
 if [[ "$has_admin_or_usage" == true && "$has_billing" == false ]]; then
 	rm -f "$OUTPUT"
-	echo "Private admin/usage modules require internal/modules/billing/module.go." >&2
+	echo "Private admin/usage modules require internal/private/billing/module.go." >&2
 	exit 1
 fi
 
@@ -39,7 +39,7 @@ if [[ ${#modules[@]} -eq 0 ]]; then
 fi
 
 mkdir -p "$(dirname "$OUTPUT")"
-tmp_file="$(mktemp "$OUTPUT.tmp.XXXXXX")"
+tmp_file="$(mktemp "$OUTPUT.tmp.XXXXXX.go")"
 trap 'rm -f "$tmp_file"' EXIT
 
 {
@@ -47,7 +47,8 @@ trap 'rm -f "$tmp_file"' EXIT
 	printf 'package builtins\n\n'
 	printf 'import (\n'
 	for module in "${modules[@]}"; do
-		printf '\t_ "github.com/gatralaya/framework/internal/modules/%s"\n' "$module"
+		printf '\t_ "github.com/gatralaya/framework/internal/private/%s"\n' "$module"
+		printf '\n'
 	done
 	printf ')\n\n'
 	printf 'func init() {\n\tgeneratedPrivateModules = []string{'

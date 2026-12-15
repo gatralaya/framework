@@ -14,6 +14,10 @@ import (
 // TestLandingThemeSwitch memastikan halaman depan punya tombol tema yang
 // menyimpan pilihan ke cookie yang sama dengan halaman aplikasi (gatra_theme).
 func TestLandingThemeSwitch(t *testing.T) {
+	if !moduleRegistered("index") {
+		t.Skip("private landing-theme test skipped: private index module is not registered; restore internal/private/index/module.go to run it")
+	}
+
 	if err := framework.Load("../locales"); err != nil {
 		t.Fatalf("load locale: %v", err)
 	}
