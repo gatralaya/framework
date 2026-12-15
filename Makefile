@@ -1,4 +1,4 @@
-.PHONY: dev build test e2e lint tidy lockfile run deploy major minor patch generate-module-imports
+.PHONY: setup dev build test e2e lint tidy lockfile run deploy major minor patch generate-module-imports
 
 DEPLOY_BUMP ?= patch
 BUMP_GOAL := $(firstword $(filter major minor patch,$(MAKECMDGOALS)))
@@ -7,8 +7,11 @@ DEPLOY_BUMP_VALUE := $(if $(BUMP_GOAL),$(BUMP_GOAL),$(if $(filter major minor pa
 generate-module-imports:
 	bash scripts/generate-module-imports.sh
 
-dev: generate-module-imports
-	set -a; if [ -f .env ]; then . ./.env; fi; set +a; GATRA_DEV=1 air
+setup:
+	bash scripts/setup-local.sh
+
+dev: setup
+	set -a; if [ -f .env ]; then . ./.env; fi; set +a; GATRA_DEV=1 ./.bin/air
 
 build: generate-module-imports
 	bun run build

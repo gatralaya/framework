@@ -32,14 +32,15 @@ or explore the [documentation](./internal/modules/docs/content/en/).
 ```bash
 git clone https://github.com/gatralaya/framework.git
 cd framework
-cp .env.example .env
-bun install
-go install github.com/air-verse/air@latest
 make dev
 ```
 
-Ensure `GOPATH/bin` is on your `PATH` so `make dev` can find `air`. Open
-[http://localhost:3000](http://localhost:3000) or
+`make dev` automatically prepares the local setup: it validates the required
+tool versions, creates `.env` from `.env.example` when missing, installs
+frontend dependencies, downloads Go modules, installs the pinned Air binary,
+and generates module imports. Existing `.env` files are not overwritten.
+
+Open [http://localhost:3000](http://localhost:3000) or
 [http://localhost:3000/app](http://localhost:3000/app).
 
 See the [Quickstart guide](./internal/modules/docs/content/en/quickstart.md) for
@@ -48,6 +49,7 @@ details.
 ## Development
 
 ```bash
+make setup # Prepare local dependencies and configuration
 make build  # Build frontend assets and the Go binary
 make test   # Run Go and frontend tests
 make lint   # Run formatting, Go, TypeScript, and ESLint checks
