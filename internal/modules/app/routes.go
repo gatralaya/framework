@@ -1,27 +1,19 @@
 package app
 
-import (
-	"html/template"
+import "github.com/gatralaya/framework/internal/framework/core"
 
-	"github.com/gatralaya/framework/internal/framework/core"
-)
-
-func init() {
-	framework.RegisterModuleNamed("app", Register)
+// rootRoutes mendefinisikan rute dashboard di root.
+func rootRoutes(h *Handler) []framework.Route {
+	return []framework.Route{
+		// Handler sendiri mengalihkan tamu ke /login agar tetap mempertahankan
+		// perilaku halaman dashboard yang sudah ada.
+		{Method: "GET", Path: "/app", Handler: h.App, Access: framework.AccessPublic},
+	}
 }
 
-// Register memasang hanya dashboard app.
-func Register(a *framework.App) {
-	tmpl, err := parseTemplates(template.FuncMap{})
-	if err != nil {
-		panic("app: parse templates: " + err.Error())
+// userRoutes mendefinisikan rute dashboard dalam namespace pengguna.
+func userRoutes(h *Handler) []framework.Route {
+	return []framework.Route{
+		{Method: "GET", Path: "/{username}/app", Handler: h.App, Access: framework.AccessPublic},
 	}
-	h := NewHandler(tmpl, a.Config())
-
-	a.Mux().HandleFunc("GET /app", h.App)
-	a.RegisterUserMount(framework.Group{
-		Routes: []framework.Route{
-			{Method: "GET", Path: "/{username}/app", Handler: h.App},
-		},
-	})
 }
