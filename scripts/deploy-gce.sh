@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Target settings are populated from .env.cloudflare or the environment.
+# Target settings are populated from .env.gcp, .env.cloudflare, or the environment.
 PROJECT=""
 ZONE=""
 INSTANCE=""
@@ -19,7 +19,7 @@ EXTERNAL_IPV6=""
 BUILD_DIR=""
 RELEASE_ID=""
 REMOTE_STAGE=""
-MAILER_ENV_FILE=""
+PROD_ENV_FILE=""
 BUMP_KIND="patch"
 RELEASE_VERSION=""
 
@@ -31,14 +31,13 @@ Build and deploy GatraFramework to the configured GCE instance and port.
 The release version is read from VERSION and defaults to patch when --bump is omitted.
 The new firewall rule allows only Cloudflare IPv6 source ranges.
 
-Copy .env.cloudflare.example to .env.cloudflare and set the deployment values.
-GCP_PROJECT, GCP_ZONE, GCP_INSTANCE, GATRA_PORT, GATRA_HOSTNAME, and
-CF_IPV6_RANGES can also be supplied through the environment.
+Copy .env.gcp.example to .env.gcp, .env.cloudflare.example to
+.env.cloudflare, and .env.prod.example to .env.prod. Keep GCP/GATRA settings
+in .env.gcp, CF_* settings in .env.cloudflare, and the complete production
+runtime configuration in .env.prod.
 The app's origin connection is HTTP; Cloudflare handles visitor HTTPS.
-Optional module settings are managed in /etc/gatraframework/gatraframework.env
-on the VM and are preserved across deployments.
-MAILER_* settings present in the local .env override matching VM values.
-The .env file is not included in the release bundle.
+The deployment writes the runtime settings from .env.prod to
+/etc/gatraframework/gatraframework.env; .env is not used for deployment.
 This installs a separate service and does not stop or reconfigure gatralaya.
 EOF
 }
@@ -216,7 +215,7 @@ validate_config() {
   local name
   for name in GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME CF_IPV6_RANGES; do
     if [[ -z "${!name:-}" ]]; then
-      echo "Missing required deployment setting: $name (set it in .env.cloudflare or the environment)." >&2
+      echo "Missing required deployment setting: $name (set it in .env.gcp or the environment)." >&2
       exit 2
     fi
   done
@@ -306,8 +305,46 @@ preflight() {
   check_iap_ssh
 }
 
-# Preserve shell-provided values while loading the local config; environment
-# variables intentionally take precedence over values in .env.cloudflare.
+# Reject settings belonging to another provider before sourcing the config file.
+validate_config_file() {
+  local file="$1"
+  shift
+  local line name allowed
+
+  [[ -f "$file" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line#"${line%%[![:space:]]*}"}"
+    [[ -z "$line" || "$line" == \#* ]] && continue
+    if [[ ! "$line" =~ ^(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+      echo "Invalid setting in $file; expected KEY=value." >&2
+      return 2
+    fi
+    name="${BASH_REMATCH[2]}"
+    for allowed in "$@"; do
+      [[ "$name" == "$allowed" ]] && break
+    done
+    if [[ "$allowed" != "$name" ]]; then
+      echo "Setting $name does not belong in $file." >&2
+      return 2
+    fi
+  done <"$file"
+}
+
+# Validate the full production runtime file without sourcing secrets or executing shell code.
+validate_prod_env() {
+  if [[ ! -f "$ROOT_DIR/.env.prod" ]]; then
+    echo "Missing .env.prod; copy .env.prod.example and set the required runtime values." >&2
+    return 2
+  fi
+  if ! awk -v prod_file="$ROOT_DIR/.env.prod" -v validate_only=1 \
+    -f "$ROOT_DIR/scripts/write-gce-env.awk" >/dev/null; then
+    echo "Invalid production runtime settings in .env.prod." >&2
+    return 2
+  fi
+}
+
+# Preserve shell-provided values while loading the local configs; environment
+# variables intentionally take precedence over values in either file.
 load_deploy_config() {
   local name
   local -a variables=(GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME CF_IPV6_RANGES CF_API_TOKEN CF_ZONE_ID)
@@ -324,7 +361,18 @@ load_deploy_config() {
     fi
   done
 
+  if [[ -f "$ROOT_DIR/.env.gcp" ]]; then
+    validate_config_file "$ROOT_DIR/.env.gcp" \
+      GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME || return
+    set -a
+    # shellcheck disable=SC1090
+    source "$ROOT_DIR/.env.gcp"
+    set +a
+  fi
+
   if [[ -f "$ROOT_DIR/.env.cloudflare" ]]; then
+    validate_config_file "$ROOT_DIR/.env.cloudflare" \
+      CF_IPV6_RANGES CF_API_TOKEN CF_ZONE_ID || return
     set -a
     # shellcheck disable=SC1090
     source "$ROOT_DIR/.env.cloudflare"
@@ -356,27 +404,15 @@ create_build_dir() {
   REMOTE_STAGE="/tmp/gatraframework-deploy-$RELEASE_ID"
 }
 
-# Stage only mailer settings, never the full local .env.
-prepare_mailer_env() {
-  [[ -f "$ROOT_DIR/.env" ]] || return 0
+# Stage the authoritative production runtime configuration.
+prepare_prod_env() {
+  validate_prod_env
 
-  local mailer_env="$BUILD_DIR/mailer.env"
-  awk '
-    {
-      line = $0
-      sub(/^[[:space:]]*/, "", line)
-      sub(/^export[[:space:]]+/, "", line)
-      if (line ~ /^MAILER_[A-Z0-9_]+=/) print line
-    }
-  ' "$ROOT_DIR/.env" >"$mailer_env"
-  if [[ -s "$mailer_env" ]]; then
-    chmod 0600 "$mailer_env"
-    MAILER_ENV_FILE="$mailer_env"
-    echo "Prepared local MAILER_* settings for deployment."
-  else
-    rm -f "$mailer_env"
-    echo "No MAILER_* settings found in local .env; preserving VM mailer settings."
-  fi
+  local prod_env="$BUILD_DIR/prod.env"
+  cp "$ROOT_DIR/.env.prod" "$prod_env"
+  chmod 0600 "$prod_env"
+  PROD_ENV_FILE="$prod_env"
+  echo "Prepared authoritative .env.prod runtime configuration for deployment."
 }
 
 # Remove local build artifacts whether deployment succeeds or fails.
@@ -493,9 +529,7 @@ package_release() {
 # Stage the bundle and installer on the VM over IAP.
 upload_release() {
   local upload_files=("$BUILD_DIR/release.tar.gz" "$ROOT_DIR/scripts/install-gce-release.sh")
-  if [[ -n "$MAILER_ENV_FILE" ]]; then
-    upload_files+=("$MAILER_ENV_FILE")
-  fi
+  upload_files+=("$ROOT_DIR/scripts/write-gce-env.awk" "$PROD_ENV_FILE")
 
   echo "Preparing upload to $INSTANCE ($PROJECT / $ZONE)..."
   gcloud compute ssh "$INSTANCE" \
@@ -509,10 +543,7 @@ upload_release() {
 
 # Run the uploaded installer with the selected app port and public base URL.
 install_release() {
-  local command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL'"
-  if [[ -n "$MAILER_ENV_FILE" ]]; then
-    command+=" '$REMOTE_STAGE/mailer.env'"
-  fi
+  local command="sudo bash '$REMOTE_STAGE/install-gce-release.sh' '$PORT' '$BASE_URL' '$REMOTE_STAGE/prod.env'"
 
   echo "Installing separate systemd service on port $PORT..."
   gcloud compute ssh "$INSTANCE" \
@@ -577,11 +608,12 @@ main() {
   load_deploy_config
   apply_config
   validate_config
+  validate_prod_env
   preflight
   create_build_dir
   trap cleanup EXIT
 
-  prepare_mailer_env
+  prepare_prod_env
   calculate_release_version
   build_release
   package_release

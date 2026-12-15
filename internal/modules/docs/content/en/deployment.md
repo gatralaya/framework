@@ -20,24 +20,41 @@ and IAP permissions.
 
 ## Configure deployment
 
-Copy the example file and fill in the required target and Cloudflare values:
+Copy all three example files. Keep the GCP target and deployment app settings in
+`.env.gcp`; `.env.cloudflare` is reserved for Cloudflare (`CF_*`) settings, and
+`.env.prod` is the production runtime configuration source:
 
 ```bash
+cp .env.gcp.example .env.gcp
 cp .env.cloudflare.example .env.cloudflare
+cp .env.prod.example .env.prod
+chmod 600 .env.gcp .env.cloudflare .env.prod
 ```
+
+Set `SESSION_SECRET` to a strong random value before deploying. Other runtime
+keys left unset are removed from the service environment, so the app uses its
+defaults for those settings.
 
 | Variable | Purpose |
 |---|---|
-| `GCP_PROJECT` | Target GCP project ID (required) |
-| `GCP_ZONE` | Zone containing the VM (required; example defaults to `us-central1-a`) |
-| `GCP_INSTANCE` | Existing VM name (required) |
-| `GATRA_PORT` | App port, from 1024 through 65535 (required; example defaults to `3000`) |
-| `GATRA_HOSTNAME` | Public hostname proxied by Cloudflare (required) |
-| `CF_IPV6_RANGES` | Cloudflare IPv6 source ranges allowed by the firewall (required) |
-| `CF_API_TOKEN` | Cloudflare API token with permission to purge the zone cache (required) |
-| `CF_ZONE_ID` | Cloudflare zone ID for the hostname (required) |
+| `GCP_PROJECT` | Target GCP project ID in `.env.gcp` (required) |
+| `GCP_ZONE` | Zone containing the VM in `.env.gcp` (required; example defaults to `us-central1-a`) |
+| `GCP_INSTANCE` | Existing VM name in `.env.gcp` (required) |
+| `GATRA_PORT` | App port in `.env.gcp`, from 1024 through 65535 (required; example defaults to `3000`) |
+| `GATRA_HOSTNAME` | Public hostname in `.env.gcp` proxied by Cloudflare (required) |
+| `CF_IPV6_RANGES` | Cloudflare IPv6 source ranges in `.env.cloudflare` allowed by the firewall (required) |
+| `CF_API_TOKEN` | Cloudflare API token in `.env.cloudflare` with permission to purge the zone cache (required) |
+| `CF_ZONE_ID` | Cloudflare zone ID in `.env.cloudflare` for the hostname (required) |
+| Supported runtime keys | Production runtime configuration in `.env.prod` |
 
-Values provided in the shell environment override values in `.env.cloudflare`:
+`.env.prod` is the complete source of runtime configuration: each deployment
+rebuilds the VM service environment from that file. Runtime keys omitted from
+the file are removed from the VM environment, and the app uses its defaults.
+`APP_ENV`, `PORT`, `DATABASE_URL`, `BASE_URL`, and `CONFIG_FILE` are managed by
+deployment. `SESSION_SECRET` is required; changing it invalidates existing user
+sessions. The local `.env` is for development and is not sent during deployment.
+
+Shell environment variables override target/provider file values:
 
 ```bash
 GCP_PROJECT=my-project GCP_ZONE=us-central1-a GCP_INSTANCE=my-vm \
@@ -99,14 +116,11 @@ fetch updated assets after deployment.
 
 ## Optional background modules
 
-Jobs, scheduler, and mailer stay disabled by default. Configure their
-`JOBS_*`, `SCHEDULER_*`, and `MAILER_*` variables in
-`/etc/gatraframework/gatraframework.env` on the VM. The installer preserves
-Jobs and scheduler settings across deployments. If the local `.env` contains
-`MAILER_*` variables, deployment overrides the matching mailer keys on the VM.
-Only those variables are sent in a separate staged file; the full `.env` is not
-included in the release bundle. Mailer keys not defined in `.env` remain from
-the VM.
+Jobs, scheduler, and mailer stay disabled by default. Set the desired `JOBS_*`,
+`SCHEDULER_*`, and `MAILER_*` variables in `.env.prod`. That file is the complete
+runtime source; keys omitted from it are not preserved from the VM, so the app
+uses its defaults. The development `.env` is not used for deployment or included
+in the release bundle.
 
 After changing the file manually, restart the service:
 
@@ -115,6 +129,7 @@ sudo systemctl restart gatraframework
 ```
 
 For SMTP, set `MAILER_ENABLED=true`, `MAILER_PROVIDER=smtp`, and
-`JOBS_ENABLED=true`. Keep `MAILER_SMTP_PASS` restricted to the root-owned
-environment file. See [Jobs](job), [Scheduler](scheduler), and [Mailer](mailer)
-for each variable and its constraints.
+`JOBS_ENABLED=true` in `.env.prod`. Keep `MAILER_SMTP_PASS` restricted to the
+root-owned environment file. Set `SESSION_SECRET` in `.env.prod`, and change it
+only when rotating sessions. See [Jobs](job), [Scheduler](scheduler), and
+[Mailer](mailer) for each variable and its constraints.

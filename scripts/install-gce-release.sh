@@ -3,15 +3,16 @@ set -euo pipefail
 
 PORT="${1:?port is required}"
 BASE_URL="${2:?base URL is required}"
-MAILER_ENV_FILE="${3:-}"
+PROD_ENV_FILE="${3:-}"
 STAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BUNDLE="$STAGE_DIR/release.tar.gz"
+WRITE_ENV_SCRIPT="$STAGE_DIR/write-gce-env.awk"
 WORK_DIR="$(mktemp -d)"
 
 cleanup() {
   rm -rf "$WORK_DIR"
-  if [[ "$MAILER_ENV_FILE" == "$STAGE_DIR/mailer.env" ]]; then
-    rm -f -- "$MAILER_ENV_FILE"
+  if [[ "$PROD_ENV_FILE" == "$STAGE_DIR/prod.env" ]]; then
+    rm -f -- "$PROD_ENV_FILE"
   fi
 }
 trap cleanup EXIT
@@ -28,9 +29,17 @@ if [[ ! -f "$BUNDLE" ]]; then
   echo "Release bundle not found: $BUNDLE" >&2
   exit 1
 fi
-if [[ -n "$MAILER_ENV_FILE" ]] &&
-  [[ "$MAILER_ENV_FILE" != "$STAGE_DIR/mailer.env" || ! -f "$MAILER_ENV_FILE" ]]; then
-  echo "Invalid staged mailer environment file." >&2
+if [[ ! -f "$WRITE_ENV_SCRIPT" ]]; then
+  echo "Runtime environment writer is missing." >&2
+  exit 1
+fi
+if [[ "$PROD_ENV_FILE" != "$STAGE_DIR/prod.env" || ! -f "$PROD_ENV_FILE" ]]; then
+  echo "Invalid staged production environment file." >&2
+  exit 1
+fi
+if ! awk -v prod_file="$PROD_ENV_FILE" -v validate_only=1 \
+  -f "$WRITE_ENV_SCRIPT" >/dev/null; then
+  echo "Invalid production runtime settings." >&2
   exit 1
 fi
 if ! id www-data >/dev/null 2>&1; then
@@ -70,59 +79,21 @@ fi
 
 install -d -o www-data -g www-data -m 0750 "$DATA_DIR"
 install -d -o root -g root -m 0750 "$ENV_DIR"
-SESSION_SECRET=""
-if [[ -f "$ENV_FILE" ]]; then
-  SESSION_SECRET="$(sed -n 's/^SESSION_SECRET=//p' "$ENV_FILE" | head -n 1)"
+CONFIG_FILE_ARG=""
+if [[ -f "$SITE_CONFIG_FILE" ]]; then
+  CONFIG_FILE_ARG="$SITE_CONFIG_FILE"
 fi
-if [[ -z "$SESSION_SECRET" ]]; then
-  SESSION_SECRET="$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')"
-fi
-
 ENV_TMP="$(mktemp "$ENV_DIR/gatraframework.env.XXXXXX")"
-{
-  printf 'APP_ENV=production\nPORT=%s\nDATABASE_URL=%s/app.db\nBASE_URL=%s\n' \
-    "$PORT" "$DATA_DIR" "$BASE_URL"
-  if [[ -f "$SITE_CONFIG_FILE" ]]; then
-    printf 'CONFIG_FILE=%s\n' "$SITE_CONFIG_FILE"
-  fi
-  printf 'SESSION_SECRET=%s\n' "$SESSION_SECRET"
-} >"$ENV_TMP"
-if [[ -f "$ENV_FILE" ]]; then
-  awk -v mailer_file="$MAILER_ENV_FILE" -v keys="
-    SCHEDULER_ENABLED SCHEDULER_POLL_INTERVAL SCHEDULER_MAX_WORKERS
-    JOBS_ENABLED JOBS_MAX_WORKERS JOBS_POLL_INTERVAL JOBS_DEFAULT_TIMEOUT JOBS_MAX_RETRIES JOBS_BACKOFF
-    MAILER_ENABLED MAILER_PROVIDER MAILER_FROM MAILER_SMTP_HOST MAILER_SMTP_PORT MAILER_SMTP_USER
-    MAILER_SMTP_PASS MAILER_SMTP_TLS_REQUIRED MAILER_MAX_WORKERS MAILER_RATE_PER_MIN
-  " '
-    BEGIN {
-      gsub(/[[:space:]]+/, " ", keys)
-      sub(/^ /, "", keys)
-      sub(/ $/, "", keys)
-      count = split(keys, key_list, " ")
-      for (i = 1; i <= count; i++) allowed[key_list[i]] = 1
-      if (mailer_file != "") {
-        while ((getline line < mailer_file) > 0) {
-          separator = index(line, "=")
-          if (separator > 1) overridden[substr(line, 1, separator - 1)] = 1
-        }
-        close(mailer_file)
-      }
-    }
-    {
-      separator = index($0, "=")
-      if (separator == 0) next
-      name = substr($0, 1, separator - 1)
-      if ((name in allowed) && !(name in overridden)) selected[name] = $0
-    }
-    END {
-      for (i = 1; i <= count; i++) {
-        if (key_list[i] in selected) print selected[key_list[i]]
-      }
-    }
-  ' "$ENV_FILE" >>"$ENV_TMP"
-fi
-if [[ -n "$MAILER_ENV_FILE" ]]; then
-  cat "$MAILER_ENV_FILE" >>"$ENV_TMP"
+if ! awk \
+  -v prod_file="$PROD_ENV_FILE" \
+  -v port="$PORT" \
+  -v base_url="$BASE_URL" \
+  -v data_dir="$DATA_DIR" \
+  -v config_file="$CONFIG_FILE_ARG" \
+  -f "$WRITE_ENV_SCRIPT" >"$ENV_TMP"; then
+  rm -f "$ENV_TMP"
+  echo "Failed to merge production runtime settings." >&2
+  exit 1
 fi
 chown root:root "$ENV_TMP"
 chmod 0600 "$ENV_TMP"
@@ -181,9 +152,9 @@ if [[ "$HEALTH_CHECK_PASSED" != true ]]; then
   exit 1
 fi
 
-rm -f "$BUNDLE" "$STAGE_DIR/install-gce-release.sh"
-if [[ "$MAILER_ENV_FILE" == "$STAGE_DIR/mailer.env" ]]; then
-  rm -f "$MAILER_ENV_FILE"
+rm -f "$BUNDLE" "$STAGE_DIR/install-gce-release.sh" "$WRITE_ENV_SCRIPT"
+if [[ "$PROD_ENV_FILE" == "$STAGE_DIR/prod.env" ]]; then
+  rm -f "$PROD_ENV_FILE"
 fi
 rmdir "$STAGE_DIR"
 echo "GatraFramework is active on port $PORT."

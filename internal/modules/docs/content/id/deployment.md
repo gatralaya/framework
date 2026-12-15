@@ -19,24 +19,42 @@ lokal adalah Go, Bun, autentikasi gcloud, serta izin GCP dan IAP yang diperlukan
 
 ## Konfigurasikan deployment
 
-Salin berkas contoh lalu isi target dan nilai Cloudflare yang diperlukan:
+Salin ketiga berkas contoh. Simpan target GCP dan konfigurasi aplikasi deployment
+di `.env.gcp`; `.env.cloudflare` khusus untuk pengaturan Cloudflare (`CF_*`),
+sedangkan `.env.prod` menjadi sumber konfigurasi runtime produksi:
 
 ```bash
+cp .env.gcp.example .env.gcp
 cp .env.cloudflare.example .env.cloudflare
+cp .env.prod.example .env.prod
+chmod 600 .env.gcp .env.cloudflare .env.prod
 ```
+
+Isi `SESSION_SECRET` dengan nilai acak yang kuat sebelum deploy. Key runtime
+lainnya yang tidak diisi akan dihapus dari environment service dan memakai
+default aplikasi.
 
 | Variabel | Kegunaan |
 |---|---|
-| `GCP_PROJECT` | ID project GCP target (wajib) |
-| `GCP_ZONE` | Zone yang berisi VM (wajib; contoh default `us-central1-a`) |
-| `GCP_INSTANCE` | Nama VM yang sudah ada (wajib) |
-| `GATRA_PORT` | Port aplikasi, dari 1024 sampai 65535 (wajib; contoh default `3000`) |
-| `GATRA_HOSTNAME` | Hostname publik yang diproksi Cloudflare (wajib) |
-| `CF_IPV6_RANGES` | Rentang sumber IPv6 Cloudflare yang diizinkan firewall (wajib) |
-| `CF_API_TOKEN` | Token API Cloudflare dengan izin menghapus cache zone (wajib) |
-| `CF_ZONE_ID` | ID zone Cloudflare untuk hostname (wajib) |
+| `GCP_PROJECT` | ID project GCP target di `.env.gcp` (wajib) |
+| `GCP_ZONE` | Zone yang berisi VM di `.env.gcp` (wajib; contoh default `us-central1-a`) |
+| `GCP_INSTANCE` | Nama VM yang sudah ada di `.env.gcp` (wajib) |
+| `GATRA_PORT` | Port aplikasi di `.env.gcp`, dari 1024 sampai 65535 (wajib; contoh default `3000`) |
+| `GATRA_HOSTNAME` | Hostname publik di `.env.gcp` yang diproksi Cloudflare (wajib) |
+| `CF_IPV6_RANGES` | Rentang sumber IPv6 Cloudflare di `.env.cloudflare` (wajib) |
+| `CF_API_TOKEN` | Token API Cloudflare di `.env.cloudflare` dengan izin menghapus cache zone (wajib) |
+| `CF_ZONE_ID` | ID zone Cloudflare di `.env.cloudflare` (wajib) |
+| Key runtime yang didukung | Konfigurasi runtime produksi di `.env.prod` |
 
-Nilai yang disediakan di environment shell menimpa nilai dalam `.env.cloudflare`:
+`.env.prod` adalah sumber penuh konfigurasi runtime: pada setiap deployment,
+environment service di VM dibangun ulang dari file itu. Key runtime yang tidak
+dicantumkan dihapus dari environment VM, lalu aplikasi memakai nilai default.
+`APP_ENV`, `PORT`, `DATABASE_URL`, `BASE_URL`, dan `CONFIG_FILE` dikelola oleh
+deployment. `SESSION_SECRET` wajib diisi; menggantinya akan mengakhiri sesi
+pengguna yang ada. `.env` lokal hanya untuk development dan tidak dikirim saat
+deployment.
+
+Variabel environment shell menimpa nilai dari file target/provider:
 
 ```bash
 GCP_PROJECT=my-project GCP_ZONE=us-central1-a GCP_INSTANCE=my-vm \
@@ -99,14 +117,11 @@ aset terbaru setelah deployment.
 
 ## Modul latar belakang opsional
 
-Jobs, scheduler, dan mailer tetap dinonaktifkan secara default. Konfigurasikan
-variabel `JOBS_*`, `SCHEDULER_*`, dan `MAILER_*` pada
-`/etc/gatraframework/gatraframework.env` di VM. Installer mempertahankan
-pengaturan Jobs dan scheduler antar-deployment. Jika `.env` lokal berisi
-variabel `MAILER_*`, deploy akan menimpa key mailer yang sama di VM. Hanya
-variabel tersebut yang dikirim lewat file staging terpisah; `.env` utuh tidak
-dimasukkan ke bundle release. Key mailer yang tidak didefinisikan di `.env`
-tetap dipertahankan dari VM.
+Jobs, scheduler, dan mailer tetap dinonaktifkan secara default. Atur variabel
+`JOBS_*`, `SCHEDULER_*`, dan `MAILER_*` yang ingin digunakan di `.env.prod`.
+File tersebut menjadi sumber penuh runtime; key yang tidak dicantumkan tidak
+dipertahankan dari VM dan aplikasi memakai default-nya. `.env` development tidak
+digunakan untuk deployment dan tidak dimasukkan ke bundle release.
 
 Setelah mengubah berkas secara manual, restart layanan:
 
@@ -114,7 +129,8 @@ Setelah mengubah berkas secara manual, restart layanan:
 sudo systemctl restart gatraframework
 ```
 
-Untuk SMTP, set `MAILER_ENABLED=true`, `MAILER_PROVIDER=smtp`, dan
-`JOBS_ENABLED=true`. Batasi `MAILER_SMTP_PASS` pada berkas environment milik
-root. Lihat [Jobs](job), [Scheduler](scheduler), dan [Mailer](mailer) untuk
-masing-masing variabel beserta batasannya.
+Untuk SMTP, set di `.env.prod` `MAILER_ENABLED=true`,
+`MAILER_PROVIDER=smtp`, dan `JOBS_ENABLED=true`. Batasi `MAILER_SMTP_PASS` pada
+berkas environment milik root. Isi `SESSION_SECRET` di file tersebut dan jangan
+mengubahnya kecuali ingin merotasi sesi. Lihat [Jobs](job), [Scheduler](scheduler),
+dan [Mailer](mailer) untuk masing-masing variabel beserta batasannya.

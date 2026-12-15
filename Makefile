@@ -19,6 +19,7 @@ test: generate-module-imports
 	go test -race ./... -count=1
 	bun run tsc --noEmit
 	bun run vitest run
+	bash scripts/test-prod-env.sh
 	bash scripts/test-version-bump.sh
 
 e2e: generate-module-imports

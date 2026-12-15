@@ -7,9 +7,58 @@ source "$ROOT_DIR/scripts/deploy-gce.sh"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
-printf '0.0.4\n' >"$TMP_DIR/VERSION"
 ROOT_DIR="$TMP_DIR"
 
+cat >"$ROOT_DIR/.env.gcp" <<'EOF'
+GCP_PROJECT=file-project
+GCP_ZONE=us-central1-a
+GCP_INSTANCE=test-instance
+GATRA_PORT=3000
+GATRA_HOSTNAME=app.example.test
+EOF
+cat >"$ROOT_DIR/.env.cloudflare" <<'EOF'
+CF_IPV6_RANGES=2001:db8::/32
+CF_API_TOKEN=test-cloudflare-token
+CF_ZONE_ID=test-zone
+EOF
+unset GCP_PROJECT GCP_ZONE GCP_INSTANCE GATRA_PORT GATRA_HOSTNAME
+unset CF_IPV6_RANGES CF_API_TOKEN CF_ZONE_ID
+GCP_PROJECT=shell-project
+CF_ZONE_ID=shell-zone
+load_deploy_config
+if [[ "$GCP_PROJECT" != "shell-project" || "$GCP_ZONE" != "us-central1-a" ||
+  "$GCP_INSTANCE" != "test-instance" || "$GATRA_PORT" != "3000" ||
+  "$GATRA_HOSTNAME" != "app.example.test" || "$CF_IPV6_RANGES" != "2001:db8::/32" ||
+  "$CF_API_TOKEN" != "test-cloudflare-token" || "$CF_ZONE_ID" != "shell-zone" ]]; then
+  echo "Deployment configuration did not load from the expected files with shell overrides." >&2
+  exit 1
+fi
+
+cat >"$ROOT_DIR/.env.gcp" <<'EOF'
+GCP_PROJECT=file-project
+CF_API_TOKEN=wrong-file
+EOF
+if (load_deploy_config) >/dev/null 2>&1; then
+  echo "GCP config accepted a Cloudflare-only setting." >&2
+  exit 1
+fi
+cat >"$ROOT_DIR/.env.gcp" <<'EOF'
+GCP_PROJECT=file-project
+GCP_ZONE=us-central1-a
+GCP_INSTANCE=test-instance
+GATRA_PORT=3000
+GATRA_HOSTNAME=app.example.test
+EOF
+cat >"$ROOT_DIR/.env.cloudflare" <<'EOF'
+CF_ZONE_ID=test-zone
+GCP_PROJECT=wrong-file
+EOF
+if (load_deploy_config) >/dev/null 2>&1; then
+  echo "Cloudflare config accepted a GCP-only setting." >&2
+  exit 1
+fi
+
+printf '0.0.4\n' >"$TMP_DIR/VERSION"
 git -C "$TMP_DIR" init -q
 git -C "$TMP_DIR" config user.name "Gatra Test"
 git -C "$TMP_DIR" config user.email "test@gatra.local"

@@ -1,6 +1,6 @@
 ---
 name: deploy-gce
-description: Panduan deploy Gatra Framework ke VM Google Compute Engine yang sudah ada lewat Cloudflare. Gunakan ketika pengguna meminta deploy ke GCE, setup/review deploy production, menjalankan atau men-debug scripts/deploy-gce.sh, konfigurasi .env.cloudflare, firewall Cloudflare IPv6, Origin Rule, systemd service gatraframework, atau masalah release/health check di VM.
+description: Panduan deploy Gatra Framework ke VM Google Compute Engine yang sudah ada lewat Cloudflare. Gunakan ketika pengguna meminta deploy ke GCE, setup/review deploy production, menjalankan atau men-debug scripts/deploy-gce.sh, konfigurasi .env.gcp/.env.cloudflare/.env.prod, firewall Cloudflare IPv6, Origin Rule, systemd service gatraframework, atau masalah release/health check di VM.
 ---
 
 # Deploy Gatra ke GCE (Cloudflare)
@@ -10,8 +10,13 @@ implementasi adalah:
 
 - `scripts/deploy-gce.sh` — build, upload (IAP), install, firewall, purge cache.
 - `scripts/install-gce-release.sh` — installer yang dijalankan di VM via `sudo`.
-- `.env.cloudflare.example` — template konfigurasi deploy.
-- `.env.cloudflare` — konfigurasi target deploy lokal; script membacanya langsung.
+- `scripts/write-gce-env.awk` — validasi dan penulisan runtime produksi.
+- `.env.gcp.example` — template target GCP dan konfigurasi aplikasi deployment.
+- `.env.gcp` — konfigurasi target GCP lokal; script membacanya langsung.
+- `.env.cloudflare.example` — template konfigurasi khusus Cloudflare (`CF_*`).
+- `.env.cloudflare` — konfigurasi Cloudflare lokal; script membacanya langsung.
+- `.env.prod.example` — template runtime produksi.
+- `.env.prod` — sumber konfigurasi runtime produksi untuk VM.
 - `internal/modules/docs/content/id/deployment.md` dan
   `internal/modules/docs/content/en/deployment.md` — dokumentasi pengguna.
 
@@ -20,7 +25,8 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 ## Kapan dipakai
 
 - User minta "deploy ke GCE", "deploy production", "rilis ke server GCE".
-- Menyiapkan/memeriksa `.env.cloudflare` atau variabel `GCP_*` / `GATRA_*` / `CF_*`.
+- Menyiapkan/memeriksa `.env.gcp`, `.env.cloudflare`, `.env.prod`, atau variabel
+  `GCP_*` / `GATRA_*` / `CF_*`.
 - Men-debug kegagalan `scripts/deploy-gce.sh` (auth gcloud, IAP SSH, health check,
   firewall, purge cache Cloudflare).
 - Mengubah alur deploy GCE (script/installer/dokumen) dengan aman.
@@ -38,9 +44,9 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 - Data persisten di VM (di luar release, tidak ditimpa deploy):
   - `/opt/gatraframework/releases/<id>` + symlink `current` (kode rilis)
   - `/var/lib/gatraframework/data/app.db` (SQLite)
-  - `/etc/gatraframework/gatraframework.env` (env runtime; `SESSION_SECRET`,
-    `JOBS_*`, dan `SCHEDULER_*` dipertahankan; `MAILER_*` dari `.env` lokal
-    menimpa key yang sama saat deploy)
+  - `/etc/gatraframework/gatraframework.env` (runtime dibangun ulang dari
+    `.env.prod` pada setiap deployment; key runtime yang tidak dicantumkan
+    dihapus dan aplikasi memakai default-nya)
   - `/opt/gatraframework/site-config.json` (`brand`, `exclude`, dan
     `seo.image`, bila `data/config.json` lokal ada)
 - Asset version di-embed saat build (`internal/framework.assetVersion`) dari
@@ -53,28 +59,44 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
 - Tools: `go`, `bun`, `gcloud`, `tar`, `python3`, `curl`, `make`.
 - `gcloud auth login` sudah aktif; akun punya izin Compute + IAP tunnel/SSH.
 - VM status `RUNNING` dan punya external IPv6.
-- `.env.cloudflare` terisi (atau env var set). Jangan commit secret.
+- `.env.gcp` dan `.env.cloudflare` terisi (atau env var set). `.env.prod`
+  opsional; jangan commit file konfigurasi lokal atau secret.
+- `.env.prod` wajib dan harus berisi `SESSION_SECRET` non-kosong.
 
 ## Konfigurasi
 
 ```bash
+cp .env.gcp.example .env.gcp
 cp .env.cloudflare.example .env.cloudflare
+cp .env.prod.example .env.prod
+chmod 600 .env.gcp .env.cloudflare .env.prod
 # isi nilai, lalu:
 ./scripts/deploy-gce.sh
 ```
 
-Variabel wajib (env override `.env.cloudflare`):
+`GCP_*` dan `GATRA_*` hanya berada di `.env.gcp`. `.env.cloudflare` hanya
+memuat `CF_*`. `.env.prod` adalah sumber penuh konfigurasi runtime aplikasi.
+Variabel environment shell meng-override nilai dari file target/provider.
+
+Runtime di VM ditulis ulang dari `.env.prod` pada setiap deployment. Key runtime
+yang tidak dicantumkan dihapus dari environment VM, sehingga aplikasi memakai
+default untuk key tersebut. `APP_ENV`, `PORT`, `DATABASE_URL`, `BASE_URL`, dan
+`CONFIG_FILE` ditentukan oleh proses deployment. `SESSION_SECRET` wajib
+ditentukan di `.env.prod`; perubahan nilainya mengakhiri sesi pengguna yang ada.
+
+Variabel wajib:
 
 | Variabel | Fungsi |
 |---|---|
-| `GCP_PROJECT` | Project GCP tujuan |
-| `GCP_ZONE` | Zone VM (contoh `us-central1-a`) |
-| `GCP_INSTANCE` | Nama VM yang sudah ada |
-| `GATRA_PORT` | Port app (1024-65535) |
-| `GATRA_HOSTNAME` | Hostname publik (tanpa skema) |
-| `CF_IPV6_RANGES` | Rentang IPv6 Cloudflare untuk firewall |
-| `CF_API_TOKEN` | Token Cloudflare untuk purge cache |
-| `CF_ZONE_ID` | Zone ID Cloudflare |
+| `GCP_PROJECT` | Project GCP tujuan (`.env.gcp`) |
+| `GCP_ZONE` | Zone VM (contoh `us-central1-a`, `.env.gcp`) |
+| `GCP_INSTANCE` | Nama VM yang sudah ada (`.env.gcp`) |
+| `GATRA_PORT` | Port app (1024-65535, `.env.gcp`) |
+| `GATRA_HOSTNAME` | Hostname publik (tanpa skema, `.env.gcp`) |
+| `CF_IPV6_RANGES` | Rentang IPv6 Cloudflare untuk firewall (`.env.cloudflare`) |
+| `CF_API_TOKEN` | Token Cloudflare untuk purge cache (`.env.cloudflare`) |
+| `CF_ZONE_ID` | Zone ID Cloudflare (`.env.cloudflare`) |
+| Key runtime yang didukung | Sumber konfigurasi aplikasi produksi (`.env.prod`) |
 
 Catatan: `CF_API_TOKEN`/`CF_ZONE_ID` dipakai saat purge cache (tahap akhir).
 Semua variabel di atas divalidasi script sebelum deploy.
@@ -82,23 +104,24 @@ Semua variabel di atas divalidasi script sebelum deploy.
 ## Prosedur aman (jalankan/diagnosa)
 
 1. **Baca dan validasi konfigurasi target sebelum bertanya**:
-   - Periksa `.env.cloudflare` untuk `GCP_PROJECT`, `GCP_ZONE`, `GCP_INSTANCE`,
-     `GATRA_PORT`, dan `GATRA_HOSTNAME`. Script hanya membaca `MAILER_*` dari
-     `.env` lokal untuk konfigurasi runtime.
+   - Periksa `.env.gcp` untuk `GCP_PROJECT`, `GCP_ZONE`, `GCP_INSTANCE`,
+     `GATRA_PORT`, dan `GATRA_HOSTNAME`; periksa hanya nama key `CF_*` pada
+     `.env.cloudflare`. Periksa key runtime yang didefinisikan di `.env.prod`
+     tanpa mencetak nilainya. `.env` lokal tidak digunakan untuk deployment.
    - Jangan `source` file konfigurasi saat sekadar memeriksanya. Baca hanya
      variabel target yang diperlukan; jangan mencetak atau mengungkap token,
      secret, atau nilai konfigurasi sensitif. Seluruh `.env` tidak pernah
      dimasukkan ke bundle release.
-   - Nilai environment yang diekspor meng-override `.env.cloudflare`, sesuai
-     perilaku script deploy. Jika permintaan deploy langsung diberikan dan
+   - Nilai environment yang diekspor meng-override kedua file, sesuai perilaku
+     script deploy. Jika permintaan deploy langsung diberikan dan
      project serta VM sudah ditentukan secara tunggal oleh konfigurasi, gunakan
      target itu dan lanjutkan tanpa meminta pengguna mengulang atau mengonfirmasi
      nilai yang sudah tersedia. Beri tahu target yang akan dipakai secara
      ringkas sebelum menjalankan deploy.
    - Tanyakan hanya jika project/VM tidak tersedia, konfigurasi saling
      bertentangan, atau pengguna meminta target berbeda yang belum jelas.
-   - Pastikan `.env.cloudflare` diabaikan Git dan tidak ada secret yang ikut
-     ter-commit.
+   - Pastikan `.env.gcp`, `.env.cloudflare`, dan `.env.prod` diabaikan Git dan
+     tidak ada secret yang ikut ter-commit.
 2. **Quality gate wajib sebelum setiap deploy**:
    - Dari root repo, jalankan `make test`; perintah harus selesai dengan exit code 0.
    - Jika tes gagal, hentikan proses. Jangan jalankan deploy atau perintah lain
@@ -115,9 +138,9 @@ Semua variabel di atas divalidasi script sebelum deploy.
    Script akan: preflight → build (`bun run build` + `go build` linux/amd64)
    → paket `release.tar.gz` → upload ke `/tmp/gatraframework-deploy-*` → install
    via sudo → tag+firewall rule → purge Cloudflare cache → cetak instruksi DNS.
-   Jika `.env` lokal berisi `MAILER_*`, script mengirim hanya key tersebut
-   melalui file staging terpisah; installer mengganti key yang sama di env GCE.
-   Key opsional lain yang tidak ada di `.env` tetap dipertahankan dari VM.
+   Script mengirim `.env.prod` melalui file staging terpisah. Installer
+   membangun ulang environment runtime dari file itu; runtime VM yang tidak
+   dicantumkan tidak dipertahankan. `.env` lokal tidak dikirim.
 5. **Konfigurasi Cloudflare (setelah deploy berhasil)**:
    - Proxied AAAA: `GATRA_HOSTNAME` -> external IPv6 VM.
    - Origin Rule: match `http.host eq "<hostname>"`, override destination port ke
@@ -143,7 +166,7 @@ Semua variabel di atas divalidasi script sebelum deploy.
   `sudo journalctl -u gatraframework.service -n 100 --no-pager`.
   Cek env di `/etc/gatraframework/gatraframework.env` dan permission data dir.
 - **Cloudflare purge gagal**: release sudah terpasang; perbaiki `CF_API_TOKEN` /
-  `CF_ZONE_ID` lalu purge manual atau jalankan ulang deploy.
+  `CF_ZONE_ID` di `.env.cloudflare`, lalu purge manual atau jalankan ulang deploy.
 - **502/522 lewat Cloudflare**: cek Origin Rule port == `GATRA_PORT`, AAAA ke
   IPv6 VM yang benar, firewall rule/tag ada, service aktif di port itu.
 
@@ -153,9 +176,12 @@ Jika user meminta mengubah mekanisme deploy:
 
 - Jaga sifat idempotent/aman: validasi dulu, gagal cepat sebelum side effect
   destruktif, jangan sentuh service lain.
-- Pertahankan preservasi `SESSION_SECRET` dan env module opsional di installer.
-- Jangan masukkan secret ke bundle release atau log. Jangan copy `.env.cloudflare`
-  ke VM.
+- Pastikan semua runtime yang perlu digunakan ada di `.env.prod`; key yang
+  dihilangkan akan dikeluarkan dari environment service dan memakai default
+  aplikasi.
+- Jangan masukkan file environment ke bundle release. `.env.prod` hanya boleh
+  dikirim sebagai staging terproteksi dan harus dihapus installer; jangan salin
+  `.env.gcp` atau `.env.cloudflare` ke VM.
 - Jika menambah config runtime baru, putuskan eksplisit: default aman, apakah
   dipertahankan installer, dan dokumentasikan di `deployment.md` + contoh env.
 - Pastikan `static/js/chunks` (termasuk mermaid core chunk) tetap ikut bundle

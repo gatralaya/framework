@@ -4,6 +4,8 @@ node_modules/
 *.db-*
 .env
 .env.cloudflare
+.env.gcp
+.env.prod
 *.ovpn
 /tmp/
 gatra
