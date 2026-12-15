@@ -7,3 +7,6 @@
 [submodule "billing"]
 	path = internal/modules/billing
 	url = https://github.com/gatralaya/billing
+[submodule "index"]
+	path = internal/modules/index
+	url = https://github.com/gatralaya/index
