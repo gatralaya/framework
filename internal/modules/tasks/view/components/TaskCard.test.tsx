@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getLang, t } from "../../../../modules/index/view/i18n";
+import { getLang, t } from "../../../../modules/app/view/i18n";
 import { TaskCard } from "./TaskCard";
 import type { TaskItem, WorkspaceMember } from "../types";
 

@@ -207,3 +207,19 @@ func TestCatalogLocalesHaveMatchingDocuments(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicURLsMatchCatalogItems(t *testing.T) {
+	var want []string
+	for _, language := range docsLanguages {
+		for _, section := range Catalog(language) {
+			for _, item := range section.Items {
+				want = append(want, item.Href)
+			}
+		}
+	}
+
+	got := PublicURLs()
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("public URLs = %v, want catalog URLs %v", got, want)
+	}
+}

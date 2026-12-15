@@ -23,11 +23,11 @@ import {
   listWorkspaceMembers,
   listSprints,
 } from "./api";
-import { t } from "../../../modules/index/view/i18n";
+import { t } from "../../../modules/app/view/i18n";
 import {
   PageTitle,
   SiteShell,
-} from "../../../modules/index/view/shell";
+} from "../../../modules/app/view/shell";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { Button } from "../../../components/button";
 import { Dropdown } from "../../../components/dropdown";

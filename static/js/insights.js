@@ -1,4 +1,4 @@
-import{a as m}from"./chunks/docs-chunk-TGDC3QX2.js";import{a as q}from"./chunks/docs-chunk-R5R64A4P.js";import{a as F}from"./chunks/docs-chunk-BLGRFOMU.js";import{e as O,f as Z}from"./chunks/docs-chunk-PN4MDQLD.js";import{H as G,J as B,a as lt,b as ct,c as C,d as a,e as N,f as E}from"./chunks/docs-chunk-IZODJXKR.js";import{d as k}from"./chunks/docs-chunk-HCFLTLHF.js";var et=k(ct());var c=k(lt());var z=`# Panduan Wawasan
+import{a as m}from"./chunks/docs-chunk-WJABW4YE.js";import{a as q}from"./chunks/docs-chunk-7E7W7XBC.js";import{a as F}from"./chunks/docs-chunk-DTUNOJLH.js";import{e as O,f as Z}from"./chunks/docs-chunk-UV22KC7W.js";import{H as G,J as B,a as lt,b as ct,c as C,d as a,e as N,f as E}from"./chunks/docs-chunk-JRNKFLV5.js";import{d as k}from"./chunks/docs-chunk-HCFLTLHF.js";var et=k(ct());var c=k(lt());var z=`# Panduan Wawasan
 
 Wawasan merangkum task dan metrik pada workspace yang dipilih.
 

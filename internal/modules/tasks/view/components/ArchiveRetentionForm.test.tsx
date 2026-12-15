@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import {
   ArchiveRetentionForm,
   MobileArchiveRetentionMenu,

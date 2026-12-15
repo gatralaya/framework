@@ -1,5 +1,5 @@
 import type { Overview, Sprint, SprintTask, Workspace } from "./types";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 
 async function request(path: string, opts: RequestInit = {}) {
   const res = await fetch(path, {

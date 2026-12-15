@@ -53,7 +53,7 @@ test("generates a module aligned with current CRUD and page-shell patterns", (t)
   const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   fs.symlinkSync(path.join(projectRoot, "node_modules"), path.join(root, "node_modules"), "dir");
   fs.symlinkSync(path.join(projectRoot, "internal/modules/auth"), path.join(root, "internal/modules/auth"), "dir");
-  fs.symlinkSync(path.join(projectRoot, "internal/modules/index"), path.join(root, "internal/modules/index"), "dir");
+  fs.symlinkSync(path.join(projectRoot, "internal/modules/app"), path.join(root, "internal/modules/app"), "dir");
   fs.symlinkSync(path.join(projectRoot, "internal/components"), path.join(root, "internal/components"), "dir");
   const program = ts.createProgram(
     ["view/App.tsx", "view/api.ts", "view/components/entry.tsx"].map((file) =>

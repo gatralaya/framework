@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { getLang, t } from "../../index/view/i18n";
-import { PageTitle, SiteShell } from "../../index/view/shell";
+import { getLang, t } from "../../app/view/i18n";
+import { PageTitle, SiteShell } from "../../app/view/shell";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";

@@ -12,7 +12,7 @@ describe("DashboardManual", () => {
     render(<DashboardManual />);
 
     expect(
-      screen.getByRole("region", { name: t("index.manual.title") }),
+      screen.getByRole("region", { name: t("app.manual.title") }),
     ).toBeTruthy();
     expect(
       screen.getByRole("heading", { level: 1, name: "Panduan Dasbor" }),

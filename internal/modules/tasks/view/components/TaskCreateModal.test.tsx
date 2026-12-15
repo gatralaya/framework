@@ -5,7 +5,7 @@ import {
   screen,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { TaskCreateModal } from "./TaskCreateModal";
 
 const showModalDescriptor = Object.getOwnPropertyDescriptor(

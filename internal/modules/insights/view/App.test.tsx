@@ -1,13 +1,13 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 import { InsightsApp } from "./App";
 
 const testI18n = vi.hoisted(() => ({
   locale: "id" as "id" | "en",
 }));
 
-vi.mock("../../index/view/i18n", async () => {
+vi.mock("../../app/view/i18n", async () => {
   const id = await import("../../../../locales/id.json");
   const en = await import("../../../../locales/en.json");
   return {

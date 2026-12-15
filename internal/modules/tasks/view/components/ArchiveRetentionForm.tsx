@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { Dropdown } from "../../../../components/dropdown";
 import type { ArchiveSettings } from "../types";
 

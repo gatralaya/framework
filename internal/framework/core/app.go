@@ -51,6 +51,13 @@ func New(cfg Config) (*App, error) {
 
 	a.mountUserNamespace()
 
+	// Route operasional dan aset bersama dimiliki framework, bukan modul fitur.
+	a.mux.HandleFunc("GET /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
+	})
+	a.mux.Handle("GET /static/", noCache(http.StripPrefix("/static/", http.FileServer(http.Dir("static")))))
+
 	// Metrik internal dipakai untuk memantau control DB, tenant, resolver, dan
 	// disk tanpa menambah koneksi atau pekerjaan pada jalur request.
 	a.mux.Handle("GET /internal/metrics", metrics.Handler())
@@ -109,6 +116,14 @@ func (a *App) Config() Config {
 // Mux mengembalikan ServeMux untuk pendaftaran rute.
 func (a *App) Mux() *http.ServeMux {
 	return a.mux
+}
+
+// noCache menyetel Cache-Control agar bundle dan aset selalu diverifikasi ulang.
+func noCache(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		next.ServeHTTP(w, r)
+	})
 }
 
 // RegisterMount meletakkan rute modul pada mux.

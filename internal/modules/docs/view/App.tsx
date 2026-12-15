@@ -7,13 +7,13 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { t, type Lang } from "../../index/view/i18n";
+import { t, type Lang } from "../../app/view/i18n";
 import {
   LangSwitch,
   THEME_EVENT,
   ThemeSwitch,
   readBrand,
-} from "../../index/view/shell";
+} from "../../app/view/shell";
 import { BrandIcon, LogoIcon } from "../../../components/icons";
 
 export type DocItem = {

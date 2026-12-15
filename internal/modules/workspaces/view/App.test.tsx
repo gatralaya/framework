@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 import { WorkspacesApp, WorkspacesPage } from "./App";
 
 afterEach(() => {

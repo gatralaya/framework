@@ -1,5 +1,5 @@
 import { Dropdown } from "../../../../components/dropdown";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { TASK_STATUSES, TASK_STATUS_DOT, type TaskGroup, type TaskStatus } from "../types";
 
 type Props = {

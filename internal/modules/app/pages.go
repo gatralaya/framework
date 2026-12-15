@@ -1,4 +1,4 @@
-package index
+package app
 
 import (
 	"embed"
@@ -18,7 +18,7 @@ var appSkeleton = mustReadSkeleton()
 func mustReadSkeleton() string {
 	b, err := skeletonFS.ReadFile("view/pages/skeleton.gohtml")
 	if err != nil {
-		panic("index: baca skeleton: " + err.Error())
+		panic("app: baca skeleton: " + err.Error())
 	}
 	return string(b)
 }

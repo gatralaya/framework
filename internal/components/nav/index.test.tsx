@@ -9,7 +9,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { menuWithUsername, SiteNav } from "./index";
-import { t } from "../../modules/index/view/i18n";
+import { t } from "../../modules/app/view/i18n";
 
 const ITEMS = [
   { key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" },

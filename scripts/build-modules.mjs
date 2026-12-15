@@ -6,7 +6,7 @@ import { discoverModules } from "./modules.mjs";
 
 const modules = await discoverModules();
 const entries = {
-  entry: resolve(process.cwd(), "internal/modules/index/view/entry.tsx"),
+  entry: resolve(process.cwd(), "internal/modules/app/view/entry.tsx"),
 };
 
 for (const mod of modules) {

@@ -8,7 +8,7 @@ import {
 } from "../../../../components/markdown-composer";
 import { MarkdownPreview } from "../../../../components/markdown-composer/MarkdownPreview";
 import { TextField } from "../../../../components/text-field";
-import { getLang, t } from "../../../../modules/index/view/i18n";
+import { getLang, t } from "../../../../modules/app/view/i18n";
 import { TaskComments } from "./TaskComments";
 import { formatRelativeTime } from "../taskDate";
 import {

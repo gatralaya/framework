@@ -1,4 +1,4 @@
-import { t } from "../../../index/view/i18n";
+import { t } from "../../../app/view/i18n";
 
 type Props = {
   workspaces: Array<{

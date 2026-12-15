@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { requestOTP, verifyOTP } from "../api";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
 
 type Props = {

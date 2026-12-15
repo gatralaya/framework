@@ -1,4 +1,4 @@
-import { getLang, t } from "../../../../modules/index/view/i18n";
+import { getLang, t } from "../../../../modules/app/view/i18n";
 import { MarkdownPreview } from "../../../../components/markdown-composer/MarkdownPreview";
 import manualID from "../../manual/id/manual.md?raw";
 import manualEN from "../../manual/en/manual.md?raw";

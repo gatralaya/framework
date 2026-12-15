@@ -1,5 +1,5 @@
 import { useEffect, useState, type DragEvent } from "react";
-import { t, getLang } from "../../../../modules/index/view/i18n";
+import { t, getLang } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
 import { CloseButton } from "../../../../components/close-button";
 import { Dropdown } from "../../../../components/dropdown";

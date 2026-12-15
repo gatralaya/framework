@@ -79,7 +79,7 @@ Adaptasi untuk Gatra:
 
 ### 6.1 Route & handler
 
-- Tambah halaman publik `GET /pricing` pada modul `internal/modules/index/`.
+- Tambah halaman publik `GET /pricing` pada modul `internal/modules/app/`.
 - Handler merender SSR template pricing (tanpa React hydration, seperti landing).
 - Mendukung `?lang=id|en` menulis cookie `gatra_lang` lalu render ulang; default mengikuti `framework.Resolve(r)`.
 - Metadata SEO: title, description, canonical (`/pricing`), OG image, twitter card, favicon/brand icon konsisten dengan landing.
@@ -88,7 +88,7 @@ Adaptasi untuk Gatra:
 
 ### 6.2 Layout khusus pricing
 
-- Buat template khusus `internal/modules/index/view/pages/pricing.gohtml` (layout pricing khusus).
+- Buat template khusus `internal/modules/app/view/pages/pricing.gohtml` (layout pricing khusus).
 - Header konsisten dengan landing dan memuat link navigasi ke **Pricing** (keputusan owner: di header). Link aktif/terlihat jelas.
 - Footer konsisten dengan landing dan memuat link Pricing.
 - Komponen body:
@@ -163,14 +163,14 @@ Jawaban harus jujur terhadap sumber: Cloud detail TBD/kontak sales; lisensi meng
 
 ## 7. Perubahan file yang diharapkan
 
-- `internal/modules/index/handler.go` — handler `Pricing`, data template, dukungan `?lang=`.
-- `internal/modules/index/routes.go` — route `GET /pricing`.
-- `internal/modules/index/view/pages/pricing.gohtml` — template/layout pricing khusus.
-- `internal/modules/index/view/pages/landing.gohtml` — tambah link Pricing di header + footer.
-- `internal/modules/index/sitemap`/handler sitemap terkait — tambah `/pricing`.
+- `internal/modules/app/handler.go` — handler `Pricing`, data template, dukungan `?lang=`.
+- `internal/modules/app/routes.go` — route `GET /pricing`.
+- `internal/modules/app/view/pages/pricing.gohtml` — template/layout pricing khusus.
+- `internal/modules/app/view/pages/landing.gohtml` — tambah link Pricing di header + footer.
+- `internal/modules/app/sitemap`/handler sitemap terkait — tambah `/pricing`.
 - `locales/id.json` — key `pricing.*` + nav/footer label.
 - `locales/en.json` — key `pricing.*` + nav/footer label.
-- `internal/modules/index/pricing_test.go` (atau landing_test.go) — render test SSR, i18n, toggle markup, paket utama, CTA, sitemap.
+- `internal/modules/app/pricing_test.go` (atau landing_test.go) — render test SSR, i18n, toggle markup, paket utama, CTA, sitemap.
 
 Tidak ada perubahan schema DB, tidak ada dependency baru.
 
@@ -191,7 +191,7 @@ Tidak ada perubahan schema DB, tidak ada dependency baru.
 
 ## 9. Rencana verifikasi
 
-- `go test ./internal/modules/index/...`
+- `go test ./internal/modules/app/...`
 - `make lint`
 - `make test`
 - Manual smoke: buka `/pricing`, `/pricing?lang=en`, toggle Cloud/Self-hosted, toggle tema, cek CTA mailto, cek link docs, cek sitemap, cek mobile width.

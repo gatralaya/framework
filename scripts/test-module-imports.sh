@@ -13,14 +13,14 @@ if [[ -e "$GENERATED" ]]; then
 	exit 1
 fi
 
-for module in billing admin usage; do
+for module in index billing admin usage; do
 	module_dir="$TMP_DIR/internal/modules/$module"
 	mkdir -p "$module_dir"
 	printf 'package %s\n' "$module" >"$module_dir/module.go"
 done
 
 bash "$ROOT_DIR/scripts/generate-module-imports.sh" "$TMP_DIR" >/dev/null
-for module in billing admin usage; do
+for module in index billing admin usage; do
 	if ! grep -Fq "internal/modules/$module" "$GENERATED"; then
 		echo "Generated imports omit available module $module." >&2
 		exit 1

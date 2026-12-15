@@ -600,8 +600,8 @@ const pageGohtml = `<!DOCTYPE html>
 
 const entryTsx = `import { createRoot } from "react-dom/client";
 import { ${pascal}Page } from "../App";
-import { PageTitle, SiteShell } from "../../../../modules/index/view/shell";
-import { t } from "../../../../modules/index/view/i18n";
+import { PageTitle, SiteShell } from "../../../../modules/app/view/shell";
+import { t } from "../../../../modules/app/view/i18n";
 import { SessionUserMenu } from "../../../../components/user-menu";
 
 const rootEl = document.getElementById("app");
@@ -621,7 +621,7 @@ createRoot(rootEl).render(
 
 const appTsx = `import { useEffect, useState } from "react";
 import { list${pascal}, create${singularPascal}, update${singularPascal}, delete${singularPascal}, type ${singularPascal}Item } from "./api";
-import { t } from "../../../modules/index/view/i18n";
+import { t } from "../../../modules/app/view/i18n";
 import { Card } from "../../../components/card";
 import { Button } from "../../../components/button";
 

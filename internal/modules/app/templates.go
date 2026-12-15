@@ -1,14 +1,14 @@
-package index
+package app
 
 import (
 	"embed"
 	"html/template"
 )
 
-//go:embed view/pages/layout.gohtml view/pages/landing.gohtml view/pages/pricing.gohtml view/pages/header.gohtml view/pages/footer.gohtml
+//go:embed view/pages/layout.gohtml
 var templatesFS embed.FS
 
-// parseTemplates membangun template SSR root (layout + halaman publik) dengan fungsi template.
+// parseTemplates membangun template layout dashboard.
 func parseTemplates(fmap template.FuncMap) (*template.Template, error) {
-	return template.New("root").Funcs(fmap).ParseFS(templatesFS, "view/pages/layout.gohtml", "view/pages/landing.gohtml", "view/pages/pricing.gohtml", "view/pages/header.gohtml", "view/pages/footer.gohtml")
+	return template.New("root").Funcs(fmap).ParseFS(templatesFS, "view/pages/layout.gohtml")
 }

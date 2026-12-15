@@ -363,6 +363,23 @@ func Catalog(language string) []DocSection {
 	return nil
 }
 
+// PublicURLs returns the public URLs present in the documentation catalogs.
+func PublicURLs() []string {
+	var urls []string
+	for _, language := range docsLanguages {
+		catalog := catalogs[language]
+		if catalog == nil {
+			continue
+		}
+		for _, section := range catalog.sections {
+			for _, item := range section.Items {
+				urls = append(urls, item.Href)
+			}
+		}
+	}
+	return urls
+}
+
 // DefaultSlug mengembalikan slug halaman docs bawaan untuk bahasa yang diminta.
 func DefaultSlug(language string) string {
 	if catalog := catalogs[language]; catalog != nil && len(catalog.order) > 0 {

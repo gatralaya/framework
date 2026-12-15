@@ -1,4 +1,4 @@
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import type { MarkdownComposerLabels } from "../../../../components/markdown-composer";
 
 export function taskComposerLabels(

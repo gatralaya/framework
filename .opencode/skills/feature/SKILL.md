@@ -317,14 +317,14 @@ if (!rootEl) throw new Error("elemen #app tidak tersedia untuk hydrasi");
 createRoot(rootEl).render(<<Nama>App />);
 ```
 > Untuk halaman manage mandiri, bungkus konten dengan `SiteShell` dari
-> `internal/modules/index/view/shell.tsx` dan atur `title`, `contentClassName`,
+> `internal/modules/app/view/shell.tsx` dan atur `title`, `contentClassName`,
 > serta `mainClassName` sesuai kebutuhan. Jangan membuat ulang sidebar,
 > navigasi mobile, theme/language switch, atau header shell.
 > Pisahkan komponen halaman konten dari shell/router agar bisa dipakai mandiri
 > maupun di-embed di `/app`. Bila di-embed, komponen menerima props yang
 > dibutuhkan dan tidak merender shell/header duplikat; lihat `TasksPage` dan
-> integrasinya di `internal/modules/index/view/app/app.tsx`.
-> Catatan: `internal/modules/index/` adalah module khusus (halaman web inti `/`, `/app`, template SSR root, runtime view) — bukan pola modul CRUD biasa.
+> integrasinya di `internal/modules/app/view/app/app.tsx`.
+> Catatan: `internal/modules/app/` adalah module khusus (halaman web inti `/`, `/app`, template SSR root, runtime view) — bukan pola modul CRUD biasa.
 
 > Untuk CRUD, komponen manage adalah SPA: seluruh interaksi (list, filter,
 > pagination, form, create/update/delete) menggunakan state client dan JSON API,

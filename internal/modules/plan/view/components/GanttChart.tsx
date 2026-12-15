@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { IconChevronDown, IconChevronUp, IconPlus } from "@tabler/icons-react";
-import { t, getLang } from "../../../index/view/i18n";
+import { t, getLang } from "../../../app/view/i18n";
 import { Dropdown } from "../../../../components/dropdown";
 import { TASK_STATUS_DOT } from "../../../tasks/view/types";
 import type { Sprint, SprintTask } from "../types";

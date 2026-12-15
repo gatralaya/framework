@@ -9,7 +9,7 @@ import {
 import mermaid from "mermaid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DocsPage, useActiveHeading, type DocHeading, type DocPage } from "./App";
-import { THEME_EVENT } from "../../index/view/shell";
+import { THEME_EVENT } from "../../app/view/shell";
 
 vi.mock("mermaid", () => ({
   default: {

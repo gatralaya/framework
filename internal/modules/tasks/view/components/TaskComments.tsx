@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button } from "../../../../components/button";
-import { t, getLang } from "../../../../modules/index/view/i18n";
+import { t, getLang } from "../../../../modules/app/view/i18n";
 import {
   createTaskComment,
   deleteTaskComment,

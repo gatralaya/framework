@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { t } from "../../../index/view/i18n";
+import { t } from "../../../app/view/i18n";
 import { PlanManual } from "./PlanManual";
 
 describe("PlanManual", () => {

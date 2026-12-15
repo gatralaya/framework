@@ -16,7 +16,7 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   menyediakan view/detail publik yang butuh URL tersendiri, crawlability, atau
   metadata SEO.
 - Frontend di dalam workspace `/app`: `internal/modules/auth/view/App.tsx` dan
-  `internal/modules/index/view/app/app.tsx` (cara halaman di-embed ke `AppShell` sebagai tab).
+  `internal/modules/app/view/app/app.tsx` (cara halaman di-embed ke `AppShell` sebagai tab).
 
 ### Tasks sebagai referensi UI lintas modul
 
@@ -35,7 +35,7 @@ bukan untuk mewajibkan setiap modul meniru jenis tampilan atau fitur Tasks.
 - `internal/components/dropdown/` dan
   `internal/components/markdown-composer/`: gunakan komponen ini saat
   kebutuhannya cocok; jangan menduplikasi perilaku, aksesibilitas, atau styling.
-- `internal/modules/index/view/shell.tsx`: `SiteShell` untuk halaman fitur
+- `internal/modules/app/view/shell.tsx`: `SiteShell` untuk halaman fitur
   mandiri dan `AppShell` untuk area workspace. Konten yang bisa di-embed tidak
   boleh membawa shell kedua atau header duplikat.
 
@@ -61,13 +61,13 @@ perilaku CRUD yang sama di semua tampilan.
 - Semua permintaan API memakai `credentials: "include"` (sesi cookie).
 - Reuse komponen bersama: `Card` (`.card`), `Button` (variants primary/secondary/bare),
   `Avatar`. Jangan buat ulang perilaku/komponen yang sudah ada.
-- Pakai `t("<prefix>.key")` dari `../../../modules/index/view/i18n` (sesuaikan kedalaman path)
+- Pakai `t("<prefix>.key")` dari `../../../modules/app/view/i18n` (sesuaikan kedalaman path)
   — tidak ada string hardcode yang tampak ke pengguna.
 
 ## Layout dan UX modul
 
 - **Gunakan shell yang sudah ada.** Halaman mandiri memakai `SiteShell` dari
-  `internal/modules/index/view/shell.tsx`; halaman di `/app` memakai shell
+  `internal/modules/app/view/shell.tsx`; halaman di `/app` memakai shell
   workspace yang disediakan induknya. Jangan menggandakan header, sidebar,
   navigasi mobile, pemilih tema/bahasa, atau kontrol akun. Sediakan satu
   komponen konten yang dapat dipakai pada kedua konteks dengan props yang jelas.

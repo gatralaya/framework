@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { listTaskComments } from "../api";
 import type { TaskGroup, TaskItem, WorkspaceMember } from "../types";
 import { TaskSubtasks } from "./TaskSubtasks";

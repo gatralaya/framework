@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/gatralaya/framework/internal/framework/builtins"
 	"github.com/gatralaya/framework/internal/framework/core"
-	_ "github.com/gatralaya/framework/internal/modules/index"
 )
 
 // TestLandingThemeSwitch memastikan halaman depan punya tombol tema yang

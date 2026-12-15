@@ -107,7 +107,7 @@ Shutdown memberi `StopModules` batas 10 detik, sedangkan `JOBS_DEFAULT_TIMEOUT` 
 
 ### 6. [Rendah] Health endpoint belum sepenuhnya representatif
 
-**Lokasi:** `internal/framework/registry.go:250-276`, `internal/modules/index/routes.go:11-13`
+**Lokasi:** `internal/framework/registry.go:250-276`, `internal/modules/app/routes.go:11-13`
 
 - Modul `index` memakai `RegisterPages`, bukan `RegisterModule`, sehingga tidak muncul di `/internal/health/modules`.
 - Handler masih menahan `modulesMu.RLock()` saat memanggil `Health` (ping DB) dan melakukan pencarian O(n²).

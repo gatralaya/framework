@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import {
   MarkdownComposerModal,
   type MarkdownComposerValue,

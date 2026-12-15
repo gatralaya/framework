@@ -1,8 +1,8 @@
 import { createRoot } from "react-dom/client";
 import { useEffect } from "react";
 import { AuthPage, LoginPage } from "../App";
-import { PageTitle, SiteShell } from "../../../../modules/index/view/shell";
-import { t } from "../../../../modules/index/view/i18n";
+import { PageTitle, SiteShell } from "../../../../modules/app/view/shell";
+import { t } from "../../../../modules/app/view/i18n";
 import { useCurrentUser, UserMenu } from "../../../../components/user-menu";
 
 const rootEl = document.getElementById("app");

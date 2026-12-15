@@ -5,10 +5,10 @@ import manualEN from "../../manual/en/manual.md?raw";
 
 export function DashboardManual() {
   return (
-    <section aria-label={t("index.manual.title")} className="p-4">
+    <section aria-label={t("app.manual.title")} className="p-4">
       <MarkdownPreview
         content={getLang() === "en" ? manualEN : manualID}
-        emptyLabel={t("index.manual.empty")}
+        emptyLabel={t("app.manual.empty")}
         compact
       />
     </section>

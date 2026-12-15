@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { t } from "../../index/view/i18n";
-import { PageTitle, SiteShell } from "../../index/view/shell";
+import { t } from "../../app/view/i18n";
+import { PageTitle, SiteShell } from "../../app/view/shell";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {

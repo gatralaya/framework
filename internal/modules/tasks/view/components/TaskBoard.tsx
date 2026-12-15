@@ -1,6 +1,6 @@
 import { useState, type CSSProperties, type DragEvent } from "react";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { t } from "../../../../modules/index/view/i18n";
+import { t } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
 import { TaskCard } from "./TaskCard";
 import { TaskCreateModal } from "./TaskCreateModal";

@@ -1,5 +1,5 @@
 import { logout, me, type AuthUser } from "./api";
-import { t } from "../../../modules/index/view/i18n";
+import { t } from "../../../modules/app/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { LogoIcon } from "../../../components/icons";

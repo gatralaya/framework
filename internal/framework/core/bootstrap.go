@@ -30,7 +30,8 @@ func Run(cfg Config) error {
 		return fmt.Errorf("load locale: %w", err)
 	}
 
-	// Rute web inti (health, /, /app, static, dev-reload) dipasang oleh module khusus `index`.
+	// Halaman publik dipasang oleh module index bila tersedia; tanpa submodule,
+	// MountPages memasang fallback ke auth/app.
 	a.MountPages(cfg)
 	a.MountModuleHealth()
 

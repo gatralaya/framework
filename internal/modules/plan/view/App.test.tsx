@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 import * as api from "./api";
 import { PlanApp } from "./App";
 import type { Sprint, SprintTask, Workspace } from "./types";
@@ -14,7 +14,7 @@ vi.mock("../../../components/user-menu", () => ({
   UserMenu: () => null,
 }));
 
-vi.mock("../../index/view/shell", () => ({
+vi.mock("../../app/view/shell", () => ({
   SiteShell: ({ children }: { children: React.ReactNode }) => (
     <div>{children}</div>
   ),

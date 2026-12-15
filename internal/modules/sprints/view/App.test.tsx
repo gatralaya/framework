@@ -9,7 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import { SprintsApp } from "./App";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 
 const api = vi.hoisted(() => ({
   assignTask: vi.fn(),

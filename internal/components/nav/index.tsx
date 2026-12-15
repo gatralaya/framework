@@ -22,7 +22,7 @@ import {
   IconTimelineEvent,
   IconUsersGroup,
 } from "@tabler/icons-react";
-import { t } from "../../modules/index/view/i18n";
+import { t } from "../../modules/app/view/i18n";
 import { Avatar } from "../avatar";
 import { LinkIcon } from "../icons";
 

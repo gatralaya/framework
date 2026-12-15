@@ -12,7 +12,7 @@ yang ditampilkan di landing-page carousel.
 
 - Script: `scripts/capture-landing-captures.mjs`
 - Output: `static/images/captures/*.webp`
-- Landing references: `internal/modules/index/view/pages/landing.gohtml`
+- Landing references: `internal/modules/app/view/pages/landing.gohtml`
 
 ## Prasyarat
 
@@ -55,7 +55,7 @@ menghapus PNG. Setelah capture:
 
 1. Pastikan setiap target menghasilkan versi desktop dan mobile `.webp`.
 2. Jalankan `file static/images/captures/*.webp` untuk memverifikasi format.
-3. Jalankan `go test ./internal/modules/index -count=1`.
+3. Jalankan `go test ./internal/modules/app -count=1`.
 4. Periksa git diff aset sebelum melaporkan hasil.
 
 ## Target referensi

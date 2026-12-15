@@ -1,4 +1,4 @@
-import{a as we}from"./chunks/docs-chunk-CCL7X2VV.js";import{a as j,d as Q,j as he,u as ve}from"./chunks/docs-chunk-NYUMZKYG.js";import{a as be}from"./chunks/docs-chunk-R5R64A4P.js";import{a as fe}from"./chunks/docs-chunk-BLGRFOMU.js";import{e as ge,f as ke}from"./chunks/docs-chunk-PN4MDQLD.js";import{H as me,J as ue,a as ze,b as Qe,c as oe,d as r,e as S,f as h,x as de,y as pe,z as ce}from"./chunks/docs-chunk-IZODJXKR.js";import{d as b}from"./chunks/docs-chunk-HCFLTLHF.js";var Ee=b(Qe());var o=b(ze());var xe=`# Sprint
+import{a as we}from"./chunks/docs-chunk-JJIZC6NJ.js";import{a as j,d as Q,j as he,u as ve}from"./chunks/docs-chunk-GUKCMZDQ.js";import{a as be}from"./chunks/docs-chunk-7E7W7XBC.js";import{a as fe}from"./chunks/docs-chunk-DTUNOJLH.js";import{e as ge,f as ke}from"./chunks/docs-chunk-UV22KC7W.js";import{H as me,J as ue,a as ze,b as Qe,c as oe,d as r,e as S,f as h,x as de,y as pe,z as ce}from"./chunks/docs-chunk-JRNKFLV5.js";import{d as b}from"./chunks/docs-chunk-HCFLTLHF.js";var Ee=b(Qe());var o=b(ze());var xe=`# Sprint
 
 Sprint mengelompokkan task aktif dalam workspace. Pilih workspace dari
 switcher di atas navigasi kiri.

@@ -6,8 +6,8 @@ import {
   type FormEvent,
 } from "react";
 import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
-import { t } from "../../index/view/i18n";
-import { PageTitle, SiteShell } from "../../index/view/shell";
+import { t } from "../../app/view/i18n";
+import { PageTitle, SiteShell } from "../../app/view/shell";
 import { Button } from "../../../components/button";
 import { Dropdown } from "../../../components/dropdown";
 import { UserMenu, useCurrentUser } from "../../../components/user-menu";

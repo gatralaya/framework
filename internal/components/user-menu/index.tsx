@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { t } from "../../modules/index/view/i18n";
+import { t } from "../../modules/app/view/i18n";
 import { logout, me } from "../../modules/auth/view/api";
 import { Avatar } from "../avatar";
 

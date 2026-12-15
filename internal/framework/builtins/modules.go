@@ -2,7 +2,7 @@
 package builtins
 
 // Keep public modules explicit: every imported package registers itself during init.
-import _ "github.com/gatralaya/framework/internal/modules/index"
+import _ "github.com/gatralaya/framework/internal/modules/app"
 
 import (
 	_ "github.com/gatralaya/framework/internal/modules/auth"

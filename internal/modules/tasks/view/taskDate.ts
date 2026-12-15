@@ -1,4 +1,4 @@
-import { getLang } from "../../index/view/i18n";
+import { getLang } from "../../app/view/i18n";
 
 export function formatRelativeTime(value: string, now = Date.now()) {
   const differenceInSeconds = (new Date(value).getTime() - now) / 1000;

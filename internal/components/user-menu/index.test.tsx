@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SessionUserMenu, UserMenu } from "./index";
-import { t } from "../../modules/index/view/i18n";
+import { t } from "../../modules/app/view/i18n";
 
 function mockMe(body: unknown, status = 200) {
   const fetchMock = vi.fn(async () => ({

@@ -15,6 +15,28 @@ import (
 	"time"
 )
 
+func TestFrameworkHealthAndStaticRoutes(t *testing.T) {
+	app, err := New(Config{DatabaseURL: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	health := httptest.NewRecorder()
+	app.Mux().ServeHTTP(health, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if health.Code != http.StatusOK {
+		t.Fatalf("GET /health status = %d, want %d", health.Code, http.StatusOK)
+	}
+
+	static := httptest.NewRecorder()
+	staticReq := httptest.NewRequest(http.MethodGet, "/static/unknown.css", nil)
+	_, pattern := app.Mux().Handler(staticReq)
+	if pattern != "GET /static/" {
+		t.Fatalf("static route pattern = %q, want GET /static/", pattern)
+	}
+	app.Mux().ServeHTTP(static, staticReq)
+}
+
 func TestUserNamespaceDoesNotRedirectSingleSegmentPaths(t *testing.T) {
 	app := &App{
 		mux:     http.NewServeMux(),

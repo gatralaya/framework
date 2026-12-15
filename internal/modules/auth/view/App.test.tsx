@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { t } from "../../index/view/i18n";
+import { t } from "../../app/view/i18n";
 import { AuthPage, LoginPage } from "./App";
 
 afterEach(cleanup);
