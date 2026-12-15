@@ -167,13 +167,21 @@ func TestLandingFooterIncludesMadeInLocation(t *testing.T) {
 	}
 }
 
-func TestLandingFooterCopyrightAndNoteStayOnSameLineGroup(t *testing.T) {
-	html := renderLanding(t)
-	if !strings.Contains(html, `© 2026`) {
-		t.Fatal("expected the landing footer copyright")
+func TestLandingFooterNotePrecedesCopyright(t *testing.T) {
+	html := renderLandingWithLocales(t, "id")
+	footerStart := strings.Index(html, "<footer")
+	footerEnd := strings.Index(html, "</footer>")
+	if footerStart == -1 || footerEnd == -1 {
+		t.Fatal("expected landing footer")
+	}
+	footer := html[footerStart:footerEnd]
+	note := strings.Index(footer, "Dirancang untuk membangun aplikasi modular yang andal dan mudah dikembangkan.")
+	copyright := strings.Index(footer, "© 2026 Gatra Framework. Hak cipta dilindungi")
+	if note == -1 || copyright == -1 || note >= copyright {
+		t.Fatal("expected the footer note to precede copyright")
 	}
 	if !strings.Contains(html, `sm:flex-row sm:items-center sm:justify-between`) {
-		t.Fatal("expected footer copyright and note on opposite sides at desktop")
+		t.Fatal("expected footer note and copyright on opposite sides at desktop")
 	}
 }
 
