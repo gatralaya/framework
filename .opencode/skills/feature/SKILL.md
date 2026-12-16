@@ -402,6 +402,37 @@ export const privateAppContribution: PrivateAppContribution = {
   (`internal/components/button`), `Avatar`.
 - Gunakan `t("<prefix>.key")` untuk semua teks.
 
+#### Diagnosis dan perubahan performa/loading
+
+- Untuk keluhan lambat pada halaman privat, ukur route lokal dengan sesi login
+  yang valid dan tunggu sampai konten utama benar-benar tampil. HTML awal yang
+  redirect ke login atau shell/skeleton saja bukan pengukuran halaman yang
+  dimaksud. Jika halaman lokal tidak bisa diakses atau autentikasi gagal,
+  nyatakan batasan itu dan pisahkan dugaan berbasis kode dari hasil ukur.
+- Catat baseline pada route, akun/data, dan kondisi cache yang sama sebelum
+  perubahan. Gunakan panel Network/Performance browser untuk melihat urutan
+  request pada critical path, status, waktu mulai/selesai, TTFB, ukuran transfer,
+  serta chunk JavaScript dan long task yang relevan. Bedakan cold load dari
+  warm-cache reload; jangan membandingkan keduanya seolah kondisi setara.
+- Telusuri alur lengkap dari sesi → pemilihan resource/workspace → request data
+  utama → render konten. Periksa pemanggilan `useCurrentUser` berulang antara
+  App, route shell, dan halaman; teruskan sesi yang sudah diverifikasi daripada
+  membuat fetch sesi baru di setiap lapisan. Periksa juga request berantai yang
+  sebenarnya bisa paralel, endpoint terpisah untuk data yang sudah dibaca
+  backend, dan pembacaan/pengayaan record berulang.
+- `lazy()` atau dynamic import tidak otomatis menunda kerja: komponen panel
+  bantuan/manual yang langsung di-mount tetap dapat mengunduh dan mengevaluasi
+  dependency berat (mis. Markdown) saat halaman utama mulai. Ukur chunk dan
+  urutan render; bila panel bukan prasyarat konten utama, mulai muat setelah
+  halaman/data utama mulai berjalan, tanpa menghilangkan panel atau error.
+- Setelah perubahan, ulangi pengukuran pada route lokal yang sama dan pastikan
+  konten utama tetap tampil dengan benar. Verifikasi request count **dan**
+  waktu/urutan critical path; jumlah request yang turun saja tidak membuktikan
+  loading lebih cepat jika request data atau render utama masih tertahan.
+  Tambahkan tes regresi terarah untuk perilaku yang diubah (mis. satu fetch sesi,
+  tidak ada fetch data duplikat, atau request data utama dimulai sebelum panel
+  opsional). Jangan mengklaim peningkatan angka yang tidak diukur.
+
 ### 4f. `view/pages/*.gohtml` (opsional: bootstrap manage atau public SSR)
 
 Template manage boleh dipakai untuk menyajikan bootstrap App pada URL lama,
