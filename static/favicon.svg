@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 700" color="#ffffff">
   <defs>
+    <style>
+      @media (prefers-color-scheme: light) {
+        svg { color: #003b46; }
+      }
+    </style>
     <filter id="logo-shadow" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
       <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000000" flood-opacity="0.65"/>
     </filter>
