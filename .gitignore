@@ -13,5 +13,4 @@ node_modules/
 gatra
 /internal/framework/builtins/private_modules_gen.go
 /static/js/chunks/
-/static/js/usage.js
-/static/js/admin.js
+/static/js/*.js
