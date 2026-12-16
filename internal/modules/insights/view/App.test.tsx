@@ -120,7 +120,13 @@ describe("InsightsApp", () => {
     render(<InsightsApp />);
 
     await waitFor(() => expect(api.listWorkspaces).toHaveBeenCalled());
-    expect(screen.getByRole("status")).toBeTruthy();
+    const loadingStatus = screen.getByRole("status");
+    expect(loadingStatus).toBeTruthy();
+    const skeletonCards = loadingStatus.querySelectorAll(".card");
+    expect(skeletonCards).toHaveLength(6);
+    expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded-none"))).toBe(
+      true,
+    );
 
     resolveWorkspaces({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],

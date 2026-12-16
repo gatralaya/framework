@@ -1,4 +1,5 @@
 import { t } from "../../../app/view/i18n";
+import { Card } from "../../../../components/card";
 
 function Block({ className }: { className: string }) {
   return <div aria-hidden="true" className={`animate-pulse bg-slate-200 dark:bg-slate-800 ${className}`} />;
@@ -26,18 +27,18 @@ export function InsightsLoadingSkeleton({ announce = true }: { announce?: boolea
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[0, 1, 2, 3].map((item) => (
-            <div key={item} className="card space-y-3 p-4">
+            <Card key={item} className="space-y-3 p-4">
               <Block className="h-3 w-2/3" />
               <Block className="h-7 w-1/2" />
-            </div>
+            </Card>
           ))}
         </div>
         <div className="grid gap-3 lg:grid-cols-2">
           {[0, 1].map((item) => (
-            <div key={item} className="card space-y-4 p-4">
+            <Card key={item} className="space-y-4 p-4">
               <Block className="h-4 w-1/3" />
               <Block className="h-40 w-full" />
-            </div>
+            </Card>
           ))}
         </div>
       </div>
