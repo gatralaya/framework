@@ -127,6 +127,9 @@ describe("InsightsApp", () => {
     expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded-none"))).toBe(
       true,
     );
+    expect(Array.from(skeletonCards).every((card) => (card as HTMLElement).style.borderRadius === "0px")).toBe(
+      true,
+    );
 
     resolveWorkspaces({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],

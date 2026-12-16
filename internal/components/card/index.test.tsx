@@ -10,6 +10,7 @@ describe("Card", () => {
     expect(el.className.split(" ")).toEqual(
       expect.arrayContaining(["card", "rounded-none"])
     );
+    expect(el.style.borderRadius).toBe("0px");
     expect(el.textContent).toBe("Isi kartu");
   });
 
