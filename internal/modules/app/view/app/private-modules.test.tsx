@@ -67,7 +67,7 @@ describe("public module contributions", () => {
     } else if (path === "/sprints") {
       expect(await screen.findByRole("button", { name: t("sprints.create") })).toBeTruthy();
     } else if (path === "/plan") {
-      expect(await screen.findByRole("status")).toBeTruthy();
+      expect(await screen.findByText(t("plan.empty"))).toBeTruthy();
     } else {
       expect(await screen.findByRole("group", { name: t("insights.period.label") })).toBeTruthy();
     }
