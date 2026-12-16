@@ -104,6 +104,42 @@ async function openManagementPage(workspace: Workspace) {
 }
 
 describe("WorkspaceManagementPage", () => {
+  it("renames a workspace with the shared edit form while keeping rename validation", async () => {
+    const fetchMock = workspaceFetchMock();
+    vi.stubGlobal("fetch", fetchMock);
+    const { page } = await openManagementPage(ownerWorkspace);
+
+    fireEvent.click(
+      within(page).getByRole("tab", { name: t("tasks.workspace.tab_settings") }),
+    );
+    const form = within(page).getByRole("form", {
+      name: t("tasks.workspace.rename"),
+    });
+    const name = within(form).getByRole("textbox", {
+      name: t("tasks.workspace.rename"),
+    });
+    const save = within(form).getByRole("button", {
+      name: t("tasks.workspace.rename"),
+    });
+    expect((name as HTMLInputElement).maxLength).toBe(80);
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+
+    fireEvent.change(name, { target: { value: "Platform Team" } });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/owner@example.com/api/workspaces/ws-1",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ name: "Platform Team" }),
+        }),
+      ),
+    );
+    expect(await within(page).findByText("Platform Team")).toBeTruthy();
+  });
+
   it("owner dapat mengundang, mengelola undangan, dan mengelola anggota", async () => {
     const fetchMock = workspaceFetchMock();
     vi.stubGlobal("fetch", fetchMock);

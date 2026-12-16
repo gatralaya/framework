@@ -1,9 +1,7 @@
-// Discovery modul frontend: setiap internal/modules/<name>/ dan
-// internal/private/<name>/ yang punya package.json dengan script "build"
-// otomatis ikut ter-build/di-watch. Tidak ada daftar nama modul yang
-// di-hardcode.
-import { readdir, readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+// Discovery modul frontend: source kontribusi App dan package frontend
+// ber-entry mandiri ditemukan dari internal/modules/ serta internal/private/.
+import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, relative, resolve } from "node:path";
 
 export const modulesDir = resolve(process.cwd(), "internal/modules");
 export const privateModulesDir = resolve(process.cwd(), "internal/private");
@@ -37,7 +35,14 @@ export async function discoverModules({
       } catch {
         continue; // bukan modul dengan frontend
       }
-      if (!pkg.scripts?.build) continue;
+      let hasPrivateAppContribution = false;
+      try {
+        await access(resolve(dir, "view/private-app.tsx"));
+        hasPrivateAppContribution = true;
+      } catch {
+        // Modules without a contribution may still own a separate public entry.
+      }
+      if (!pkg.scripts?.build && !hasPrivateAppContribution) continue;
 
       const duplicate = modules.find((module) => module.name === entry.name);
       if (duplicate) {
@@ -46,9 +51,90 @@ export async function discoverModules({
         );
       }
 
-      modules.push({ name: entry.name, dir });
+      modules.push({ name: entry.name, dir, hasPrivateAppContribution });
     }
   }
 
   return modules.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function standaloneEntryModules(modules) {
+  return modules.filter((mod) => !mod.hasPrivateAppContribution);
+}
+
+export async function writeFileIfChanged(path, content) {
+  try {
+    if ((await readFile(path, "utf8")) === content) return false;
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+  await writeFile(path, content, "utf8");
+  return true;
+}
+
+export function privateAppRegistrySource(modules, registryDir) {
+  const contributionImports = [];
+  const contributionNames = [];
+  for (const mod of modules) {
+    if (!mod.hasPrivateAppContribution) continue;
+    const candidate = resolve(mod.dir, "view/private-app.tsx");
+    const name = mod.name.replace(/[^A-Za-z0-9]/g, "_");
+    const contributionName = `${name}PrivateApp`;
+    let importPath = relative(registryDir, candidate)
+      .replaceAll("\\", "/")
+      .replace(/\.tsx$/, "");
+    if (!importPath.startsWith(".")) importPath = `./${importPath}`;
+    contributionImports.push(
+      `import { privateAppContribution as ${contributionName} } from "${importPath}";`,
+    );
+    contributionNames.push(contributionName);
+  }
+
+  return `${contributionImports.join("\n")}
+
+import type { PrivateAppContribution, PrivateRouteRecord } from "../../../components/private-app/contract";
+
+const builtInRoutes: PrivateRouteRecord[] = [
+  { path: "/app", mount: "root", menuKey: "dashboard" },
+  { path: "/app", mount: "user", menuKey: "dashboard" },
+];
+
+export const privateAppContributions: PrivateAppContribution[] = [${contributionNames.join(",")}].filter(Boolean);
+export const privateRoutes: PrivateRouteRecord[] = [
+  ...builtInRoutes,
+  ...privateAppContributions.flatMap((contribution) => contribution.routes),
+];
+`;
+}
+
+export async function writePrivateAppRegistry(modules, path) {
+  return writeFileIfChanged(path, privateAppRegistrySource(modules, dirname(path)));
+}
+
+export async function pruneObsoletePrivateAppBundles({
+  staticDir,
+  modules,
+}) {
+  let entries;
+  try {
+    entries = await readdir(staticDir, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+
+  const removed = [];
+  const obsoleteNames = new Set(["admin.js", "usage.js"]); // Optional private modules may be absent.
+  for (const mod of modules) {
+    if (mod.hasPrivateAppContribution) obsoleteNames.add(`${mod.name}.js`);
+  }
+
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".js")) continue;
+    if (!obsoleteNames.has(entry.name)) continue;
+    await rm(resolve(staticDir, entry.name), { force: true });
+    removed.push(entry.name);
+  }
+
+  return removed;
 }

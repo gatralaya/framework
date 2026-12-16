@@ -24,18 +24,13 @@ import {
   listSprints,
 } from "./api";
 import { t } from "../../../modules/app/view/i18n";
-import {
-  PageTitle,
-  SiteShell,
-} from "../../../modules/app/view/shell";
-import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import { useCurrentUser } from "../../../components/user-menu";
 import { Button } from "../../../components/button";
 import { Dropdown } from "../../../components/dropdown";
 import { TaskHeader } from "./components/TaskHeader";
 import { TaskList } from "./components/TaskList";
 import { TaskBoard } from "./components/TaskBoard";
 import { TaskArchive } from "./components/TaskArchive";
-import { TaskManual } from "./components/TaskManual";
 import {
   ArchiveRetentionForm,
   MobileArchiveRetentionMenu,
@@ -81,9 +76,6 @@ type Props = {
 const TASK_TAB_VIEWS = ["board", "list", "archive"] as const;
 const TASK_VIEWS = ["backlog", ...TASK_TAB_VIEWS] as const;
 export type TaskView = (typeof TASK_VIEWS)[number];
-const TASKS_MAIN_CLASS_NAME =
-  "tasks-scroll overflow-y-auto px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8";
-
 const LAST_WORKSPACE_KEY = "tasks.workspace";
 
 function readLastWorkspace() {
@@ -156,7 +148,7 @@ function readTaskRoute(username: string): TaskRoute {
     view === "archive" || view === "backlog"
       ? ""
       : canonicalTaskQuery(url.searchParams.get("sprint"));
-  const basePath = `/${encodeURIComponent(username)}/tasks`;
+  const basePath = `/${username}/tasks`;
   return {
     view,
     workspace,
@@ -184,6 +176,11 @@ function canonicalTaskPath(
   if (canonicalQuery) params.set("q", canonicalQuery);
   if (view !== "archive" && view !== "backlog" && sprint) params.set("sprint", sprint);
   return `/${username}/tasks?${params.toString()}${hash}`;
+}
+
+function taskRouteUsername(pathname: string, fallback: string): string {
+  const match = pathname.match(/^\/([^/]+)\/tasks(?:\/|$)/);
+  return match?.[1] ?? fallback;
 }
 
 export function replaceTaskQueryRoute(
@@ -1250,11 +1247,15 @@ export function TasksPage({
   );
 }
 
-export function TasksApp() {
+export function TasksApp({
+  onNavigate,
+}: {
+  onNavigate?: (href: string) => void;
+} = {}) {
   const [user, , userLoading] = useCurrentUser();
   const username = user?.email ?? "";
   const [route, setRoute] = useState<TaskRoute>(
-    user ? readTaskRoute(user.email) : readTaskRoute(""),
+    () => readTaskRoute(taskRouteUsername(window.location.pathname, username)),
   );
   const [queryInput, setQueryInput] = useState(route.query);
   const [workspaceContext, setWorkspaceContext] = useState<{
@@ -1278,8 +1279,9 @@ export function TasksApp() {
   // sesi diketahui, agar navigasi langsung dan menu aktif tetap cocok.
   useEffect(() => {
     if (!username) return;
-    if (!window.location.pathname.startsWith(`/${username}/`)) {
-      const target = `/${username}${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const routeUsername = taskRouteUsername(window.location.pathname, username);
+    if (!window.location.pathname.startsWith(`/${routeUsername}/`)) {
+      const target = `/${routeUsername}${window.location.pathname}${window.location.search}${window.location.hash}`;
       window.location.assign(target);
       return;
     }
@@ -1288,9 +1290,10 @@ export function TasksApp() {
   useEffect(() => {
     const normalize = () => {
       if (!username) return;
-      const current = readTaskRoute(username);
+      const routeUsername = taskRouteUsername(window.location.pathname, username);
+      const current = readTaskRoute(routeUsername);
       const canonical = canonicalTaskPath(
-        username,
+        routeUsername,
         current.view,
         current.workspace,
         current.query,
@@ -1314,9 +1317,11 @@ export function TasksApp() {
 
   const navigate = (href: string) => {
     const target = new URL(href, window.location.href);
-    const basePath = `/${username}/tasks`;
+    const routeUsername = taskRouteUsername(window.location.pathname, username);
+    const basePath = `/${routeUsername}/tasks`;
     if (target.pathname !== basePath) {
-      window.location.assign(target.href);
+      if (onNavigate) onNavigate(target.pathname + target.search + target.hash);
+      else window.location.assign(target.href);
       return;
     }
     const requestedView = target.searchParams.get("view");
@@ -1331,7 +1336,7 @@ export function TasksApp() {
         ? canonicalTaskQuery(target.searchParams.get("sprint"))
         : "";
     const path = canonicalTaskPath(
-      username,
+      routeUsername,
       view,
       workspace,
       query,
@@ -1348,7 +1353,7 @@ export function TasksApp() {
   const changeWorkspace = (workspaceID: string) => {
     navigate(
       canonicalTaskPath(
-        username,
+        taskRouteUsername(window.location.pathname, username),
         route.view,
         workspaceID,
         route.query,
@@ -1359,7 +1364,7 @@ export function TasksApp() {
 
   const changeSprint = (sprint: string) => {
     const path = canonicalTaskPath(
-      username,
+      taskRouteUsername(window.location.pathname, username),
       route.view,
       route.workspace,
       route.query,
@@ -1375,7 +1380,7 @@ export function TasksApp() {
   const changeQuery = (query: string) => {
     setQueryInput(query);
     const canonicalQuery = replaceTaskQueryRoute(
-      username,
+      taskRouteUsername(window.location.pathname, username),
       route.view,
       route.workspace,
       query,
@@ -1383,7 +1388,7 @@ export function TasksApp() {
       route.sprint,
     );
     const path = canonicalTaskPath(
-      username,
+      taskRouteUsername(window.location.pathname, username),
       route.view,
       route.workspace,
       canonicalQuery,
@@ -1398,47 +1403,25 @@ export function TasksApp() {
   };
 
   if (userLoading || !user) {
-    return (
-      <SiteShell
-        title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
-        username={user?.email}
-        contentClassName="max-w-7xl"
-        mainClassName={TASKS_MAIN_CLASS_NAME}
-        rightPanel={<TaskManual />}
-        headerTrailing={<UserMenu user={null} loading={true} />}
-      >
-        <TaskLoadingPage view={route.view} />
-      </SiteShell>
-    );
+    return <TaskLoadingPage view={route.view} />;
   }
 
   return (
-    <SiteShell
-      title={<PageTitle>{t("app.menu.tasks")}</PageTitle>}
-      navPath={route.path}
-      username={user.email}
-      navHeader={
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <WorkspacePills
           workspaces={workspaceContext.workspaces}
           active={workspaceContext.active}
           onSelect={changeWorkspace}
         />
-      }
-      onNavigate={navigate}
-      headerActions={
-        route.view !== "archive" && route.view !== "backlog" && (
+        {route.view !== "archive" && route.view !== "backlog" && (
           <TaskSprintFilter
             sprints={sprints}
             value={route.sprint}
             onChange={changeSprint}
           />
-        )
-      }
-      contentClassName="max-w-7xl"
-      mainClassName={TASKS_MAIN_CLASS_NAME}
-      rightPanel={<TaskManual />}
-      headerTrailing={<UserMenu user={user} loading={userLoading} />}
-    >
+        )}
+      </div>
       <TasksPage
         showHeader={false}
         username={username}
@@ -1448,7 +1431,7 @@ export function TasksApp() {
         onViewChange={(view) =>
           navigate(
             canonicalTaskPath(
-              username,
+              taskRouteUsername(window.location.pathname, username),
               view,
               route.workspace,
               route.query,
@@ -1465,6 +1448,6 @@ export function TasksApp() {
         onSprintFilterChange={changeSprint}
         currentUserID={user.id}
       />
-    </SiteShell>
+    </>
   );
 }

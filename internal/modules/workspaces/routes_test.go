@@ -50,15 +50,28 @@ func TestWorkspacesPageIncludesOpenGraphImage(t *testing.T) {
 
 	handler := NewHandler(nil, "https://example.test")
 	recorder := httptest.NewRecorder()
-	handler.workspacesPage(recorder, httptest.NewRequest(http.MethodGet, "/workspaces", nil))
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@alice@example.test/workspaces?tab=members",
+		nil,
+	)
+	handler.workspacesPage(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
 	}
-	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
+	body := recorder.Body.String()
+	if !strings.Contains(body, `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
 		t.Fatal("workspaces page is missing the Open Graph image")
 	}
-	if strings.Contains(recorder.Body.String(), "animate-pulse") {
+	if !strings.Contains(body, "/static/js/entry.js") ||
+		!strings.Contains(body, `"path":"/@alice@example.test/workspaces?tab=members"`) {
+		t.Fatal("workspaces page bootstrap must use the shared entry and preserve the legacy deep link")
+	}
+	if strings.Contains(body, "window.__INITIAL_DATA__ =") {
+		t.Fatal("workspaces page must leave initial-data parsing to the shared App entry")
+	}
+	if strings.Contains(body, "animate-pulse") {
 		t.Fatal("workspaces page should leave loading UI to React")
 	}
 }

@@ -16,12 +16,9 @@
   <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
   <link rel="stylesheet" href="/static/css/app.min.css?v={{ .AssetVersion }}" />
   <script id="initial-data" type="application/json">{{ .InitialData }}</script>
-  <script>
-    window.__INITIAL_DATA__ = JSON.parse(document.getElementById("initial-data").textContent);
-  </script>
 </head>
 <body>
   <div id="app"></div>
-  <script type="module" src="/static/js/sprints.js?v={{ .AssetVersion }}"></script>
+  <script type="module" src="/static/js/entry.js?v={{ .AssetVersion }}"></script>
 </body>
 </html>

@@ -18,8 +18,8 @@ prompt ever disagree, the skill wins.
 ## Before you start
 
 - Read the closest existing module as your template: `internal/modules/tasks/`
-  for a full backend + standalone frontend CRUD, `internal/modules/auth/` for
-  session/cookie integration and embedding a page into `/app`.
+  for module-owned CRUD UI/API and its `view/private-app.tsx` contribution to
+  the shared `/app` SPA; `internal/modules/auth/` for session/cookie patterns.
 - Confirm the module name (snake_case), route shape, access level
   (`framework.AccessPublic` / `framework.AccessPrivate`), data schema, and i18n keys. If
   design decisions are not obvious, write a short `docs/<feature>.md` summary
@@ -49,7 +49,10 @@ prompt ever disagree, the skill wins.
    `internal/framework/core`; `internal/framework` is the app facade.
 3. **No hardcoded user-facing text** — all wording through `locales/id.json` and
    `locales/en.json`.
-4. **CRUD manage is a SPA; public detail may use SSR** — SSR markup must match
+4. **All authenticated CRUD manage UI uses the shared App SPA** — keep domain
+   pages, API clients, and tests in their owner module, contribute the page via
+   `view/private-app.tsx`, and do not create a module-specific private shell,
+   router, or SPA entry. Public detail may use SSR; SSR markup must match
    hydrated output only on pages that actually use SSR.
 5. **Tests written AND passing** (exit 0) before you report done — Go
    `service_test.go` and/or Vitest `view/api.test.ts`; `bun run tsc --noEmit`

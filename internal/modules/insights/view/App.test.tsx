@@ -79,7 +79,7 @@ describe("InsightsApp", () => {
     render(<InsightsApp />);
 
     await waitFor(() => expect(api.getInsights).toHaveBeenCalled());
-    expect(screen.getByText("Wawasan Workspace")).toBeTruthy();
+    expect(document.querySelector("[data-app-shell-main]")).toBeNull();
     expect(await screen.findByText("3")).toBeTruthy();
     expect(screen.getByText("Done")).toBeTruthy();
     expect(screen.getAllByText("Jumlah task selesai")).toHaveLength(1);

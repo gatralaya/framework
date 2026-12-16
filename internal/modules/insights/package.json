@@ -1,7 +1,4 @@
 {
   "name": "@gatra/insights",
-  "private": true,
-  "scripts": {
-    "build": "esbuild view/components/entry.tsx --bundle --outfile=../../../static/js/insights.js --format=esm --jsx=automatic --loader:.md=text --minify --define:process.env.NODE_ENV=\\\"production\\\""
-  }
+  "private": true
 }

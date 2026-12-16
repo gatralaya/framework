@@ -2,14 +2,28 @@
 import { access, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { build } from "esbuild";
-import { discoverModules } from "./modules.mjs";
+import {
+  discoverModules,
+  writePrivateAppRegistry,
+  pruneObsoletePrivateAppBundles,
+  standaloneEntryModules,
+} from "./modules.mjs";
 
 const modules = await discoverModules();
+await pruneObsoletePrivateAppBundles({
+  staticDir: resolve(process.cwd(), "static/js"),
+  modules,
+});
 const entries = {
   entry: resolve(process.cwd(), "internal/modules/app/view/entry.tsx"),
 };
 
-for (const mod of modules) {
+await writePrivateAppRegistry(
+  modules,
+  resolve(process.cwd(), "internal/modules/app/view/private-registry.generated.ts"),
+);
+
+for (const mod of standaloneEntryModules(modules)) {
   const candidates = [
     resolve(mod.dir, "view/components/entry.tsx"),
     resolve(mod.dir, "view/entry.tsx"),
@@ -50,4 +64,10 @@ await build({
 });
 
 console.log(`[build] ${Object.keys(entries).length} entry selesai dengan shared chunks`);
-await import("./prune-docs-chunks.mjs");
+const { pruneDocsChunks } = await import("./prune-docs-chunks.mjs");
+const result = await pruneDocsChunks();
+if (result.removed > 0) {
+  console.log(
+    `[prune] ${result.removed} chunk Mermaid tidak terpakai dihapus (${(result.removedBytes / 1024 / 1024).toFixed(2)} MB).`,
+  );
+}

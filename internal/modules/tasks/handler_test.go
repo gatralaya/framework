@@ -191,7 +191,12 @@ func TestTasksPageIncludesFavicon(t *testing.T) {
 
 	handler := NewHandler(nil).WithBaseURL("https://example.test")
 	recorder := httptest.NewRecorder()
-	handler.tasksPage(recorder, httptest.NewRequest(http.MethodGet, "/tasks", nil))
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@alice@example.test/tasks?view=board",
+		nil,
+	)
+	handler.tasksPage(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
@@ -202,7 +207,15 @@ func TestTasksPageIncludesFavicon(t *testing.T) {
 	if !strings.Contains(recorder.Body.String(), `<meta property="og:image" content="https://example.test/static/og-image.png" />`) {
 		t.Fatal("tasks page is missing the Open Graph image")
 	}
-	if strings.Contains(recorder.Body.String(), "animate-pulse") {
+	body := recorder.Body.String()
+	if !strings.Contains(body, "/static/js/entry.js") ||
+		!strings.Contains(body, `"path":"/@alice@example.test/tasks?view=board"`) {
+		t.Fatal("tasks page bootstrap must use the shared entry and preserve the legacy deep link")
+	}
+	if strings.Contains(body, "window.__INITIAL_DATA__ =") {
+		t.Fatal("tasks page must leave initial-data parsing to the shared App entry")
+	}
+	if strings.Contains(body, "animate-pulse") {
 		t.Fatal("tasks page should leave loading UI to React")
 	}
 }

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "../../app/view/i18n";
-import { PageTitle, SiteShell } from "../../app/view/shell";
-import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import { useCurrentUser } from "../../../components/user-menu";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {
   listOverview,
@@ -11,7 +10,7 @@ import {
   updateTaskSchedule,
 } from "./api";
 import { GanttChart } from "./components/GanttChart";
-import { PlanManual } from "./components/PlanManual";
+import { PlanLoadingSkeleton } from "./components/PlanLoadingSkeleton";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
 import { createTask } from "../../tasks/view/api";
 import type { TaskStatus } from "../../tasks/view/types";
@@ -50,63 +49,18 @@ function shiftDateByPeriod(
   return dateOnly ? iso.slice(0, 10) : iso;
 }
 
-function readWorkspaceID() {
-  return new URL(window.location.href).searchParams.get("workspace") ?? "";
+function readWorkspaceID(search?: string) {
+  return new URLSearchParams(search ?? window.location.search).get("workspace") ?? "";
 }
 
-function PlanLoadingSkeleton() {
-  const block = "bg-slate-200 dark:bg-slate-800";
-  const bars = [
-    "col-span-3",
-    "col-start-2 col-span-2",
-    "col-start-3 col-span-3",
-    "col-start-4 col-span-2",
-    "col-span-2",
-    "col-start-2 col-span-3",
-  ];
-
-  return (
-    <div role="status" aria-label={t("plan.loading")} aria-busy="true">
-      <div aria-hidden="true" className="mx-auto flex h-full w-full max-w-5xl flex-col gap-2">
-        <div className="flex h-9 items-center gap-2">
-          <div className={`${block} h-3 w-24`} />
-          <div className={`${block} h-8 w-28`} />
-        </div>
-        <div className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-          <div className="grid h-10 grid-cols-[minmax(10rem,14rem)_repeat(6,minmax(3rem,1fr))] border-b border-slate-200 dark:border-slate-800">
-            <div className="border-r border-slate-200 dark:border-slate-800" />
-            {Array.from({ length: 6 }, (_, index) => (
-              <div
-                key={index}
-                className="border-r border-slate-200 p-3 last:border-r-0 dark:border-slate-800"
-              >
-                <div className={`${block} h-3 w-full`} />
-              </div>
-            ))}
-          </div>
-          {bars.map((bar, row) => (
-            <div
-              key={row}
-              className="grid h-10 grid-cols-[minmax(10rem,14rem)_repeat(6,minmax(3rem,1fr))] border-b border-slate-100 dark:border-slate-800/70"
-            >
-              <div className="flex items-center border-r border-slate-200 px-3 dark:border-slate-800">
-                <div className={`${block} h-3 w-28`} />
-              </div>
-              <div className="col-span-6 grid grid-cols-6 items-center gap-1 px-1">
-                <div className={`${block} ${bar} h-5`} />
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export function PlanApp() {
+export function PlanApp({
+  search,
+}: {
+  search?: string;
+} = {}) {
   const [user, , userLoading] = useCurrentUser();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [workspaceID, setWorkspaceID] = useState(readWorkspaceID);
+  const [workspaceID, setWorkspaceID] = useState(() => readWorkspaceID(search));
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
   const [sprints, setSprints] = useState<Sprint[]>([]);
   const [tasks, setTasks] = useState<SprintTask[]>([]);
@@ -115,6 +69,10 @@ export function PlanApp() {
   const [error, setError] = useState("");
   const [taskCreationTarget, setTaskCreationTarget] =
     useState<Sprint | null>(null);
+
+  useEffect(() => {
+    if (search !== undefined) setWorkspaceID(readWorkspaceID(search));
+  }, [search]);
 
   useEffect(() => {
     if (user && window.location.pathname === "/plan") {
@@ -443,36 +401,18 @@ export function PlanApp() {
   );
 
   if (userLoading || !user) {
-    return (
-      <SiteShell
-        title={<PageTitle>{t("app.menu.plan")}</PageTitle>}
-        username={user?.email}
-        contentClassName="h-full max-w-5xl"
-        headerTrailing={<UserMenu user={null} loading={true} />}
-      >
-        <PlanLoadingSkeleton />
-      </SiteShell>
-    );
+    return <PlanLoadingSkeleton />;
   }
 
   return (
-    <SiteShell
-      title={<PageTitle>{t("app.menu.plan")}</PageTitle>}
-      navPath={window.location.pathname + window.location.search}
-      username={user.email}
-      navHeader={
+    <div className="mx-auto h-full w-full max-w-5xl">
+      <div className="mb-4">
         <WorkspacePills
           workspaces={workspaces}
           active={activeWorkspace}
           onSelect={changeWorkspace}
         />
-      }
-      onNavigate={(href) => window.location.assign(href)}
-      contentClassName="h-full max-w-5xl"
-      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
-      rightPanel={<PlanManual />}
-      headerTrailing={<UserMenu user={user} loading={userLoading} />}
-    >
+      </div>
       <div className="space-y-5">
         {error && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
@@ -518,6 +458,6 @@ export function PlanApp() {
           />
         )}
       </div>
-    </SiteShell>
+    </div>
   );
 }

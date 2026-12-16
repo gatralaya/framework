@@ -185,9 +185,7 @@ type SiteShellProps = {
   headerTrailing?: ReactNode;
 };
 
-// SiteShell membungkus halaman fitur mandiri (/auth, /tasks): sidebar kiri,
-// header judul + panel kontrol kanan yang sama seperti /app, dan konten di
-// tengah. Landing (/) sengaja TIDAK memakai shell ini (tanpa navigasi).
+// SiteShell membungkus entry mandiri Auth; halaman fitur privat dikomposisi AppShell.
 export function SiteShell({
   children,
   title,

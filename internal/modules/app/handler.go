@@ -36,7 +36,7 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 		Title:    framework.T(lang, "app.title"),
 		OGImage:  framework.OGImageURL(h.cfg.BaseURL),
 		PageData: framework.PageData{Lang: lang},
-		Body:     template.HTML(navSkeleton(appSkeleton)),
+		Body:     template.HTML(dashboardSkeleton(navSkeleton(appSkeleton), framework.Menu())),
 		InitialData: framework.InitialData{
 			"env":   h.cfg.Env,
 			"lang":  lang,

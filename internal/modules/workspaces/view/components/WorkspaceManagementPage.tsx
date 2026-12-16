@@ -6,6 +6,7 @@ import {
 } from "react";
 import { t } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
+import { CrudForm } from "../../../../components/private-app/crud";
 import {
   deleteWorkspace,
   inviteWorkspaceMember,
@@ -150,7 +151,7 @@ export function WorkspaceManagementPage({
           {t("tasks.workspace.manage_title", { workspace: workspace.name })}
         </h1>
       </header>
-        {error && (
+        {error && activeTab !== "settings" && (
           <p role="alert" className="text-xs text-red-600 dark:text-red-400">
             {error}
           </p>
@@ -351,7 +352,12 @@ export function WorkspaceManagementPage({
               <h3 className="mb-1 text-xs font-semibold">
                 {t("tasks.workspace.rename")}
               </h3>
-              <form
+              <CrudForm
+                ariaLabel={t("tasks.workspace.rename")}
+                busy={busy}
+                error={error}
+                submitLabel={t("tasks.workspace.rename")}
+                submitDisabled={!nameDraft.trim() || nameDraft.trim() === workspace.name}
                 className="flex flex-wrap gap-2"
                 onSubmit={(event) => {
                   event.preventDefault();
@@ -362,6 +368,24 @@ export function WorkspaceManagementPage({
                     setNotice(next);
                   });
                 }}
+                actionsClassName="contents"
+                submitClassName="px-3 py-1 text-xs"
+                extraActions={
+                  <Button
+                    variant="bare"
+                    disabled={busy}
+                    onClick={() => {
+                      if (!window.confirm(t("tasks.workspace.delete_confirm"))) return;
+                      void run(async () => {
+                        await deleteWorkspace(username, workspace.id);
+                        onBack(null);
+                      }, false);
+                    }}
+                    className="ml-auto px-3 py-1 text-xs text-red-600"
+                  >
+                    {t("tasks.workspace.delete")}
+                  </Button>
+                }
               >
                 <input
                   value={nameDraft}
@@ -370,28 +394,7 @@ export function WorkspaceManagementPage({
                   aria-label={t("tasks.workspace.rename")}
                   className="min-w-0 flex-1 border border-slate-300 px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-950"
                 />
-                <Button
-                  type="submit"
-                  disabled={busy || !nameDraft.trim() || nameDraft.trim() === workspace.name}
-                  className="px-3 py-1 text-xs"
-                >
-                  {t("tasks.workspace.rename")}
-                </Button>
-                <Button
-                  variant="bare"
-                  disabled={busy}
-                  onClick={() => {
-                    if (!window.confirm(t("tasks.workspace.delete_confirm"))) return;
-                    void run(async () => {
-                      await deleteWorkspace(username, workspace.id);
-                      onBack(null);
-                    }, false);
-                  }}
-                  className="ml-auto px-3 py-1 text-xs text-red-600"
-                >
-                  {t("tasks.workspace.delete")}
-                </Button>
-              </form>
+              </CrudForm>
             </section>
           )}
 

@@ -1,17 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { getLang, t } from "../../app/view/i18n";
-import { PageTitle, SiteShell } from "../../app/view/shell";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
-import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
+import { useCurrentUser } from "../../../components/user-menu";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
-import { InsightsManual } from "./components/InsightsManual";
 import { getInsights, listTaskGroups, listWorkspaces, type InsightsReport, type Workspace } from "./api";
 
 type TaskGroup = { id: string; name: string };
 
-function readParam(name: string) {
-  return new URL(window.location.href).searchParams.get(name) ?? "";
+function readParam(name: string, search?: string) {
+  return new URLSearchParams(search ?? window.location.search).get(name) ?? "";
 }
 
 function getCustomRangeIssue(start: string, end: string) {
@@ -200,18 +199,30 @@ function ThroughputChart({
   );
 }
 
-export function InsightsApp() {
+export function InsightsApp({
+  search,
+}: {
+  search?: string;
+} = {}) {
   const [user, , userLoading] = useCurrentUser();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(true);
-  const [workspaceID, setWorkspaceID] = useState(readParam("workspace"));
+  const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
   const [groups, setGroups] = useState<TaskGroup[]>([]);
   const [report, setReport] = useState<InsightsReport | null>(null);
-  const [preset, setPreset] = useState(readParam("preset") || "7d");
-  const [start, setStart] = useState(readParam("start"));
-  const [end, setEnd] = useState(readParam("end"));
+  const [preset, setPreset] = useState(() => readParam("preset", search) || "7d");
+  const [start, setStart] = useState(() => readParam("start", search));
+  const [end, setEnd] = useState(() => readParam("end", search));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (search === undefined) return;
+    setWorkspaceID(readParam("workspace", search));
+    setPreset(readParam("preset", search) || "7d");
+    setStart(readParam("start", search));
+    setEnd(readParam("end", search));
+  }, [search]);
 
   useEffect(() => {
     if (user && window.location.pathname === "/insights") {
@@ -306,22 +317,14 @@ export function InsightsApp() {
     preset === "custom" ? getCustomRangeIssue(start, end) : "";
 
   return (
-    <SiteShell
-      title={<PageTitle>{t("insights.title")}</PageTitle>}
-      username={user?.email}
-      navPath="/insights"
-      contentClassName="max-w-6xl"
-      mainClassName="px-3 py-4 sm:px-6 sm:py-6"
-      headerTrailing={<UserMenu user={user} loading={userLoading} />}
-      rightPanel={<InsightsManual />}
-      headerActions={
+    <div className="mx-auto w-full max-w-6xl">
+      <div className="mb-4">
         <WorkspacePills
           workspaces={workspaces}
           active={active}
           onSelect={changeWorkspace}
         />
-      }
-    >
+      </div>
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t("insights.period.label")}>
           {(["7d", "14d", "30d", "custom"] as const).map((option) => (
@@ -381,11 +384,7 @@ export function InsightsApp() {
         )}
 
         {loading && (
-          <div role="status" aria-busy="true" aria-label={t("insights.loading")} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((item) => (
-              <Card key={item} className="h-28 animate-pulse bg-slate-200 dark:bg-slate-800" />
-            ))}
-          </div>
+          <InsightsLoadingSkeleton />
         )}
 
         {!loading && error && (
@@ -485,6 +484,6 @@ export function InsightsApp() {
           </>
         )}
       </div>
-    </SiteShell>
+    </div>
   );
 }

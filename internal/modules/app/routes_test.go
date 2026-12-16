@@ -1,9 +1,11 @@
 package app
 
 import (
+	"html/template"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/gatralaya/framework/internal/framework/core"
@@ -55,6 +57,62 @@ func TestAppRegisterOnlyMountsDashboardRoutes(t *testing.T) {
 		if location := recorder.Header().Get("Location"); location != "/login" {
 			t.Errorf("GET %s Location = %q, want /login", path, location)
 		}
+	}
+}
+
+func TestAppPageBootstrapPreservesNamespacedDeepLink(t *testing.T) {
+	previous := framework.ResolveCurrentUser
+	framework.ResolveCurrentUser = func(*http.Request) (string, bool, error) {
+		return "alice", true, nil
+	}
+	t.Cleanup(func() { framework.ResolveCurrentUser = previous })
+
+	tmpl, err := parseTemplates(template.FuncMap{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := NewHandler(tmpl, framework.Config{Env: "test"})
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@alice@example.test/app?view=activity",
+		nil,
+	)
+	recorder := httptest.NewRecorder()
+	handler.App(recorder, request)
+
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	body := recorder.Body.String()
+	if !strings.Contains(body, "/static/js/entry.js") {
+		t.Fatal("app bootstrap does not load the shared entry")
+	}
+	if strings.Contains(body, "window.__INITIAL_DATA__ =") {
+		t.Fatal("app template must leave initial-data parsing to the shared entry")
+	}
+	if !strings.Contains(body, `"path":"/@alice@example.test/app?view=activity"`) {
+		t.Fatal("app bootstrap does not preserve the namespaced request URL")
+	}
+	if !strings.Contains(body, `data-dashboard-skeleton-hero`) ||
+		!strings.Contains(body, `data-dashboard-skeleton`) ||
+		strings.Contains(body, `max-w-md`) {
+		t.Fatal("app bootstrap does not include the dashboard-shaped loading skeleton")
+	}
+}
+
+func TestDashboardSkeletonMatchesVisibleMenuFeatures(t *testing.T) {
+	menu := []framework.MenuItem{
+		{Key: "dashboard"},
+		{Key: "tasks", DescKey: "tasks.description"},
+		{Key: "workspaces"},
+		{Key: "usage", VisibilityEndpoint: "/api/usage"},
+	}
+	got := dashboardSkeleton(appSkeleton, menu)
+	if cards := strings.Count(got, `data-dashboard-skeleton-card`); cards != 3 {
+		t.Fatalf("dashboard skeleton cards = %d, want 3", cards)
+	}
+	if descriptions := strings.Count(got, `class="mt-4 space-y-2"`); descriptions != 2 {
+		t.Fatalf("dashboard skeleton descriptions = %d, want 2", descriptions)
 	}
 }
 

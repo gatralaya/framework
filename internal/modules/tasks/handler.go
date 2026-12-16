@@ -117,7 +117,7 @@ func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID strin
 	return h.serviceForUser(ownerID)
 }
 
-// tasksPage menampilkan wrapper halaman tugas (view/pages/index.gohtml); UI diisi React lewat tasks.js.
+// tasksPage menampilkan bootstrap App untuk halaman tugas.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
 	_, ok := h.resolveUserID(r)
 	if !ok {

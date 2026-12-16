@@ -37,14 +37,17 @@ sebelum memilih jalurnya.
    ada. Pakai komponen bersama (`Card`, `Button`, `Avatar`) dan utilitas `app`.
 4. **Bahasa konten = id + en.** Semua teks lewat i18n (`locales/id.json` +
    `locales/en.json`), jangan hardcode string di Go/React.
-5. **Manage CRUD = SPA; public detail = SSR bila perlu.** UI manage yang
-   terautentikasi berjalan sebagai SPA dan memakai JSON API. Gunakan SSR hanya
-   untuk halaman view/detail publik yang memang membutuhkan URL publik,
-   crawlability, atau metadata SEO.
-6. **Tasks adalah acuan UI, bukan cetakan wajib.** Gunakan pola layout, shell,
-   routing SPA, state, dan komponen bersama dari `internal/modules/tasks/view/`
-   untuk modul baru; sesuaikan bentuk Board/List/Archive dengan kebutuhan
-   domain, jangan menyalin fitur Tasks yang tidak relevan.
+5. **Semua UI manage setelah login memakai satu SPA App.** Untuk CRUD dan
+   halaman manage terautentikasi, App di `internal/modules/app` memiliki shell,
+   router, dan registry. Modul tetap memiliki halaman React, client API,
+   komponen, dan tesnya; daftarkan halaman lewat `view/private-app.tsx`.
+   Pertahankan URL halaman dan API backend milik modul. Jangan membuat shell,
+   router, atau entry SPA privat terpisah per modul.
+6. **Tasks adalah acuan UI, bukan cetakan wajib.** Gunakan pola layout,
+   state/API domain, dan komponen bersama dari `internal/modules/tasks/view/`;
+   gunakan kontribusi `private-app.tsx` untuk memasang UI ke App. Sesuaikan
+   bentuk Board/List/Archive dengan kebutuhan domain, jangan menyalin fitur
+   Tasks yang tidak relevan.
 7. **Manual modul selalu bilingual dan sinkron.** Saat membuat modul atau
    mengubah alur yang terlihat pengguna/operator, ikuti
    `.opencode/skills/module-manual/SKILL.md` dan perbarui pasangan manual dalam
@@ -58,11 +61,14 @@ sebelum memilih jalurnya.
 Tentukan:
 
 - **Nama modul** (snake_case, tunggal, deskriptif): dipakai untuk folder, package
-  Go, prefix rute, prefix key i18n, dan nama bundle JS.
+  Go, prefix rute, dan prefix key i18n.
 - **Route API**: `GET/POST/PATCH/DELETE` untuk data CRUD; semua operasi dan
   otorisasi tetap divalidasi di server.
-- **Route manage**: halaman privat yang menjadi entry point SPA; navigasi,
-  state, dan interaksi CRUD dikelola di client tanpa full-page reload.
+- **Route manage**: pertahankan URL halaman lama dan handler/route di modul
+  pemiliknya, tetapi sajikan bootstrap SPA bersama App. Kontribusikan halaman
+  ke registry App melalui `view/private-app.tsx`; shell dan navigasi dimiliki
+  App. Navigasi, state, dan interaksi CRUD berjalan di client tanpa
+  full-page reload.
 - **Route publik (opsional)**: URL view/detail yang bisa diakses publik dan
   membutuhkan SEO/crawlability. Halaman ini dirender SSR; jangan SSR halaman
   manage privat hanya untuk mengisi UI React.
@@ -85,23 +91,25 @@ internal/modules/<nama>/
 ├── model.go             # struct data, request/response
 ├── repository.go        # akses data melalui collectionstore
 ├── service.go           # logika bisnis, validasi
-├── handler.go           # handler HTTP (decode → service → JSON/SSR)
+├── handler.go           # handler HTTP (decode → service → JSON/bootstrap)
 ├── routes.go            # func routes(h *Handler) []framework.Route
-├── pages.go             # embed.FS + parsePage() untuk view/pages/*.gohtml
-├── package.json         # script "build" untuk bundle frontend
+├── pages.go             # opsional: parse template bootstrap atau public SSR
+├── package.json         # metadata modul frontend; tanpa build mandiri untuk manage
 ├── service_test.go      # test service (Go)
 └── view/
-    ├── App.tsx          # komponen utama halaman
+    ├── App.tsx          # UI manage milik domain
     ├── api.ts           # client fetch ke rute modul
+    ├── private-app.tsx  # kontribusi route lazy ke SPA App
     ├── api.test.ts      # test vitest client (bila ada)
-    ├── pages/                # hanya jika ada halaman publik SSR
+    ├── pages/            # bootstrap manage dan/atau halaman public SSR
     └── components/
-        ├── <Nama>Form.tsx / <Nama>List.tsx dst.  # sub-komponen UI
-        └── entry.tsx     # entrypoint hydrasi React
+        └── <Nama>Form.tsx / <Nama>List.tsx dst.  # sub-komponen UI
 ```
 
-> Buat lapisan hanya bila benar-benar diperlukan (YAGNI). Contoh minimal:
-> modul `tasks` punya persis file di atas. Jangan menambah file kosong.
+`package.json` diperlukan agar kontribusi frontend ditemukan; jangan
+menambahkan script build/entry mandiri untuk UI manage. `pages.go` dan
+`view/pages/` diperlukan bila URL manage memerlukan template bootstrap atau
+modul memiliki halaman publik SSR.
 
 ## Langkah 3 — Lapisan Go (backend)
 
@@ -189,9 +197,11 @@ func (r *Repository) EnsureCollections(ctx context.Context) error {
   - `framework.CurrentUser(r)` → `(userID string, ok bool)`.
   - `framework.Resolve(r)` → bahasa (`"id"`/`"en"`).
   - `framework.T(lang, key)` / `framework.JSON(w, status, v)` / `framework.ErrorJSON(w, status, msg)`.
-- Halaman manage: kirim dokumen entry SPA tanpa merender data CRUD atau konten
-  pengguna di server. Pastikan route privat mengarahkan pengguna tanpa sesi ke
-  login; browser mengambil data melalui JSON API yang dilindungi sesi.
+- Halaman manage: route HTTP modul tetap menyajikan URL lama, tetapi respons
+  mem-bootstrap entry bersama `/app` (`entry.js`), bukan entry/bundle SPA modul.
+  Jangan merender data CRUD atau konten pengguna di server. Pastikan handler
+  mengarahkan pengguna tanpa sesi ke login; browser mengambil data melalui
+  JSON API modul yang dilindungi sesi.
 - Halaman publik SSR: render konten, title, dan metadata relevan di server.
   Sertakan hanya data publik; jangan memasukkan data privat ke HTML atau
   `InitialData`.
@@ -271,18 +281,15 @@ func parsePage() *template.Template {
 ```json
 {
   "name": "@gatra/<nama>",
-  "private": true,
-  "scripts": {
-    "build": "esbuild view/components/entry.tsx --bundle --outfile=../../../static/js/<nama>.js --format=esm --jsx=automatic --minify --define:process.env.NODE_ENV=\\\"production\\\""
-  }
+  "private": true
 }
 ```
-> Bundle otomatis ter-deteksi oleh `scripts/modules.mjs` → ikut `bun run build`.
-> Nama file output `static/js/<nama>.js` harus sama dengan yang dipanggil
-> shell manage atau halaman publik SSR bila membutuhkan JavaScript enhancement.
-> Setelah menambah atau mengubah manifest workspace, sinkronkan `bun.lock`
-> dengan `bun install --lockfile-only`, lalu verifikasi memakai
-> `bun run check:lockfile`. Generator modul menjalankan sinkronisasi ini otomatis.
+> Metadata ini diperlukan oleh `scripts/modules.mjs` untuk menemukan kontribusi
+> `view/private-app.tsx`. UI manage menjadi lazy contribution registry App dan
+> tidak menghasilkan `static/js/<nama>.js`. Tambahkan script build mandiri hanya
+> bila modul memang memiliki entry terpisah yang sesuai scope (mis. auth/login
+> atau docs publik). Jika manifest/dependency berubah, sinkronkan `bun.lock`
+> dan verifikasi dengan `bun run check:lockfile`.
 
 ### 4b. view/api.ts
 ```ts
@@ -306,32 +313,41 @@ export async function create<Nama>(body: CreateRequest) {
 > Selalu sertakan `credentials: "include"` (sesi cookie). `encodeURIComponent(id)`
 > untuk id di path.
 
-### 4c. view/components/entry.tsx
+### 4c. view/private-app.tsx
 ```tsx
-import { createRoot } from "react-dom/client";
-import { <Nama>App } from "../App";
+import type {
+  PrivateAppContribution,
+  PrivatePageProps,
+} from "../../../components/private-app/contract";
 
-const rootEl = document.getElementById("app");
-if (!rootEl) throw new Error("elemen #app tidak tersedia untuk hydrasi");
-
-createRoot(rootEl).render(<<Nama>App />);
+export const privateAppContribution: PrivateAppContribution = {
+  routes: [{
+    path: "/<nama>",
+    mount: "user",
+    menuKey: "<nama>",
+    load: async () => {
+      const { FeatureApp } = await import("./App");
+      return {
+        default: (props: PrivatePageProps) => (
+          <FeatureApp onNavigate={props.navigate} />
+        ),
+      };
+    },
+  }],
+};
 ```
-> Untuk halaman manage mandiri, bungkus konten dengan `SiteShell` dari
-> `internal/modules/app/view/shell.tsx` dan atur `title`, `contentClassName`,
-> serta `mainClassName` sesuai kebutuhan. Jangan membuat ulang sidebar,
-> navigasi mobile, theme/language switch, atau header shell.
-> Pisahkan komponen halaman konten dari shell/router agar bisa dipakai mandiri
-> maupun di-embed di `/app`. Bila di-embed, komponen menerima props yang
-> dibutuhkan dan tidak merender shell/header duplikat; lihat `TasksPage` dan
-> integrasinya di `internal/modules/app/view/app/app.tsx`.
-> Catatan: `internal/modules/app/` adalah module khusus (halaman web inti `/`, `/app`, template SSR root, runtime view) — bukan pola modul CRUD biasa.
+> App menemukan kontribusi ini saat build, me-load halaman secara lazy, dan
+> membungkusnya dengan `AppShell`. Komponen modul hanya merender konten domain;
+> jangan menambahkan `SiteShell`, `AppShell`, header, sidebar, atau entry
+> `createRoot` sendiri. Contoh aktif: `internal/modules/tasks/view/private-app.tsx`.
 
 > Untuk CRUD, komponen manage adalah SPA: seluruh interaksi (list, filter,
 > pagination, form, create/update/delete) menggunakan state client dan JSON API,
 > tanpa navigasi dokumen penuh. Gunakan URL browser untuk state navigasi yang
-> perlu dibagikan/di-refresh (mis. filter dan halaman), dan dukung direct load
-> atau refresh pada route manage. Data otoritatif, validasi, dan otorisasi tetap
-> berada di server.
+> perlu dibagikan/di-refresh (mis. filter dan halaman). App mempertahankan URL
+> lama, direct load, refresh, dan Back/Forward; konten dan client API tetap di
+> modul pemiliknya. Data otoritatif, validasi, dan otorisasi tetap berada di
+> server.
 
 > Jadikan `internal/modules/tasks/view/App.tsx` acuan pengelolaan state dan
 > route SPA: baca state awal dari URL, ubah URL dengan History API untuk
@@ -342,10 +358,11 @@ createRoot(rootEl).render(<<Nama>App />);
 
 ### 4d. Layout, komponen, dan interaksi manage
 
-- Mulai dari shell dan sistem komponen bersama. Gunakan `SiteShell` untuk
-  halaman fitur mandiri dan konten halaman yang sama (tanpa shell ganda) untuk
-  embed workspace. Atur lebar konten dan padding responsif berdasarkan
-  kepadatan informasi, bukan dengan membuat layout global baru.
+- Halaman manage terautentikasi dirender di dalam `AppShell` milik App; modul
+  hanya menyumbang konten halaman. Gunakan `SiteShell` hanya untuk halaman
+  mandiri yang memang bukan bagian dari area manage `/app` (mis. auth/login atau
+  halaman publik). Atur lebar konten dan padding responsif tanpa membuat shell
+  global baru.
 - Bentuk halaman dengan hierarki jelas: judul/konteks, navigasi tampilan bila
   ada, aksi utama dekat konteksnya, lalu konten. Kelompokkan data terkait dalam
   section semantik; jaga alignment kontrol dan kepadatan antarbaris konsisten.
@@ -385,14 +402,14 @@ createRoot(rootEl).render(<<Nama>App />);
   (`internal/components/button`), `Avatar`.
 - Gunakan `t("<prefix>.key")` untuk semua teks.
 
-### 4f. `view/pages/*.gohtml` (opsional, halaman publik SSR saja)
+### 4f. `view/pages/*.gohtml` (opsional: bootstrap manage atau public SSR)
 
-File template ini hanya dibuat untuk view/detail publik yang membutuhkan
-crawlability atau SEO. Halaman manage privat tidak memerlukan wrapper SEO atau
-SSR skeleton; sajikan entry SPA, lalu tampilkan loading, error, empty, dan
-loaded states di React. Pastikan state loading dapat diakses (mis.
-`role="status"` dan `aria-busy="true"`) dan bentuknya sesuai dengan UI yang
-sedang dimuat.
+Template manage boleh dipakai untuk menyajikan bootstrap App pada URL lama,
+tetapi harus memakai entry bersama `/static/js/entry.js`, bukan bundle/entry
+privat modul. Jangan merender data CRUD privat di HTML. Loading, error, empty,
+dan loaded states ditampilkan React; skeleton bootstrap harus mencerminkan
+struktur UI yang sedang dimuat. Buat konten SSR selain bootstrap hanya untuk
+view/detail publik yang membutuhkan crawlability atau SEO.
 
 Contoh template detail SSR publik (konten utama dirender di server; React
 enhancement opsional):
@@ -489,13 +506,14 @@ sementara dan menutup server sendiri, sehingga aman dijalankan berulang.
 Verifikasi hasil akhir:
 - Modul jalan: `make dev`; uji direct load/refresh dan navigasi SPA pada route
   manage serta akses publik dan metadata SSR pada route detail (bila ada).
-- Bundle frontend ter-build: `bun run build` menghasilkan `static/js/<nama>.js`.
+- Bundle frontend ter-build: `bun run build` menghasilkan entry bersama
+  `static/js/entry.js` dan lazy chunks untuk kontribusi UI yang tersedia.
 - Seluruh tes lulus (exit 0), bukan sekadar ditulis.
 
 ## Checklist penyelesaian
 
 - [ ] Semua file modul dibuat di `internal/modules/<nama>/`
-- [ ] `package.json` punya script `build`
+- [ ] Route UI manage terdaftar lewat `view/private-app.tsx`; tidak ada shell atau entry SPA privat per modul
 - [ ] `bun.lock` sinkron dengan manifest workspace (`bun run check:lockfile`)
 - [ ] Blank import ditambah di `internal/framework/builtins/modules.go`
 - [ ] Key i18n ditambahkan ke `locales/id.json` dan `locales/en.json`

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../app/view/i18n";
 import { WorkspacesApp, WorkspacesPage } from "./App";
@@ -120,6 +120,21 @@ describe("WorkspacesPage", () => {
     expect(onManage).toHaveBeenCalledWith("ws-team");
   });
 
+  it("uses the shared empty collection state when no workspaces exist", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ workspaces: [] }),
+      }),
+    );
+
+    render(<WorkspacesPage username="owner@example.com" />);
+
+    const empty = await screen.findByText(t("workspaces.empty"));
+    expect(empty.closest('[role="status"]')).toBeTruthy();
+  });
+
   it("membuat workspace lalu memilihnya", async () => {
     const created = {
       id: "ws-new",
@@ -146,12 +161,20 @@ describe("WorkspacesPage", () => {
       />,
     );
     await screen.findByText("Rapat");
+    const form = screen.getByRole("form", { name: t("workspaces.create") });
+    const createButton = within(form).getByRole("button", {
+      name: t("workspaces.create"),
+    }) as HTMLButtonElement;
+    expect(createButton.disabled).toBe(true);
 
     fireEvent.change(
-      screen.getByRole("textbox", { name: t("workspaces.name_placeholder") }),
+      within(form).getByRole("textbox", { name: t("workspaces.name_placeholder") }),
       { target: { value: "Rapat" } },
     );
-    fireEvent.click(screen.getByRole("button", { name: t("workspaces.create") }));
+    expect(createButton.disabled).toBe(false);
+    createButton.focus();
+    expect(document.activeElement).toBe(createButton);
+    fireEvent.submit(form);
 
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -179,53 +202,55 @@ describe("WorkspacesPage", () => {
       created_at: "2026-12-02T00:00:00Z",
       updated_at: "2026-12-02T00:00:00Z",
     };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((path: string) => {
-        if (path === "/api/auth/me") {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ user: { id: "owner-1", email: "owner@example.com" } }),
-          });
-        }
-        if (path === "/owner@example.com/api/workspaces") {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ workspaces: [workspace] }),
-          });
-        }
-        if (path === "/owner@example.com/api/workspaces/ws-team/members") {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
-              members: [
-                {
-                  id: "owner-1",
-                  email: "owner@example.com",
-                  role: "owner",
-                  joined_at: "2026-12-02T00:00:00Z",
-                },
-              ],
-            }),
-          });
-        }
+    const fetchMock = vi.fn((path: string) => {
+      if (path === "/api/auth/me") {
         return Promise.resolve({
           ok: true,
-          json: async () => ({ invitations: [] }),
+          json: async () => ({ user: { id: "owner-1", email: "owner@example.com" } }),
         });
-      }),
-    );
+      }
+      if (path === "/owner@example.com/api/workspaces") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({ workspaces: [workspace] }),
+        });
+      }
+      if (path === "/owner@example.com/api/workspaces/ws-team/members") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            members: [
+              {
+                id: "owner-1",
+                email: "owner@example.com",
+                role: "owner",
+                joined_at: "2026-12-02T00:00:00Z",
+              },
+            ],
+          }),
+        });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ invitations: [] }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
 
     render(<WorkspacesApp />);
 
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/owner@example.com/api/workspaces",
+        expect.objectContaining({ method: "GET" }),
+      ),
+    );
     expect(
       await screen.findByRole("heading", {
         name: t("tasks.workspace.manage_title", { workspace: workspace.name }),
       }),
     ).toBeTruthy();
-    expect(
-      screen.getByRole("region", { name: t("workspaces.manual.title") }),
-    ).toBeTruthy();
+    expect(document.querySelector("[data-app-shell-main]")).toBeNull();
     expect(screen.getAllByRole("tab")).toHaveLength(3);
     expect(window.location.search).toContain("view=manage");
 

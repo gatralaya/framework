@@ -167,7 +167,7 @@ func (h *Handler) serviceForInvitation(invitationID string) (*Service, error) {
 	return NewService(repo), nil
 }
 
-// workspacesPage menampilkan wrapper halaman workspace; UI diisi React lewat workspaces.js.
+// workspacesPage menampilkan bootstrap App untuk halaman workspace.
 func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.resolveUserID(r); !ok {
 		framework.ExpireSessionCookie(w)

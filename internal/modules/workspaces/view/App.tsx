@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { t } from "../../app/view/i18n";
-import { PageTitle, SiteShell } from "../../app/view/shell";
 import { Button } from "../../../components/button";
-import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import {
+  CrudCollectionState,
+  CrudForm,
+} from "../../../components/private-app/crud";
+import { useCurrentUser } from "../../../components/user-menu";
 import { InvitationAcceptance } from "./components/InvitationAcceptance";
+import { WorkspaceListSkeleton } from "./components/WorkspacePageSkeleton";
 import { WorkspaceManagementPage } from "./components/WorkspaceManagementPage";
-import { WorkspaceManual } from "./components/WorkspaceManual";
 import { createWorkspace, listWorkspaces } from "./api";
 import type { Workspace } from "./types";
 
@@ -73,34 +76,6 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function WorkspaceListSkeleton() {
-  return (
-    <div
-      role="status"
-      aria-label={t("workspaces.loading")}
-      aria-busy="true"
-    >
-      <ul
-        aria-hidden="true"
-        className="divide-y divide-slate-200 dark:divide-slate-800"
-      >
-        {[0, 1].map((item) => (
-          <li
-            key={item}
-            className="flex items-center justify-between gap-4 px-5 py-4"
-          >
-            <div className="min-w-0 flex-1 space-y-2.5">
-              <div className="h-5 w-36 bg-slate-200 dark:bg-slate-800" />
-              <div className="h-4 w-64 max-w-full bg-slate-200 dark:bg-slate-800" />
-            </div>
-            <div className="h-9 w-24 shrink-0 bg-slate-200 dark:bg-slate-800" />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
 type Props = {
   showHeader?: boolean;
   username?: string;
@@ -128,6 +103,7 @@ export function WorkspacesPage({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
 
   const selected = useMemo(
     () => workspaces.find((workspace) => workspace.id === selectedID),
@@ -144,7 +120,7 @@ export function WorkspacesPage({
       return;
     }
     setLoading(true);
-    setError("");
+    setLoadError("");
     try {
       const data = await listWorkspaces(username);
       const list = data.workspaces ?? [];
@@ -157,7 +133,7 @@ export function WorkspacesPage({
         }
       }
     } catch (err: unknown) {
-      setError(errorMessage(err, t("workspaces.error_load")));
+      setLoadError(errorMessage(err, t("workspaces.error_load")));
     } finally {
       setLoading(false);
     }
@@ -241,12 +217,17 @@ export function WorkspacesPage({
           </p>
         </div>
       )}
-      {error && (
-        <p role="alert" className="mb-3 text-xs text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      )}
-      <form className="mb-4 flex gap-3" onSubmit={create}>
+      <CrudForm
+        ariaLabel={t("workspaces.create")}
+        onSubmit={create}
+        busy={busy}
+        error={error}
+        submitLabel={t("workspaces.create")}
+        submitDisabled={!name.trim()}
+        className="mb-4 flex flex-wrap gap-3"
+        actionsClassName="contents"
+        submitClassName="px-5 py-2 text-sm"
+      >
         <input
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -255,27 +236,25 @@ export function WorkspacesPage({
           aria-label={t("workspaces.name_placeholder")}
           className="h-11 min-w-0 flex-1 border border-slate-300 px-3 text-base dark:border-slate-700 dark:bg-slate-950"
         />
-        <Button
-          type="submit"
-          disabled={busy || !name.trim()}
-          className="px-5 py-2 text-sm"
-        >
-          {t("workspaces.create")}
-        </Button>
-      </form>
+      </CrudForm>
       <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t("workspaces.list")}
           </h2>
         </div>
-        {loading ? (
-          <WorkspaceListSkeleton />
-        ) : workspaces.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
-            {t("workspaces.empty")}
-          </p>
-        ) : (
+        <CrudCollectionState
+          loading={loading}
+          loadingLabel={t("workspaces.loading")}
+          loadingContent={<WorkspaceListSkeleton />}
+          error={loadError}
+          empty={!loadError && workspaces.length === 0}
+          emptyContent={
+            <p className="px-5 py-6 text-sm text-slate-500 dark:text-slate-400">
+              {t("workspaces.empty")}
+            </p>
+          }
+        >
           <ul aria-label={t("workspaces.list")} className="divide-y divide-slate-200 dark:divide-slate-800">
             {workspaces.map((workspace) => {
               const active = workspace.id === selectedID;
@@ -327,13 +306,17 @@ export function WorkspacesPage({
               );
             })}
           </ul>
-        )}
+        </CrudCollectionState>
       </div>
     </div>
   );
 }
 
-export function WorkspacesApp() {
+export function WorkspacesApp({
+  onNavigate,
+}: {
+  onNavigate?: (href: string) => void;
+} = {}) {
   const [route, setRoute] = useState<WorkspaceRoute>(readWorkspaceRoute);
   const [user, , userLoading] = useCurrentUser();
 
@@ -365,9 +348,13 @@ export function WorkspacesApp() {
 
   const navigate = (href: string) => {
     const target = new URL(href, window.location.href);
-    const dynamicWorkspace = `/${user?.email ?? ""}/workspaces`;
+    const namespace = window.location.pathname.split("/")[1];
+    const routeUsername =
+      namespace && namespace !== "workspaces" ? namespace : user?.email ?? "";
+    const dynamicWorkspace = `/${routeUsername}/workspaces`;
     if (target.pathname !== "/workspaces" && target.pathname !== dynamicWorkspace) {
-      window.location.assign(target.href);
+      if (onNavigate) onNavigate(target.pathname + target.search + target.hash);
+      else window.location.assign(target.href);
       return;
     }
     const next = routeFromParams(target.searchParams);
@@ -394,37 +381,25 @@ export function WorkspacesApp() {
     navigate(workspacePath(workspaceID ?? ""));
   };
 
-  return (
-    <SiteShell
-      title={<PageTitle>{t("app.menu.workspaces")}</PageTitle>}
-      navPath={route.path}
+  const content = route.invitation && route.token ? (
+    <InvitationAcceptance
+      username={user?.email ?? ""}
+      invitationID={route.invitation}
+      token={route.token}
+      onAccepted={(workspace) => changeWorkspace(workspace.id)}
+      onBack={() => backToList(null)}
+    />
+  ) : (
+    <WorkspacesPage
+      showHeader={false}
       username={user?.email}
-      onNavigate={navigate}
-      contentClassName="max-w-4xl"
-      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
-      rightPanel={<WorkspaceManual />}
-      headerTrailing={<UserMenu user={user} loading={userLoading} />}
-    >
-      {route.invitation && route.token ? (
-        <InvitationAcceptance
-          username={user?.email ?? ""}
-          invitationID={route.invitation}
-          token={route.token}
-          onAccepted={(workspace) => changeWorkspace(workspace.id)}
-          onBack={() => backToList(null)}
-        />
-      ) : (
-        <WorkspacesPage
-          showHeader={false}
-          username={user?.email}
-          userLoading={userLoading}
-          workspaceID={route.workspace}
-          view={route.view}
-          onWorkspaceChange={changeWorkspace}
-          onManage={manageWorkspace}
-          onBackToList={backToList}
-        />
-      )}
-    </SiteShell>
+      userLoading={userLoading}
+      workspaceID={route.workspace}
+      view={route.view}
+      onWorkspaceChange={changeWorkspace}
+      onManage={manageWorkspace}
+      onBackToList={backToList}
+    />
   );
+  return content;
 }

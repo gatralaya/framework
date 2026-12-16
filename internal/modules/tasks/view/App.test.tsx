@@ -860,12 +860,7 @@ describe("TasksPage", () => {
     expect(
       document.querySelector('[data-task-loading-toolbar="true"]'),
     ).not.toBeNull();
-    expect(document.querySelector("main")?.className).toContain(
-      "tasks-scroll",
-    );
-    expect(document.querySelector("main")?.className).toContain(
-      "px-3 py-4 sm:px-6 sm:py-6 xl:px-8 xl:py-8",
-    );
+    expect(document.querySelector("main")).toBeNull();
   });
 
   it("menormalkan q langsung dari URL dan mempertahankan view, workspace, serta hash", async () => {
@@ -1028,11 +1023,7 @@ describe("TasksPage", () => {
         "?workspace=workspace-1&view=board",
       ),
     );
-    const pageHeader = document.querySelector<HTMLElement>(
-      "[data-app-shell-main] > div",
-    );
-    expect(pageHeader).toBeTruthy();
-    const filter = within(pageHeader!).getByRole("button", {
+    const filter = screen.getByRole("button", {
       name: t("tasks.sprint_filter.label"),
     });
     expect(filter.textContent).toContain(t("tasks.sprint_filter.all"));
@@ -1469,14 +1460,9 @@ describe("TasksPage", () => {
 
     render(<TasksApp />);
     await screen.findByText("Personal Sprint Task");
-    const pageHeader = document.querySelector<HTMLElement>(
-      "[data-app-shell-main] > div",
-    );
-    expect(pageHeader).toBeTruthy();
-    const filter = within(pageHeader!).getByRole("button", {
+    const filter = screen.getByRole("button", {
       name: t("tasks.sprint_filter.label"),
     });
-    expect(pageHeader!.contains(filter)).toBe(true);
     fireEvent.click(filter);
     expect(
       within(screen.getByRole("menu", { name: t("tasks.sprint_filter.label") }))
@@ -1565,44 +1551,8 @@ describe("TasksPage", () => {
     );
   });
 
-  it("menggunakan dropdown avatar bersama di header Tasks", async () => {
+  it("renders feature content without a standalone main shell", async () => {
     window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((path: string) =>
-        Promise.resolve({
-          ok: true,
-          json: async () =>
-            path === "/api/auth/me"
-              ? { user: { id: "user-1", email: "tasks@example.com" } }
-              : { tasks: [] },
-        }),
-      ),
-    );
-
-    render(<TasksApp />);
-    const avatars = await screen.findAllByRole("button", {
-      name: "tasks@example.com",
-    });
-    const avatar = avatars[0];
-    if (!avatar) throw new Error("avatar Tasks tidak ditemukan");
-    fireEvent.click(avatar);
-
-    const menu = screen.getByRole("menu");
-    expect(within(menu).getByText("tasks@example.com")).toBeTruthy();
-    expect(
-      screen.getByRole("menuitem", { name: t("auth.card.logout") }),
-    ).toBeTruthy();
-    expect(menu).toBeTruthy();
-  });
-
-  it("menerapkan scrollbar panel pada main /tasks", async () => {
-    window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
-    (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__ = {
-      lang: "id",
-      path: "/tasks?view=board",
-      menu: [],
-    };
     vi.stubGlobal(
       "fetch",
       vi.fn((path: string) =>
@@ -1619,9 +1569,7 @@ describe("TasksPage", () => {
     render(<TasksApp />);
     await screen.findByRole("tab", { name: t("tasks.view.board") });
 
-    const main = document.querySelector("main");
-    expect(main?.className).toContain("tasks-scroll");
-    expect(main?.className).toContain("overflow-y-auto");
-    expect(main?.className).not.toContain("overflow-x-auto");
+    expect(document.querySelector("main")).toBeNull();
+    expect(document.querySelector("[data-app-shell-main]")).toBeNull();
   });
 });

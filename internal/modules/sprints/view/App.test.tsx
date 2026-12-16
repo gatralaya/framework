@@ -199,6 +199,74 @@ afterEach(() => {
 });
 
 describe("SprintsApp", () => {
+  it("creates and edits sprints through shared forms while preserving sprint fields", async () => {
+    render(<SprintsApp />);
+
+    const createForm = await screen.findByRole("form", {
+      name: t("sprints.create"),
+    });
+    const createName = within(createForm).getByRole("textbox", {
+      name: t("sprints.name_placeholder"),
+    }) as HTMLInputElement;
+    expect(createName.maxLength).toBe(80);
+    expect(
+      (within(createForm).getByRole("button", {
+        name: t("sprints.create"),
+      }) as HTMLButtonElement).disabled,
+    ).toBe(true);
+
+    fireEvent.change(createName, { target: { value: "Release sprint" } });
+    fireEvent.change(
+      within(createForm).getByLabelText(t("sprints.start_date")),
+      { target: { value: "2026-12-10" } },
+    );
+    fireEvent.change(
+      within(createForm).getByLabelText(t("sprints.end_date")),
+      { target: { value: "2026-12-20" } },
+    );
+    fireEvent.submit(createForm);
+
+    await waitFor(() =>
+      expect(api.createSprint).toHaveBeenCalledWith(
+        "owner@example.com",
+        workspace.id,
+        "Release sprint",
+        "2026-12-10",
+        "2026-12-20",
+      ),
+    );
+
+    await screen.findByRole("heading", { name: sprint.name });
+    fireEvent.click(screen.getByRole("button", { name: t("sprints.edit") }));
+    const editForm = screen.getByRole("form", { name: t("sprints.save") });
+    fireEvent.change(
+      within(editForm).getByRole("textbox", {
+        name: t("sprints.name_placeholder"),
+      }),
+      { target: { value: "Sprint One Updated" } },
+    );
+    fireEvent.change(
+      within(editForm).getByLabelText(t("sprints.start_date")),
+      { target: { value: "2026-12-11" } },
+    );
+    fireEvent.change(
+      within(editForm).getByLabelText(t("sprints.end_date")),
+      { target: { value: "2026-12-21" } },
+    );
+    fireEvent.submit(editForm);
+
+    await waitFor(() =>
+      expect(api.updateSprint).toHaveBeenCalledWith(
+        "owner@example.com",
+        workspace.id,
+        sprint.id,
+        "Sprint One Updated",
+        "2026-12-11",
+        "2026-12-21",
+      ),
+    );
+  });
+
   it("shows a sprint skeleton while the default workspace and overview load", async () => {
     window.history.replaceState(null, "", "/root@gatralaya.com/sprints");
     let resolveWorkspaces!: (value: { workspaces: (typeof workspace)[] }) => void;
@@ -245,6 +313,19 @@ describe("SprintsApp", () => {
     expect(
       screen.queryByRole("status", { name: t("sprints.loading") }),
     ).toBeNull();
+  });
+
+  it("uses the shared empty collection state when the workspace has no sprints", async () => {
+    api.listOverview.mockResolvedValue({
+      sprints: [],
+      tasks: [],
+      workspace,
+    });
+
+    render(<SprintsApp />);
+
+    const empty = await screen.findByText(t("sprints.empty"));
+    expect(empty.closest('[role="status"]')).toBeTruthy();
   });
 
   it("shows workspace switching in the left navigation header", async () => {

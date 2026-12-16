@@ -6,7 +6,9 @@ if (!rootEl) {
   throw new Error("elemen #app tidak tersedia untuk hidrasi");
 }
 
-const initialData = (window as unknown as { __INITIAL_DATA__?: Initial })
-  .__INITIAL_DATA__ ?? {};
+const existingData = (window as unknown as { __INITIAL_DATA__?: Initial })
+  .__INITIAL_DATA__;
+const rawInitialData = document.getElementById("initial-data")?.textContent?.trim();
+const initialData = existingData ?? (rawInitialData ? JSON.parse(rawInitialData) : {});
 
 createRoot(rootEl).render(<App initial={initialData} />);

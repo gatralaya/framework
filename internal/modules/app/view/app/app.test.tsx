@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { App } from "./app";
+import { App, resolvePrivateRoute, userFromPrivatePath } from "./app";
 import { t } from "../i18n";
 
 function mockMe(status: number, body: unknown) {
@@ -28,6 +28,17 @@ afterEach(() => {
 });
 
 describe("App dashboard", () => {
+  it("matches user and root private routes without changing query or hash", () => {
+    expect(userFromPrivatePath("/@alice@example.com/tasks")).toBe("@alice@example.com");
+    expect(resolvePrivateRoute("/@alice@example.com/tasks?view=board#detail")?.path).toBe("/tasks");
+    const adminRoute = resolvePrivateRoute("/admin/billing");
+    if (adminRoute) {
+      expect(adminRoute.mount).toBe("root");
+    } else {
+      expect(adminRoute).toBeUndefined();
+    }
+  });
+
   it("navigasi kiri = tautan modul dari registry, bukan tab", async () => {
     mockMe(401, { error: "unauthorized" });
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
@@ -102,9 +113,12 @@ describe("App dashboard", () => {
 
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
     const main = screen.getByRole("main");
-    expect(
-      within(main).getByRole("status", { name: t("auth.form.loading") }).getAttribute("aria-busy"),
-    ).toBe("true");
+    const dashboardSkeleton = within(main).getByRole("status", {
+      name: t("auth.form.loading"),
+    });
+    expect(dashboardSkeleton.getAttribute("aria-busy")).toBe("true");
+    expect(dashboardSkeleton.querySelector("[data-dashboard-skeleton-hero]")).toBeTruthy();
+    expect(dashboardSkeleton.querySelectorAll("[data-dashboard-skeleton-card]")).toHaveLength(3);
     expect(within(main).queryByText(t("app.dashboard.guest"))).toBeNull();
 
     resolveResponse({

@@ -82,6 +82,17 @@ ikuti konvensi kode dan validasi terfokus yang relevan.
   terkait dan hilangkan bagian opsional yang tidak berdampak; jangan membuat
   placeholder atau daftar “N/A”.
 
+## Batas arsitektur UI manage Gatra
+
+Untuk CRUD/manage UI yang memerlukan login, gunakan keputusan arsitektur yang
+sudah disetujui di `docs/specs/private-app-ui/spec.md`: App memiliki satu SPA,
+shell, router, dan registry; halaman React serta client API tetap dimiliki
+modul domain dan berkontribusi melalui `view/private-app.tsx`. URL halaman lama
+dan API backend modul tetap dipertahankan. Spec fitur baru harus memperlakukan
+ini sebagai batas repo, bukan membuka lagi pilihan shell atau SPA per modul.
+Ubah batas tersebut hanya jika pengguna secara eksplisit meminta pengecualian
+dan menyetujui revisi keputusan arsitektur.
+
 ## Prosedur discovery
 
 1. Ambil tujuan dan konteks dari permintaan; periksa repo/dokumen hanya untuk

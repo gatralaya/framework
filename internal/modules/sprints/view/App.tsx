@@ -7,13 +7,16 @@ import {
 } from "react";
 import { IconPencil, IconPlus, IconTrash } from "@tabler/icons-react";
 import { t } from "../../app/view/i18n";
-import { PageTitle, SiteShell } from "../../app/view/shell";
 import { Button } from "../../../components/button";
 import { Dropdown } from "../../../components/dropdown";
-import { UserMenu, useCurrentUser } from "../../../components/user-menu";
+import { SprintLoadingSkeleton } from "./components/SprintLoadingSkeleton";
+import {
+  CrudCollectionState,
+  CrudForm,
+} from "../../../components/private-app/crud";
+import { useCurrentUser } from "../../../components/user-menu";
 import { AssigneeAvatar } from "../../tasks/view/components/AssigneeAvatar";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
-import { SprintManual } from "./components/SprintManual";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import { createTask } from "../../tasks/view/api";
 import { TASK_STATUS_DOT, type TaskGroup } from "../../tasks/view/types";
@@ -40,78 +43,8 @@ function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
 
-function readWorkspaceID() {
-  return new URL(window.location.href).searchParams.get("workspace") ?? "";
-}
-
-function SprintLoadingSkeleton() {
-  const block = "bg-slate-200 dark:bg-slate-800";
-
-  return (
-    <div
-      role="status"
-      aria-label={t("sprints.loading")}
-      aria-busy="true"
-    >
-      <div aria-hidden="true" className="space-y-4">
-        {[0, 1].map((sprint) => (
-          <section
-            key={sprint}
-            className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
-          >
-            <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
-              <div className="space-y-2">
-                <div className={`${block} h-4 w-32`} />
-                <div className={`${block} h-3 w-48 max-w-full`} />
-              </div>
-              <div className="flex gap-2">
-                <div className={`${block} h-9 w-28`} />
-                <div className={`${block} h-9 w-[4.5rem]`} />
-              </div>
-            </header>
-            <ul className="divide-y divide-slate-200 dark:divide-slate-800">
-              {[0, 1].map((task) => (
-                <li
-                  key={task}
-                  className="flex flex-col gap-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-4"
-                >
-                  <div className="space-y-2">
-                    <div className={`${block} h-4 w-56 max-w-full`} />
-                    <div className="flex gap-2">
-                      <div className={`${block} h-3 w-20`} />
-                      <div className={`${block} h-3 w-24`} />
-                    </div>
-                  </div>
-                  <div className={`${block} h-9 w-full sm:w-44`} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-        <section className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
-          <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
-            <div className={`${block} h-4 w-24`} />
-            <div className={`${block} h-9 w-28`} />
-          </header>
-          {[0, 1].map((task) => (
-            <div
-              key={task}
-              className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-3 last:border-b-0 dark:border-slate-800 sm:px-4"
-            >
-              <div className="space-y-2">
-                <div className={`${block} h-4 w-56 max-w-full`} />
-                <div className="flex gap-2">
-                  <div className={`${block} h-3 w-20`} />
-                  <div className={`${block} h-3 w-24`} />
-                </div>
-              </div>
-              <div className={`${block} h-9 w-44`} />
-            </div>
-          ))}
-        </section>
-      </div>
-    </div>
-  );
+function readWorkspaceID(search?: string) {
+  return new URLSearchParams(search ?? window.location.search).get("workspace") ?? "";
 }
 
 type DropTarget =
@@ -119,12 +52,16 @@ type DropTarget =
   | { kind: "backlog" }
   | null;
 
-export function SprintsApp() {
+export function SprintsApp({
+  search,
+}: {
+  search?: string;
+} = {}) {
   const [user, , userLoading] = useCurrentUser();
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [taskGroups, setTaskGroups] = useState<TaskGroup[]>([]);
-  const [workspaceID, setWorkspaceID] = useState(readWorkspaceID);
+  const [workspaceID, setWorkspaceID] = useState(() => readWorkspaceID(search));
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -139,6 +76,10 @@ export function SprintsApp() {
   } | null>(null);
   const [draggedTaskID, setDraggedTaskID] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
+
+  useEffect(() => {
+    if (search !== undefined) setWorkspaceID(readWorkspaceID(search));
+  }, [search]);
 
   useEffect(() => {
     if (user && window.location.pathname === "/sprints") {
@@ -509,33 +450,25 @@ export function SprintsApp() {
     }
   };
 
-  const navigate = (href: string) => {
-    window.location.assign(href);
-  };
-
   return (
-    <SiteShell
-      title={<PageTitle>{t("app.menu.sprints")}</PageTitle>}
-      navPath={window.location.pathname + window.location.search}
-      username={user?.email}
-      navHeader={
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="mb-4">
         <WorkspacePills
           workspaces={workspaces}
           active={activeWorkspace}
           onSelect={changeWorkspace}
         />
-      }
-      onNavigate={navigate}
-      contentClassName="max-w-5xl"
-      mainClassName="px-3 py-4 sm:px-7 sm:py-7 lg:px-8"
-      rightPanel={<SprintManual />}
-      headerTrailing={<UserMenu user={user} loading={userLoading} />}
-    >
+      </div>
       <div className="space-y-5">
-        {error && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-
         {!editing && (
-        <form
+        <CrudForm
+          ariaLabel={t("sprints.create")}
+          busy={busy}
+          error={error}
+          submitLabel={t("sprints.create")}
+          submitDisabled={!name.trim()}
+          actionsClassName="contents"
+          submitClassName="h-11 w-full sm:w-auto"
           onSubmit={submitCreate}
           className="grid gap-3 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-[minmax(14rem,1fr)_minmax(9rem,auto)_minmax(9rem,auto)_auto] sm:items-end sm:p-4"
         >
@@ -576,23 +509,30 @@ export function SprintsApp() {
               className="h-11 w-full border border-slate-300 px-3 text-sm dark:border-slate-700 dark:bg-slate-950"
             />
           </label>
-          <Button
-            type="submit"
-            disabled={busy || !name.trim()}
-            className="h-11 w-full sm:w-auto"
-          >
-            {t("sprints.create")}
-          </Button>
-        </form>
+        </CrudForm>
         )}
 
         {loading || !workspacesLoaded ? (
-          <SprintLoadingSkeleton />
+          <CrudCollectionState
+            loading
+            loadingLabel={t("sprints.loading")}
+            loadingContent={<SprintLoadingSkeleton />}
+            empty={false}
+            emptyContent={null}
+          />
         ) : (
           <div className="space-y-4" aria-busy={busy}>
-            {sprints.length === 0 && (
-              <p className="border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">{t("sprints.empty")}</p>
-            )}
+            <CrudCollectionState
+              loading={false}
+              loadingContent={null}
+              empty={sprints.length === 0 && !error}
+              emptyContent={
+                <p className="border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  {t("sprints.empty")}
+                </p>
+              }
+            >
+            <div className="space-y-4">
             {sprints.map((sprint) => (
               <section
                 key={sprint.id}
@@ -618,7 +558,17 @@ export function SprintsApp() {
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
                   {editing?.id === sprint.id ? (
-                    <form
+                    <CrudForm
+                      ariaLabel={t("sprints.save")}
+                      busy={busy}
+                      error={error}
+                      submitLabel={t("sprints.save")}
+                      submitDisabled={!name.trim()}
+                      cancelLabel={t("sprints.cancel")}
+                      cancelClassName="h-9 w-full"
+                      onCancel={resetForm}
+                      actionsClassName="contents"
+                      submitClassName="h-9 w-full"
                       onSubmit={submitSprint}
                       className="grid w-full grid-cols-2 gap-2 sm:grid-cols-[minmax(12rem,1fr)_auto_auto_auto_auto]"
                     >
@@ -643,9 +593,7 @@ export function SprintsApp() {
                         aria-label={t("sprints.end_date")}
                         className="h-9 w-full border border-slate-300 px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
                       />
-                      <Button type="submit" disabled={busy || !name.trim()} className="h-9 w-full">{t("sprints.save")}</Button>
-                      <Button type="button" variant="secondary" onClick={resetForm} className="h-9 w-full">{t("sprints.cancel")}</Button>
-                    </form>
+                    </CrudForm>
                   ) : (
                     <>
                       <div>
@@ -748,6 +696,8 @@ export function SprintsApp() {
                 </ul>
               </section>
             ))}
+            </div>
+            </CrudCollectionState>
 
             <section
               onDragOver={(event) => {
@@ -828,6 +778,6 @@ export function SprintsApp() {
           </div>
         )}
       </div>
-    </SiteShell>
+    </div>
   );
 }

@@ -9,14 +9,16 @@ mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
   service, handler, routes, module, pages, service_test.
 - Modul backend + sesi: `internal/modules/auth/` — integrasi `framework.CurrentUser`,
   cookie sesi, halaman login SSR.
-- Frontend manage mandiri (SPA, bundle sendiri): `internal/modules/tasks/view/` —
-  `App.tsx`, `api.ts`, `components/entry.tsx`; Tasks adalah referensi utama
-  untuk layout fitur, routing SPA, state CRUD, dan interaksi lintas tampilan.
+- Frontend CRUD setelah login: `internal/modules/tasks/view/` —
+  `App.tsx`, `api.ts`, `private-app.tsx`, dan komponen; source domain tetap di
+  Tasks, sedangkan App mengorkestrasi route dan shell SPA bersama.
 - Halaman publik SSR: tambahkan template di `view/pages/` hanya jika modul
   menyediakan view/detail publik yang butuh URL tersendiri, crawlability, atau
   metadata SEO.
-- Frontend di dalam workspace `/app`: `internal/modules/auth/view/App.tsx` dan
-  `internal/modules/app/view/app/app.tsx` (cara halaman di-embed ke `AppShell` sebagai tab).
+- Kontribusi frontend ke `/app`:
+  `internal/modules/tasks/view/private-app.tsx`,
+  `internal/components/private-app/contract.ts`, dan
+  `internal/modules/app/view/app/app.tsx`.
 
 ### Tasks sebagai referensi UI lintas modul
 
@@ -35,9 +37,10 @@ bukan untuk mewajibkan setiap modul meniru jenis tampilan atau fitur Tasks.
 - `internal/components/dropdown/` dan
   `internal/components/markdown-composer/`: gunakan komponen ini saat
   kebutuhannya cocok; jangan menduplikasi perilaku, aksesibilitas, atau styling.
-- `internal/modules/app/view/shell.tsx`: `SiteShell` untuk halaman fitur
-  mandiri dan `AppShell` untuk area workspace. Konten yang bisa di-embed tidak
-  boleh membawa shell kedua atau header duplikat.
+- `internal/modules/app/view/shell.tsx`: `AppShell` membungkus seluruh halaman
+  manage setelah login. Kontribusi modul hanya merender konten domain dan tidak
+  boleh membawa shell, header, atau sidebar kedua. `SiteShell` untuk halaman
+  mandiri yang bukan bagian dari area manage `/app`.
 
 Arsip Tasks, retensi otomatis, dan tampilan kanban bukan persyaratan generik.
 Yang dapat digunakan ulang adalah prinsipnya: status/route yang eksplisit,
@@ -66,11 +69,11 @@ perilaku CRUD yang sama di semua tampilan.
 
 ## Layout dan UX modul
 
-- **Gunakan shell yang sudah ada.** Halaman mandiri memakai `SiteShell` dari
-  `internal/modules/app/view/shell.tsx`; halaman di `/app` memakai shell
-  workspace yang disediakan induknya. Jangan menggandakan header, sidebar,
-  navigasi mobile, pemilih tema/bahasa, atau kontrol akun. Sediakan satu
-  komponen konten yang dapat dipakai pada kedua konteks dengan props yang jelas.
+- **Gunakan shell yang sudah ada.** Semua UI manage terautentikasi memakai
+  `AppShell` yang disediakan App melalui kontribusi `view/private-app.tsx`.
+  Modul tidak membuat `SiteShell`, entry `createRoot`, router, header, sidebar,
+  navigasi mobile, pemilih tema/bahasa, atau kontrol akun sendiri. `SiteShell`
+  hanya untuk halaman mandiri yang bukan bagian dari manage `/app`.
 - **Buat hierarki halaman yang konsisten.** Tampilkan konteks/judul, tab atau
   filter jika ada, aksi utama di dekat area yang dipengaruhinya, lalu konten.
   Atur batas lebar konten dan padding melalui props shell; jangan menetapkan
@@ -114,7 +117,13 @@ perilaku CRUD yang sama di semua tampilan.
 
 ## SPA manage vs SSR publik
 
-- **Manage CRUD adalah SPA privat.** Entry HTML hanya menjadi shell/bootstrap;
+- **Semua manage CRUD setelah login adalah satu SPA privat.** App di
+  `internal/modules/app` memiliki entry, shell, router, dan registry. Setiap
+  modul menyimpan halaman React, client API TypeScript, tes, dan route/backend
+  API-nya sendiri, lalu memasang UI melalui `view/private-app.tsx`. URL halaman
+  lama tetap berlaku, tetapi modul tidak menghasilkan entry atau shell SPA
+  privat mandiri.
+- Entry HTML manage hanya menjadi shell/bootstrap;
   UI list, detail privat, form, filter, pagination, create, update, dan delete
   dirender serta dinavigasikan di client tanpa full-page reload. Jangan merender
   data CRUD privat di HTML/SSR.
@@ -128,6 +137,8 @@ perilaku CRUD yang sama di semua tampilan.
 - Halaman SPA yang menunggu API menampilkan loading state pada lingkup yang
   tepat, lalu state data/error/empty. Loading state harus accessible (mis.
   `role="status"` dan `aria-busy="true"`) dan tidak menutupi error atau empty state.
+- Skeleton harus mencerminkan struktur halaman yang sedang dimuat, bukan
+  placeholder generik yang mengubah layout secara mencolok.
 - Untuk menghindari layout shift dalam SPA, pertahankan ukuran/layout komponen
   saat loading dan saat data tampil. Kesesuaian geometri SSR diwajibkan hanya
   untuk konten SSR yang benar-benar dihidrasi, bukan untuk shell SPA.
@@ -201,8 +212,9 @@ perilaku CRUD yang sama di semua tampilan.
   - Go: `go test ./internal/modules/<nama>/... -count=1`
   - Frontend: `bun run vitest run internal/modules/<nama>`
   - TypeScript: `bun run tsc --noEmit`
-  - Build frontend modul: `bun run --cwd internal/modules/<nama> build`, pastikan
-    `static/js/<nama>.js` dihasilkan.
+  - Build frontend: `bun run build`; pastikan entry bersama
+    `static/js/entry.js` dan lazy chunks kontribusi terbangun. Modul manage
+    tidak menghasilkan bundle SPA privat sendiri.
 - Sebelum lapor selesai: `make lint` dan `make test`.
 - Untuk change mayor, E2E juga merupakan bagian quality gate; lihat bagian
   "E2E (server sungguhan, HTTP API)" di bawah.

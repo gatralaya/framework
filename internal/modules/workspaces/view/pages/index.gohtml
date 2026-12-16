@@ -23,15 +23,9 @@
   <script id="initial-data" type="application/json">
     {{ .InitialData }}
   </script>
-
-  <!-- Baca datanya menggunakan JS biasa -->
-  <script>
-    const rawData = document.getElementById('initial-data').textContent;
-    window.__INITIAL_DATA__ = JSON.parse(rawData);
-  </script>
 </head>
 <body>
   <div id="app"></div>
-  <script type="module" src="/static/js/workspaces.js?v={{ .AssetVersion }}"></script>
+  <script type="module" src="/static/js/entry.js?v={{ .AssetVersion }}"></script>
 </body>
 </html>

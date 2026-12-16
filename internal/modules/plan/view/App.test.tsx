@@ -14,15 +14,6 @@ vi.mock("../../../components/user-menu", () => ({
   UserMenu: () => null,
 }));
 
-vi.mock("../../app/view/shell", () => ({
-  SiteShell: ({ children }: { children: React.ReactNode }) => (
-    <div>{children}</div>
-  ),
-  PageTitle: ({ children }: { children: React.ReactNode }) => (
-    <>{children}</>
-  ),
-}));
-
 vi.mock("../../workspaces/view/components/WorkspacePills", () => ({
   WorkspacePills: () => null,
 }));
