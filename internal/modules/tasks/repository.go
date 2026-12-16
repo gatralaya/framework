@@ -1305,23 +1305,29 @@ func (r *Repository) CreateTask(
 
 // ListWorkspaceTasks mengembalikan semua tugas aktif dalam workspace.
 func (r *Repository) ListWorkspaceTasks(workspaceID string) ([]Task, error) {
+	tasks, _, err := r.ListWorkspaceTasksWithGroups(workspaceID)
+	return tasks, err
+}
+
+// ListWorkspaceTasksWithGroups returns active tasks and their groups from one group lookup.
+func (r *Repository) ListWorkspaceTasksWithGroups(workspaceID string) ([]Task, []TaskGroup, error) {
+	groups, err := r.ListWorkspaceTaskGroups(workspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
 	records, err := r.search(context.Background(), taskItemsCollection, []collectionstore.Filter{
 		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
 		{Field: "is_archived", Op: collectionstore.OpEqual, Value: false},
 	})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tasks, err := decodeTasks(records)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := r.enrichTasks(tasks); err != nil {
-		return nil, err
-	}
-	groups, err := r.ListWorkspaceTaskGroups(workspaceID)
-	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	groupPosition := make(map[string]int64, len(groups))
 	for _, group := range groups {
@@ -1340,7 +1346,7 @@ func (r *Repository) ListWorkspaceTasks(workspaceID string) ([]Task, error) {
 		}
 		return left.ID < right.ID
 	})
-	return tasks, nil
+	return tasks, groups, nil
 }
 
 // ListWorkspaceArchivedTasks mengembalikan arsip terbaru dalam workspace.

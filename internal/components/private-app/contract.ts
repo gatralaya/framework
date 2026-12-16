@@ -1,9 +1,12 @@
 import type { ComponentType } from "react";
+import type { SessionUser } from "../user-menu";
 
 export type PrivateMount = "root" | "user";
 
 export type PrivatePageProps = {
   username?: string;
+  user: SessionUser | null;
+  userLoading: boolean;
   pathname: string;
   search: string;
   hash: string;

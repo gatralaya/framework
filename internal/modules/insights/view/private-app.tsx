@@ -18,8 +18,8 @@ export const privateAppContribution: PrivateAppContribution = {
       load: async () => {
         const { InsightsApp } = await import("./App");
         return {
-          default: function InsightsPage({ search }: PrivatePageProps) {
-            return <InsightsApp search={search} />;
+          default: function InsightsPage({ search, user, userLoading }: PrivatePageProps) {
+            return <InsightsApp search={search} user={user} userLoading={userLoading} />;
           },
         };
       },

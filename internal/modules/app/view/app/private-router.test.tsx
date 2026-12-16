@@ -21,6 +21,7 @@ const optionalPrivateRoutes = ([
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.history.replaceState(null, "", "/");
 });
 
@@ -45,6 +46,8 @@ describe("private app router", () => {
   it("renders a module-owned loading shape for every lazy private page", () => {
     const props = {
       username,
+      user: null,
+      userLoading: false,
       pathname: `${userPath}/app`,
       search: "",
       hash: "",
@@ -73,6 +76,8 @@ describe("private app router", () => {
     const { container } = render(
       <route.loadingFallback
         username={username}
+        user={null}
+        userLoading={false}
         pathname={`${userPath}/tasks`}
         search="?view=archive"
         hash=""
@@ -133,5 +138,58 @@ describe("private app router", () => {
       window.history.forward();
       await waitFor(() => expect(window.location.pathname).toBe(`${userPath}/tasks`));
     });
+
+  });
+
+  it("shares the verified session with Insights instead of checking it again", async () => {
+    window.history.replaceState(null, "", `${userPath}/insights`);
+    const insightsRoute = privateRoutes.find((route) => route.path === "/insights");
+    if (!insightsRoute?.loadPanel) throw new Error("Missing Insights manual panel");
+    const loadPanel = insightsRoute.loadPanel;
+    const panelLoad = vi.spyOn(insightsRoute, "loadPanel");
+    const events: string[] = [];
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/auth/me") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { id: "alice", email } }),
+        };
+      }
+      if (path === `${userPath}/api/workspaces`) {
+        events.push("workspaces");
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ workspaces: [] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    panelLoad.mockImplementation(async () => {
+      events.push("manual-panel");
+      return loadPanel();
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <App
+        initial={{
+          env: "test",
+          path: `${userPath}/insights`,
+          menu,
+        }}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(`${userPath}/api/workspaces`, expect.anything());
+    });
+    await waitFor(() => expect(panelLoad).toHaveBeenCalled());
+    expect(
+      fetchMock.mock.calls.filter(([input]) => String(input) === "/api/auth/me"),
+    ).toHaveLength(1);
+    expect(events.indexOf("workspaces")).toBeLessThan(events.indexOf("manual-panel"));
   });
 });

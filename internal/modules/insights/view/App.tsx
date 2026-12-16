@@ -3,11 +3,9 @@ import { getLang, t } from "../../app/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
-import { useCurrentUser } from "../../../components/user-menu";
+import type { SessionUser } from "../../../components/user-menu";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
-import { getInsights, listTaskGroups, listWorkspaces, type InsightsReport, type Workspace } from "./api";
-
-type TaskGroup = { id: string; name: string };
+import { getInsights, listWorkspaces, type InsightsReport, type Workspace } from "./api";
 
 function readParam(name: string, search?: string) {
   return new URLSearchParams(search ?? window.location.search).get(name) ?? "";
@@ -201,14 +199,16 @@ function ThroughputChart({
 
 export function InsightsApp({
   search,
+  user,
+  userLoading,
 }: {
   search?: string;
-} = {}) {
-  const [user, , userLoading] = useCurrentUser();
+  user: SessionUser | null;
+  userLoading: boolean;
+}) {
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(true);
   const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
-  const [groups, setGroups] = useState<TaskGroup[]>([]);
   const [report, setReport] = useState<InsightsReport | null>(null);
   const [preset, setPreset] = useState(() => readParam("preset", search) || "7d");
   const [start, setStart] = useState(() => readParam("start", search));
@@ -273,13 +273,9 @@ export function InsightsApp({
     let cancelled = false;
     setLoading(true);
     setError("");
-    void Promise.all([
-      getInsights(user.email, workspaceID, preset, start, end),
-      listTaskGroups(user.email, workspaceID),
-    ]).then(([data, groupData]) => {
+    void getInsights(user.email, workspaceID, preset, start, end).then((data) => {
       if (cancelled) return;
       setReport(data);
-      setGroups(groupData.groups ?? []);
     }).catch((err) => {
       if (cancelled) return;
       setReport(null);
@@ -434,7 +430,7 @@ export function InsightsApp({
                 ) : (
                   <dl className="mt-3 space-y-2">
                     {Object.entries(report.snapshot.status_counts).map(([statusID, count]) => {
-                      const name = groups.find((group) => group.id === statusID)?.name ?? statusID;
+                      const name = report.groups.find((group) => group.id === statusID)?.name ?? statusID;
                       return (
                         <div key={statusID} className="flex justify-between gap-3 border-b border-slate-200 pb-2 last:border-0 dark:border-slate-800">
                           <dt className="text-sm">{name}</dt>

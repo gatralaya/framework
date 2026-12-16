@@ -19,6 +19,7 @@ export type InsightsReport = {
     overdue_total: number;
     status_counts: Record<string, number>;
   };
+  groups: Array<{ id: string; name: string }>;
   period: {
     start: string;
     end: string;
@@ -38,12 +39,6 @@ export type InsightsReport = {
 
 export async function listWorkspaces(username: string): Promise<{ workspaces: Workspace[] }> {
   return request<{ workspaces: Workspace[] }>(`/${username}/api/workspaces`);
-}
-
-export async function listTaskGroups(username: string, workspaceID: string) {
-  return request<{ groups: Array<{ id: string; name: string }> }>(
-    `/${username}/api/tasks/groups?workspace_id=${encodeURIComponent(workspaceID)}`,
-  );
 }
 
 export async function getInsights(

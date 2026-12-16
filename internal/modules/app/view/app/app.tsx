@@ -1,6 +1,7 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useState,
   type ComponentType,
@@ -10,13 +11,21 @@ import { t } from "../i18n";
 import { AppShell, PageTitle } from "../shell";
 import { Card } from "../../../../components/card";
 import { menuIcon, menuWithUsername, SiteNav, type MenuItem } from "../../../../components/nav";
-import { useCurrentUser, UserMenu } from "../../../../components/user-menu";
+import {
+  useCurrentUser,
+  UserMenu,
+  type SessionUser,
+} from "../../../../components/user-menu";
 import { DashboardManual } from "./DashboardManual";
 import { privateRoutes } from "../private-registry.generated";
 import type { PrivatePageProps, PrivateRouteRecord } from "../../../../components/private-app/contract";
 
-type User = { id: string; email: string };
-export type Initial = { env?: string; path?: string; user?: User | null; menu?: MenuItem[] };
+export type Initial = {
+  env?: string;
+  path?: string;
+  user?: SessionUser | null;
+  menu?: MenuItem[];
+};
 
 export function userFromPrivatePath(pathname: string): string | undefined {
   const match = pathname.match(/^\/(@[^/]+)(?:\/|$)/);
@@ -154,16 +163,32 @@ function FeatureIcon({ feature }: { feature: string }) {
   return <Icon aria-hidden="true" className="h-5 w-5" />;
 }
 
+function PrivatePageMount({
+  Page,
+  props,
+  onMount,
+}: {
+  Page: ComponentType<PrivatePageProps>;
+  props: PrivatePageProps;
+  onMount: () => void;
+}) {
+  useEffect(onMount, [onMount]);
+  return <Page {...props} />;
+}
+
 function PrivateRoute({
   initial,
   route,
   pathname,
+  user,
+  userLoading,
 }: {
   initial: Initial;
   route: PrivateRouteRecord;
   pathname: string;
+  user: SessionUser | null;
+  userLoading: boolean;
 }) {
-  const [user, , loading] = useCurrentUser(initial?.user ?? null);
   const menu = menuWithUsername(initial?.menu, user?.email);
   const username = userFromPrivatePath(pathname) ?? user?.email;
   const navigate = (href: string) => {
@@ -173,6 +198,8 @@ function PrivateRoute({
 
   const props: PrivatePageProps = {
     username,
+    user,
+    userLoading,
     pathname,
     search: typeof window === "undefined" ? "" : window.location.search,
     hash: typeof window === "undefined" ? "" : window.location.hash,
@@ -180,7 +207,12 @@ function PrivateRoute({
   };
 
   const Page = route.load ? privatePageComponent(route.load) : undefined;
-  const Panel = route.loadPanel ? privatePanelComponent(route.loadPanel) : undefined;
+  const [pageReadyPath, setPageReadyPath] = useState<string | null>(null);
+  const markPageReady = useCallback(() => setPageReadyPath(route.path), [route.path]);
+  const Panel =
+    route.loadPanel && pageReadyPath === route.path
+      ? privatePanelComponent(route.loadPanel)
+      : undefined;
   const PageFallback = route.loadingFallback;
 
   return (
@@ -193,7 +225,7 @@ function PrivateRoute({
           <span className="truncate">{initial.env ?? "development"}</span>
         </span>
       }
-      mobileActions={<UserMenu user={user} loading={loading} />}
+      mobileActions={<UserMenu user={user} loading={userLoading} />}
       rightPanel={
         Panel ? (
           <Suspense fallback={<RouterSkeleton />}>
@@ -210,7 +242,7 @@ function PrivateRoute({
             </RouterSkeleton>
           }
         >
-          <Page {...props} />
+          <PrivatePageMount Page={Page} props={props} onMount={markPageReady} />
         </Suspense>
       ) : (
         <RouterSkeleton />
@@ -294,7 +326,15 @@ export function App({ initial }: { initial: Initial }) {
     }
   }, [loading, user, route, isDashboardRoute]);
   if (route && !isDashboardRoute) {
-    return <PrivateRoute initial={initial} route={route} pathname={pathname} />;
+    return (
+      <PrivateRoute
+        initial={initial}
+        route={route}
+        pathname={pathname}
+        user={user}
+        userLoading={loading}
+      />
+    );
   }
 
   const env = initial?.env ?? "development";

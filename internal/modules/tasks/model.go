@@ -79,17 +79,24 @@ type DailyThroughput struct {
 	ThroughputCount int64  `json:"throughput_count"`
 }
 
+// InsightsTaskGroup contains the group fields needed to label report statuses.
+type InsightsTaskGroup struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
 // InsightsReport combines the current snapshot with projected historical metrics.
 type InsightsReport struct {
-	Snapshot                         InsightsSnapshot  `json:"snapshot"`
-	Period                           InsightsPeriod    `json:"period"`
-	Throughput                       int64             `json:"throughput"`
-	ThroughputByDay                  []DailyThroughput `json:"throughput_by_day"`
-	CycleMedianSeconds               int64             `json:"cycle_median_seconds"`
-	CycleTaskCount                   int64             `json:"cycle_task_count"`
-	HistoryAvailable                 bool              `json:"history_available"`
-	IncludesSyntheticStarterActivity bool              `json:"includes_synthetic_starter_activity"`
-	ProjectionUpdatedAt              *string           `json:"projection_updated_at"`
+	Snapshot                         InsightsSnapshot    `json:"snapshot"`
+	Groups                           []InsightsTaskGroup `json:"groups"`
+	Period                           InsightsPeriod      `json:"period"`
+	Throughput                       int64               `json:"throughput"`
+	ThroughputByDay                  []DailyThroughput   `json:"throughput_by_day"`
+	CycleMedianSeconds               int64               `json:"cycle_median_seconds"`
+	CycleTaskCount                   int64               `json:"cycle_task_count"`
+	HistoryAvailable                 bool                `json:"history_available"`
+	IncludesSyntheticStarterActivity bool                `json:"includes_synthetic_starter_activity"`
+	ProjectionUpdatedAt              *string             `json:"projection_updated_at"`
 }
 
 // InsightsPeriod defines an UTC report range.

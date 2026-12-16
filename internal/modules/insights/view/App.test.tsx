@@ -27,19 +27,26 @@ vi.mock("../../app/view/i18n", async () => {
 
 const api = vi.hoisted(() => ({
   getInsights: vi.fn(),
-  listTaskGroups: vi.fn(),
   listWorkspaces: vi.fn(),
 }));
 
 vi.mock("./api", () => api);
-vi.mock("../../../components/user-menu", () => ({
-  useCurrentUser: () => [
-    { id: "owner-id", email: "owner@example.com" },
-    vi.fn(),
-    false,
-  ],
-  UserMenu: () => null,
-}));
+
+const user = { id: "owner-id", email: "owner@example.com" };
+
+function renderInsightsApp(props: {
+  search?: string;
+  user?: typeof user | null;
+  userLoading?: boolean;
+} = {}) {
+  return render(
+    <InsightsApp
+      search={props.search}
+      user={props.user === undefined ? user : props.user}
+      userLoading={props.userLoading ?? false}
+    />,
+  );
+}
 
 afterEach(() => {
   cleanup();
@@ -53,9 +60,6 @@ describe("InsightsApp", () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
     });
-    api.listTaskGroups.mockResolvedValue({
-      groups: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
-    });
     api.getInsights.mockResolvedValue({
       snapshot: {
         active_total: 3,
@@ -63,6 +67,7 @@ describe("InsightsApp", () => {
         overdue_total: 1,
         status_counts: { todo: 2, done: 1 },
       },
+      groups: [{ id: "todo", name: "Todo" }, { id: "done", name: "Done" }],
       period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
       throughput: 2,
       throughput_by_day: [
@@ -76,7 +81,7 @@ describe("InsightsApp", () => {
       projection_updated_at: "2026-12-14T10:00:00Z",
     });
 
-    render(<InsightsApp />);
+    renderInsightsApp();
 
     await waitFor(() => expect(api.getInsights).toHaveBeenCalled());
     expect(document.querySelector("[data-app-shell-main]")).toBeNull();
@@ -101,7 +106,6 @@ describe("InsightsApp", () => {
         resolveWorkspaces = resolve;
       }),
     );
-    api.listTaskGroups.mockResolvedValue({ groups: [] });
     api.getInsights.mockResolvedValue({
       snapshot: {
         active_total: 3,
@@ -109,6 +113,7 @@ describe("InsightsApp", () => {
         overdue_total: 1,
         status_counts: {},
       },
+      groups: [],
       period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
       throughput: 2,
       throughput_by_day: [],
@@ -117,7 +122,11 @@ describe("InsightsApp", () => {
       history_available: true,
     });
 
-    render(<InsightsApp />);
+    const { rerender } = renderInsightsApp({ user: null, userLoading: true });
+
+    expect(api.listWorkspaces).not.toHaveBeenCalled();
+
+    rerender(<InsightsApp user={user} userLoading={false} />);
 
     await waitFor(() => expect(api.listWorkspaces).toHaveBeenCalled());
     const loadingStatus = screen.getByRole("status");
@@ -143,10 +152,9 @@ describe("InsightsApp", () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
     });
-    api.listTaskGroups.mockResolvedValue({ groups: [] });
     api.getInsights.mockRejectedValue(new Error("failed"));
 
-    render(<InsightsApp />);
+    renderInsightsApp();
 
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("failed");
@@ -156,7 +164,6 @@ describe("InsightsApp", () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
     });
-    api.listTaskGroups.mockResolvedValue({ groups: [] });
     api.getInsights.mockResolvedValue({
       snapshot: {
         active_total: 0,
@@ -164,6 +171,7 @@ describe("InsightsApp", () => {
         overdue_total: 0,
         status_counts: {},
       },
+      groups: [],
       period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
       throughput: 0,
       throughput_by_day: [],
@@ -172,7 +180,7 @@ describe("InsightsApp", () => {
       history_available: false,
     });
 
-    render(<InsightsApp />);
+    renderInsightsApp();
     expect(await screen.findByText(t("insights.history.not_available"))).toBeTruthy();
     expect(screen.getByText(t("insights.period.throughput_unavailable"))).toBeTruthy();
     expect(screen.queryByRole("img", { name: t("insights.chart.label") })).toBeNull();
@@ -182,7 +190,6 @@ describe("InsightsApp", () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
     });
-    api.listTaskGroups.mockResolvedValue({ groups: [] });
     api.getInsights.mockResolvedValue({
       snapshot: {
         active_total: 0,
@@ -190,6 +197,7 @@ describe("InsightsApp", () => {
         overdue_total: 0,
         status_counts: {},
       },
+      groups: [],
       period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
       throughput: 0,
       throughput_by_day: Array.from({ length: 8 }, (_, index) => ({
@@ -201,7 +209,7 @@ describe("InsightsApp", () => {
       history_available: true,
     });
 
-    render(<InsightsApp />);
+    renderInsightsApp();
     expect(await screen.findByText(t("insights.chart.no_throughput"))).toBeTruthy();
     expect(screen.getByRole("img", { name: t("insights.chart.label") })).toBeTruthy();
     const table = screen.getByRole("table", { name: t("insights.chart.table_caption") });
@@ -218,7 +226,7 @@ describe("InsightsApp", () => {
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
     });
 
-    render(<InsightsApp />);
+    renderInsightsApp();
 
     expect(await screen.findByText(t("insights.period.too_long"))).toBeTruthy();
     expect(api.getInsights).not.toHaveBeenCalled();
@@ -231,7 +239,6 @@ describe("InsightsApp", () => {
       api.listWorkspaces.mockResolvedValue({
         workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
       });
-      api.listTaskGroups.mockResolvedValue({ groups: [] });
 
       const report = {
         snapshot: {
@@ -240,6 +247,7 @@ describe("InsightsApp", () => {
           overdue_total: 0,
           status_counts: {},
         },
+        groups: [],
         period: { start: "2026-12-07T00:00:00Z", end: "2026-12-14T00:00:00Z", preset: "7d" },
         throughput: 5,
         throughput_by_day: [],
@@ -252,7 +260,7 @@ describe("InsightsApp", () => {
         ...report,
         includes_synthetic_starter_activity: true,
       });
-      const { unmount } = render(<InsightsApp />);
+      const { unmount } = renderInsightsApp();
 
       const disclosure =
         locale === "id"
@@ -265,7 +273,7 @@ describe("InsightsApp", () => {
         ...report,
         includes_synthetic_starter_activity: false,
       });
-      render(<InsightsApp />);
+      renderInsightsApp();
 
       await waitFor(() => expect(api.getInsights).toHaveBeenCalledTimes(2));
       expect(screen.queryByText(disclosure)).toBeNull();

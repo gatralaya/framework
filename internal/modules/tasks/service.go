@@ -85,11 +85,7 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 		return nil, ErrInvalidInsightsPeriod
 	}
 
-	tasks, err := s.repo.ListWorkspaceTasks(workspaceID)
-	if err != nil {
-		return nil, err
-	}
-	groups, err := s.repo.ListWorkspaceTaskGroups(workspaceID)
+	tasks, groups, err := s.repo.ListWorkspaceTasksWithGroups(workspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -201,6 +197,7 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 	}
 	report := &InsightsReport{
 		Snapshot:                         snapshot,
+		Groups:                           make([]InsightsTaskGroup, 0, len(groups)),
 		Period:                           InsightsPeriod{Start: startTime.UTC().Format(time.RFC3339), End: endTime.UTC().Format(time.RFC3339)},
 		Throughput:                       throughput,
 		ThroughputByDay:                  dailyThroughput,
@@ -208,6 +205,12 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 		CycleTaskCount:                   int64(len(durations)),
 		HistoryAvailable:                 projection != nil,
 		IncludesSyntheticStarterActivity: includesSyntheticStarterActivity,
+	}
+	for i := range groups {
+		report.Groups = append(report.Groups, InsightsTaskGroup{
+			ID:   groups[i].ID,
+			Name: groups[i].Name,
+		})
 	}
 	if projection != nil {
 		updatedAt := projection.LastUpdatedAt

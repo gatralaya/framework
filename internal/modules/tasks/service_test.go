@@ -908,6 +908,9 @@ func TestInsightsReportUsesProjectionAndSnapshot(t *testing.T) {
 	if report.Snapshot.StatusCounts[string(done)] != 1 {
 		t.Fatalf("done count = %d, want 1", report.Snapshot.StatusCounts[string(done)])
 	}
+	if len(report.Groups) != 3 || report.Groups[2].ID != "done" || report.Groups[2].Name != "Done" {
+		t.Fatalf("report groups = %+v, want ordered workflow groups with Done last", report.Groups)
+	}
 	if report.Throughput != 1 {
 		t.Fatalf("throughput = %d, want 1", report.Throughput)
 	}
