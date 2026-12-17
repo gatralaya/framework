@@ -20,6 +20,7 @@ import {
   IconLock,
   IconRunSprint,
   IconShieldCheck,
+  IconSettings,
   IconTimelineEvent,
   IconUsersGroup,
 } from "@tabler/icons-react";
@@ -565,6 +566,10 @@ export function SiteNav({
                 <span className={iconOnly ? "sr-only" : undefined}>
                   {username}
                 </span>
+                <IconSettings
+                  aria-hidden="true"
+                  className="ml-auto h-4 w-4 shrink-0"
+                />
               </button>
             ) : (
               <div

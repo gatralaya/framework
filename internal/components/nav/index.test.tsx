@@ -206,6 +206,28 @@ describe("SiteNav", () => {
     expect(userPlaceholder.nextElementSibling?.textContent).toBe(username);
   });
 
+  it("shows a settings SVG at the end of the account row", () => {
+    const onUserMenuClick = vi.fn();
+    render(
+      <SiteNav
+        items={[]}
+        username="owner@example.test"
+        onUserMenuClick={onUserMenuClick}
+      />,
+    );
+
+    const accountButton = screen.getByRole("button", {
+      name: `owner@example.test (${t("app.nav.settings")})`,
+    });
+    const settingsIcon = accountButton.querySelector("svg");
+
+    expect(settingsIcon).toBeTruthy();
+    expect(settingsIcon?.getAttribute("aria-hidden")).toBe("true");
+    expect(settingsIcon?.getAttribute("class")).toContain("ml-auto");
+    fireEvent.click(accountButton);
+    expect(onUserMenuClick).toHaveBeenCalledOnce();
+  });
+
   it("modul baru tanpa ikon khusus memakai ikon cadangan", () => {
     render(
       <SiteNav
