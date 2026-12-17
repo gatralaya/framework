@@ -125,6 +125,8 @@
   "app.settings.language_description": "Choose the interface language.",
   "app.settings.theme": "Theme",
   "app.settings.theme_description": "Choose a light or dark appearance.",
+  "app.tokens.loading": "Loading remaining tokens",
+  "app.tokens.load_failed": "Token balance unavailable",
   "app.dashboard.user": "Hello, {email}",
   "app.dashboard.guest": "Hello, guest",
   "app.dashboard.subtitle": "Choose a module below to manage your workspace and work.",

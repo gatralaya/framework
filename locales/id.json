@@ -125,6 +125,8 @@
   "app.settings.language_description": "Pilih bahasa antarmuka.",
   "app.settings.theme": "Tema",
   "app.settings.theme_description": "Pilih tampilan terang atau gelap.",
+  "app.tokens.loading": "Memuat sisa token",
+  "app.tokens.load_failed": "Saldo token tidak tersedia",
   "app.dashboard.user": "Halo, {email}",
   "app.dashboard.guest": "Halo, tamu",
   "app.dashboard.subtitle": "Pilih modul di bawah untuk mengelola workspace dan pekerjaan Anda.",

@@ -7,7 +7,8 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { t } from "../i18n";
+import { IconCoin } from "@tabler/icons-react";
+import { getLang, t } from "../i18n";
 import { AppShell, PageTitle } from "../shell";
 import { Card } from "../../../../components/card";
 import { Dropdown } from "../../../../components/dropdown";
@@ -33,6 +34,130 @@ type WorkspaceHeaderItem = {
   name: string;
   type?: "personal" | "shared";
 };
+
+type TokenBalanceState =
+  | { status: "loading" }
+  | { status: "hidden" }
+  | { status: "error" }
+  | { status: "loaded"; remaining: number };
+
+function TokenBalanceIndicator({
+  user,
+  enabled,
+}: {
+  user: SessionUser | null;
+  enabled: boolean;
+}) {
+  const [state, setState] = useState<TokenBalanceState>({ status: "loading" });
+
+  useEffect(() => {
+    if (!enabled || !user?.email) {
+      setState({ status: "hidden" });
+      return;
+    }
+
+    let active = true;
+    let denied = false;
+    let requestPending = false;
+    setState({ status: "loading" });
+    const loadBalance = async () => {
+      if (!active || denied || requestPending) return;
+      requestPending = true;
+      try {
+        const response = await fetch(`/${user.email}/api/usage`, {
+          credentials: "include",
+        });
+        if (!active) return;
+        if (response.status === 401 || response.status === 403) {
+          denied = true;
+          setState({ status: "hidden" });
+          return;
+        }
+        if (!response.ok) {
+          throw new Error(`usage API returned HTTP ${response.status}`);
+        }
+
+        const data = (await response.json()) as {
+          balance?: { remaining_tokens?: unknown };
+        };
+        const remaining = data.balance?.remaining_tokens;
+        if (
+          typeof remaining !== "number" ||
+          !Number.isSafeInteger(remaining) ||
+          remaining < 0
+        ) {
+          throw new Error("usage API returned an invalid token balance");
+        }
+        if (active) setState({ status: "loaded", remaining });
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not load remaining token balance:", error);
+        setState({ status: "error" });
+      } finally {
+        requestPending = false;
+      }
+    };
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void loadBalance();
+    };
+    const refreshTimer = window.setInterval(refreshWhenVisible, 15_000);
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    void loadBalance();
+    return () => {
+      active = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
+  }, [enabled, user?.email]);
+
+  if (!enabled || !user?.email || state.status === "hidden") return null;
+
+  const commonClassName =
+    "inline-flex h-8 shrink-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300";
+  if (state.status === "loading") {
+    return (
+      <span
+        role="status"
+        aria-label={t("app.tokens.loading")}
+        aria-busy="true"
+        className={commonClassName}
+      >
+        <IconCoin aria-hidden="true" className="h-4 w-4 shrink-0" />
+        <span
+          aria-hidden="true"
+          className="h-3 w-10 animate-pulse bg-slate-200 dark:bg-slate-700"
+        />
+      </span>
+    );
+  }
+
+  const label =
+    state.status === "error"
+      ? t("app.tokens.load_failed")
+      : `${new Intl.NumberFormat(getLang() === "id" ? "id-ID" : "en-US").format(
+          state.remaining,
+        )} ${t("usage.remaining")}`;
+  return (
+    <a
+      href={`/${user.email}/usage`}
+      aria-label={label}
+      title={label}
+      className={`${commonClassName} transition hover:border-sky-300 hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:hover:border-sky-700 dark:hover:text-sky-300 ${
+        state.status === "error" ? "text-rose-600 dark:text-rose-400" : ""
+      }`}
+    >
+      <IconCoin aria-hidden="true" className="h-4 w-4 shrink-0" />
+      {state.status === "error"
+        ? "!"
+        : new Intl.NumberFormat(getLang() === "id" ? "id-ID" : "en-US").format(
+            state.remaining,
+          )}
+    </a>
+  );
+}
 
 function WorkspaceHeaderPill({
   user,
@@ -286,6 +411,7 @@ function PrivateRoute({
   search: string;
 }) {
   const menu = menuWithUsername(initial?.menu, user?.email);
+  const usageEnabled = menu?.some((item) => item.key === "usage") ?? false;
   const username = userFromPrivatePath(pathname) ?? user?.email;
   const navigate = (href: string) => {
     const target = new URL(href, window.location.href);
@@ -344,7 +470,7 @@ function PrivateRoute({
         />
       }
       rightHeader={
-        <div className="flex min-w-0 items-center gap-2">
+        <>
           {headerActions}
           <WorkspaceHeaderPill
             user={user}
@@ -363,9 +489,14 @@ function PrivateRoute({
               );
             }}
           />
+        </>
+      }
+      mobileActions={
+        <div className="flex items-center gap-2">
+          <TokenBalanceIndicator user={user} enabled={usageEnabled} />
+          <UserMenu user={user} loading={userLoading} />
         </div>
       }
-      mobileActions={<UserMenu user={user} loading={userLoading} />}
       showHeaderPreferencesControls={false}
       showControlPanelPreferencesControls={false}
       rightPanel={
@@ -482,6 +613,7 @@ export function App({ initial }: { initial: Initial }) {
 
   const path = initial?.path ?? "/app";
   const menu = menuWithUsername(initial?.menu, user?.email);
+  const usageEnabled = menu?.some((item) => item.key === "usage") ?? false;
   // Kartu pintasan = fitur selain dashboard/beranda yang sedang dibuka.
   const features = (menu ?? []).filter(
     (item) => item.key !== "dashboard" && item.href !== path,
@@ -529,7 +661,12 @@ export function App({ initial }: { initial: Initial }) {
       rightHeader={
         <WorkspaceHeaderPill user={user} search={search} />
       }
-      mobileActions={<UserMenu user={user} loading={loading} />}
+      mobileActions={
+        <div className="flex items-center gap-2">
+          <TokenBalanceIndicator user={user} enabled={usageEnabled} />
+          <UserMenu user={user} loading={loading} />
+        </div>
+      }
       showHeaderPreferencesControls={false}
       showControlPanelPreferencesControls={false}
     >

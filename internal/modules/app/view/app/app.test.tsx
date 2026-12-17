@@ -162,7 +162,34 @@ describe("App dashboard", () => {
 
   it("owner-only menu stays out of dashboard shortcuts and is checked in navigation", async () => {
     const email = "owner@example.test";
-    mockMe(200, { user: { id: "owner", email } });
+    const user = { id: "owner", email };
+    const response = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    });
+    let remainingTokens = 12345;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path === "/api/auth/me") return response({ user });
+        if (path.endsWith("/api/usage")) {
+          return response({
+            balance: {
+              remaining_tokens: remainingTokens,
+              total_granted: remainingTokens,
+              total_charged: 0,
+            },
+            workspaces: [],
+          });
+        }
+        if (path.endsWith("/api/workspaces")) {
+          return response({ workspaces: [] });
+        }
+        return response({});
+      }),
+    );
     const menu = [
       ...MENU,
       {
@@ -176,11 +203,82 @@ describe("App dashboard", () => {
     render(<App initial={{ env: "test", path: "/app", menu }} />);
 
     expect(await screen.findByRole("link", { name: t("usage.nav") })).toBeTruthy();
+    const controlPanel = screen.getByRole("complementary", {
+      name: "Kontrol aplikasi",
+    });
+    const tokenBalance = await within(controlPanel).findByRole("link", {
+      name: new RegExp(t("usage.remaining")),
+    });
+    expect(tokenBalance.getAttribute("href")).toBe(`/${email}/usage`);
+    expect(tokenBalance.querySelector("svg")?.getAttribute("aria-hidden")).toBe(
+      "true",
+    );
+    const avatar = within(controlPanel).getByRole("button", { name: email });
+    expect(tokenBalance.parentElement).toBe(avatar.parentElement?.parentElement);
+    expect(tokenBalance.textContent).toMatch(/12[.,]345/);
+    remainingTokens = 12000;
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() =>
+      expect(tokenBalance.textContent).toMatch(/12[.,]000/),
+    );
     await screen.findByText(t("app.dashboard.user", { email }));
     const dashboardLinks = within(screen.getByRole("main"))
       .getAllByRole("link")
       .filter((link) => (link.className ?? "").includes("min-h-40"));
     expect(dashboardLinks.map((link) => link.textContent)).not.toContain(t("usage.nav"));
+  });
+
+  it("hides the token balance when the Usage endpoint denies access", async () => {
+    const email = "member@example.test";
+    const user = { id: "member", email };
+    const response = (status: number, body: unknown) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.endsWith("/api/usage")) {
+        return response(403, { error: "forbidden" });
+      }
+      if (path.endsWith("/api/workspaces")) {
+        return response(200, { workspaces: [] });
+      }
+      return response(200, { user });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <App
+        initial={{
+          path: `/${email}/app`,
+          user,
+          menu: [
+            ...MENU,
+            {
+              key: "usage",
+              href: "/usage",
+              labelKey: "usage.nav",
+              visibilityEndpoint: "/api/usage",
+            },
+          ],
+        }}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/${email}/api/usage`,
+        expect.objectContaining({ credentials: "include" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("status", { name: t("app.tokens.loading") }),
+      ).toBeNull(),
+    );
+    expect(
+      screen.queryByRole("link", { name: new RegExp(t("usage.remaining")) }),
+    ).toBeNull();
   });
 
   it("sapaan tamu saat /api/auth/me menolak", async () => {
