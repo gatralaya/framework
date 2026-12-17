@@ -261,6 +261,12 @@ describe("private app router", () => {
     const navigation = within(
       screen.getByRole("navigation", { name: "Navigasi aplikasi" }),
     );
+    const insightsGroup = navigation.getByRole("button", {
+      name: t("app.menu.insights"),
+    });
+    expect(insightsGroup.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(insightsGroup);
+    expect(insightsGroup.getAttribute("aria-expanded")).toBe("true");
     const overviewLink = navigation.getByRole("link", {
       name: t("app.menu.overview"),
     });

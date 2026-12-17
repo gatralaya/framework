@@ -302,11 +302,15 @@ describe("SiteNav", () => {
     );
 
     const insights = screen.getByRole("button", { name: t("app.menu.insights") });
-    expect(insights.getAttribute("aria-expanded")).toBe("true");
+    expect(insights.getAttribute("aria-expanded")).toBe("false");
     expect(insights.className).not.toContain("bg-gradient-to-r");
     expect(insights.className).not.toContain("shadow-md");
     expect(insights.querySelector(".bg-sky-500")).toBeTruthy();
     const submenu = document.getElementById(insights.getAttribute("aria-controls") ?? "");
+    expect(submenu?.hidden).toBe(true);
+    expect(screen.queryByRole("link", { name: t("app.menu.overview") })).toBeNull();
+    fireEvent.click(insights);
+    expect(insights.getAttribute("aria-expanded")).toBe("true");
     const childRows = Array.from(submenu?.children ?? []);
     const connector = childRows[0]?.querySelector(":scope > span[aria-hidden='true']");
     expect(connector?.className).toContain("-left-[9.5px]");
