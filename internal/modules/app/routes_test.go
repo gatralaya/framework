@@ -98,6 +98,20 @@ func TestAppPageBootstrapPreservesNamespacedDeepLink(t *testing.T) {
 		strings.Contains(body, `max-w-md`) {
 		t.Fatal("app bootstrap does not include the dashboard-shaped loading skeleton")
 	}
+	for _, want := range []string{
+		`class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-md md:hidden`,
+		`class="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-slate-200/70 bg-white/60 px-3 backdrop-blur-md md:h-16 md:px-6`,
+		`class="hidden h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-white/70 shadow-sm backdrop-blur md:inline-flex`,
+		`class="flex h-14 shrink-0 items-center justify-end gap-1.5 border-b border-slate-200/70 bg-white/60 px-4 backdrop-blur-md md:h-16`,
+		`h-7 w-7 shrink-0 animate-pulse rounded-full`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("app shell skeleton header is missing %q", want)
+		}
+	}
+	if strings.Contains(body, `h-8 w-16 animate-pulse rounded-none`) {
+		t.Fatal("app shell skeleton still includes removed header preference controls")
+	}
 }
 
 func TestDashboardSkeletonMatchesVisibleMenuFeatures(t *testing.T) {
