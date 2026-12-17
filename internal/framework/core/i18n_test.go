@@ -28,6 +28,12 @@ func TestLoadAndTranslate(t *testing.T) {
 	if got := T("en", "docs.page.title"); got != "Gatra Framework — Documentation" {
 		t.Errorf("en docs.page.title = %q", got)
 	}
+	if got := T("id", "app.menu.usage"); got != "Penggunaan" {
+		t.Errorf("id app.menu.usage = %q", got)
+	}
+	if got := T("en", "app.menu.usage"); got != "Usage" {
+		t.Errorf("en app.menu.usage = %q", got)
+	}
 	if got := T("id", "landing.cta.title"); got != "Lihat Gatra Framework bekerja" {
 		t.Errorf("id landing.cta.title = %q", got)
 	}

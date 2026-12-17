@@ -105,6 +105,7 @@
   "app.menu.auth": "Authentication",
   "app.menu.tasks": "Tasks",
   "app.menu.workspaces": "Workspaces",
+  "app.menu.usage": "Usage",
   "app.menu.sprints": "Sprints",
   "app.menu.plan": "Plan",
   "app.dashboard.sprints_desc": "Create sprints, then move tasks from Backlog into a sprint.",
