@@ -11,6 +11,8 @@ import {
   IconBook2,
   IconChartBar,
   IconChecklist,
+  IconChevronDown,
+  IconChevronRight,
   IconCreditCard,
   IconLayoutDashboard,
   IconLayoutKanban,
@@ -406,7 +408,7 @@ export function SiteNav({
           </span>
         );
       }
-      const isExpanded = expanded[item.key] ?? active;
+      const isExpanded = expanded[item.key] ?? true;
       const submenuID = `${navID}-nav-${item.key}-submenu`;
       return (
         <div key={item.key} className="flex shrink-0 flex-col">
@@ -436,9 +438,17 @@ export function SiteNav({
               {t(item.labelKey)}
             </span>
             {!iconOnly && (
-              <span aria-hidden="true" className="ml-auto">
-                {isExpanded ? "−" : "+"}
-              </span>
+              isExpanded ? (
+                <IconChevronDown
+                  aria-hidden="true"
+                  className="ml-auto h-4 w-4 shrink-0"
+                />
+              ) : (
+                <IconChevronRight
+                  aria-hidden="true"
+                  className="ml-auto h-4 w-4 shrink-0"
+                />
+              )
             )}
           </button>
           <div

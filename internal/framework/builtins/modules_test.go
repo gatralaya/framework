@@ -24,7 +24,7 @@ func TestBuiltInModulesRegister(t *testing.T) {
 	}
 }
 
-func TestPlanMenuFollowsSprints(t *testing.T) {
+func TestTaskMenuContainsSprintsPlanAndInsights(t *testing.T) {
 	app, err := framework.New(framework.Config{
 		Port:        "0",
 		DatabaseURL: ":memory:",
@@ -36,26 +36,35 @@ func TestPlanMenuFollowsSprints(t *testing.T) {
 	app.MountModules()
 
 	menu := framework.Menu()
-	sprintsIndex := -1
-	planIndex := -1
-	insightsIndex := -1
-	for index, item := range menu {
-		switch item.Key {
-		case "sprints":
-			sprintsIndex = index
-		case "plan":
-			planIndex = index
-		case "insights":
-			insightsIndex = index
+	var tasks *framework.MenuItem
+	for index := range menu {
+		if menu[index].Key == "tasks" {
+			tasks = &menu[index]
+			break
 		}
 	}
-	if sprintsIndex == -1 || planIndex == -1 {
-		t.Fatalf("menu items not registered: %#v", menu)
+	if tasks == nil {
+		t.Fatalf("tasks menu not registered: %#v", menu)
 	}
-	if planIndex != sprintsIndex+1 {
-		t.Fatalf("plan menu index = %d, sprints index = %d; plan must be directly below sprints", planIndex, sprintsIndex)
+	childKeys := make([]string, len(tasks.Children))
+	for index, child := range tasks.Children {
+		childKeys[index] = child.Key
 	}
-	if insightsIndex != planIndex+1 {
-		t.Fatalf("insights menu index = %d, plan index = %d; insights must be directly below plan", insightsIndex, planIndex)
+	want := []string{
+		"tasks-backlog",
+		"tasks-board",
+		"tasks-list",
+		"tasks-archive",
+		"sprints",
+		"plan",
+		"insights",
+	}
+	if !reflect.DeepEqual(childKeys, want) {
+		t.Fatalf("tasks submenu = %v, want %v", childKeys, want)
+	}
+	for _, item := range menu {
+		if item.Key == "sprints" || item.Key == "plan" || item.Key == "insights" {
+			t.Fatalf("%s should be nested below tasks, got root item: %#v", item.Key, item)
+		}
 	}
 }

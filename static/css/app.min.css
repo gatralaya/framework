@@ -917,6 +917,12 @@
   .max-w-40 {
     max-width: calc(var(--spacing) * 40);
   }
+  .max-w-48 {
+    max-width: calc(var(--spacing) * 48);
+  }
+  .max-w-56 {
+    max-width: calc(var(--spacing) * 56);
+  }
   .max-w-\[1440px\] {
     max-width: 1440px;
   }
@@ -2690,9 +2696,6 @@
     .sm\:w-44 {
       width: calc(var(--spacing) * 44);
     }
-    .sm\:w-64 {
-      width: calc(var(--spacing) * 64);
-    }
     .sm\:w-\[calc\(100\%-3rem\)\] {
       width: calc(100% - 3rem);
     }
@@ -2900,6 +2903,9 @@
     }
     .md\:col-span-3 {
       grid-column: span 3 / span 3;
+    }
+    .md\:block {
+      display: block;
     }
     .md\:flex {
       display: flex;

@@ -64,12 +64,20 @@ func TestLoadMenuConfigInvalidJSONFailSafe(t *testing.T) {
 func TestMenuFiltersExcluded(t *testing.T) {
 	resetMenuConfig(t)
 	// Pastikan config bersih (semua tampil) lalu pasang exclude.
-	p := writeTempMenuCfg(t, `{"exclude": ["z_hidden"]}`)
+	p := writeTempMenuCfg(t, `{"exclude": ["z_hidden", "z_hidden_child"]}`)
 	LoadMenuConfig(p)
 
 	before := len(registered)
 	RegisterMenu(MenuItem{Key: "z_hidden", Href: "/z", LabelKey: "app.menu.z"})
-	RegisterMenu(MenuItem{Key: "z_visible", Href: "/v", LabelKey: "app.menu.v"})
+	RegisterMenu(MenuItem{
+		Key:      "z_visible",
+		Href:     "/v",
+		LabelKey: "app.menu.v",
+		Children: []MenuItem{
+			{Key: "z_hidden_child", Href: "/hidden", LabelKey: "app.menu.hidden"},
+			{Key: "z_visible_child", Href: "/visible", LabelKey: "app.menu.visible"},
+		},
+	})
 	t.Cleanup(func() {
 		menuMu.Lock()
 		registered = registered[:before]
@@ -90,6 +98,18 @@ func TestMenuFiltersExcluded(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("menu z_visible harus tampil: %+v", menu)
+	}
+	for _, item := range menu {
+		for _, child := range item.Children {
+			if child.Key == "z_hidden_child" {
+				t.Fatalf("submenu z_hidden_child seharusnya tidak tampil: %+v", menu)
+			}
+		}
+	}
+	for _, item := range menu {
+		if item.Key == "z_visible" && len(item.Children) != 1 {
+			t.Fatalf("submenu z_visible = %+v; want only visible child", item.Children)
+		}
 	}
 }
 

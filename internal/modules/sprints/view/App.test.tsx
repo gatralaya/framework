@@ -328,7 +328,7 @@ describe("SprintsApp", () => {
     expect(empty.closest('[role="status"]')).toBeTruthy();
   });
 
-  it("shows workspace switching in the left navigation header", async () => {
+  it("loads the workspace selected in the URL", async () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [
         workspace,
@@ -340,22 +340,20 @@ describe("SprintsApp", () => {
         },
       ],
     });
-    render(<SprintsApp />);
+    const { rerender } = render(
+      <SprintsApp search={`?workspace=${workspace.id}`} />,
+    );
 
     await screen.findByRole("heading", { name: sprint.name });
-    const [switcher] = screen.getAllByTitle("Second Workspace");
-    expect(switcher).toBeTruthy();
-    fireEvent.click(switcher!);
+    expect(screen.queryByTitle("Second Workspace")).toBeNull();
+    rerender(<SprintsApp search="?workspace=workspace-2" />);
 
     await waitFor(() => {
-      expect(api.listOverview).toHaveBeenCalledWith(
+      expect(api.listOverview).toHaveBeenLastCalledWith(
         "owner@example.com",
         "workspace-2",
       );
     });
-    expect(new URL(window.location.href).searchParams.get("workspace")).toBe(
-      "workspace-2",
-    );
   });
 
   it("shows Tabler icons beside the sprint edit and delete buttons", async () => {

@@ -192,4 +192,208 @@ describe("private app router", () => {
     ).toHaveLength(1);
     expect(events.indexOf("workspaces")).toBeLessThan(events.indexOf("manual-panel"));
   });
+
+  it("renders the task sprint and workspace selectors in the app header", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `${userPath}/tasks?workspace=personal-1&view=board`,
+    );
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/auth/me") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { id: "alice", email } }),
+        };
+      }
+      if (path === `${userPath}/api/workspaces`) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspaces: [
+              {
+                id: "personal-1",
+                name: "Pribadi",
+                type: "personal",
+                role: "owner",
+                created_at: "",
+                updated_at: "",
+              },
+              {
+                id: "shared-1",
+                name: "Tim Produk",
+                type: "shared",
+                role: "owner",
+                created_at: "",
+                updated_at: "",
+              },
+            ],
+          }),
+        };
+      }
+      if (path.includes("/api/sprints?workspace_id=")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            sprints: [
+              {
+                id: "sprint-personal",
+                workspace_id: "personal-1",
+                name: "Sprint Pribadi",
+                start_date: null,
+                end_date: null,
+                created_at: "",
+                updated_at: "",
+              },
+            ],
+          }),
+        };
+      }
+      if (path.includes("/api/tasks?workspace_id=")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ tasks: [], groups: [] }),
+        };
+      }
+      if (path.includes("/api/workspaces/") && path.endsWith("/members")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ members: [] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <App
+        initial={{
+          path: `${userPath}/tasks`,
+          user: { id: "alice", email },
+          menu,
+        }}
+      />,
+    );
+
+    const sprintSelectors = await screen.findAllByRole("button", {
+      name: t("tasks.sprint_filter.label"),
+    });
+    expect(sprintSelectors).toHaveLength(1);
+    expect(sprintSelectors.every((selector) => selector.closest("main") === null)).toBe(true);
+    expect(
+      screen.queryByRole("group", { name: t("tasks.workspace.label") }),
+    ).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: t("tasks.workspace.label") }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Tim Produk" }),
+    );
+    await waitFor(() =>
+      expect(window.location.search).toContain("workspace=shared-1"),
+    );
+  });
+
+  it("switches the Sprints workspace from the app header", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `${userPath}/sprints?workspace=personal-1`,
+    );
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/auth/me") {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { id: "alice", email } }),
+        };
+      }
+      if (path === `${userPath}/api/workspaces`) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            workspaces: [
+              {
+                id: "personal-1",
+                name: "Pribadi",
+                type: "personal",
+                role: "owner",
+                created_at: "",
+                updated_at: "",
+              },
+              {
+                id: "shared-1",
+                name: "Tim Produk",
+                type: "shared",
+                role: "owner",
+                created_at: "",
+                updated_at: "",
+              },
+            ],
+          }),
+        };
+      }
+      if (path.includes("/api/sprints?workspace_id=")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ sprints: [], tasks: [] }),
+        };
+      }
+      if (path.includes("/api/workspaces/") && path.endsWith("/members")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ members: [] }),
+        };
+      }
+      if (path.includes("/api/tasks/groups?workspace_id=")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ groups: [] }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({}) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <App
+        initial={{
+          path: `${userPath}/sprints`,
+          user: { id: "alice", email },
+          menu,
+        }}
+      />,
+    );
+
+    await screen.findByText(t("sprints.empty"));
+    expect(
+      screen.queryByRole("group", { name: t("tasks.workspace.label") }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: t("tasks.workspace.label") }),
+    );
+    fireEvent.click(
+      await screen.findByRole("menuitemradio", { name: "Tim Produk" }),
+    );
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${userPath}/api/sprints?workspace_id=shared-1`,
+        expect.anything(),
+      ),
+    );
+    expect(window.location.search).toContain("workspace=shared-1");
+  });
 });

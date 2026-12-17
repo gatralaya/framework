@@ -16,7 +16,6 @@ function TasksRouteLoading({ search }: PrivatePageProps) {
             <div key={item} className="h-9 w-20 animate-pulse bg-slate-200 dark:bg-slate-800" />
           ))}
         </div>
-        <div className="h-9 w-full animate-pulse bg-slate-200 dark:bg-slate-800 sm:w-64" />
       </div>
       <TaskLoadingSkeleton view={selectedView} announce={false} />
     </div>
@@ -34,7 +33,12 @@ export const privateAppContribution: PrivateAppContribution = {
         const { TasksApp } = await import("./App");
         return {
           default: function TasksPage(props: PrivatePageProps) {
-            return <TasksApp onNavigate={props.navigate} />;
+            return (
+              <TasksApp
+                onNavigate={props.navigate}
+                setHeaderActions={props.setHeaderActions}
+              />
+            );
           },
         };
       },

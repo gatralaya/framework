@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { getLang, t } from "../../app/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
-import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
-import { getInsights, listWorkspaces, type InsightsReport, type Workspace } from "./api";
+import { getInsights, listWorkspaces, type InsightsReport } from "./api";
 
 function readParam(name: string, search?: string) {
   return new URLSearchParams(search ?? window.location.search).get(name) ?? "";
@@ -206,7 +205,6 @@ export function InsightsApp({
   user: SessionUser | null;
   userLoading: boolean;
 }) {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspacesLoading, setWorkspacesLoading] = useState(true);
   const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
   const [report, setReport] = useState<InsightsReport | null>(null);
@@ -242,14 +240,14 @@ export function InsightsApp({
     void listWorkspaces(user.email).then((data) => {
       if (cancelled) return;
       const items = data.workspaces ?? [];
-      setWorkspaces(items);
       setWorkspaceID((current) =>
-        current && items.some((item) => item.id === current) ? current : items[0]?.id ?? "",
+        current && items.some((item) => item.id === current)
+          ? current
+          : (items.find((item) => item.type === "personal") ?? items[0])?.id ?? "",
       );
       setWorkspacesLoading(false);
     }).catch((err) => {
       if (cancelled) return;
-      setWorkspaces([]);
       setWorkspaceID("");
       setWorkspacesLoading(false);
       setError(err instanceof Error ? err.message : t("insights.error_load"));
@@ -286,18 +284,6 @@ export function InsightsApp({
     return () => { cancelled = true; };
   }, [user?.email, userLoading, workspacesLoading, workspaceID, preset, start, end]);
 
-  const active = useMemo(
-    () => workspaces.find((item) => item.id === workspaceID),
-    [workspaces, workspaceID],
-  );
-
-  const changeWorkspace = (id: string) => {
-    setWorkspaceID(id);
-    const url = new URL(window.location.href);
-    url.searchParams.set("workspace", id);
-    window.history.replaceState(null, "", url.toString());
-  };
-
   const changePreset = (next: string) => {
     setPreset(next);
     const url = new URL(window.location.href);
@@ -314,13 +300,6 @@ export function InsightsApp({
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <div className="mb-4">
-        <WorkspacePills
-          workspaces={workspaces}
-          active={active}
-          onSelect={changeWorkspace}
-        />
-      </div>
       <div className="space-y-4">
         <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t("insights.period.label")}>
           {(["7d", "14d", "30d", "custom"] as const).map((option) => (

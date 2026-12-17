@@ -17,7 +17,6 @@ import {
 import { useCurrentUser } from "../../../components/user-menu";
 import { AssigneeAvatar } from "../../tasks/view/components/AssigneeAvatar";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
-import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import { createTask } from "../../tasks/view/api";
 import { TASK_STATUS_DOT, type TaskGroup } from "../../tasks/view/types";
 import {
@@ -35,7 +34,6 @@ import type {
   Overview,
   Sprint,
   SprintTask,
-  Workspace,
   WorkspaceMember,
 } from "./types";
 
@@ -58,7 +56,6 @@ export function SprintsApp({
   search?: string;
 } = {}) {
   const [user, , userLoading] = useCurrentUser();
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [members, setMembers] = useState<WorkspaceMember[]>([]);
   const [taskGroups, setTaskGroups] = useState<TaskGroup[]>([]);
   const [workspaceID, setWorkspaceID] = useState(() => readWorkspaceID(search));
@@ -98,12 +95,13 @@ export function SprintsApp({
     setWorkspacesLoaded(false);
     void listWorkspaces(user.email).then((data) => {
       if (cancelled) return;
-      const items = (data.workspaces ?? []) as Workspace[];
-      setWorkspaces(items);
+      const items = data.workspaces ?? [];
+      const defaultWorkspace =
+        items.find((item) => item.type === "personal") ?? items[0];
       if (!workspaceID && items.length > 0) {
-        setWorkspaceID(items[0]?.id ?? "");
+        setWorkspaceID(defaultWorkspace?.id ?? "");
       } else if (workspaceID && !items.some((item) => item.id === workspaceID)) {
-        setWorkspaceID(items[0]?.id ?? "");
+        setWorkspaceID(defaultWorkspace?.id ?? "");
       }
       setWorkspacesLoaded(true);
     }).catch((err) => {
@@ -147,13 +145,6 @@ export function SprintsApp({
   useEffect(() => {
     if (!userLoading && workspacesLoaded) void load(workspaceID);
   }, [user?.email, userLoading, workspaceID, workspacesLoaded]);
-
-  const changeWorkspace = (id: string) => {
-    setWorkspaceID(id);
-    const url = new URL(window.location.href);
-    url.searchParams.set("workspace", id);
-    window.history.replaceState(null, "", url.toString());
-  };
 
   const resetForm = () => {
     setEditing(null);
@@ -420,10 +411,6 @@ export function SprintsApp({
     }
     return [...unique.values()];
   }, [overview?.tasks]);
-  const activeWorkspace = useMemo(
-    () => workspaces.find((workspace) => workspace.id === workspaceID),
-    [workspaces, workspaceID],
-  );
   const grouped = useMemo(() => {
     const result = new Map(sprints.map((sprint) => [sprint.id, [] as SprintTask[]]));
     for (const task of tasks) {
@@ -452,13 +439,6 @@ export function SprintsApp({
 
   return (
     <div className="mx-auto w-full max-w-5xl">
-      <div className="mb-4">
-        <WorkspacePills
-          workspaces={workspaces}
-          active={activeWorkspace}
-          onSelect={changeWorkspace}
-        />
-      </div>
       <div className="space-y-5">
         {!editing && (
         <CrudForm

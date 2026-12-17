@@ -10,6 +10,7 @@ import {
 import { t } from "../i18n";
 import { AppShell, PageTitle } from "../shell";
 import { Card } from "../../../../components/card";
+import { Dropdown } from "../../../../components/dropdown";
 import { menuIcon, menuWithUsername, SiteNav, type MenuItem } from "../../../../components/nav";
 import {
   useCurrentUser,
@@ -26,6 +27,99 @@ export type Initial = {
   user?: SessionUser | null;
   menu?: MenuItem[];
 };
+
+type WorkspaceHeaderItem = {
+  id: string;
+  name: string;
+  type?: "personal" | "shared";
+};
+
+function WorkspaceHeaderPill({
+  user,
+  search,
+  interactive = false,
+  onSelect,
+}: {
+  user: SessionUser | null;
+  search: string;
+  interactive?: boolean;
+  onSelect?: (workspaceID: string) => void;
+}) {
+  const [workspaces, setWorkspaces] = useState<WorkspaceHeaderItem[]>([]);
+
+  useEffect(() => {
+    if (!user?.email) {
+      setWorkspaces([]);
+      return;
+    }
+
+    let cancelled = false;
+    fetch(`/${user.email}/api/workspaces`, {
+      credentials: "include",
+    })
+      .then(async (response) => {
+        if (!response.ok) return { workspaces: [] };
+        return response.json();
+      })
+      .then((data: { workspaces?: WorkspaceHeaderItem[] }) => {
+        if (!cancelled) setWorkspaces(data.workspaces ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setWorkspaces([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
+
+  const workspaceID =
+    new URLSearchParams(search).get("workspace") ?? "";
+  const active =
+    workspaces.find((workspace) => workspace.id === workspaceID) ??
+    workspaces.find((workspace) => workspace.type === "personal") ??
+    workspaces[0];
+
+  if (!active) return null;
+
+  if (interactive && onSelect) {
+    const options = workspaces.map((workspace) => ({
+      value: workspace.id,
+      label:
+        workspace.type === "personal"
+          ? t("tasks.workspace.personal")
+          : workspace.name,
+    }));
+
+    return (
+      <div className="hidden min-w-0 md:block">
+        <Dropdown
+          id="app-active-workspace"
+          ariaLabel={t("tasks.workspace.label")}
+          value={active.id}
+          options={options}
+          onChange={onSelect}
+          align="right"
+          triggerClassName="h-8 max-w-48 rounded-full bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur dark:bg-slate-900/70 dark:text-slate-300"
+          menuClassName="max-w-56"
+          renderTrigger={(option) => (
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+              <span className="truncate">{option?.label}</span>
+            </span>
+          )}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <span className="hidden h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur md:inline-flex dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+      <span className="truncate">{active.name}</span>
+    </span>
+  );
+}
 
 export function userFromPrivatePath(pathname: string): string | undefined {
   const match = pathname.match(/^\/(@[^/]+)(?:\/|$)/);
@@ -182,12 +276,14 @@ function PrivateRoute({
   pathname,
   user,
   userLoading,
+  search,
 }: {
   initial: Initial;
   route: PrivateRouteRecord;
   pathname: string;
   user: SessionUser | null;
   userLoading: boolean;
+  search: string;
 }) {
   const menu = menuWithUsername(initial?.menu, user?.email);
   const username = userFromPrivatePath(pathname) ?? user?.email;
@@ -195,6 +291,12 @@ function PrivateRoute({
     window.history.pushState(null, "", href);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };
+
+  const [headerActions, setHeaderActions] = useState<ReactNode>(null);
+  const updateHeaderActions = useCallback(
+    (actions: ReactNode | null) => setHeaderActions(actions),
+    [],
+  );
 
   const props: PrivatePageProps = {
     username,
@@ -204,6 +306,7 @@ function PrivateRoute({
     search: typeof window === "undefined" ? "" : window.location.search,
     hash: typeof window === "undefined" ? "" : window.location.hash,
     navigate,
+    setHeaderActions: updateHeaderActions,
   };
 
   const Page = route.load ? privatePageComponent(route.load) : undefined;
@@ -215,15 +318,35 @@ function PrivateRoute({
       : undefined;
   const PageFallback = route.loadingFallback;
 
+  useEffect(() => {
+    if (route.path !== "/tasks") setHeaderActions(null);
+  }, [route.path]);
+
   return (
     <AppShell
       title={<PageTitle>{route.menuKey ? t(`app.menu.${route.menuKey}`) : route.path}</PageTitle>}
       nav={<SiteNav items={menu} path={pathname} username={username} onNavigate={navigate} />}
       rightHeader={
-        <span className="hidden h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur md:inline-flex dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-          <span className="truncate">{initial.env ?? "development"}</span>
-        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          {headerActions}
+          <WorkspaceHeaderPill
+            user={user}
+            search={search}
+            interactive={
+              route.path === "/tasks" ||
+              route.path === "/sprints" ||
+              route.path === "/plan" ||
+              route.path === "/insights"
+            }
+            onSelect={(workspaceID) => {
+              const params = new URLSearchParams(window.location.search);
+              params.set("workspace", workspaceID);
+              navigate(
+                `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+              );
+            }}
+          />
+        </div>
       }
       mobileActions={<UserMenu user={user} loading={userLoading} />}
       rightPanel={
@@ -257,7 +380,7 @@ export function App({ initial }: { initial: Initial }) {
   const [pathname, setPathname] = useState(
     () => (typeof window !== "undefined" ? window.location.pathname : initial?.path ?? "/app"),
   );
-  const [, setSearch] = useState(
+  const [search, setSearch] = useState(
     () => (typeof window !== "undefined" ? window.location.search : ""),
   );
   const [, setHash] = useState(
@@ -333,11 +456,11 @@ export function App({ initial }: { initial: Initial }) {
         pathname={pathname}
         user={user}
         userLoading={loading}
+        search={search}
       />
     );
   }
 
-  const env = initial?.env ?? "development";
   const path = initial?.path ?? "/app";
   const menu = menuWithUsername(initial?.menu, user?.email);
   // Kartu pintasan = fitur selain dashboard/beranda yang sedang dibuka.
@@ -385,10 +508,7 @@ export function App({ initial }: { initial: Initial }) {
       rightPanel={<DashboardManual />}
       mainClassName="px-3 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10"
       rightHeader={
-        <span className="hidden h-8 min-w-0 items-center gap-2 rounded-full border border-slate-200 bg-white/70 px-3 text-xs font-medium text-slate-600 backdrop-blur md:inline-flex dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
-          <span className="truncate">{env}</span>
-        </span>
+        <WorkspaceHeaderPill user={user} search={search} />
       }
       mobileActions={<UserMenu user={user} loading={loading} />}
     >

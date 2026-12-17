@@ -14,6 +14,8 @@ type MenuItem struct {
 	CollapseLabelKey   string     `json:"collapseLabelKey,omitempty"`
 	VisibilityEndpoint string     `json:"visibilityEndpoint,omitempty"`
 	Children           []MenuItem `json:"children,omitempty"`
+	// ParentKey nests a module menu item under the matching menu item.
+	ParentKey string `json:"-"`
 	// AfterKey places an item after another menu item, independent of import order.
 	AfterKey string `json:"-"`
 	AtEnd    bool   `json:"atEnd,omitempty"`
@@ -41,15 +43,17 @@ func RegisterMenu(item MenuItem) {
 }
 
 // Menu mengembalikan navigasi dengan Dashboard lebih dulu. Modul dapat
-// menentukan posisi relatif dengan AfterKey atau dipindah ke bagian akhir.
-// Item yang disebut di exclude pada data/config.json (LoadMenuConfig) tidak
-// ditampilkan. Default (tanpa konfigurasi) = semua tampil.
+// menggunakan ParentKey untuk membuat submenu, AfterKey untuk menentukan
+// posisi relatif, atau AtEnd untuk memindahkan menu ke bagian akhir. Item yang
+// disebut di exclude pada data/config.json (LoadMenuConfig) tidak ditampilkan.
+// Default (tanpa konfigurasi) = semua tampil.
 func Menu() []MenuItem {
 	menuMu.RLock()
 	defer menuMu.RUnlock()
-	regular := make([]MenuItem, 0, len(registered))
-	atEnd := make([]MenuItem, 0, len(registered))
-	for _, item := range registered {
+	nested := nestMenuItems(registered)
+	regular := make([]MenuItem, 0, len(nested))
+	atEnd := make([]MenuItem, 0, len(nested))
+	for _, item := range nested {
 		if item.AtEnd {
 			atEnd = append(atEnd, item)
 		} else {
@@ -67,9 +71,53 @@ func Menu() []MenuItem {
 		if IsMenuExcluded(it.Key) {
 			continue
 		}
+		it.Children = filterExcludedMenuItems(it.Children)
 		out = append(out, it)
 	}
 	return out
+}
+
+func nestMenuItems(items []MenuItem) []MenuItem {
+	roots := make([]MenuItem, 0, len(items))
+	childrenByParent := make(map[string][]MenuItem)
+	for _, item := range items {
+		if item.ParentKey == "" {
+			roots = append(roots, item)
+			continue
+		}
+		childrenByParent[item.ParentKey] = append(
+			childrenByParent[item.ParentKey],
+			item,
+		)
+	}
+
+	var attachChildren func(MenuItem) MenuItem
+	attachChildren = func(item MenuItem) MenuItem {
+		children := make([]MenuItem, 0, len(item.Children)+len(childrenByParent[item.Key]))
+		children = append(children, item.Children...)
+		children = append(children, childrenByParent[item.Key]...)
+		item.Children = orderMenuItems(children, "")
+		for index := range item.Children {
+			item.Children[index] = attachChildren(item.Children[index])
+		}
+		return item
+	}
+	for index := range roots {
+		roots[index] = attachChildren(roots[index])
+	}
+	return roots
+}
+
+func filterExcludedMenuItems(items []MenuItem) []MenuItem {
+	filtered := make([]MenuItem, 0, len(items))
+	for _, item := range items {
+		if IsMenuExcluded(item.Key) {
+			continue
+		}
+		item.Children = filterExcludedMenuItems(item.Children)
+		filtered = append(filtered, item)
+	}
+	return filtered
 }
 
 func orderMenuItems(items []MenuItem, anchorKey string) []MenuItem {

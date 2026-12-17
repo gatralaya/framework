@@ -5,6 +5,7 @@ import {
   useId,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import {
   listTasks,
@@ -1249,8 +1250,10 @@ export function TasksPage({
 
 export function TasksApp({
   onNavigate,
+  setHeaderActions,
 }: {
   onNavigate?: (href: string) => void;
+  setHeaderActions?: (actions: ReactNode | null) => void;
 } = {}) {
   const [user, , userLoading] = useCurrentUser();
   const username = user?.email ?? "";
@@ -1362,20 +1365,44 @@ export function TasksApp({
     );
   };
 
-  const changeSprint = (sprint: string) => {
-    const path = canonicalTaskPath(
-      taskRouteUsername(window.location.pathname, username),
-      route.view,
-      route.workspace,
-      route.query,
-      window.location.hash,
-      sprint,
+  const changeSprint = useCallback(
+    (sprint: string) => {
+      const path = canonicalTaskPath(
+        taskRouteUsername(window.location.pathname, username),
+        route.view,
+        route.workspace,
+        route.query,
+        window.location.hash,
+        sprint,
+      );
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
+        window.history.replaceState(null, "", path);
+      }
+      setRoute((current) => ({ ...current, sprint, path }));
+    },
+    [route.query, route.view, route.workspace, username],
+  );
+
+  useEffect(() => {
+    if (!setHeaderActions) return;
+    setHeaderActions(
+      route.view !== "archive" && route.view !== "backlog" ? (
+        <TaskSprintFilter
+          sprints={sprints}
+          value={route.sprint}
+          onChange={changeSprint}
+        />
+      ) : null,
     );
-    if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== path) {
-      window.history.replaceState(null, "", path);
-    }
-    setRoute((current) => ({ ...current, sprint, path }));
-  };
+  }, [
+    route.query,
+    route.sprint,
+    route.view,
+    route.workspace,
+    changeSprint,
+    sprints,
+    setHeaderActions,
+  ]);
 
   const changeQuery = (query: string) => {
     setQueryInput(query);
@@ -1408,20 +1435,22 @@ export function TasksApp({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <WorkspacePills
-          workspaces={workspaceContext.workspaces}
-          active={workspaceContext.active}
-          onSelect={changeWorkspace}
-        />
-        {route.view !== "archive" && route.view !== "backlog" && (
-          <TaskSprintFilter
-            sprints={sprints}
-            value={route.sprint}
-            onChange={changeSprint}
+      {!setHeaderActions && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <WorkspacePills
+            workspaces={workspaceContext.workspaces}
+            active={workspaceContext.active}
+            onSelect={changeWorkspace}
           />
-        )}
-      </div>
+          {route.view !== "archive" && route.view !== "backlog" && (
+            <TaskSprintFilter
+              sprints={sprints}
+              value={route.sprint}
+              onChange={changeSprint}
+            />
+          )}
+        </div>
+      )}
       <TasksPage
         showHeader={false}
         username={username}

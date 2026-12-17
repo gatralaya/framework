@@ -163,12 +163,35 @@ describe("App dashboard", () => {
     expect(await within(controls).findByRole("button", { name: "a@b.c" })).toBeTruthy();
   });
 
-  it("menyembunyikan pill environment pada mobile", () => {
-    render(<App initial={{ env: "development" }} />);
-    const env = screen.getAllByText("development")[0]?.parentElement;
-    if (!env) throw new Error("environment pill not found");
-    expect(env.className).toContain("hidden");
-    expect(env.className).toContain("md:inline-flex");
+  it("menampilkan workspace aktif dan menyembunyikannya pada mobile", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === "/a@b.c/api/workspaces") {
+          return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+              workspaces: [
+                { id: "ws-personal", name: "Personal", type: "personal" },
+                { id: "ws-team", name: "Team Alpha", type: "shared" },
+              ],
+            }),
+          };
+        }
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ user: { id: "u1", email: "a@b.c" } }),
+        };
+      }),
+    );
+    window.history.replaceState(null, "", "/a@b.c/app?workspace=ws-team");
+    render(<App initial={{ user: { id: "u1", email: "a@b.c" } }} />);
+    const workspace = await screen.findByText("Team Alpha");
+    expect(workspace.parentElement?.className).toContain("hidden");
+    expect(workspace.parentElement?.className).toContain("md:inline-flex");
   });
 
   it("kartu fitur = menu selain dashboard & halaman aktif", async () => {

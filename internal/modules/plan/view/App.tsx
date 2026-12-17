@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { t } from "../../app/view/i18n";
 import { useCurrentUser } from "../../../components/user-menu";
-import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {
   listOverview,
   listWorkspaces,
@@ -15,7 +14,7 @@ import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
 import { createTask } from "../../tasks/view/api";
 import type { TaskStatus } from "../../tasks/view/types";
 import type { TimelineUnit } from "./gantt";
-import type { Sprint, SprintTask, Workspace } from "./types";
+import type { Sprint, SprintTask } from "./types";
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -59,7 +58,6 @@ export function PlanApp({
   search?: string;
 } = {}) {
   const [user, , userLoading] = useCurrentUser();
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [workspaceID, setWorkspaceID] = useState(() => readWorkspaceID(search));
   const [workspacesLoaded, setWorkspacesLoaded] = useState(false);
   const [sprints, setSprints] = useState<Sprint[]>([]);
@@ -97,7 +95,6 @@ export function PlanApp({
       .then((data) => {
         if (cancelled) return;
         const items = data.workspaces ?? [];
-        setWorkspaces(items);
         setWorkspaceID((current) => {
           if (current && items.some((item) => item.id === current)) return current;
           const fallback =
@@ -139,13 +136,6 @@ export function PlanApp({
       })
       .finally(() => setLoading(false));
   }, [user?.email, userLoading, workspaceID, workspacesLoaded]);
-
-  const changeWorkspace = (id: string) => {
-    setWorkspaceID(id);
-    const url = new URL(window.location.href);
-    url.searchParams.set("workspace", id);
-    window.history.replaceState(null, "", url.toString());
-  };
 
   const moveTask = async (
     task: SprintTask,
@@ -396,23 +386,12 @@ export function PlanApp({
     }
   };
 
-  const activeWorkspace = workspaces.find(
-    (workspace) => workspace.id === workspaceID,
-  );
-
   if (userLoading || !user) {
     return <PlanLoadingSkeleton />;
   }
 
   return (
     <div className="mx-auto h-full w-full max-w-5xl">
-      <div className="mb-4">
-        <WorkspacePills
-          workspaces={workspaces}
-          active={activeWorkspace}
-          onSelect={changeWorkspace}
-        />
-      </div>
       <div className="space-y-5">
         {error && (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">

@@ -14,10 +14,6 @@ vi.mock("../../../components/user-menu", () => ({
   UserMenu: () => null,
 }));
 
-vi.mock("../../workspaces/view/components/WorkspacePills", () => ({
-  WorkspacePills: () => null,
-}));
-
 vi.mock("./api", () => ({
   listWorkspaces: vi.fn(),
   listOverview: vi.fn(),

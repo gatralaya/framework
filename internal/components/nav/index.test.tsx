@@ -36,6 +36,9 @@ const TASK_ITEMS = [
       { key: "tasks-board", href: "/tasks?view=board", labelKey: "tasks.view.board" },
       { key: "tasks-list", href: "/tasks?view=list", labelKey: "tasks.view.list" },
       { key: "tasks-archive", href: "/tasks?view=archive", labelKey: "tasks.view.archive" },
+      { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
+      { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
+      { key: "insights", href: "/insights", labelKey: "app.menu.insights" },
     ],
   },
 ];
@@ -218,6 +221,7 @@ describe("SiteNav", () => {
     render(<SiteNav items={TASK_ITEMS} path="/tasks?view=list" />);
     const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
     expect(parent.getAttribute("aria-expanded")).toBe("true");
+    expect(parent.querySelector(".tabler-icon-chevron-down")).toBeTruthy();
     const activeSubmenu = screen.getByRole("link", {
       name: t("tasks.view.list"),
     });
@@ -232,6 +236,19 @@ describe("SiteNav", () => {
     expect(
       inactiveSubmenu.querySelector('[aria-hidden="true"]')?.className,
     ).toContain("bg-slate-300");
+  });
+
+  it("membuka grup tugas secara default dan menampilkan menu terkait di bawahnya", () => {
+    render(<SiteNav items={TASK_ITEMS} path="/app" />);
+
+    const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
+    expect(parent.getAttribute("aria-expanded")).toBe("true");
+    expect(parent.querySelector(".tabler-icon-chevron-down")).toBeTruthy();
+    for (const key of ["sprints", "plan", "insights"]) {
+      expect(
+        screen.getByRole("link", { name: t(`app.menu.${key}`) }),
+      ).toBeTruthy();
+    }
   });
 
   it("menghasilkan id submenu unik untuk setiap instance navigasi", () => {
@@ -254,7 +271,11 @@ describe("SiteNav", () => {
   it("mengirim navigasi submenu ke host SPA", () => {
     const onNavigate = vi.fn();
     render(<SiteNav items={TASK_ITEMS} path="/app" onNavigate={onNavigate} />);
-    fireEvent.click(screen.getByRole("button", { name: t("tasks.menu.expand") }));
+    const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
+    fireEvent.click(parent);
+    expect(parent.getAttribute("aria-expanded")).toBe("false");
+    expect(parent.querySelector(".tabler-icon-chevron-right")).toBeTruthy();
+    fireEvent.click(parent);
     fireEvent.click(screen.getByRole("link", { name: t("tasks.view.list") }));
     expect(onNavigate).toHaveBeenCalledWith("/tasks?view=list");
   });

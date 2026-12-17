@@ -34,11 +34,12 @@ func Register(a *framework.App) {
 	}
 
 	framework.RegisterMenu(framework.MenuItem{
-		Key:      "plan",
-		Href:     "/plan",
-		LabelKey: "app.menu.plan",
-		DescKey:  "app.dashboard.plan_desc",
-		AfterKey: "sprints",
+		Key:       "plan",
+		Href:      "/plan",
+		LabelKey:  "app.menu.plan",
+		DescKey:   "app.dashboard.plan_desc",
+		ParentKey: "tasks",
+		AfterKey:  "sprints",
 	})
 
 	a.RegisterUserMount(framework.Group{

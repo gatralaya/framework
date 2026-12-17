@@ -7,7 +7,12 @@ import (
 )
 
 func TestMenuVisibilityEndpointIsSerialized(t *testing.T) {
-	item := MenuItem{Key: "usage", VisibilityEndpoint: "/api/usage", AtEnd: true}
+	item := MenuItem{
+		Key:                "usage",
+		VisibilityEndpoint: "/api/usage",
+		ParentKey:          "tasks",
+		AtEnd:              true,
+	}
 	encoded, err := json.Marshal(item)
 	if err != nil {
 		t.Fatal(err)
@@ -21,6 +26,9 @@ func TestMenuVisibilityEndpointIsSerialized(t *testing.T) {
 	}
 	if decoded["atEnd"] != true {
 		t.Fatalf("atEnd = %v, want true", decoded["atEnd"])
+	}
+	if _, ok := decoded["parentKey"]; ok {
+		t.Fatalf("ParentKey should not be serialized: %s", encoded)
 	}
 }
 
@@ -77,8 +85,29 @@ func TestMenuPlacesUsageAndAdminAtEndIndependentOfRegistrationOrder(t *testing.T
 	}
 }
 
-func TestMenuPreservesSubmenuEntries(t *testing.T) {
+func TestMenuAttachesModuleSubmenusToTheirParent(t *testing.T) {
 	before := len(registered)
+	RegisterMenu(MenuItem{
+		Key:       "z_sprints",
+		Href:      "/sprints",
+		LabelKey:  "app.menu.sprints",
+		ParentKey: "z_parent",
+		AfterKey:  "z_archive",
+	})
+	RegisterMenu(MenuItem{
+		Key:       "z_plan",
+		Href:      "/plan",
+		LabelKey:  "app.menu.plan",
+		ParentKey: "z_parent",
+		AfterKey:  "z_sprints",
+	})
+	RegisterMenu(MenuItem{
+		Key:       "z_insights",
+		Href:      "/insights",
+		LabelKey:  "app.menu.insights",
+		ParentKey: "z_parent",
+		AfterKey:  "z_plan",
+	})
 	RegisterMenu(MenuItem{
 		Key:      "z_parent",
 		Href:     "/tasks?view=board",
@@ -97,12 +126,15 @@ func TestMenuPreservesSubmenuEntries(t *testing.T) {
 
 	menu := Menu()
 	parent := menu[len(menu)-1]
-	if parent.Key != "z_parent" || len(parent.Children) != 3 {
-		t.Fatalf("menu parent/submenu = %+v; want three child entries", parent)
+	if parent.Key != "z_parent" || len(parent.Children) != 6 {
+		t.Fatalf("menu parent/submenu = %+v; want six child entries", parent)
 	}
 	if parent.Children[0].Href != "/tasks?view=board" ||
 		parent.Children[1].Href != "/tasks?view=list" ||
-		parent.Children[2].Href != "/tasks?view=archive" {
+		parent.Children[2].Href != "/tasks?view=archive" ||
+		parent.Children[3].Key != "z_sprints" ||
+		parent.Children[4].Key != "z_plan" ||
+		parent.Children[5].Key != "z_insights" {
 		t.Fatalf("submenu URLs = %+v", parent.Children)
 	}
 }

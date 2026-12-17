@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import type { SessionUser } from "../user-menu";
 
 export type PrivateMount = "root" | "user";
@@ -11,6 +11,7 @@ export type PrivatePageProps = {
   search: string;
   hash: string;
   navigate: (href: string) => void;
+  setHeaderActions?: (actions: ReactNode | null) => void;
 };
 
 export type PrivateRouteRecord = {

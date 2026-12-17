@@ -13,11 +13,12 @@ func init() {
 func Register(a *framework.App) {
 	handler := NewHandler(a.DB().DB, a.TenantDatabases()).WithBaseURL(a.Config().BaseURL)
 	framework.RegisterMenu(framework.MenuItem{
-		Key:      "insights",
-		Href:     "/insights",
-		LabelKey: "app.menu.insights",
-		DescKey:  "app.dashboard.insights_desc",
-		AfterKey: "plan",
+		Key:       "insights",
+		Href:      "/insights",
+		LabelKey:  "app.menu.insights",
+		DescKey:   "app.dashboard.insights_desc",
+		ParentKey: "tasks",
+		AfterKey:  "plan",
 	})
 	a.RegisterUserMount(framework.Group{
 		Prefix: "/{username}",
