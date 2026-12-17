@@ -14,3 +14,4 @@ gatra
 /internal/framework/builtins/private_modules_gen.go
 /static/js/chunks/
 /static/js/*.js
+/static/css/app.min.css
