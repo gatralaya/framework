@@ -811,18 +811,13 @@ describe("TasksPage", () => {
       menu: [
         {
           key: "tasks",
-          href: "/tasks?view=board",
+          href: "/tasks",
           labelKey: "app.menu.tasks",
           children: [
             {
               key: "tasks-board",
               href: "/tasks?view=board",
               labelKey: "tasks.view.board",
-            },
-            {
-              key: "tasks-list",
-              href: "/tasks?view=list",
-              labelKey: "tasks.view.list",
             },
             {
               key: "tasks-archive",
@@ -1124,6 +1119,53 @@ describe("TasksPage", () => {
       ),
     );
     expect(filter.textContent).toContain(t("tasks.sprint_filter.all"));
+  });
+
+  it("reuses loaded tasks across backlog, board, and list without refetching", async () => {
+    const taskListPath =
+      "/test@example.com/api/tasks?workspace_id=test-workspace";
+    const fetchMock = withTestTaskWorkspace(() =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          tasks: [{
+            id: "cached-task",
+            title: "Cached task",
+            details: "",
+            status: "todo",
+            position: 0,
+            started_at: null,
+            created_at: "2026-12-10T00:00:00Z",
+            updated_at: "2026-12-10T00:00:00Z",
+          }],
+          groups: [],
+        }),
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const props = {
+      username: "test@example.com",
+      workspaceID: "test-workspace",
+    };
+    const { rerender } = render(<TasksPage {...props} view="board" />);
+    expect(await screen.findByText("Cached task")).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        document.querySelector('[data-task-transition-skeleton="true"]'),
+      ).toBeNull(),
+    );
+
+    for (const view of ["backlog", "board", "list"] as const) {
+      rerender(<TasksPage {...props} view={view} />);
+      expect(await screen.findByText("Cached task")).toBeTruthy();
+      expect(
+        document.querySelector('[data-task-transition-skeleton="true"]'),
+      ).toBeNull();
+    }
+    expect(
+      fetchMock.mock.calls.filter(([path]) => String(path) === taskListPath),
+    ).toHaveLength(1);
   });
 
   it("mempertahankan q saat navigasi view/workspace dan memulihkannya dari popstate", async () => {

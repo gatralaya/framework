@@ -53,8 +53,7 @@ describe("TaskLoadingTransition", () => {
     expect(screen.getByText("Loaded tasks")).toBeTruthy();
   });
 
-  it("shows the target skeleton before displaying a changed view", async () => {
-    vi.useFakeTimers();
+  it("switches loaded views without showing another skeleton", () => {
     const { rerender } = render(
       <TaskLoadingTransition loading={false} view="board">
         <p>Loaded board</p>
@@ -70,28 +69,7 @@ describe("TaskLoadingTransition", () => {
 
     expect(
       document.querySelector('[data-task-transition-skeleton="true"]'),
-    ).not.toBeNull();
-    expect(screen.getByText("Loaded list").parentElement?.className).toContain(
-      "opacity-0",
-    );
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(16);
-    });
-    expect(screen.getByText("Loaded list").parentElement?.className).toContain(
-      "opacity-100",
-    );
-    expect(
-      document
-        .querySelector('[data-task-transition-skeleton="true"]')
-        ?.className,
-    ).toContain("opacity-0");
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(200);
-    });
-    expect(
-      document.querySelector('[data-task-transition-skeleton="true"]'),
     ).toBeNull();
+    expect(screen.getByText("Loaded list")).toBeTruthy();
   });
 });

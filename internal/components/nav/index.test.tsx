@@ -28,13 +28,12 @@ const TASK_ITEMS = [
   ...ITEMS.slice(0, 2),
   {
     key: "tasks",
-    href: "/tasks?view=board",
+    href: "/tasks",
     labelKey: "app.menu.tasks",
     expandLabelKey: "tasks.menu.expand",
     collapseLabelKey: "tasks.menu.collapse",
     children: [
       { key: "tasks-board", href: "/tasks?view=board", labelKey: "tasks.view.board" },
-      { key: "tasks-list", href: "/tasks?view=list", labelKey: "tasks.view.list" },
       { key: "tasks-archive", href: "/tasks?view=archive", labelKey: "tasks.view.archive" },
       { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
       { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
@@ -218,29 +217,16 @@ describe("SiteNav", () => {
     expect(link.querySelector("svg")).toBeTruthy();
   });
 
-  it("membuka submenu dan menandai anak sesuai view aktif di URL", () => {
+  it("menggabungkan Board dan List di sidebar, tetapi tetap menandai grup Tasks aktif", () => {
     render(<SiteNav items={TASK_ITEMS} path="/tasks?view=list" />);
     const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
     expect(parent.getAttribute("aria-expanded")).toBe("true");
-    expect(parent.querySelector(".tabler-icon-chevron-down")).toBeTruthy();
-    const activeSubmenu = screen.getByRole("link", {
-      name: t("tasks.view.list"),
-    });
-    const inactiveSubmenu = screen.getByRole("link", {
+    expect(parent.className).toContain("bg-gradient-to-r");
+    expect(screen.queryByRole("link", { name: t("tasks.view.list") })).toBeNull();
+    const boardSubmenu = screen.getByRole("link", {
       name: t("tasks.view.board"),
     });
-    expect(activeSubmenu.getAttribute("aria-current")).toBe("page");
-    expect(activeSubmenu.className).not.toContain("bg-gradient");
-    expect(activeSubmenu.className).toContain("text-slate-600");
-    expect(activeSubmenu.className).not.toContain("font-semibold");
-    expect(activeSubmenu.className).not.toContain("bg-sky-100");
-    expect(activeSubmenu.className).not.toContain("ring-1");
-    expect(
-      activeSubmenu.querySelector('[aria-hidden="true"]')?.className,
-    ).toContain("bg-sky-500");
-    expect(
-      inactiveSubmenu.querySelector('[aria-hidden="true"]')?.className,
-    ).toContain("bg-slate-300");
+    expect(boardSubmenu.getAttribute("aria-current")).toBeNull();
   });
 
   it("membuka grup tugas secara default dan menampilkan menu terkait di bawahnya", () => {
@@ -281,8 +267,8 @@ describe("SiteNav", () => {
     expect(parent.getAttribute("aria-expanded")).toBe("false");
     expect(parent.querySelector(".tabler-icon-chevron-right")).toBeTruthy();
     fireEvent.click(parent);
-    fireEvent.click(screen.getByRole("link", { name: t("tasks.view.list") }));
-    expect(onNavigate).toHaveBeenCalledWith("/tasks?view=list");
+    fireEvent.click(screen.getByRole("link", { name: t("tasks.view.board") }));
+    expect(onNavigate).toHaveBeenCalledWith("/tasks?view=board");
   });
 
   it("menampilkan item Usage owner setelah endpoint visibilitas mengizinkan", async () => {

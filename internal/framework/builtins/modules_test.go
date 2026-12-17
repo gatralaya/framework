@@ -53,7 +53,6 @@ func TestTaskMenuContainsSprintsPlanAndInsights(t *testing.T) {
 	want := []string{
 		"tasks-backlog",
 		"tasks-board",
-		"tasks-list",
 		"tasks-archive",
 		"sprints",
 		"plan",

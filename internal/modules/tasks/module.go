@@ -57,7 +57,7 @@ func Register(a *framework.App) {
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
 	framework.RegisterMenu(framework.MenuItem{
 		Key:              "tasks",
-		Href:             "/tasks?view=board",
+		Href:             "/tasks",
 		LabelKey:         "app.menu.tasks",
 		DescKey:          "app.dashboard.tasks_desc",
 		ExpandLabelKey:   "tasks.menu.expand",
@@ -65,7 +65,6 @@ func Register(a *framework.App) {
 		Children: []framework.MenuItem{
 			{Key: "tasks-backlog", Href: "/tasks?view=backlog", LabelKey: "tasks.view.backlog"},
 			{Key: "tasks-board", Href: "/tasks?view=board", LabelKey: "tasks.view.board"},
-			{Key: "tasks-list", Href: "/tasks?view=list", LabelKey: "tasks.view.list"},
 			{Key: "tasks-archive", Href: "/tasks?view=archive", LabelKey: "tasks.view.archive"},
 		},
 	})

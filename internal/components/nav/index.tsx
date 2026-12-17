@@ -17,7 +17,6 @@ import {
   IconLayoutDashboard,
   IconLayoutKanban,
   IconInbox,
-  IconList,
   IconLock,
   IconRunSprint,
   IconShieldCheck,
@@ -60,7 +59,6 @@ const MENU_ICONS: Record<
   plan: IconTimelineEvent,
   docs: IconBook2,
   "tasks-board": IconLayoutKanban,
-  "tasks-list": IconList,
   "tasks-backlog": IconInbox,
   "tasks-archive": IconArchive,
 };
