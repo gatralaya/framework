@@ -290,6 +290,26 @@ bun run e2e    # harus exit 0 dan mencetak "E2E ... OK"
 
 ## Registrasi & rute
 
+### Menu navigasi modul
+
+- Modul yang tampil di navigasi mendaftarkan itemnya sendiri melalui
+  `framework.RegisterMenu(framework.MenuItem{...})` di fungsi `Register`.
+- `ParentKey` menyatakan hierarki: kosong berarti menu utama; isi dengan `Key`
+  menu induk berarti submenu. Jangan membuat daftar menu milik modul lain di
+  modul induk.
+- Gunakan `AfterKey` untuk mengatur urutan relatif terhadap item lain pada
+  tingkat yang sama, termasuk urutan submenu, tanpa bergantung pada urutan
+  registrasi modul.
+- Gunakan `Children` untuk submenu yang dimiliki langsung oleh modul yang sama
+  (mis. variasi tampilan Tasks). Untuk submenu yang berasal dari modul terpisah,
+  daftarkan item di modul pemiliknya dan set `ParentKey`.
+- `ParentKey` dan `AfterKey` hanya metadata perakitan server; keduanya tidak
+  dikirim sebagai field menu ke frontend. Pengecualian menu harus tetap
+  menyembunyikan item anak secara rekursif ketika key anak dikecualikan.
+- Tambahkan atau perbarui tes struktur dan urutan menu di
+  `internal/framework/core/menu_test.go` atau
+  `internal/framework/builtins/modules_test.go`.
+
 - Modul mendaftar via `init()` + `framework.RegisterModule(Register)`.
 - Kode modul mengimpor `internal/framework/core` untuk menghindari siklus
   import. Built-in blank imports berada di

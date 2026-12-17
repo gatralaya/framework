@@ -487,6 +487,9 @@ _ "github.com/gatralaya/framework/internal/modules/<nama>"
 
 Urutan registrasi modul dapat memengaruhi prioritas rute. `cmd/gatra/main.go`
 hanya mengimpor facade `internal/framework`, yang memuat built-in modules.
+Untuk navigasi modul, daftarkan menu dari modul pemiliknya dan gunakan
+`ParentKey` untuk menyatakan submenu; lihat `CONVENTIONS.md` bagian
+"Menu navigasi modul".
 
 ## Manual modul
 
