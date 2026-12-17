@@ -40,7 +40,7 @@ describe("App dashboard", () => {
     }
   });
 
-  it("marks the backlog item active when the URL also has a workspace query", async () => {
+  it("preserves the workspace while navigating to backlog from the sidebar", async () => {
     const email = "owner@example.test";
     const user = { id: "u1", email };
     const taskMenu = MENU.map((item) =>
@@ -48,6 +48,11 @@ describe("App dashboard", () => {
         ? {
             ...item,
             children: [
+              {
+                key: "tasks-board",
+                href: "/tasks?view=board",
+                labelKey: "tasks.view.board",
+              },
               {
                 key: "tasks-backlog",
                 href: "/tasks?view=backlog",
@@ -57,11 +62,42 @@ describe("App dashboard", () => {
           }
         : item,
     );
-    mockMe(200, { user });
+    const response = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path === "/api/auth/me") return response({ user });
+        if (path.endsWith("/api/workspaces")) {
+          return response({
+            workspaces: [
+              {
+                id: "ws1",
+                name: "Personal",
+                type: "personal",
+                role: "owner",
+              },
+            ],
+          });
+        }
+        if (path.endsWith("/api/workspaces/ws1/members")) {
+          return response({ members: [] });
+        }
+        if (path.includes("/api/sprints")) return response({ sprints: [] });
+        if (path.includes("/api/tasks")) {
+          return response({ tasks: [], groups: [] });
+        }
+        return response({});
+      }),
+    );
     window.history.replaceState(
       null,
       "",
-      `/${email}/tasks?workspace=ws1&view=backlog`,
+      `/${email}/tasks?workspace=ws1&view=board`,
     );
 
     render(
@@ -75,13 +111,30 @@ describe("App dashboard", () => {
       />,
     );
 
-    const backlog = await screen.findByRole("link", {
+    await screen.findByRole("tab", { name: t("tasks.view.board") });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("status", { name: t("auth.form.loading") }),
+      ).toBeNull(),
+    );
+    const backlog = within(nav()).getByRole("link", {
       name: t("tasks.view.backlog"),
     });
-    expect(backlog.getAttribute("aria-current")).toBe("page");
-    expect(backlog.className).not.toContain("bg-sky-100");
+    fireEvent.click(backlog);
+    await waitFor(() =>
+      expect(new URL(window.location.href).searchParams.get("view")).toBe(
+        "backlog",
+      ),
+    );
+    expect(new URL(window.location.href).searchParams.get("workspace")).toBe(
+      "ws1",
+    );
+    const activeBacklog = within(nav()).getByRole("link", {
+      name: t("tasks.view.backlog"),
+    });
+    expect(activeBacklog.getAttribute("aria-current")).toBe("page");
     expect(
-      backlog.querySelector('[aria-hidden="true"]')?.className,
+      activeBacklog.querySelector('[aria-hidden="true"]')?.className,
     ).toContain("bg-sky-500");
   });
 

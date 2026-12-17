@@ -288,6 +288,16 @@ function PrivateRoute({
   const menu = menuWithUsername(initial?.menu, user?.email);
   const username = userFromPrivatePath(pathname) ?? user?.email;
   const navigate = (href: string) => {
+    const target = new URL(href, window.location.href);
+    if (route.path === "/tasks" && target.pathname === pathname) {
+      const currentParams = new URLSearchParams(search);
+      for (const key of ["workspace", "q", "sprint"]) {
+        if (target.searchParams.has(key)) continue;
+        const value = currentParams.get(key);
+        if (value !== null) target.searchParams.set(key, value);
+      }
+      href = `${target.pathname}${target.search}${target.hash}`;
+    }
     window.history.pushState(null, "", href);
     window.dispatchEvent(new PopStateEvent("popstate"));
   };

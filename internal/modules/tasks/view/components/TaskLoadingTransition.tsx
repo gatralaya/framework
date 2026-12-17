@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { TaskLoadingSkeleton, type TaskView } from "./TaskLoadingSkeleton";
 
 type Phase = "loading" | "fading" | "loaded";
@@ -13,6 +19,13 @@ type Props = {
 
 export function TaskLoadingTransition({ loading, view, children }: Props) {
   const [phase, setPhase] = useState<Phase>(loading ? "loading" : "loaded");
+  const previousView = useRef(view);
+
+  useLayoutEffect(() => {
+    if (previousView.current === view) return;
+    previousView.current = view;
+    setPhase("loading");
+  }, [view]);
 
   useEffect(() => {
     if (loading) {
