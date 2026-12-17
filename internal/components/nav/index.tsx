@@ -483,11 +483,7 @@ export function SiteNav({
                   key={child.key}
                   href={child.href}
                   aria-current={childActive ? "page" : undefined}
-                  className={`${BASE} relative w-full justify-start ${
-                    childActive
-                      ? "font-semibold text-slate-900 dark:text-slate-100"
-                      : IDLE
-                  }`}
+                  className={`${BASE} relative w-full justify-start ${IDLE}`}
                   onClick={(event) => handleNavigate(event, child.href)}
                 >
                   <span

@@ -12,7 +12,5 @@ Dasbor menampilkan modul yang tersedia pada instalasi Gatra Framework.
 ## Akun dan preferensi
 
 - Klik email akun di bagian bawah navigasi kiri untuk membuka panel
-  **Pengaturan**. Panel ini menampilkan akun aktif dan menyediakan kontrol
-  bahasa, tema terang/gelap, serta tombol untuk keluar.
-- Gunakan kontrol tema dan bahasa di bagian kanan atas untuk mengganti
-  preferensi dengan cepat.
+  **Pengaturan**. Panel ini menampilkan akun aktif, kontrol bahasa dan tema,
+  serta tombol untuk keluar.

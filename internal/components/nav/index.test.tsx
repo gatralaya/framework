@@ -231,6 +231,10 @@ describe("SiteNav", () => {
     });
     expect(activeSubmenu.getAttribute("aria-current")).toBe("page");
     expect(activeSubmenu.className).not.toContain("bg-gradient");
+    expect(activeSubmenu.className).toContain("text-slate-600");
+    expect(activeSubmenu.className).not.toContain("font-semibold");
+    expect(activeSubmenu.className).not.toContain("bg-sky-100");
+    expect(activeSubmenu.className).not.toContain("ring-1");
     expect(
       activeSubmenu.querySelector('[aria-hidden="true"]')?.className,
     ).toContain("bg-sky-500");

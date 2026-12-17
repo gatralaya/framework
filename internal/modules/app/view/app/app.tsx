@@ -325,7 +325,14 @@ function PrivateRoute({
   return (
     <AppShell
       title={<PageTitle>{route.menuKey ? t(`app.menu.${route.menuKey}`) : route.path}</PageTitle>}
-      nav={<SiteNav items={menu} path={pathname} username={username} onNavigate={navigate} />}
+      nav={
+        <SiteNav
+          items={menu}
+          path={`${pathname}${search}`}
+          username={username}
+          onNavigate={navigate}
+        />
+      }
       rightHeader={
         <div className="flex min-w-0 items-center gap-2">
           {headerActions}
@@ -349,6 +356,8 @@ function PrivateRoute({
         </div>
       }
       mobileActions={<UserMenu user={user} loading={userLoading} />}
+      showHeaderPreferencesControls={false}
+      showControlPanelPreferencesControls={false}
       rightPanel={
         Panel ? (
           <Suspense fallback={<RouterSkeleton />}>
@@ -511,6 +520,8 @@ export function App({ initial }: { initial: Initial }) {
         <WorkspaceHeaderPill user={user} search={search} />
       }
       mobileActions={<UserMenu user={user} loading={loading} />}
+      showHeaderPreferencesControls={false}
+      showControlPanelPreferencesControls={false}
     >
       {loading ? (
         <DashboardSkeleton features={shortcutFeatures} />

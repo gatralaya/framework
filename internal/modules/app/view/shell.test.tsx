@@ -163,6 +163,8 @@ describe("AppShell mobile navigation", () => {
         title="Tasks"
         nav={<SiteNav items={[]} username={email} />}
         rightHeader={null}
+        showHeaderPreferencesControls={false}
+        showControlPanelPreferencesControls={false}
       >
         <p>Task content</p>
       </AppShell>,
@@ -191,17 +193,28 @@ describe("AppShell mobile navigation", () => {
 });
 
 describe("AppShell account settings", () => {
-  it("opens a full-main settings dialog with account and preference controls", async () => {
+  it("keeps account and preference controls in the full-main settings dialog", async () => {
     const email = "owner@example.test";
     render(
       <AppShell
         title="Tasks"
         nav={<SiteNav items={[]} username={email} />}
         rightHeader={null}
+        showHeaderPreferencesControls={false}
+        showControlPanelPreferencesControls={false}
       >
         <p>Task content</p>
       </AppShell>,
     );
+
+    const controlPanel = screen.getByRole("complementary", {
+      name: "Kontrol aplikasi",
+    });
+    expect(
+      within(controlPanel).queryByRole("group", {
+        name: "Bahasa / Language",
+      }),
+    ).toBeNull();
 
     fireEvent.click(
       screen.getByRole("button", {

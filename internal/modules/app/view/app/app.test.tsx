@@ -24,6 +24,7 @@ const nav = () => screen.getByRole("navigation", { name: "Navigasi aplikasi" });
 
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/app");
   vi.unstubAllGlobals();
 });
 
@@ -37,6 +38,51 @@ describe("App dashboard", () => {
     } else {
       expect(adminRoute).toBeUndefined();
     }
+  });
+
+  it("marks the backlog item active when the URL also has a workspace query", async () => {
+    const email = "owner@example.test";
+    const user = { id: "u1", email };
+    const taskMenu = MENU.map((item) =>
+      item.key === "tasks"
+        ? {
+            ...item,
+            children: [
+              {
+                key: "tasks-backlog",
+                href: "/tasks?view=backlog",
+                labelKey: "tasks.view.backlog",
+              },
+            ],
+          }
+        : item,
+    );
+    mockMe(200, { user });
+    window.history.replaceState(
+      null,
+      "",
+      `/${email}/tasks?workspace=ws1&view=backlog`,
+    );
+
+    render(
+      <App
+        initial={{
+          env: "test",
+          path: `/${email}/app`,
+          menu: taskMenu,
+          user,
+        }}
+      />,
+    );
+
+    const backlog = await screen.findByRole("link", {
+      name: t("tasks.view.backlog"),
+    });
+    expect(backlog.getAttribute("aria-current")).toBe("page");
+    expect(backlog.className).not.toContain("bg-sky-100");
+    expect(
+      backlog.querySelector('[aria-hidden="true"]')?.className,
+    ).toContain("bg-sky-500");
   });
 
   it("navigasi kiri = tautan modul dari registry, bukan tab", async () => {
@@ -277,10 +323,26 @@ describe("App dashboard", () => {
     expect(within(controls).getByRole("menuitem", { name: t("auth.card.logout") })).toBeTruthy();
   });
 
-  it("memiliki pemilih bahasa", async () => {
-    mockMe(401, { error: "unauthorized" });
+  it("menghapus kontrol bahasa dan tema dari halaman setelah login", async () => {
+    mockMe(200, { user: { id: "u1", email: "a@b.c" } });
     render(<App initial={{ env: "test", path: "/app", menu: MENU }} />);
     const controls = screen.getByRole("complementary", { name: "Kontrol aplikasi" });
-    expect(within(controls).getByRole("group", { name: "Bahasa / Language" })).toBeTruthy();
+    const mobileHeader = screen.getByRole("banner");
+    expect(
+      within(mobileHeader).queryByRole("group", { name: "Bahasa / Language" }),
+    ).toBeNull();
+    expect(
+      within(mobileHeader).queryByRole("button", {
+        name: t("common.theme.dark"),
+      }),
+    ).toBeNull();
+    expect(
+      within(controls).queryByRole("group", { name: "Bahasa / Language" }),
+    ).toBeNull();
+    expect(
+      within(controls).queryByRole("button", {
+        name: t("common.theme.dark"),
+      }),
+    ).toBeNull();
   });
 });

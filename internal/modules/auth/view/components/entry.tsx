@@ -29,6 +29,8 @@ function AuthRoot() {
       title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
       username={user?.email}
       headerTrailing={<UserMenu user={user} loading={loading} />}
+      showHeaderPreferencesControls={!user}
+      showControlPanelPreferencesControls={!user}
     >
       <AuthPage user={user} loading={loading} onUserChange={setUser} />
     </SiteShell>

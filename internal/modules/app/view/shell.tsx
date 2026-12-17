@@ -38,6 +38,10 @@ type AppShellProps = {
   rightPanel?: ReactNode;
   /** Aksi tambahan (logout). */
   mobileActions?: ReactNode;
+  /** Tampilkan kontrol bahasa dan tema di header mobile. */
+  showHeaderPreferencesControls?: boolean;
+  /** Tampilkan kontrol bahasa dan tema di panel kontrol kanan. */
+  showControlPanelPreferencesControls?: boolean;
   /** Spasi konten utama. */
   mainClassName?: string;
   children: ReactNode;
@@ -181,6 +185,10 @@ type SiteShellProps = {
   mainClassName?: string;
   /** Kontrol di header panel tengah (mis. env badge). */
   headerActions?: ReactNode;
+  /** Tampilkan kontrol bahasa dan tema di header mobile. */
+  showHeaderPreferencesControls?: boolean;
+  /** Tampilkan kontrol bahasa dan tema di panel kontrol kanan. */
+  showControlPanelPreferencesControls?: boolean;
   /** Konten panel kanan di bawah kontrol aplikasi. */
   rightPanel?: ReactNode;
   /** Tautan kecil di samping switch bahasa (mis. tautan masuk). */
@@ -200,6 +208,8 @@ export function SiteShell({
   contentClassName = "max-w-xl",
   mainClassName,
   headerActions,
+  showHeaderPreferencesControls = true,
+  showControlPanelPreferencesControls = true,
   rightPanel,
   headerTrailing,
 }: SiteShellProps) {
@@ -219,6 +229,8 @@ export function SiteShell({
       rightHeader={headerActions}
       rightPanel={rightPanel}
       mobileActions={headerTrailing}
+      showHeaderPreferencesControls={showHeaderPreferencesControls}
+      showControlPanelPreferencesControls={showControlPanelPreferencesControls}
       mainClassName={mainClassName}
     >
       <div className={`mx-auto w-full ${contentClassName}`}>{children}</div>
@@ -236,6 +248,8 @@ export function AppShell({
   rightHeader,
   rightPanel,
   mobileActions,
+  showHeaderPreferencesControls = true,
+  showControlPanelPreferencesControls = true,
   mainClassName = "px-6 py-10",
   children,
 }: AppShellProps) {
@@ -299,8 +313,12 @@ export function AppShell({
             <BrandMark />
           </div>
           <div className="flex shrink-0 items-center gap-1">
-            <LangSwitch />
-            <ThemeSwitch />
+            {showHeaderPreferencesControls && (
+              <>
+                <LangSwitch />
+                <ThemeSwitch />
+              </>
+            )}
             {mobileActions}
           </div>
         </header>
@@ -367,8 +385,12 @@ export function AppShell({
           } min-h-0 flex-col border-l ${COLUMN}`}
         >
           <div className={`${HEADER} justify-end gap-1.5 px-4`}>
-            <LangSwitch />
-            <ThemeSwitch />
+            {showControlPanelPreferencesControls && (
+              <>
+                <LangSwitch />
+                <ThemeSwitch />
+              </>
+            )}
             {mobileActions}
           </div>
           {rightPanel && (
