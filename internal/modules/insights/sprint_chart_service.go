@@ -49,20 +49,20 @@ type SprintChartReport struct {
 	ProjectionUpdatedAt  *string                     `json:"projection_updated_at"`
 }
 
-// Service coordinates sprint chart authorization, period validation, and projections.
-type Service struct {
+// SprintChartService coordinates sprint chart authorization, period validation, and projections.
+type SprintChartService struct {
 	controlDB *sql.DB
 	tenants   *framework.TenantDatabaseResolver
 	tenantDB  *sql.DB
 }
 
-// NewService creates an insights chart service.
-func NewService(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *Service {
-	return &Service{controlDB: controlDB, tenants: tenants}
+// NewSprintChartService creates the sprint chart service.
+func NewSprintChartService(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *SprintChartService {
+	return &SprintChartService{controlDB: controlDB, tenants: tenants}
 }
 
 // WithTenantDB configures a direct tenant database for focused service tests.
-func (s *Service) WithTenantDB(db *sql.DB) *Service {
+func (s *SprintChartService) WithTenantDB(db *sql.DB) *SprintChartService {
 	s.tenantDB = db
 	return s
 }
@@ -129,7 +129,7 @@ func parseSprintCreatedAt(value string) (time.Time, error) {
 }
 
 // SprintBurndownReport returns the sprint chart after canonical workspace and sprint authorization.
-func (s *Service) SprintBurndownReport(
+func (s *SprintChartService) SprintBurndownReport(
 	userID, workspaceID, sprintID, startOverride, endOverride string,
 ) (*SprintChartReport, error) {
 	if strings.TrimSpace(workspaceID) == "" {

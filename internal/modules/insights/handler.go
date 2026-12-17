@@ -21,12 +21,11 @@ import (
 
 // Handler serves workspace insights from projections.
 type Handler struct {
-	controlDB    *sql.DB
-	tenants      *framework.TenantDatabaseResolver
-	store        *collectionstore.Store
-	pageTemplate *template.Template
-	baseURL      string
-	service      *Service
+	store              *collectionstore.Store
+	pageTemplate       *template.Template
+	baseURL            string
+	overviewService    *OverviewService
+	sprintChartService *SprintChartService
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -34,11 +33,10 @@ var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
 // NewHandler creates an insights API handler.
 func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *Handler {
 	return &Handler{
-		controlDB:    controlDB,
-		tenants:      tenants,
-		store:        collectionstore.New(controlDB),
-		pageTemplate: parsePage(),
-		service:      NewService(controlDB, tenants),
+		store:              collectionstore.New(controlDB),
+		pageTemplate:       parsePage(),
+		overviewService:    NewOverviewService(controlDB, tenants),
+		sprintChartService: NewSprintChartService(controlDB, tenants),
 	}
 }
 
@@ -50,8 +48,11 @@ func (h *Handler) WithBaseURL(baseURL string) *Handler {
 
 // WithTenantDB configures a direct tenant database for focused handler tests.
 func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
-	if h.service != nil {
-		h.service.WithTenantDB(db)
+	if h.overviewService != nil {
+		h.overviewService.WithTenantDB(db)
+	}
+	if h.sprintChartService != nil {
+		h.sprintChartService.WithTenantDB(db)
 	}
 	return h
 }
@@ -141,7 +142,7 @@ func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {
 		endOverride = strings.TrimSpace(r.URL.Query().Get("end"))
 	}
 
-	report, err := h.service.SprintBurndownReport(
+	report, err := h.sprintChartService.SprintBurndownReport(
 		userID, workspaceID, sprintID, startOverride, endOverride,
 	)
 	if err != nil {
@@ -193,25 +194,7 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ownerID, err := workspaces.OwnerIDFromWorkspaceID(workspaceID)
-	if err != nil {
-		framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
-		return
-	}
-	db, err := h.tenants.Open(ownerID)
-	if err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
-		return
-	}
-	defer db.Release()
-
-	repo := tasks.NewRepository(db.DB).WithUserDB(h.controlDB)
-	if err := repo.EnsureCollections(); err != nil {
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
-		return
-	}
-	service := tasks.NewService(repo)
-	report, err := service.InsightsReport(userID, workspaceID, start, end)
+	report, err := h.overviewService.Report(userID, workspaceID, start, end)
 	if err != nil {
 		if errors.Is(err, workspaces.ErrWorkspaceNotFound) || errors.Is(err, tasks.ErrTaskNotFound) {
 			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))

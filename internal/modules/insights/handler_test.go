@@ -235,6 +235,37 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	}
 }
 
+func TestOverviewReportUsesDedicatedService(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights?workspace_id="+fixture.workspace.ID+"&preset=custom&start=2026-03-01&end=2026-03-05",
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	response := httptest.NewRecorder()
+	handler.report(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("overview report status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report tasks.InsightsReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatalf("decode overview report: %v", err)
+	}
+	if report.Period.Preset != "custom" {
+		t.Fatalf("overview report preset = %q, want custom", report.Period.Preset)
+	}
+}
+
 func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 	fixture := newSprintChartFixture(t)
 	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
