@@ -94,8 +94,13 @@ perilaku CRUD yang sama di semua tampilan.
 - **State harus lengkap dan mempertahankan layout.** Sediakan loading, error,
   empty, dan loaded states yang spesifik; gunakan `role="status"` dan
   `aria-busy="true"` untuk loading serta `role="alert"` untuk error. Skeleton
-  boleh dipakai jika mewakili bentuk konten yang dimuat. Hindari layout shift
-  yang tidak perlu, tanpa menyembunyikan error atau empty state.
+  harus mewakili struktur dan geometri konten loaded, bukan placeholder generik:
+  samakan wrapper, toolbar/kontrol, grouping, ukuran kolom/baris/kartu, spacing,
+  serta perilaku responsif dan overflow. Pertahankan bagian yang tampak pada
+  state loaded awal; jangan membuka semua grup atau meniadakan baris/kontrol
+  sehingga halaman meloncat setelah data masuk. Jika jumlah data belum
+  diketahui, gunakan jumlah representatif yang wajar. Hindari layout shift
+  tanpa menyembunyikan error atau empty state.
 - **Aksesibilitas adalah bagian dari layout.** Gunakan elemen semantik, nama
   aksesibel, focus-visible, dan keyboard interaction sesuai role. Tab harus
   punya selected state dan navigasi keyboard yang sesuai; menu, dialog, dan
@@ -137,11 +142,22 @@ perilaku CRUD yang sama di semua tampilan.
 - Halaman SPA yang menunggu API menampilkan loading state pada lingkup yang
   tepat, lalu state data/error/empty. Loading state harus accessible (mis.
   `role="status"` dan `aria-busy="true"`) dan tidak menutupi error atau empty state.
-- Skeleton harus mencerminkan struktur halaman yang sedang dimuat, bukan
-  placeholder generik yang mengubah layout secara mencolok.
-- Untuk menghindari layout shift dalam SPA, pertahankan ukuran/layout komponen
-  saat loading dan saat data tampil. Kesesuaian geometri SSR diwajibkan hanya
-  untuk konten SSR yang benar-benar dihidrasi, bukan untuk shell SPA.
+- Skeleton harus mencerminkan struktur **dan footprint** halaman yang sedang
+  dimuat, bukan placeholder generik. Selaraskan toolbar dan aksi, wrapper,
+  jumlah/keadaan grup yang tampak, ukuran kontrol, kolom, kartu/baris, margin,
+  padding, serta breakpoint/scroll dengan state loaded. Isi data dapat
+  digantikan blok skeleton, tetapi layout luar dan ketinggian elemen utama harus
+  tetap sepadan.
+- Bila ada route-level fallback dan loading state di dalam halaman, keduanya
+  harus memakai struktur/komponen bersama bila memungkinkan. Cek masing-masing
+  view/route karena skeleton yang cocok untuk satu varian belum tentu cocok
+  untuk varian lain.
+- Untuk bug jitter, bandingkan loading dan loaded pada route, data, dan viewport
+  yang sama dengan jaringan diperlambat; periksa screenshot atau bounding box
+  region utama dan breakpoint sempit/lebar. Tes harus memeriksa varian dan
+  struktur skeleton yang relevan, bukan hanya keberadaan `role="status"`.
+  Kesesuaian geometri SSR diwajibkan hanya untuk konten SSR yang benar-benar
+  dihidrasi, bukan untuk shell SPA.
 - Route SPA harus mendukung direct load dan refresh; state yang patut dibagikan
   (mis. pencarian, filter, halaman, atau tab) disimpan di URL bila sesuai.
   Gunakan navigasi client-side untuk perpindahan internal dan pertahankan

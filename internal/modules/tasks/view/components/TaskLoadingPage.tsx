@@ -1,7 +1,5 @@
 import { t } from "../../../../modules/app/view/i18n";
-import { TaskLoadingSkeleton } from "./TaskLoadingSkeleton";
-
-type TaskView = "board" | "list" | "backlog" | "archive";
+import { TaskLoadingSkeleton, type TaskView } from "./TaskLoadingSkeleton";
 
 const TOOLBAR_CLASS =
   "mb-4 flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3";
@@ -38,9 +36,9 @@ function LoadingToolbar({ view }: { view: TaskView }) {
       </div>
       {view === "archive" ? (
         <LoadingBlock className="hidden h-9 w-56 sm:block" />
-      ) : (
+      ) : view !== "backlog" ? (
         <LoadingBlock className="h-9 w-full sm:ml-auto sm:w-28" />
-      )}
+      ) : null}
     </div>
   );
 }

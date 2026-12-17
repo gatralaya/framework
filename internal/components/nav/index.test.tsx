@@ -163,6 +163,7 @@ describe("SiteNav", () => {
       ),
     ).toEqual(["/usage", "/admin/billing"]);
     expect(sections[1]?.className).toContain("shrink-0");
+    expect(sections[1]?.className).not.toContain("border-t");
   });
 
   it("shows the disabled display name placeholder after pinned menu items", async () => {

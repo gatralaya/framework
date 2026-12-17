@@ -9,6 +9,8 @@ import { getLang, setLang, t, type Lang } from "./i18n";
 import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
 import { Modal } from "../../../components/modal";
+import { Avatar } from "../../../components/avatar";
+import { logoutAndRedirect } from "../../../components/user-menu";
 import {
   SiteNav,
   type MenuItem,
@@ -239,13 +241,27 @@ export function AppShell({
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [accountPanelOpen, setAccountPanelOpen] = useState(false);
   const sidebarToggleLabel = t(
     sidebarCollapsed ? "app.nav.expand_sidebar" : "app.nav.collapse_sidebar",
   );
-  const desktopNav =
-    isValidElement<SiteNavProps>(nav) && nav.type === SiteNav
-      ? cloneElement(nav, { iconOnly: sidebarCollapsed })
-      : nav;
+  const siteNav =
+    isValidElement<SiteNavProps>(nav) && nav.type === SiteNav ? nav : null;
+  const accountEmail = siteNav?.props.username;
+  const desktopNav = siteNav
+    ? cloneElement(siteNav, {
+        iconOnly: sidebarCollapsed,
+        onUserMenuClick: () => setAccountPanelOpen(true),
+      })
+    : nav;
+  const mobileNav = siteNav
+    ? cloneElement(siteNav, {
+        onUserMenuClick: () => {
+          setMobileNavOpen(false);
+          setAccountPanelOpen(true);
+        },
+      })
+    : nav;
 
   return (
     <div className="relative h-dvh overflow-hidden bg-slate-50 dark:bg-slate-950">
@@ -380,7 +396,79 @@ export function AppShell({
             {navHeader}
           </div>
         )}
-        {nav}
+        {mobileNav}
+        </div>
+      </Modal>
+      <Modal
+        open={accountPanelOpen}
+        title={t("app.nav.settings")}
+        description={t("app.settings.description")}
+        closeLabel={t("app.nav.close_settings")}
+        layout="task-main"
+        onClose={() => setAccountPanelOpen(false)}
+      >
+        <div className="space-y-6 p-4 sm:p-6">
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold">
+              {t("app.settings.account")}
+            </h3>
+            {accountEmail && (
+              <div className="flex min-w-0 items-center gap-3 border border-slate-200 p-4 dark:border-slate-800">
+                <Avatar
+                  email={accountEmail}
+                  size={40}
+                  disabled
+                  className="cursor-default shadow-none hover:brightness-100"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {t("auth.card.account_as")}
+                  </p>
+                  <p className="truncate text-sm font-medium">{accountEmail}</p>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section className="space-y-3">
+            <h3 className="text-sm font-semibold">
+              {t("app.settings.preferences")}
+            </h3>
+            <div className="divide-y divide-slate-200 border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-4 p-4">
+                <div>
+                  <h4 className="text-sm font-medium">
+                    {t("app.settings.language")}
+                  </h4>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {t("app.settings.language_description")}
+                  </p>
+                </div>
+                <LangSwitch />
+              </div>
+              <div className="flex items-center justify-between gap-4 p-4">
+                <div>
+                  <h4 className="text-sm font-medium">
+                    {t("app.settings.theme")}
+                  </h4>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {t("app.settings.theme_description")}
+                  </p>
+                </div>
+                <ThemeSwitch />
+              </div>
+            </div>
+          </section>
+
+          <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
+            <Button
+              variant="secondary"
+              onClick={() => void logoutAndRedirect()}
+              className="w-full justify-center"
+            >
+              {t("auth.card.logout")}
+            </Button>
+          </div>
         </div>
       </Modal>
     </div>

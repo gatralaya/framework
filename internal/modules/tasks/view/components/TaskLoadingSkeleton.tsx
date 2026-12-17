@@ -1,8 +1,10 @@
 import { t } from "../../../../modules/app/view/i18n";
 import { TASK_STATUSES } from "../types";
 
+export type TaskView = "board" | "list" | "backlog" | "archive";
+
 type Props = {
-  view: "board" | "list" | "backlog" | "archive";
+  view: TaskView;
   announce?: boolean;
 };
 
@@ -12,60 +14,98 @@ function SkeletonBlock({ className }: { className: string }) {
   return <div className={`${BLOCK} ${className}`} />;
 }
 
+function TaskCardSkeleton({ completed = false }: { completed?: boolean }) {
+  return (
+    <article className="rounded-none border border-slate-200 bg-white p-3 shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-950">
+      <div className="min-w-0">
+        <div className="flex min-w-0 items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <SkeletonBlock className="h-5 w-3/4" />
+          </div>
+          <SkeletonBlock className="h-6 w-6" />
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <SkeletonBlock className="h-7 w-16" />
+          <SkeletonBlock className="h-7 w-7 rounded-full" />
+        </div>
+        <div className="flex shrink-0 items-center">
+          <SkeletonBlock className="h-6 w-6" />
+          <SkeletonBlock className="h-6 w-6" />
+          {completed && <SkeletonBlock className="h-7 w-7" />}
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function BoardSkeleton() {
   return (
-    <div className="grid grid-flow-col grid-cols-[repeat(3,minmax(18rem,20rem))] gap-3 pb-2">
-      {TASK_STATUSES.map((status) => (
-        <section
-          key={status}
-          className="min-w-0 max-w-xs pb-2"
-        >
-          <header className="mb-3 flex items-center justify-between gap-2 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex min-w-0 items-center gap-2">
-              <SkeletonBlock className="h-3 w-3" />
-              <SkeletonBlock className="h-2 w-2 rounded-full" />
-              <SkeletonBlock className="h-3 w-24" />
-              <SkeletonBlock className="h-3 w-6" />
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <SkeletonBlock className="h-3 w-3" />
-              <SkeletonBlock className="h-3 w-3" />
-            </div>
-          </header>
-          <div className="space-y-2.5">
-            {[0, 1].map((item) => (
-              <div
-                key={item}
-                className="space-y-2.5 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
-              >
-                <div className="flex items-center gap-2">
-                  <SkeletonBlock className="h-3 w-3/4" />
-                  <SkeletonBlock className="h-2.5 w-12" />
-                </div>
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <div className="flex items-center gap-2">
-                    <SkeletonBlock className="h-7 w-16" />
-                    <SkeletonBlock className="h-7 w-7 rounded-full" />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    {[0, 1, 2].map((control) => (
-                      <SkeletonBlock
-                        key={control}
-                        className={control === 2 ? "h-4 w-4" : "h-3 w-3"}
-                      />
-                    ))}
-                  </div>
-                </div>
-                <SkeletonBlock className="h-2.5 w-1/3" />
+    <div className="w-full max-w-full overflow-x-auto overscroll-x-contain pb-1">
+      <div className="grid w-max grid-flow-col grid-cols-[repeat(3,minmax(18rem,20rem))] gap-3 pb-2">
+        {TASK_STATUSES.map((status) => (
+          <section key={status} className="min-w-0 max-w-xs pb-2">
+            <header className="mb-3 flex items-center justify-between gap-2 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex min-w-0 items-center gap-2">
+                <SkeletonBlock className="h-3 w-3" />
+                <SkeletonBlock className="h-2 w-2 rounded-full" />
+                <SkeletonBlock className="h-5 w-24" />
+                <SkeletonBlock className="h-3 w-6" />
               </div>
-            ))}
-            <div className="flex h-8 items-center border border-dashed border-slate-300 px-2.5 dark:border-slate-700">
-              <SkeletonBlock className="h-3 w-20" />
+              <div className="flex shrink-0 items-center gap-1">
+                <SkeletonBlock className="h-8 w-8" />
+                <SkeletonBlock className="h-8 w-8" />
+              </div>
+            </header>
+            <div className="space-y-2.5">
+              {[0, 1].map((item) => (
+                <TaskCardSkeleton
+                  key={item}
+                  completed={status === "done"}
+                />
+              ))}
+              {status === "todo" && (
+                <div className="flex h-8 items-center border border-dashed border-slate-300 px-2.5 dark:border-slate-700">
+                  <SkeletonBlock className="h-4 w-24" />
+                </div>
+              )}
             </div>
-          </div>
-        </section>
-      ))}
+          </section>
+        ))}
+      </div>
     </div>
+  );
+}
+
+function ListGroupHeaderSkeleton({ isTodo }: { isTodo: boolean }) {
+  return (
+    <header className="flex items-center justify-between gap-1.5 border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
+        <SkeletonBlock className="hidden h-3 w-3 shrink-0 sm:block" />
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <SkeletonBlock className="h-2 w-2 shrink-0 rounded-full" />
+          <SkeletonBlock className="h-5 w-24" />
+        </div>
+        <SkeletonBlock className="h-3 w-5 shrink-0" />
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {isTodo && (
+          <div className="flex h-7 items-center gap-1 px-2 sm:h-8 sm:px-2.5">
+            <SkeletonBlock className="h-3 w-3" />
+            <SkeletonBlock className="hidden h-3 w-14 sm:block" />
+          </div>
+        )}
+        {[0, 1, 2].map((control) => (
+          <div
+            key={control}
+            className="flex h-7 w-7 items-center justify-center sm:h-8 sm:w-8"
+          >
+            <SkeletonBlock className="h-4 w-4" />
+          </div>
+        ))}
+      </div>
+    </header>
   );
 }
 
@@ -73,34 +113,15 @@ function ListSkeleton() {
   return (
     <div className="space-y-5">
       {TASK_STATUSES.map((status) => (
-        <section
-          key={status}
-          className="space-y-2.5"
-        >
-          <header className="flex items-center justify-between gap-3 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-            <div className="flex min-w-0 items-center gap-2">
-              <SkeletonBlock className="h-3 w-3" />
-              <SkeletonBlock className="h-2 w-2 rounded-full" />
-              <SkeletonBlock className="h-3.5 w-20" />
-              <SkeletonBlock className="h-3 w-5" />
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <div className="flex h-8 items-center gap-1 px-2.5">
-                <SkeletonBlock className="h-3 w-3" />
-                <SkeletonBlock className="h-3 w-14" />
-              </div>
-              {[0, 1, 2].map((control) => (
-                <div
-                  key={control}
-                  className="flex h-8 w-8 items-center justify-center"
-                >
-                  <SkeletonBlock
-                    className={control === 2 ? "h-4 w-4" : "h-3 w-3"}
-                  />
-                </div>
+        <section key={status} className="space-y-2.5">
+          <ListGroupHeaderSkeleton isTodo={status === "todo"} />
+          {status === "todo" && (
+            <div className="space-y-2.5">
+              {[0, 1].map((item) => (
+                <TaskCardSkeleton key={item} />
               ))}
             </div>
-          </header>
+          )}
         </section>
       ))}
     </div>
@@ -111,24 +132,10 @@ function BacklogSkeleton() {
   return (
     <div className="space-y-5">
       <section className="space-y-2.5">
-        <header className="flex items-center justify-between gap-3 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex min-w-0 items-center gap-2">
-            <SkeletonBlock className="h-3 w-3" />
-            <SkeletonBlock className="h-2 w-2 rounded-full" />
-            <SkeletonBlock className="h-3.5 w-20" />
-            <SkeletonBlock className="h-3 w-5" />
-          </div>
-          <SkeletonBlock className="h-8 w-24" />
-        </header>
+        <ListGroupHeaderSkeleton isTodo />
         <div className="space-y-2.5">
           {[0, 1].map((item) => (
-            <div
-              key={item}
-              className="border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950"
-            >
-              <SkeletonBlock className="h-3.5 w-2/3" />
-              <SkeletonBlock className="mt-2 h-2.5 w-1/3" />
-            </div>
+            <TaskCardSkeleton key={item} />
           ))}
         </div>
       </section>

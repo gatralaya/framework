@@ -385,6 +385,18 @@ export const privateAppContribution: PrivateAppContribution = {
   konteks. Loading harus accessible (`role="status"`, `aria-busy="true"`),
   error diumumkan (`role="alert"`), dan transisi loading tidak mengubah layout
   secara mengejutkan.
+- Skeleton adalah representasi sementara dari halaman loaded, bukan layout
+  alternatif. Cocokkan struktur route/view yang aktif, toolbar dan kontrol,
+  grouping/collapse, wrapper kartu/baris, lebar kolom, spacing, serta ukuran
+  elemen agar konten tidak meloncat saat data masuk. Ganti isi visual dengan
+  placeholder di dalam footprint yang sama; jangan menghilangkan seluruh baris
+  atau kontrol yang terlihat pada state awal loaded. Bila jumlah data belum
+  diketahui, gunakan jumlah representatif yang wajar tanpa membuka grup yang
+  memang default-nya tertutup.
+- Jika skeleton dan halaman aktif punya beberapa jalur render (mis. route
+  fallback dan loading data di dalam halaman), gunakan struktur/komponen yang
+  sama bila memungkinkan agar keduanya tidak menyimpang. Periksa setiap varian
+  route yang berbeda bentuknya, bukan hanya satu skeleton generik.
 - Kontrol interaktif harus punya label accessible, fokus terlihat, urutan
   keyboard yang masuk akal, dan status disabled/busy. Untuk tab/listbox/menu,
   ikuti pola keyboard dan ARIA sesuai role; jangan membuat elemen non-interaktif
@@ -439,8 +451,9 @@ Template manage boleh dipakai untuk menyajikan bootstrap App pada URL lama,
 tetapi harus memakai entry bersama `/static/js/entry.js`, bukan bundle/entry
 privat modul. Jangan merender data CRUD privat di HTML. Loading, error, empty,
 dan loaded states ditampilkan React; skeleton bootstrap harus mencerminkan
-struktur UI yang sedang dimuat. Buat konten SSR selain bootstrap hanya untuk
-view/detail publik yang membutuhkan crawlability atau SEO.
+struktur dan footprint UI yang sedang dimuat, termasuk toolbar serta konten
+view yang dipilih. Buat konten SSR selain bootstrap hanya untuk view/detail
+publik yang membutuhkan crawlability atau SEO.
 
 Contoh template detail SSR publik (konten utama dirender di server; React
 enhancement opsional):
@@ -513,7 +526,9 @@ Setiap fitur wajib punya tes regresi.
 - **Frontend:** tes client API di `view/api.test.ts` bila ada perilaku API client;
   tes halaman/komponen diletakkan dekat komponen yang diuji. Untuk SPA, cakup
   route awal/direct load, sinkronisasi URL dan Back/Forward, aksi CRUD penting,
-  serta state loading/error/empty yang relevan. Jalankan:
+  serta state loading/error/empty yang relevan. Untuk skeleton, uji varian
+  route/view dan struktur utama yang terlihat (mis. grup/kartu representatif
+  serta toolbar yang sesuai), bukan hanya keberadaan placeholder. Jalankan:
   ```bash
   bun run vitest run internal/modules/<nama>
   ```
@@ -521,6 +536,13 @@ Setiap fitur wajib punya tes regresi.
   ```bash
   bun run tsc --noEmit
   ```
+- Untuk bug layout shift skeleton, validasi transisi loading → loaded pada route,
+  akun/data, dan viewport yang sama dengan request diperlambat. Bandingkan
+  screenshot atau bounding box region utama (toolbar, awal konten, grup, kartu)
+  pada breakpoint sempit dan lebar; pastikan tidak ada pergeseran kasar atau
+  overflow horizontal yang hanya muncul pada salah satu state. Bila halaman
+  lokal/sesi tidak dapat diakses, nyatakan batas validasi dan verifikasi
+  struktur serta kelas layout kedua state melalui kode dan tes.
 - **Change mayor** (lintas modul, mengubah data/auth, alur inti): wajib tes
   integrasi + E2E. Unit test saja tidak cukup. Jalankan `bun run e2e`
   (atau `make e2e`); cara kerja runner, kontrak rute, dan cara menambah skenario

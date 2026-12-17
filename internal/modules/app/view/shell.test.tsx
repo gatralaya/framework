@@ -155,6 +155,84 @@ describe("AppShell mobile navigation", () => {
     );
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
+
+  it("opens account settings from the user row in the mobile navigation", async () => {
+    const email = "owner@example.test";
+    render(
+      <AppShell
+        title="Tasks"
+        nav={<SiteNav items={[]} username={email} />}
+        rightHeader={null}
+      >
+        <p>Task content</p>
+      </AppShell>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: t("app.nav.open") }));
+    const navigationDialog = await screen.findByRole("dialog", {
+      name: t("app.nav.title"),
+    });
+    fireEvent.click(
+      within(navigationDialog).getByRole("button", {
+        name: `${email} (${t("app.nav.settings")})`,
+      }),
+    );
+
+    const settingsDialog = await screen.findByRole("dialog", {
+      name: t("app.nav.settings"),
+    });
+    expect(
+      within(settingsDialog).getByText(t("app.settings.account")),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect((navigationDialog as HTMLDialogElement).open).toBe(false),
+    );
+  });
+});
+
+describe("AppShell account settings", () => {
+  it("opens a full-main settings dialog with account and preference controls", async () => {
+    const email = "owner@example.test";
+    render(
+      <AppShell
+        title="Tasks"
+        nav={<SiteNav items={[]} username={email} />}
+        rightHeader={null}
+      >
+        <p>Task content</p>
+      </AppShell>,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: `${email} (${t("app.nav.settings")})`,
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: t("app.nav.settings"),
+    });
+
+    expect(dialog.className).toContain("sm:h-[calc(100dvh-3rem)]");
+    expect(within(dialog).getByText(email)).toBeTruthy();
+    expect(
+      within(dialog).getByRole("group", { name: "Bahasa / Language" }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", { name: t("common.theme.dark") }),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByRole("button", { name: t("auth.card.logout") }),
+    ).toBeTruthy();
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: t("app.nav.close_settings"),
+      }),
+    );
+    await waitFor(() =>
+      expect((dialog as HTMLDialogElement).open).toBe(false),
+    );
+  });
 });
 
 describe("AppShell sidebar toggle", () => {

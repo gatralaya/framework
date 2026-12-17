@@ -4,8 +4,11 @@ import type {
 } from "../../../components/private-app/contract";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 
-function InsightsRouteLoading(_props: PrivatePageProps) {
-  return <InsightsLoadingSkeleton announce={false} />;
+function InsightsRouteLoading({ search }: PrivatePageProps) {
+  const customPeriod = new URLSearchParams(search).get("preset") === "custom";
+  return (
+    <InsightsLoadingSkeleton announce={false} customPeriod={customPeriod} />
+  );
 }
 
 export const privateAppContribution: PrivateAppContribution = {

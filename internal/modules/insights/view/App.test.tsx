@@ -2,6 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../app/view/i18n";
 import { InsightsApp } from "./App";
+import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 
 const testI18n = vi.hoisted(() => ({
   locale: "id" as "id" | "en",
@@ -56,6 +57,16 @@ afterEach(() => {
 });
 
 describe("InsightsApp", () => {
+  it("renders a route skeleton with the same period controls and report structure", () => {
+    const { container } = render(
+      <InsightsLoadingSkeleton announce={false} />,
+    );
+
+    expect(container.querySelectorAll(".btn")).toHaveLength(4);
+    expect(container.querySelectorAll(".card")).toHaveLength(8);
+    expect(container.querySelector('[class*="aspect-[720/250]"]')).not.toBeNull();
+  });
+
   it("renders loading and loaded workspace metrics", async () => {
     api.listWorkspaces.mockResolvedValue({
       workspaces: [{ id: "workspace-1", name: "Team", type: "shared", role: "owner" }],
@@ -132,7 +143,8 @@ describe("InsightsApp", () => {
     const loadingStatus = screen.getByRole("status");
     expect(loadingStatus).toBeTruthy();
     const skeletonCards = loadingStatus.querySelectorAll(".card");
-    expect(skeletonCards).toHaveLength(6);
+    expect(skeletonCards).toHaveLength(8);
+    expect(loadingStatus.querySelectorAll(".btn")).toHaveLength(0);
     expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded-none"))).toBe(
       true,
     );

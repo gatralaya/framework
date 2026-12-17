@@ -358,9 +358,7 @@ export function InsightsApp({
           </Card>
         )}
 
-        {loading && (
-          <InsightsLoadingSkeleton />
-        )}
+        {loading && <InsightsLoadingSkeleton includeToolbar={false} />}
 
         {!loading && error && (
           <Card role="alert" className="p-4 text-sm">

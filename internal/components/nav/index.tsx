@@ -155,6 +155,8 @@ export type SiteNavProps = {
   ariaLabel?: string;
   /** Email pengguna untuk ruang nama /{username}. */
   username?: string;
+  /** Membuka panel pengaturan akun untuk pengguna aktif. */
+  onUserMenuClick?: () => void;
   /** Tampilkan ikon saja untuk rail navigasi yang dipersempit. */
   iconOnly?: boolean;
   /** Kelas pembungkus tambahan (mengatur arah/scroll), mis. sidebar vs topbar. */
@@ -337,6 +339,7 @@ export function SiteNav({
   ariaLabel = "Navigasi aplikasi",
   className,
   username,
+  onUserMenuClick,
   iconOnly = false,
 }: SiteNavProps) {
   const list = useMemo(
@@ -387,6 +390,7 @@ export function SiteNav({
   const regularItems = visibleList.filter((item) => !item.atEnd);
   const bottomItems = visibleList.filter((item) => item.atEnd);
   const settingsComingSoonLabel = t("app.nav.settings_coming_soon");
+  const settingsLabel = t("app.nav.settings");
   const renderMenuItem = (item: MenuItem) => {
     const active = isActive(item, path);
     const off = disabled?.(item) ?? false;
@@ -544,29 +548,52 @@ export function SiteNav({
     >
       <div className={NAV_ITEMS_WRAP}>{regularItems.map(renderMenuItem)}</div>
       {(bottomItems.length > 0 || username) && (
-        <div className="flex shrink-0 flex-col gap-1 border-t border-slate-200/70 pt-2 dark:border-slate-800/70">
+        <div className="flex shrink-0 flex-col gap-1 pt-2">
           {bottomItems.map(renderMenuItem)}
           {username && (
-            <div
-              role="group"
-              aria-label={`${username} (${settingsComingSoonLabel})`}
-              title={settingsComingSoonLabel}
-              className={`flex h-10 shrink-0 items-center gap-2.5 px-2 text-sm font-medium text-slate-400 opacity-50 dark:text-slate-600 ${
-                iconOnly ? "justify-center" : ""
-              }`}
-            >
-              <Avatar
-                email={username}
-                size={16}
-                disabled
+            onUserMenuClick ? (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-label={`${username} (${settingsLabel})`}
+                title={settingsLabel}
+                onClick={onUserMenuClick}
+                className={`flex h-10 w-full shrink-0 items-center gap-2.5 px-2 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white ${
+                  iconOnly ? "justify-center" : ""
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[7px] font-bold text-white"
+                >
+                  {username.charAt(0).toUpperCase()}
+                </span>
+                <span className={iconOnly ? "sr-only" : undefined}>
+                  {username}
+                </span>
+              </button>
+            ) : (
+              <div
+                role="group"
                 aria-label={`${username} (${settingsComingSoonLabel})`}
                 title={settingsComingSoonLabel}
-                className="cursor-not-allowed shadow-none hover:brightness-100"
-              />
-              <span className={iconOnly ? "sr-only" : undefined}>
-                {username}
-              </span>
-            </div>
+                className={`flex h-10 shrink-0 items-center gap-2.5 px-2 text-sm font-medium text-slate-400 opacity-50 dark:text-slate-600 ${
+                  iconOnly ? "justify-center" : ""
+                }`}
+              >
+                <Avatar
+                  email={username}
+                  size={16}
+                  disabled
+                  aria-label={`${username} (${settingsComingSoonLabel})`}
+                  title={settingsComingSoonLabel}
+                  className="cursor-not-allowed shadow-none hover:brightness-100"
+                />
+                <span className={iconOnly ? "sr-only" : undefined}>
+                  {username}
+                </span>
+              </div>
+            )
           )}
         </div>
       )}

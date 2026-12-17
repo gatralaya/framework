@@ -10,5 +10,7 @@ The dashboard lists the modules available in this Gatra Framework installation.
 
 ## Account and preferences
 
-- Use the account menu, theme control, and language control in the top-right
-  area to manage your session and display preferences.
+- Click the account email at the bottom of the left navigation to open
+  **Settings**. The panel shows the active account and provides language,
+  light/dark theme, and sign-out controls.
+- Use the theme and language controls in the top-right area for quick changes.

@@ -17,6 +17,7 @@ import {
   TasksPage,
   TasksApp,
 } from "./App";
+import { TaskLoadingPage } from "./components/TaskLoadingPage";
 import type { TaskItem } from "./types";
 
 afterEach(() => {
@@ -26,6 +27,15 @@ afterEach(() => {
   window.localStorage.clear();
   delete (window as unknown as { __INITIAL_DATA__?: unknown }).__INITIAL_DATA__;
 });
+
+function renderTasksApp(userLoading = false) {
+  return render(
+    <TasksApp
+      user={userLoading ? null : { id: "user-1", email: "owner@example.com" }}
+      userLoading={userLoading}
+    />,
+  );
+}
 
 const testTaskWorkspace = {
   id: "test-workspace",
@@ -375,6 +385,9 @@ describe("TasksPage", () => {
       expect(skeleton.getAttribute("aria-busy")).toBe("true");
       expect(skeleton.querySelector('[aria-hidden="true"]')).not.toBeNull();
       expect(skeleton.querySelector(".animate-pulse")).toBeNull();
+      expect(skeleton.querySelectorAll("article")).toHaveLength(
+        view === "board" ? 6 : view === "archive" ? 3 : 2,
+      );
 
       const groups = Array.from(skeleton.querySelectorAll("section"));
       if (view === "board") {
@@ -389,7 +402,10 @@ describe("TasksPage", () => {
         ).toContain("border-dashed");
       } else if (view === "list") {
         expect(groups).toHaveLength(3);
-        expect(groups.every((group) => group.children.length === 1)).toBe(true);
+        expect(groups[0]?.children).toHaveLength(2);
+        expect(groups.slice(1).every((group) => group.children.length === 1)).toBe(
+          true,
+        );
         expect(groups[0]?.querySelector("header")?.className).toContain(
           "bg-slate-100",
         );
@@ -404,6 +420,14 @@ describe("TasksPage", () => {
       }
     },
   );
+
+  it("tidak menampilkan slot tambah grup pada toolbar loading backlog", () => {
+    render(<TaskLoadingPage view="backlog" />);
+
+    expect(
+      document.querySelector('[data-task-loading-toolbar="true"]')?.children,
+    ).toHaveLength(2);
+  });
 
   it("menampilkan skeleton sampai daftar tugas selesai dimuat", async () => {
     let resolveResponse!: (value: {
@@ -511,6 +535,27 @@ describe("TasksPage", () => {
       ).toBeTruthy();
     },
   );
+
+  it("tidak menampilkan CTA tambah grup di backlog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      withTestTaskWorkspace(() =>
+        Promise.resolve({
+          ok: true,
+          json: async () => ({ tasks: [] }),
+        }),
+      ),
+    );
+
+    render(<TasksPage username="test@example.com" view="backlog" />);
+    await screen.findByRole("tabpanel", {
+      name: t("tasks.view.backlog"),
+    });
+
+    expect(
+      screen.queryByRole("button", { name: t("tasks.groups.add") }),
+    ).toBeNull();
+  });
 
   it("menampilkan arsip terbaru lebih dahulu dan memulihkan task", async () => {
     const older = {
@@ -811,7 +856,7 @@ describe("TasksPage", () => {
       }),
     );
 
-    render(<TasksApp />);
+    renderTasksApp();
     const listTab = await screen.findByRole("tab", {
       name: t("tasks.view.list"),
     });
@@ -849,7 +894,7 @@ describe("TasksPage", () => {
     window.history.replaceState(null, "", "/owner@example.com/tasks?view=list");
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
 
-    render(<TasksApp />);
+    renderTasksApp(true);
 
     const groups = document.querySelectorAll('[aria-busy="true"] section');
     expect(groups).toHaveLength(3);
@@ -863,6 +908,47 @@ describe("TasksPage", () => {
     expect(document.querySelector("main")).toBeNull();
   });
 
+  it("tidak mengulang lookup sesi atau fetch task saat navigasi view", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=list",
+    );
+    const fetchMock = workspaceFetchMock([personalWorkspace]);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <TasksApp
+        user={{ id: "user-1", email: "owner@example.com" }}
+        userLoading={false}
+      />,
+    );
+    await screen.findByRole("tab", { name: t("tasks.view.list") });
+    await waitFor(() =>
+      expect(document.querySelector('[aria-busy="true"]')).toBeNull(),
+    );
+
+    window.history.pushState(
+      null,
+      "",
+      "/owner@example.com/tasks?workspace=personal-1&view=backlog",
+    );
+    act(() => window.dispatchEvent(new PopStateEvent("popstate")));
+
+    await waitFor(() =>
+      expect(
+        screen.getByRole("tabpanel", { name: t("tasks.view.backlog") }),
+      ).toBeTruthy(),
+    );
+    expect(fetchMock.mock.calls.filter(([path]) => path === "/api/auth/me")).toHaveLength(0);
+    expect(
+      fetchMock.mock.calls.filter(([path]) =>
+        String(path).startsWith("/owner@example.com/api/tasks?workspace_id="),
+      ),
+    ).toHaveLength(1);
+    expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
   it("menormalkan q langsung dari URL dan mempertahankan view, workspace, serta hash", async () => {
     window.history.replaceState(
       null,
@@ -871,7 +957,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
 
     await waitFor(() =>
       expect(window.location.search).toBe(
@@ -1008,7 +1094,7 @@ describe("TasksPage", () => {
       }),
     );
 
-    render(<TasksApp />);
+    renderTasksApp();
 
     await waitFor(() =>
       expect(window.location.search).toBe(
@@ -1048,7 +1134,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
     await screen.findByRole("tab", { name: t("tasks.view.board") });
     const sharedPill = (
       await screen.findAllByRole("button", { name: sharedWorkspace.name })
@@ -1099,7 +1185,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
     const search = (await screen.findByRole("searchbox", {
       name: t("tasks.search.label"),
     })) as HTMLInputElement;
@@ -1273,7 +1359,7 @@ describe("TasksPage", () => {
     const fetchMock = workspaceFetchMock([personalWorkspace, sharedWorkspace]);
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<TasksApp />);
+    renderTasksApp();
     const pill = (
       await screen.findAllByRole("button", { name: sharedWorkspace.name })
     )[0]!;
@@ -1298,7 +1384,7 @@ describe("TasksPage", () => {
     const fetchMock = workspaceFetchMock([personalWorkspace, sharedWorkspace]);
     vi.stubGlobal("fetch", fetchMock);
 
-    render(<TasksApp />);
+    renderTasksApp();
     const pill = (
       await screen.findAllByRole("button", {
         name: t("tasks.workspace.personal"),
@@ -1330,7 +1416,7 @@ describe("TasksPage", () => {
     window.history.replaceState(null, "", "/owner@example.com/tasks?view=board");
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
     const pill = (
       await screen.findAllByRole("button", { name: sharedWorkspace.name })
     )[0]!;
@@ -1349,7 +1435,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
 
     expect(
       await screen.findByText(t("tasks.workspace.access_denied")),
@@ -1458,7 +1544,7 @@ describe("TasksPage", () => {
       }),
     );
 
-    render(<TasksApp />);
+    renderTasksApp();
     await screen.findByText("Personal Sprint Task");
     const filter = screen.getByRole("button", {
       name: t("tasks.sprint_filter.label"),
@@ -1514,7 +1600,7 @@ describe("TasksPage", () => {
     );
     vi.stubGlobal("fetch", workspaceFetchMock([personalWorkspace, sharedWorkspace]));
 
-    render(<TasksApp />);
+    renderTasksApp();
     const personalPill = (
       await screen.findAllByRole("button", {
         name: t("tasks.workspace.personal"),
@@ -1566,7 +1652,7 @@ describe("TasksPage", () => {
       ),
     );
 
-    render(<TasksApp />);
+    renderTasksApp();
     await screen.findByRole("tab", { name: t("tasks.view.board") });
 
     expect(document.querySelector("main")).toBeNull();

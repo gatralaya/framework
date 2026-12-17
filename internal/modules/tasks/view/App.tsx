@@ -25,7 +25,7 @@ import {
   listSprints,
 } from "./api";
 import { t } from "../../../modules/app/view/i18n";
-import { useCurrentUser } from "../../../components/user-menu";
+import type { SessionUser } from "../../../components/user-menu";
 import { Button } from "../../../components/button";
 import { Dropdown } from "../../../components/dropdown";
 import { TaskHeader } from "./components/TaskHeader";
@@ -37,7 +37,7 @@ import {
   MobileArchiveRetentionMenu,
 } from "./components/ArchiveRetentionForm";
 import { TaskLoadingPage } from "./components/TaskLoadingPage";
-import { TaskLoadingSkeleton } from "./components/TaskLoadingSkeleton";
+import { TaskLoadingTransition } from "./components/TaskLoadingTransition";
 import { WorkspacePills } from "../../workspaces/view/components/WorkspacePills";
 import {
   DEFAULT_ARCHIVE_AFTER_DAYS,
@@ -1061,7 +1061,7 @@ export function TasksPage({
               onSaveSettings={saveArchiveSettings}
             />
           )
-        ) : addingGroup ? (
+        ) : view === "backlog" ? null : addingGroup ? (
             <form
               className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto"
               onSubmit={async (event) => {
@@ -1132,130 +1132,136 @@ export function TasksPage({
         aria-labelledby={view === "backlog" ? undefined : `tasks-tab-${view}`}
         tabIndex={0}
       >
-        {loadingTasks ? (
-          <TaskLoadingSkeleton view={view} />
-        ) : view === "board" ? (
-          <TaskBoard
-            items={filteredItems}
-            groups={groups}
-            members={members}
-            busy={busy}
-            onAddTask={add}
-            onStatusChange={(item, status) => void moveTask(item, status)}
-            onMove={(item, position) =>
-              void moveTask(item, item.status, position)
-            }
-            onDropTask={(sourceID, status, position) => {
-              const source = items.find((item) => item.id === sourceID);
-              if (source) void moveTask(source, status, position);
-            }}
-            onRemove={(id) => void remove(id)}
-            onArchive={(id) => void archive(id)}
-            onUpdateTask={saveTask}
-            onAssign={assign}
-            onRenameGroup={renameGroup}
-            onMoveGroup={moveGroup}
-            onDeleteGroup={removeGroup}
-            allTasks={items}
-            searchEmpty={searchEmpty}
-            onAddSubtask={addSubtask}
-            loadingSubtasks={loadingTasks}
-            username={username}
-            workspaceID={activeWorkspaceID}
-            currentUserID={currentUserID}
-            isWorkspaceOwner={activeWorkspace?.role === "owner"}
-          />
-        ) : view === "list" ? (
-          <TaskList
-            items={filteredItems}
-            groups={groups}
-            members={members}
-            busy={busy}
-            onAddTask={add}
-            onStatusChange={(item, status) => void moveTask(item, status)}
-            onMove={(item, position) =>
-              void moveTask(item, item.status, position)
-            }
-            onMoveGroup={moveGroup}
-            onRemove={(id) => void remove(id)}
-            onArchive={(id) => void archive(id)}
-            onUpdateTask={saveTask}
-            onAssign={assign}
-            allTasks={items}
-            searching={searchActive && items.length > 0}
-            searchEmpty={searchEmpty}
-            collapsedState={
-              searchActive
-                ? (listSearchCollapsed ?? listCollapsed)
-                : listCollapsed
-            }
-            onCollapsedChange={handleListCollapseChange}
-            onAddSubtask={addSubtask}
-            loadingSubtasks={loadingTasks}
-            username={username}
-            workspaceID={activeWorkspaceID}
-            currentUserID={currentUserID}
-            isWorkspaceOwner={activeWorkspace?.role === "owner"}
-          />
-        ) : view === "backlog" ? (
-          <TaskList
-            items={filteredItems}
-            groups={groups.filter((group) => group.id === "todo")}
-            members={members}
-            busy={busy}
-            onAddTask={add}
-            onStatusChange={(item, status) => void moveTask(item, status)}
-            onMove={(item, position) =>
-              void moveTask(item, item.status, position)
-            }
-            onMoveGroup={moveGroup}
-            onRemove={(id) => void remove(id)}
-            onArchive={(id) => void archive(id)}
-            onUpdateTask={saveTask}
-            onAssign={assign}
-            allTasks={items}
-            searching={searchActive && items.length > 0}
-            searchEmpty={searchEmpty}
-            collapsedState={
-              searchActive
-                ? (listSearchCollapsed ?? listCollapsed)
-                : { ...listCollapsed, todo: false }
-            }
-            onCollapsedChange={handleListCollapseChange}
-            onAddSubtask={addSubtask}
-            loadingSubtasks={loadingTasks}
-            username={username}
-            workspaceID={activeWorkspaceID}
-            currentUserID={currentUserID}
-            isWorkspaceOwner={activeWorkspace?.role === "owner"}
-          />
-        ) : (
-          <TaskArchive
-            items={filteredArchivedItems}
-            loading={loadingArchive}
-            busy={busy}
-            username={username}
-            workspaceID={activeWorkspaceID}
-            currentUserID={currentUserID}
-            isWorkspaceOwner={activeWorkspace?.role === "owner"}
-            searchEmpty={archiveSearchEmpty}
-            onRestore={(item) => void restore(item)}
-            onDelete={(id) => void deleteArchived(id)}
-          />
-        )}
+        <TaskLoadingTransition
+          loading={loadingTasks || (view === "archive" && loadingArchive)}
+          view={view}
+        >
+          {view === "board" ? (
+            <TaskBoard
+              items={filteredItems}
+              groups={groups}
+              members={members}
+              busy={busy}
+              onAddTask={add}
+              onStatusChange={(item, status) => void moveTask(item, status)}
+              onMove={(item, position) =>
+                void moveTask(item, item.status, position)
+              }
+              onDropTask={(sourceID, status, position) => {
+                const source = items.find((item) => item.id === sourceID);
+                if (source) void moveTask(source, status, position);
+              }}
+              onRemove={(id) => void remove(id)}
+              onArchive={(id) => void archive(id)}
+              onUpdateTask={saveTask}
+              onAssign={assign}
+              onRenameGroup={renameGroup}
+              onMoveGroup={moveGroup}
+              onDeleteGroup={removeGroup}
+              allTasks={items}
+              searchEmpty={searchEmpty}
+              onAddSubtask={addSubtask}
+              loadingSubtasks={loadingTasks}
+              username={username}
+              workspaceID={activeWorkspaceID}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={activeWorkspace?.role === "owner"}
+            />
+          ) : view === "list" ? (
+            <TaskList
+              items={filteredItems}
+              groups={groups}
+              members={members}
+              busy={busy}
+              onAddTask={add}
+              onStatusChange={(item, status) => void moveTask(item, status)}
+              onMove={(item, position) =>
+                void moveTask(item, item.status, position)
+              }
+              onMoveGroup={moveGroup}
+              onRemove={(id) => void remove(id)}
+              onArchive={(id) => void archive(id)}
+              onUpdateTask={saveTask}
+              onAssign={assign}
+              allTasks={items}
+              searching={searchActive && items.length > 0}
+              searchEmpty={searchEmpty}
+              collapsedState={
+                searchActive
+                  ? (listSearchCollapsed ?? listCollapsed)
+                  : listCollapsed
+              }
+              onCollapsedChange={handleListCollapseChange}
+              onAddSubtask={addSubtask}
+              loadingSubtasks={loadingTasks}
+              username={username}
+              workspaceID={activeWorkspaceID}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={activeWorkspace?.role === "owner"}
+            />
+          ) : view === "backlog" ? (
+            <TaskList
+              items={filteredItems}
+              groups={groups.filter((group) => group.id === "todo")}
+              members={members}
+              busy={busy}
+              onAddTask={add}
+              onStatusChange={(item, status) => void moveTask(item, status)}
+              onMove={(item, position) =>
+                void moveTask(item, item.status, position)
+              }
+              onMoveGroup={moveGroup}
+              onRemove={(id) => void remove(id)}
+              onArchive={(id) => void archive(id)}
+              onUpdateTask={saveTask}
+              onAssign={assign}
+              allTasks={items}
+              searching={searchActive && items.length > 0}
+              searchEmpty={searchEmpty}
+              collapsedState={
+                searchActive
+                  ? (listSearchCollapsed ?? listCollapsed)
+                  : { ...listCollapsed, todo: false }
+              }
+              onCollapsedChange={handleListCollapseChange}
+              onAddSubtask={addSubtask}
+              loadingSubtasks={loadingTasks}
+              username={username}
+              workspaceID={activeWorkspaceID}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={activeWorkspace?.role === "owner"}
+            />
+          ) : (
+            <TaskArchive
+              items={filteredArchivedItems}
+              loading={loadingArchive}
+              busy={busy}
+              username={username}
+              workspaceID={activeWorkspaceID}
+              currentUserID={currentUserID}
+              isWorkspaceOwner={activeWorkspace?.role === "owner"}
+              searchEmpty={archiveSearchEmpty}
+              onRestore={(item) => void restore(item)}
+              onDelete={(id) => void deleteArchived(id)}
+            />
+          )}
+        </TaskLoadingTransition>
       </div>
     </div>
   );
 }
 
 export function TasksApp({
+  user,
+  userLoading,
   onNavigate,
   setHeaderActions,
 }: {
+  user: SessionUser | null;
+  userLoading: boolean;
   onNavigate?: (href: string) => void;
   setHeaderActions?: (actions: ReactNode | null) => void;
-} = {}) {
-  const [user, , userLoading] = useCurrentUser();
+}) {
   const username = user?.email ?? "";
   const [route, setRoute] = useState<TaskRoute>(
     () => readTaskRoute(taskRouteUsername(window.location.pathname, username)),
