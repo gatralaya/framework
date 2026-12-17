@@ -1,7 +1,12 @@
-async function request<T>(path: string): Promise<T> {
+import { t } from "../../app/view/i18n";
+
+async function request<T>(
+  path: string,
+  fallbackError = "insights.error_load",
+): Promise<T> {
   const res = await fetch(path, { credentials: "include" });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "Request failed");
+  if (!res.ok) throw new Error(data.error || t(fallbackError));
   return data as T;
 }
 
@@ -10,6 +15,41 @@ export type Workspace = {
   name: string;
   type: "personal" | "shared";
   role: "owner" | "member";
+};
+
+export type Sprint = {
+  id: string;
+  workspace_id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SprintChartPoint = {
+  bucket_date: string;
+  remaining: number | null;
+  completed: number | null;
+  total_scope: number | null;
+};
+
+export type SprintChartReport = {
+  sprint: {
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+  };
+  period: {
+    start: string;
+    end: string;
+  };
+  unit: "tasks";
+  points: SprintChartPoint[];
+  history_available: boolean;
+  history_available_from: string | null;
+  projection_updated_at: string | null;
 };
 
 export type InsightsReport = {
@@ -39,6 +79,27 @@ export type InsightsReport = {
 
 export async function listWorkspaces(username: string): Promise<{ workspaces: Workspace[] }> {
   return request<{ workspaces: Workspace[] }>(`/${username}/api/workspaces`);
+}
+
+export async function listSprints(
+  username: string,
+  workspaceID: string,
+): Promise<{ sprints: Sprint[] }> {
+  return request<{ sprints: Sprint[] }>(
+    `/${username}/api/sprints?workspace_id=${encodeURIComponent(workspaceID)}`,
+  );
+}
+
+export async function getSprintChart(
+  username: string,
+  workspaceID: string,
+  sprintID: string,
+): Promise<SprintChartReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  return request<SprintChartReport>(
+    `/${username}/api/insights/sprints/${encodeURIComponent(sprintID)}/chart?${params.toString()}`,
+    "insights.sprint_chart.error_load",
+  );
 }
 
 export async function getInsights(

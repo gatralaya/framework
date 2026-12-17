@@ -847,9 +847,20 @@ async function run() {
     expected: 201,
   });
   assert(sharedTask.json.task.id, `create task workspace bersama gagal: ${sharedTask.text}`);
+  const chartStartDate = new Date().toISOString().slice(0, 10);
+  const chartEndDate = new Date(
+    Date.parse(`${chartStartDate}T00:00:00Z`) + 24 * 60 * 60 * 1000,
+  )
+    .toISOString()
+    .slice(0, 10);
   const sharedSprint = await call("POST", `${ownerScope}/api/sprints`, {
     cookie: owner.cookie,
-    body: { workspace_id: shared.id, name: `Sprint bareng ${stamp}` },
+    body: {
+      workspace_id: shared.id,
+      name: `Sprint bareng ${stamp}`,
+      start_date: chartStartDate,
+      end_date: chartEndDate,
+    },
     expected: 201,
   });
   assert(sharedSprint.json.sprint && sharedSprint.json.sprint.id, `create sprint bersama gagal: ${sharedSprint.text}`);
@@ -861,6 +872,59 @@ async function run() {
   assert(
     memberAssignment.json.task.sprint_id === sharedSprint.json.sprint.id,
     `anggota tidak dapat assign sprint: ${memberAssignment.text}`,
+  );
+  step("insights: sprint chart mengizinkan anggota, menolak akses tanpa sesi/lintas workspace");
+  const chartPath =
+    `${memberScope}/api/insights/sprints/${sharedSprint.json.sprint.id}/chart` +
+    `?workspace_id=${shared.id}`;
+  const unauthorizedChart = await call("GET", chartPath, { expected: 401 });
+  assert(
+    typeof unauthorizedChart.json?.error === "string" &&
+      !Array.isArray(unauthorizedChart.json?.points),
+    `respons tanpa sesi membocorkan chart atau bukan JSON error: ${unauthorizedChart.text}`,
+  );
+  const sprintChart = await call("GET", chartPath, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  assert(
+    sprintChart.json.sprint?.id === sharedSprint.json.sprint.id &&
+      sprintChart.json.sprint?.name === sharedSprint.json.sprint.name,
+    `sprint chart tidak memuat sprint terpilih: ${sprintChart.text}`,
+  );
+  assert(
+    sprintChart.json.unit === "tasks" &&
+      sprintChart.json.period?.start === `${chartStartDate}T00:00:00Z` &&
+      sprintChart.json.period?.end === `${chartEndDate}T23:59:59Z`,
+    `periode/satuan sprint chart tidak sesuai: ${sprintChart.text}`,
+  );
+  assert(
+    Array.isArray(sprintChart.json.points) &&
+      sprintChart.json.points.length === 2 &&
+      sprintChart.json.points[0].bucket_date === chartStartDate &&
+      sprintChart.json.points[1].bucket_date === chartEndDate,
+    `sprint chart tidak mengembalikan titik harian lengkap: ${sprintChart.text}`,
+  );
+  assert(
+    sprintChart.json.history_available === false &&
+      sprintChart.json.points.every(
+        (point) =>
+          point.remaining === null &&
+          point.completed === null &&
+          point.total_scope === null,
+      ),
+    `histori chart yang belum diproyeksikan harus unavailable, bukan nol: ${sprintChart.text}`,
+  );
+  const crossWorkspaceChart = await call(
+    "GET",
+    `${memberScope}/api/insights/sprints/${sprintA.json.sprint.id}/chart?workspace_id=${personal.id}`,
+    { cookie: member.cookie },
+  );
+  assert(
+    [403, 404].includes(crossWorkspaceChart.status) &&
+      typeof crossWorkspaceChart.json?.error === "string" &&
+      !Array.isArray(crossWorkspaceChart.json?.points),
+    `anggota membaca chart lintas workspace: HTTP ${crossWorkspaceChart.status}`,
   );
   await call("PATCH", `${memberScope}/api/sprints/tasks/${sharedTask.json.task.id}`, {
     cookie: member.cookie,

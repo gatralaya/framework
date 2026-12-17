@@ -42,6 +42,33 @@ const TASK_ITEMS = [
   },
 ];
 
+const INSIGHTS_CHART_ITEMS = [
+  {
+    key: "tasks",
+    href: "/tasks",
+    labelKey: "app.menu.tasks",
+    children: [
+      {
+        key: "insights",
+        href: "/insights",
+        labelKey: "app.menu.insights",
+        children: [
+          {
+            key: "insights-overview",
+            href: "/insights",
+            labelKey: "app.menu.overview",
+          },
+          {
+            key: "burndown-burnup",
+            href: "/insights/sprints/burndown",
+            labelKey: "app.menu.burndown-burnup",
+          },
+        ],
+      },
+    ],
+  },
+];
+
 afterEach(() => {
   cleanup();
   sessionStorage.clear();
@@ -262,6 +289,51 @@ describe("SiteNav", () => {
         screen.getByRole("link", { name: t(`app.menu.${key}`) }),
       ).toBeTruthy();
     }
+  });
+
+  it("renders the ordered Insights links and marks the canonical chart route active", () => {
+    const username = "owner@example.test";
+    render(
+      <SiteNav
+        items={INSIGHTS_CHART_ITEMS}
+        path={`/${username}/insights/sprints/burndown`}
+        username={username}
+      />,
+    );
+
+    const insights = screen.getByRole("button", { name: t("app.menu.insights") });
+    expect(insights.getAttribute("aria-expanded")).toBe("true");
+    expect(insights.className).not.toContain("bg-gradient-to-r");
+    expect(insights.className).not.toContain("shadow-md");
+    expect(insights.querySelector(".bg-sky-500")).toBeTruthy();
+    const submenu = document.getElementById(insights.getAttribute("aria-controls") ?? "");
+    const childRows = Array.from(submenu?.children ?? []);
+    const connector = childRows[0]?.querySelector(":scope > span[aria-hidden='true']");
+    expect(connector?.className).toContain("-left-[9.5px]");
+    expect(connector?.className).toContain("top-5");
+    expect(connector?.className).toContain("-bottom-5");
+    expect(childRows[1]?.querySelector(":scope > span[aria-hidden='true']")).toBeNull();
+    const overview = screen.getByRole("link", { name: t("app.menu.overview") });
+    expect(overview.getAttribute("href")).toBe(`/${username}/insights`);
+    const chart = screen.getByRole("link", { name: t("app.menu.burndown-burnup") });
+    expect(screen.getAllByRole("link", { name: t("app.menu.burndown-burnup") })).toHaveLength(1);
+    expect(
+      within(insights.parentElement as HTMLElement).getAllByRole("link").map((link) =>
+        link.textContent,
+      ),
+    ).toEqual([t("app.menu.overview"), t("app.menu.burndown-burnup")]);
+    expect(chart.getAttribute("href")).toBe(
+      `/${username}/insights/sprints/burndown`,
+    );
+    expect(chart.getAttribute("aria-current")).toBe("page");
+    const overviewDot = overview.querySelector(
+      ":scope > span[aria-hidden='true']",
+    );
+    const chartDot = chart.querySelector(":scope > span[aria-hidden='true']");
+    expect(overview.getAttribute("aria-current")).toBeNull();
+    expect(overviewDot?.className).toContain("bg-slate-300");
+    expect(overviewDot?.className).not.toContain("bg-sky-500");
+    expect(chartDot?.className).toContain("bg-sky-500");
   });
 
   it("menghasilkan id submenu unik untuk setiap instance navigasi", () => {

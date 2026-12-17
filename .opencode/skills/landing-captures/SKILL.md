@@ -12,7 +12,7 @@ yang ditampilkan di landing-page carousel.
 
 - Script: `scripts/capture-landing-captures.mjs`
 - Output: `static/images/captures/*.webp`
-- Landing references: `internal/modules/app/view/pages/landing.gohtml`
+- Landing references: `internal/private/index/view/pages/landing.gohtml`
 
 ## Prasyarat
 
@@ -36,6 +36,7 @@ bun run captures -- --target=tasks-backlog --target=tasks-list --viewport=deskto
 - Sprints
 - Plan
 - Insights
+- Insights: Burndown and Burnup
 - Usage
 
 Untuk target `plan`, buka atau expand Sprint pertama sebelum screenshot agar
@@ -44,7 +45,7 @@ task-task dalam sprint terlihat.
 Argument:
 
 - `--viewport=desktop|mobile|all`
-- `--target=dashboard|workspaces|tasks-backlog|tasks-board|tasks-list|tasks-archive|sprints|plan|insights|usage`
+- `--target=dashboard|workspaces|tasks-backlog|tasks-board|tasks-list|tasks-archive|sprints|plan|insights|insights-burndown|insights-burnup|usage`
 - `CAPTURE_BASE_URL` untuk override URL aplikasi
 - `CAPTURE_EMAIL` untuk override akun capture
 

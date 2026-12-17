@@ -1,0 +1,736 @@
+// Package tasks — event-driven projection for sprint burndown and burnup charts.
+package tasks
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	appid "github.com/gatralaya/framework/internal/framework/id"
+)
+
+const sprintBurndownProjectionBatchSize = 50
+const sprintBurndownBaselineID = "baseline-v1"
+
+// sprintMetricDelta is the daily change in one sprint's task counts.
+type sprintMetricDelta struct {
+	totalScope int64
+	completed  int64
+}
+
+// SprintBurndownProjectionForSprint reads history metadata for one workspace sprint.
+func (r *Repository) SprintBurndownProjectionForSprint(
+	workspaceID, sprintID string,
+) (*SprintBurndownProjection, error) {
+	record, err := r.store.Get(
+		context.Background(),
+		taskSprintBurndownProjectionCollection,
+		sprintBurndownProjectionDocumentID(workspaceID, sprintID),
+	)
+	if errors.Is(err, collectionstore.ErrDocumentFound) ||
+		errors.Is(err, collectionstore.ErrCollectionFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var projection SprintBurndownProjection
+	if err := json.Unmarshal(record.Payload, &projection); err != nil {
+		return nil, err
+	}
+	return &projection, nil
+}
+
+// SprintBurndownDailyInPeriod reads indexed snapshots and the latest baseline before a period.
+func (r *Repository) SprintBurndownDailyInPeriod(
+	workspaceID, sprintID, startDate, endDate string,
+) (*SprintBurndownProjection, []SprintBurndownDailyProjection, error) {
+	projection, err := r.SprintBurndownProjectionForSprint(workspaceID, sprintID)
+	if err != nil || projection == nil {
+		return projection, []SprintBurndownDailyProjection{}, err
+	}
+
+	filters := []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "sprint_id", Op: collectionstore.OpEqual, Value: sprintID},
+		{Field: "bucket_date", Op: collectionstore.OpLess, Value: startDate},
+	}
+	baseline, err := r.store.Search(context.Background(), taskSprintBurndownDailyCollection,
+		collectionstore.SearchOptions{
+			Filters: filters,
+			SortBy:  "bucket_date",
+			Desc:    true,
+			Limit:   1,
+		})
+	if err != nil {
+		return nil, nil, err
+	}
+	items := make([]SprintBurndownDailyProjection, 0)
+	if len(baseline.Documents) > 0 {
+		item, err := decodeSprintBurndownDaily(&baseline.Documents[0])
+		if err != nil {
+			return nil, nil, err
+		}
+		items = append(items, *item)
+	}
+
+	rangeFilters := []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "sprint_id", Op: collectionstore.OpEqual, Value: sprintID},
+		{Field: "bucket_date", Op: collectionstore.OpGreaterEq, Value: startDate},
+		{Field: "bucket_date", Op: collectionstore.OpLessEq, Value: endDate},
+	}
+	cursor := ""
+	for {
+		result, err := r.store.Search(context.Background(), taskSprintBurndownDailyCollection,
+			collectionstore.SearchOptions{
+				Filters: rangeFilters,
+				SortBy:  "bucket_date",
+				Limit:   collectionstore.MaxSearchLimit,
+				Cursor:  cursor,
+			})
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range result.Documents {
+			item, err := decodeSprintBurndownDaily(&result.Documents[i])
+			if err != nil {
+				return nil, nil, err
+			}
+			items = append(items, *item)
+		}
+		if result.NextCursor == "" {
+			break
+		}
+		cursor = result.NextCursor
+	}
+	return projection, items, nil
+}
+
+// ProcessSprintBurndownOutboxBatch projects a bounded batch of task metric events.
+func ProcessSprintBurndownOutboxBatch(ctx context.Context, db *sql.DB, limit int) (int, error) {
+	return processSprintBurndownOutboxBatch(ctx, db, limit, true)
+}
+
+// processSprintBurndownOutboxBatch processes events with optional collection initialization.
+func processSprintBurndownOutboxBatch(
+	ctx context.Context,
+	db *sql.DB,
+	limit int,
+	ensureCollections bool,
+) (int, error) {
+	if db == nil {
+		return 0, errors.New("database tasks tidak tersedia")
+	}
+	if limit < 1 {
+		limit = 1
+	}
+	if limit > sprintBurndownProjectionBatchSize {
+		limit = sprintBurndownProjectionBatchSize
+	}
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+
+	if ensureCollections {
+		if err := NewRepository(db).EnsureCollections(); err != nil {
+			return 0, err
+		}
+	}
+	store := collectionstore.New(db)
+	result, err := store.Search(ctx, taskSprintBurndownOutboxCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "processed", Op: collectionstore.OpEqual, Value: false},
+		},
+		SortBy: "sort_key",
+		Limit:  limit,
+	})
+	if err != nil {
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			return 0, nil
+		}
+		return 0, err
+	}
+
+	processed := 0
+	for i := range result.Documents {
+		var event SprintBurndownEvent
+		if err := json.Unmarshal(result.Documents[i].Payload, &event); err != nil {
+			return processed, fmt.Errorf("decode sprint burndown event %s: %w", result.Documents[i].ID, err)
+		}
+		event.ID = result.Documents[i].ID
+		if err := processSprintBurndownEvent(ctx, store, &event); err != nil {
+			return processed, err
+		}
+		processed++
+	}
+	return processed, nil
+}
+
+// initializeSprintBurndownHistory captures current sprint scope once before consuming new events.
+func (r *Repository) initializeSprintBurndownHistory(ctx context.Context) error {
+	if _, err := r.store.Get(ctx, taskSprintBurndownInitCollection, sprintBurndownBaselineID); err == nil {
+		return nil
+	} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+		return err
+	}
+	now := Now()
+	initializedAt, err := time.Parse(time.RFC3339Nano, now)
+	if err != nil {
+		return errors.New("waktu inisialisasi sprint burndown tidak valid")
+	}
+	initializedAt = initializedAt.UTC()
+	changedAt := initializedAt.Format(time.RFC3339Nano)
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		if _, err := tx.Get(ctx, taskSprintBurndownInitCollection, sprintBurndownBaselineID); err == nil {
+			return nil
+		} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+			return err
+		}
+
+		records, err := searchAllTx(ctx, tx, taskItemsCollection, []collectionstore.Filter{
+			{Field: "sprint_id", Op: collectionstore.OpNotEqual, Value: ""},
+		})
+		if err != nil && !errors.Is(err, collectionstore.ErrCollectionFound) {
+			return err
+		}
+		for i := range records {
+			task, err := decodeTask(&records[i])
+			if err != nil {
+				return err
+			}
+			if task.SprintID == nil || strings.TrimSpace(*task.SprintID) == "" {
+				continue
+			}
+			isDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+			if err != nil {
+				return err
+			}
+			if err := insertSprintBurndownEventTx(
+				ctx, tx, task.WorkspaceID, task.ID, nil, false, task.SprintID, isDone, changedAt,
+			); err != nil {
+				return err
+			}
+		}
+
+		payload, err := json.Marshal(map[string]string{"initialized_at": changedAt})
+		if err != nil {
+			return err
+		}
+		_, err = tx.Insert(ctx, taskSprintBurndownInitCollection, collectionstore.Document{
+			ID:          sprintBurndownBaselineID,
+			Payload:     payload,
+			ContentType: taskJSONContentType,
+			Metadata:    map[string]any{"initialized_at": changedAt},
+		})
+		return err
+	})
+}
+
+// processSprintBurndownEvent applies one outbox event and its idempotency marker atomically.
+func processSprintBurndownEvent(
+	ctx context.Context,
+	store *collectionstore.Store,
+	event *SprintBurndownEvent,
+) error {
+	if event == nil || strings.TrimSpace(event.ID) == "" ||
+		strings.TrimSpace(event.WorkspaceID) == "" || strings.TrimSpace(event.TaskID) == "" {
+		return errors.New("sprint burndown event tidak valid")
+	}
+	changedAt, err := time.Parse(time.RFC3339Nano, event.ChangedAt)
+	if err != nil {
+		return errors.New("waktu sprint burndown event tidak valid")
+	}
+	changedAt = changedAt.UTC()
+	bucketDate := changedAt.Format(time.DateOnly)
+	changedAtText := changedAt.Format(time.RFC3339Nano)
+	processedAt := time.Now().UTC().Format(time.RFC3339Nano)
+
+	return store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		if _, err := tx.Get(ctx, taskSprintBurndownProcessedCollection, event.ID); err == nil {
+			return markSprintBurndownEventProcessedTx(ctx, tx, event, processedAt)
+		} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+			return err
+		}
+
+		stateID := sprintBurndownTaskStateDocumentID(event.WorkspaceID, event.TaskID)
+		stateRecord, err := tx.Get(ctx, taskSprintBurndownTaskStateCollection, stateID)
+		stateExists := err == nil
+		var state SprintBurndownTaskState
+		if stateExists {
+			if err := json.Unmarshal(stateRecord.Payload, &state); err != nil {
+				return err
+			}
+		} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+			return err
+		}
+
+		deltas := make(map[string]sprintMetricDelta, 2)
+		if stateExists {
+			addSprintMetricContribution(deltas, state.SprintID, -1, state.IsDone)
+			addSprintMetricContribution(deltas, event.AfterSprintID, 1, event.AfterIsDone)
+		} else {
+			addSprintMetricContribution(deltas, event.AfterSprintID, 1, event.AfterIsDone)
+			if event.AfterSprintID == nil {
+				addSprintMetricContribution(deltas, event.BeforeSprintID, 0, false)
+			}
+		}
+
+		state = SprintBurndownTaskState{
+			WorkspaceID:   event.WorkspaceID,
+			TaskID:        event.TaskID,
+			SprintID:      cloneStringPointer(event.AfterSprintID),
+			IsDone:        event.AfterIsDone,
+			LastChangedAt: changedAtText,
+		}
+		if err := saveSprintBurndownTaskStateTx(ctx, tx, stateID, state, stateRecord, stateExists); err != nil {
+			return err
+		}
+
+		sprintIDs := make([]string, 0, len(deltas))
+		for sprintID := range deltas {
+			sprintIDs = append(sprintIDs, sprintID)
+		}
+		sort.Strings(sprintIDs)
+		for _, sprintID := range sprintIDs {
+			if err := applySprintBurndownDailyDeltaTx(
+				ctx, tx, event.WorkspaceID, sprintID, bucketDate, deltas[sprintID], processedAt,
+			); err != nil {
+				return err
+			}
+			if err := updateSprintBurndownProjectionTx(
+				ctx, tx, event.WorkspaceID, sprintID, bucketDate, changedAtText, processedAt,
+			); err != nil {
+				return err
+			}
+		}
+		if err := insertProcessedSprintBurndownEventTx(ctx, tx, event, processedAt); err != nil {
+			return err
+		}
+		return markSprintBurndownEventProcessedTx(ctx, tx, event, processedAt)
+	})
+}
+
+// addSprintMetricContribution adds one task's signed contribution for its sprint.
+func addSprintMetricContribution(
+	deltas map[string]sprintMetricDelta,
+	sprintID *string,
+	sign int64,
+	isDone bool,
+) {
+	if sprintID == nil || strings.TrimSpace(*sprintID) == "" {
+		return
+	}
+	delta := deltas[*sprintID]
+	delta.totalScope += sign
+	if isDone {
+		delta.completed += sign
+	}
+	deltas[*sprintID] = delta
+}
+
+// saveSprintBurndownTaskStateTx inserts or updates a task's projected metric state.
+func saveSprintBurndownTaskStateTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	documentID string,
+	state SprintBurndownTaskState,
+	record *collectionstore.Record,
+	exists bool,
+) error {
+	payload, err := json.Marshal(state)
+	if err != nil {
+		return err
+	}
+	metadata := map[string]any{
+		"workspace_id":    state.WorkspaceID,
+		"task_id":         state.TaskID,
+		"sprint_id":       pointerValue(state.SprintID),
+		"is_done":         state.IsDone,
+		"last_changed_at": state.LastChangedAt,
+	}
+	if !exists {
+		_, err = tx.Insert(ctx, taskSprintBurndownTaskStateCollection, collectionstore.Document{
+			ID: documentID, Payload: payload, ContentType: taskJSONContentType, Metadata: metadata,
+		})
+		return err
+	}
+	if record == nil {
+		return errors.New("sprint burndown task state missing")
+	}
+	return tx.Update(ctx, taskSprintBurndownTaskStateCollection, documentID, collectionstore.DocumentPatch{
+		Payload: &payload, Metadata: metadata,
+	})
+}
+
+// applySprintBurndownDailyDeltaTx updates the event-day snapshot and later snapshots.
+func applySprintBurndownDailyDeltaTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, sprintID, bucketDate string,
+	delta sprintMetricDelta,
+	updatedAt string,
+) error {
+	baseline, err := latestSprintBurndownDailyBeforeTx(ctx, tx, workspaceID, sprintID, bucketDate)
+	if err != nil {
+		return err
+	}
+	future, err := searchSprintBurndownDailyTx(ctx, tx, workspaceID, sprintID, bucketDate, "")
+	if err != nil {
+		return err
+	}
+	exactDateFound := false
+	for i := range future {
+		daily, err := decodeSprintBurndownDaily(&future[i])
+		if err != nil {
+			return err
+		}
+		if daily.BucketDate == bucketDate {
+			exactDateFound = true
+		}
+		daily.TotalScope += delta.totalScope
+		daily.Completed += delta.completed
+		daily.UpdatedAt = updatedAt
+		if err := validateSprintBurndownDaily(*daily); err != nil {
+			return err
+		}
+		if err := saveSprintBurndownDailyTx(ctx, tx, *daily); err != nil {
+			return err
+		}
+	}
+	if exactDateFound {
+		return nil
+	}
+	daily := SprintBurndownDailyProjection{
+		WorkspaceID: workspaceID,
+		SprintID:    sprintID,
+		BucketDate:  bucketDate,
+		TotalScope:  delta.totalScope,
+		Completed:   delta.completed,
+		UpdatedAt:   updatedAt,
+	}
+	if baseline != nil {
+		daily.TotalScope += baseline.TotalScope
+		daily.Completed += baseline.Completed
+	}
+	if err := validateSprintBurndownDaily(daily); err != nil {
+		return err
+	}
+	payload, err := json.Marshal(daily)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Insert(ctx, taskSprintBurndownDailyCollection, collectionstore.Document{
+		ID:          sprintBurndownDailyDocumentID(workspaceID, sprintID, bucketDate),
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata:    sprintBurndownDailyMetadata(daily),
+	})
+	return err
+}
+
+// latestSprintBurndownDailyBeforeTx finds the preceding date's snapshot, if any.
+func latestSprintBurndownDailyBeforeTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, sprintID, bucketDate string,
+) (*SprintBurndownDailyProjection, error) {
+	result, err := tx.Search(ctx, taskSprintBurndownDailyCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+			{Field: "sprint_id", Op: collectionstore.OpEqual, Value: sprintID},
+			{Field: "bucket_date", Op: collectionstore.OpLess, Value: bucketDate},
+		},
+		SortBy: "bucket_date",
+		Desc:   true,
+		Limit:  1,
+	})
+	if err != nil || len(result.Documents) == 0 {
+		return nil, err
+	}
+	return decodeSprintBurndownDaily(&result.Documents[0])
+}
+
+// searchSprintBurndownDailyTx reads a date-ordered set of snapshots in one sprint.
+func searchSprintBurndownDailyTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, sprintID, startDate, endDate string,
+) ([]collectionstore.Record, error) {
+	filters := []collectionstore.Filter{
+		{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+		{Field: "sprint_id", Op: collectionstore.OpEqual, Value: sprintID},
+		{Field: "bucket_date", Op: collectionstore.OpGreaterEq, Value: startDate},
+	}
+	if endDate != "" {
+		filters = append(filters, collectionstore.Filter{
+			Field: "bucket_date", Op: collectionstore.OpLessEq, Value: endDate,
+		})
+	}
+	records := make([]collectionstore.Record, 0)
+	cursor := ""
+	for {
+		result, err := tx.Search(ctx, taskSprintBurndownDailyCollection, collectionstore.SearchOptions{
+			Filters: filters,
+			SortBy:  "bucket_date",
+			Limit:   collectionstore.MaxSearchLimit,
+			Cursor:  cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		records = append(records, result.Documents...)
+		if result.NextCursor == "" {
+			return records, nil
+		}
+		cursor = result.NextCursor
+	}
+}
+
+// saveSprintBurndownDailyTx updates an existing daily snapshot.
+func saveSprintBurndownDailyTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	daily SprintBurndownDailyProjection,
+) error {
+	payload, err := json.Marshal(daily)
+	if err != nil {
+		return err
+	}
+	return tx.Update(ctx, taskSprintBurndownDailyCollection,
+		sprintBurndownDailyDocumentID(daily.WorkspaceID, daily.SprintID, daily.BucketDate),
+		collectionstore.DocumentPatch{Payload: &payload, Metadata: sprintBurndownDailyMetadata(daily)})
+}
+
+// sprintBurndownDailyMetadata returns the indexed metadata for a daily snapshot.
+func sprintBurndownDailyMetadata(daily SprintBurndownDailyProjection) map[string]any {
+	return map[string]any{
+		"workspace_id": daily.WorkspaceID,
+		"sprint_id":    daily.SprintID,
+		"bucket_date":  daily.BucketDate,
+		"total_scope":  daily.TotalScope,
+		"completed":    daily.Completed,
+		"updated_at":   daily.UpdatedAt,
+	}
+}
+
+// validateSprintBurndownDaily checks the daily count invariants.
+func validateSprintBurndownDaily(daily SprintBurndownDailyProjection) error {
+	if daily.TotalScope < 0 || daily.Completed < 0 || daily.Completed > daily.TotalScope {
+		return errors.New("sprint burndown projection invariant violated")
+	}
+	return nil
+}
+
+// updateSprintBurndownProjectionTx records history coverage and consumer freshness.
+func updateSprintBurndownProjectionTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, sprintID, bucketDate, changedAt, processedAt string,
+) error {
+	documentID := sprintBurndownProjectionDocumentID(workspaceID, sprintID)
+	record, err := tx.Get(ctx, taskSprintBurndownProjectionCollection, documentID)
+	exists := err == nil
+	projection := SprintBurndownProjection{
+		WorkspaceID:          workspaceID,
+		SprintID:             sprintID,
+		HistoryAvailableFrom: bucketDate,
+		LastEventChangedAt:   changedAt,
+		LastProcessedAt:      processedAt,
+		LastUpdatedAt:        processedAt,
+	}
+	if exists {
+		if err := json.Unmarshal(record.Payload, &projection); err != nil {
+			return err
+		}
+		if bucketDate < projection.HistoryAvailableFrom {
+			projection.HistoryAvailableFrom = bucketDate
+		}
+		if eventChangedAtAfter(changedAt, projection.LastEventChangedAt) {
+			projection.LastEventChangedAt = changedAt
+		}
+		projection.LastProcessedAt = processedAt
+		projection.LastUpdatedAt = processedAt
+	} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+		return err
+	}
+	payload, err := json.Marshal(projection)
+	if err != nil {
+		return err
+	}
+	metadata := map[string]any{
+		"workspace_id":           projection.WorkspaceID,
+		"sprint_id":              projection.SprintID,
+		"history_available_from": projection.HistoryAvailableFrom,
+		"last_event_changed_at":  projection.LastEventChangedAt,
+		"last_processed_at":      projection.LastProcessedAt,
+		"last_updated_at":        projection.LastUpdatedAt,
+	}
+	if !exists {
+		_, err = tx.Insert(ctx, taskSprintBurndownProjectionCollection, collectionstore.Document{
+			ID: documentID, Payload: payload, ContentType: taskJSONContentType, Metadata: metadata,
+		})
+		return err
+	}
+	return tx.Update(ctx, taskSprintBurndownProjectionCollection, documentID,
+		collectionstore.DocumentPatch{Payload: &payload, Metadata: metadata})
+}
+
+// eventChangedAtAfter compares event timestamps without relying on textual offsets.
+func eventChangedAtAfter(candidate, current string) bool {
+	candidateTime, candidateErr := time.Parse(time.RFC3339Nano, candidate)
+	currentTime, currentErr := time.Parse(time.RFC3339Nano, current)
+	return candidateErr == nil && (currentErr != nil || candidateTime.After(currentTime))
+}
+
+// insertProcessedSprintBurndownEventTx records a durable idempotency marker.
+func insertProcessedSprintBurndownEventTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	event *SprintBurndownEvent,
+	processedAt string,
+) error {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Insert(ctx, taskSprintBurndownProcessedCollection, collectionstore.Document{
+		ID:          event.ID,
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata: map[string]any{
+			"workspace_id": event.WorkspaceID,
+			"task_id":      event.TaskID,
+			"changed_at":   event.ChangedAt,
+			"processed_at": processedAt,
+		},
+	})
+	return err
+}
+
+// markSprintBurndownEventProcessedTx marks an outbox event complete.
+func markSprintBurndownEventProcessedTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	event *SprintBurndownEvent,
+	processedAt string,
+) error {
+	processed := *event
+	processed.ProcessedAt = stringPointer(processedAt)
+	payload, err := json.Marshal(processed)
+	if err != nil {
+		return err
+	}
+	return tx.Update(ctx, taskSprintBurndownOutboxCollection, event.ID, collectionstore.DocumentPatch{
+		Payload: &payload,
+		Metadata: map[string]any{
+			"workspace_id": event.WorkspaceID,
+			"task_id":      event.TaskID,
+			"changed_at":   event.ChangedAt,
+			"processed":    true,
+			"processed_at": processedAt,
+		},
+	})
+}
+
+// decodeSprintBurndownDaily decodes a stored daily projection.
+func decodeSprintBurndownDaily(record *collectionstore.Record) (*SprintBurndownDailyProjection, error) {
+	var daily SprintBurndownDailyProjection
+	if err := json.Unmarshal(record.Payload, &daily); err != nil {
+		return nil, err
+	}
+	return &daily, nil
+}
+
+// insertSprintBurndownEventTx appends a task transition to the durable metric outbox.
+func insertSprintBurndownEventTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, taskID string,
+	beforeSprintID *string,
+	beforeIsDone bool,
+	afterSprintID *string,
+	afterIsDone bool,
+	changedAt string,
+) error {
+	eventID, err := appid.NewULID()
+	if err != nil {
+		return err
+	}
+	event := SprintBurndownEvent{
+		ID:             eventID,
+		WorkspaceID:    workspaceID,
+		TaskID:         taskID,
+		BeforeSprintID: cloneStringPointer(beforeSprintID),
+		BeforeIsDone:   beforeIsDone,
+		AfterSprintID:  cloneStringPointer(afterSprintID),
+		AfterIsDone:    afterIsDone,
+		ChangedAt:      changedAt,
+	}
+	payload, err := json.Marshal(event)
+	if err != nil {
+		return err
+	}
+	sortKey := sprintBurndownEventSortKey(changedAt, time.Now().UTC(), eventID)
+	if sortKey == "" {
+		return errors.New("waktu sprint burndown event tidak valid")
+	}
+	_, err = tx.Insert(ctx, taskSprintBurndownOutboxCollection, collectionstore.Document{
+		ID:          eventID,
+		Payload:     payload,
+		ContentType: taskJSONContentType,
+		Metadata: map[string]any{
+			"workspace_id": workspaceID,
+			"task_id":      taskID,
+			"changed_at":   changedAt,
+			"sort_key":     sortKey,
+			"processed":    false,
+			"processed_at": nil,
+		},
+	})
+	return err
+}
+
+// sprintBurndownEventSortKey orders equal event times by durable insertion sequence.
+func sprintBurndownEventSortKey(changedAt string, insertedAt time.Time, eventID string) string {
+	changed, err := time.Parse(time.RFC3339Nano, changedAt)
+	if err != nil {
+		return ""
+	}
+	const sortableTimestamp = "2006-01-02T15:04:05.000000000Z"
+	return changed.UTC().Format(sortableTimestamp) + "|" +
+		insertedAt.UTC().Format(sortableTimestamp) + "|" + eventID
+}
+
+// sprintBurndownTaskStateDocumentID returns a collision-safe task projection key.
+func sprintBurndownTaskStateDocumentID(workspaceID, taskID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(workspaceID)) + "." +
+		base64.RawURLEncoding.EncodeToString([]byte(taskID))
+}
+
+// sprintBurndownProjectionDocumentID returns a collision-safe sprint projection key.
+func sprintBurndownProjectionDocumentID(workspaceID, sprintID string) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(workspaceID)) + "." +
+		base64.RawURLEncoding.EncodeToString([]byte(sprintID))
+}
+
+// sprintBurndownDailyDocumentID returns a unique key for one sprint and UTC day.
+func sprintBurndownDailyDocumentID(workspaceID, sprintID, bucketDate string) string {
+	return sprintBurndownProjectionDocumentID(workspaceID, sprintID) + "." + bucketDate
+}
+
+// cloneStringPointer copies an optional string value.
+func cloneStringPointer(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	copied := *value
+	return &copied
+}

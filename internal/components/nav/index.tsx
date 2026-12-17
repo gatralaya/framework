@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentType,
   type MouseEvent,
+  type ReactNode,
 } from "react";
 import {
   IconArchive,
@@ -122,7 +123,7 @@ export function menuWithUsername(
 }
 
 // isActive melaporkan apakah item menu menunjuk halaman yang sedang dibuka.
-// "/" (landing) hanya cocok persis agar tidak bentrok dengan semua path.
+// Hanya grup yang mencakup halaman turunan; tautan daun harus cocok persis.
 export function isActive(item: MenuItem, path: string): boolean {
   if (item.children?.some((child) => isActive(child, path))) return true;
 
@@ -131,7 +132,8 @@ export function isActive(item: MenuItem, path: string): boolean {
   if (target.pathname === "/") return current.pathname === "/";
   if (
     current.pathname !== target.pathname &&
-    !current.pathname.startsWith(`${target.pathname}/`)
+    (!item.children?.length ||
+      !current.pathname.startsWith(`${target.pathname}/`))
   ) {
     return false;
   }
@@ -386,6 +388,104 @@ export function SiteNav({
     event.preventDefault();
     onNavigate(`${target.pathname}${target.search}${target.hash}`);
   };
+  const renderSubmenuItem = (child: MenuItem): ReactNode => {
+    const childActive = isActive(child, path);
+    const childOff = disabled?.(child) ?? false;
+    if (childOff) {
+      return (
+        <span
+          key={child.key}
+          aria-disabled="true"
+          className={`${BASE} relative cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
+        >
+          <span
+            aria-hidden="true"
+            className="absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700"
+          />
+          {t(child.labelKey)}
+        </span>
+      );
+    }
+    if (child.children?.length) {
+      const isExpanded = expanded[child.key] ?? true;
+      const submenuID = `${navID}-nav-${child.key}-submenu`;
+      return (
+        <div key={child.key} className="flex shrink-0 flex-col">
+          <button
+            type="button"
+            aria-expanded={isExpanded}
+            aria-controls={submenuID}
+            aria-label={t(
+              isExpanded
+                ? child.collapseLabelKey ?? child.labelKey
+                : child.expandLabelKey ?? child.labelKey,
+            )}
+            className={`${BASE} relative w-full justify-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${IDLE}`}
+            onClick={() =>
+              setExpanded((current) => ({
+                ...current,
+                [child.key]: !isExpanded,
+              }))
+            }
+          >
+            <span
+              aria-hidden="true"
+              className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
+                childActive
+                  ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
+                  : "bg-slate-300 dark:bg-slate-700"
+              }`}
+            />
+            {t(child.labelKey)}
+            {isExpanded ? (
+              <IconChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />
+            ) : (
+              <IconChevronRight aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />
+            )}
+          </button>
+          <div
+            id={submenuID}
+            hidden={!isExpanded}
+            className="ml-3 flex flex-col pl-2"
+          >
+            {renderSubmenuItems(child.children)}
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <a
+        key={child.key}
+        href={child.href}
+        aria-current={childActive ? "page" : undefined}
+        className={`${BASE} relative w-full justify-start ${IDLE}`}
+        onClick={(event) => handleNavigate(event, child.href)}
+      >
+        <span
+          aria-hidden="true"
+          className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
+            childActive
+              ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
+              : "bg-slate-300 dark:bg-slate-700"
+          }`}
+        />
+        {t(child.labelKey)}
+      </a>
+    );
+  };
+  const renderSubmenuItems = (children: MenuItem[]) =>
+    children.map((child, index) => (
+      <div key={child.key} className="relative">
+        {index < children.length - 1 && (
+          <span
+            aria-hidden="true"
+            className="absolute -left-[9.5px] top-5 -bottom-5 border-l border-slate-200 dark:border-slate-800"
+          />
+        )}
+        {renderSubmenuItem(child)}
+      </div>
+    ));
   const regularItems = visibleList.filter((item) => !item.atEnd);
   const bottomItems = visibleList.filter((item) => item.atEnd);
   const settingsComingSoonLabel = t("app.nav.settings_coming_soon");
@@ -457,46 +557,9 @@ export function SiteNav({
           <div
             id={submenuID}
             hidden={iconOnly || !isExpanded}
-            className="ml-5 flex flex-col border-l border-slate-200 pl-2 dark:border-slate-800"
+            className="ml-5 flex flex-col pl-2"
           >
-            {item.children.map((child) => {
-              const childActive = isActive(child, path);
-              const childOff = disabled?.(child) ?? false;
-              if (childOff) {
-                return (
-                  <span
-                    key={child.key}
-                    aria-disabled="true"
-                    className={`${BASE} relative cursor-not-allowed text-slate-400 opacity-50 dark:text-slate-600`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className="absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700"
-                    />
-                    {t(child.labelKey)}
-                  </span>
-                );
-              }
-              return (
-                <a
-                  key={child.key}
-                  href={child.href}
-                  aria-current={childActive ? "page" : undefined}
-                  className={`${BASE} relative w-full justify-start ${IDLE}`}
-                  onClick={(event) => handleNavigate(event, child.href)}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
-                      childActive
-                        ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
-                        : "bg-slate-300 dark:bg-slate-700"
-                    }`}
-                  />
-                  {t(child.labelKey)}
-                </a>
-              );
-            })}
+            {renderSubmenuItems(item.children)}
           </div>
         </div>
       );

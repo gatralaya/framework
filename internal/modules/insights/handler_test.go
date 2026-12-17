@@ -1,12 +1,22 @@
 package insights
 
 import (
+	"context"
+	"database/sql"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	framework "github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
+	"github.com/gatralaya/framework/internal/modules/workspaces"
+	_ "modernc.org/sqlite"
 )
 
 func TestParsePeriodCustomMaximum(t *testing.T) {
@@ -26,5 +36,380 @@ func TestParsePeriodCustomMaximum(t *testing.T) {
 	}
 	if _, _, _, err := parsePeriod(request("2023-12-31")); !errors.Is(err, tasks.ErrInvalidInsightsPeriod) {
 		t.Fatalf("reversed custom period error = %v, want invalid-period error", err)
+	}
+}
+
+func TestResolveSprintChartPeriodDefaultsOverridesAndUTC(t *testing.T) {
+	oldNow := Now
+	Now = func() time.Time {
+		return time.Date(2026, 12, 17, 23, 30, 0, 0, time.FixedZone("UTC+7", 7*60*60))
+	}
+	t.Cleanup(func() { Now = oldNow })
+
+	start := "2026-12-01"
+	end := "2026-12-31"
+	sprint := &sprints.Sprint{
+		ID:        "sprint-1",
+		Name:      "December",
+		StartDate: &start,
+		EndDate:   &end,
+		CreatedAt: "2026-11-20T23:30:00-05:00",
+	}
+	resolvedStart, resolvedEnd, err := ResolveSprintChartPeriod(sprint, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolvedStart.Format(time.RFC3339); got != "2026-12-01T00:00:00Z" {
+		t.Fatalf("default start = %q, want UTC sprint start", got)
+	}
+	if got := resolvedEnd.Format(time.RFC3339); got != "2026-12-31T23:59:59Z" {
+		t.Fatalf("default end = %q, want UTC sprint end", got)
+	}
+
+	resolvedStart, resolvedEnd, err = ResolveSprintChartPeriod(sprint, "2026-12-10", "2026-12-15")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resolvedStart.Format(time.RFC3339) != "2026-12-10T00:00:00Z" ||
+		resolvedEnd.Format(time.RFC3339) != "2026-12-15T23:59:59Z" {
+		t.Fatalf("override period = %s to %s", resolvedStart.Format(time.RFC3339), resolvedEnd.Format(time.RFC3339))
+	}
+
+	noDates := &sprints.Sprint{
+		ID:        "sprint-2",
+		Name:      "No dates",
+		CreatedAt: "2026-11-20T23:30:00-05:00",
+	}
+	resolvedStart, resolvedEnd, err = ResolveSprintChartPeriod(noDates, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := resolvedStart.Format(time.RFC3339); got != "2026-11-21T00:00:00Z" {
+		t.Fatalf("created-at default start = %q, want UTC date 2026-11-21", got)
+	}
+	if got := resolvedEnd.Format(time.RFC3339); got != "2026-12-17T23:59:59Z" {
+		t.Fatalf("current-date default end = %q, want UTC date 2026-12-17", got)
+	}
+
+	if _, _, err := ResolveSprintChartPeriod(sprint, "2026-12-20", "2026-12-10"); !errors.Is(err, ErrSprintChartPeriodInvalid) {
+		t.Fatalf("reversed override error = %v, want invalid-period", err)
+	}
+	if _, _, err := ResolveSprintChartPeriod(sprint, "2026-01-01", "2027-01-01"); err != nil {
+		t.Fatalf("366-day override error = %v, want nil", err)
+	}
+	if _, _, err := ResolveSprintChartPeriod(sprint, "2026-01-01", "2027-01-02"); !errors.Is(err, ErrSprintChartPeriodTooLong) {
+		t.Fatalf("over-366 override error = %v, want too-long", err)
+	}
+}
+
+type sprintChartFixture struct {
+	control   *sql.DB
+	tenant    *sql.DB
+	workspace *workspaces.Workspace
+	sprint    *sprints.Sprint
+	noHistory *sprints.Sprint
+	ownerID   string
+	memberID  string
+}
+
+func newSprintChartFixture(t *testing.T) *sprintChartFixture {
+	t.Helper()
+	root := t.TempDir()
+	control, err := sql.Open("sqlite", filepath.Join(root, "control.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = control.Close() })
+	tenant, err := sql.Open("sqlite", filepath.Join(root, "tenant.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tenant.Close() })
+
+	controlStore := collectionstore.New(control)
+	for _, spec := range collectionstore.GlobalCollectionSpecs() {
+		if _, err := controlStore.EnsureCollection(context.Background(), spec); err != nil {
+			t.Fatalf("ensure control collection %s: %v", spec.Name, err)
+		}
+	}
+	if _, err := controlStore.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+		ID:          "tenant-member",
+		Payload:     []byte(`{}`),
+		ContentType: "application/json",
+		Metadata: map[string]any{
+			"email":      "member@example.test",
+			"email_norm": "member@example.test",
+		},
+	}); err != nil {
+		t.Fatalf("insert member identity: %v", err)
+	}
+
+	oldTasksNow := tasks.Now
+	oldSprintsNow := sprints.Now
+	oldWorkspacesNow := workspaces.Now
+	oldInsightsNow := Now
+	tasks.Now = func() string { return "2026-03-01T22:00:00-05:00" }
+	sprints.Now = func() string { return "2026-03-01T22:00:00-05:00" }
+	workspaces.Now = func() string { return "2026-03-01T22:00:00-05:00" }
+	Now = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() {
+		tasks.Now = oldTasksNow
+		sprints.Now = oldSprintsNow
+		workspaces.Now = oldWorkspacesNow
+		Now = oldInsightsNow
+	})
+
+	workspaceService := workspaces.NewService(
+		workspaces.NewRepository(tenant).WithUserDB(control),
+	)
+	workspace, err := workspaceService.CreateWorkspace("tenant-owner", "Owner workspace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	invitation, err := workspaceService.InviteWorkspaceMember(
+		"tenant-owner", workspace.ID, "member@example.test",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := workspaceService.AcceptWorkspaceInvitation(
+		"tenant-member", invitation.ID, invitation.Token,
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	sprintService := sprints.NewService(sprints.NewRepository(tenant))
+	start := "2026-03-01"
+	end := "2026-03-31"
+	sprint, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+		WorkspaceID: workspace.ID,
+		Name:        "March sprint",
+		StartDate:   &start,
+		EndDate:     &end,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	noHistory, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+		WorkspaceID: workspace.ID,
+		Name:        "Empty sprint",
+		StartDate:   &start,
+		EndDate:     &end,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	taskRepo := tasks.NewRepository(tenant).WithUserDB(control)
+	if err := taskRepo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	taskService := tasks.NewService(taskRepo)
+	task, err := taskService.CreateTaskInWorkspace(
+		"tenant-owner", workspace.ID, "Chart task", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskRepo.SetSprintInWorkspace(
+		task.ID, workspace.ID, &sprint.ID, "2026-03-01T22:00:00-05:00",
+	); err != nil {
+		t.Fatal(err)
+	}
+	processed, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), tenant, 50)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if processed == 0 {
+		t.Fatal("fixture projection processed no sprint chart events")
+	}
+
+	return &sprintChartFixture{
+		control:   control,
+		tenant:    tenant,
+		workspace: workspace,
+		sprint:    sprint,
+		noHistory: noHistory,
+		ownerID:   "tenant-owner",
+		memberID:  "tenant-member",
+	}
+}
+
+func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.sprint.ID+"/chart?workspace_id="+fixture.workspace.ID+"&start_date=2026-03-01&end_date=2026-03-05",
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	request.SetPathValue("sprint_id", fixture.sprint.ID)
+	response := httptest.NewRecorder()
+	handler.sprintChart(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("member chart status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report SprintChartReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatalf("decode chart response: %v", err)
+	}
+	if report.Sprint.ID != fixture.sprint.ID || report.Unit != "tasks" {
+		t.Fatalf("chart metadata = %+v, unit=%q", report.Sprint, report.Unit)
+	}
+	if len(report.Points) != 5 {
+		t.Fatalf("chart points = %d, want 5", len(report.Points))
+	}
+	if report.Period.Start != "2026-03-01T00:00:00Z" ||
+		report.Period.End != "2026-03-05T23:59:59Z" {
+		t.Fatalf("chart period = %+v", report.Period)
+	}
+	foundUnavailable := false
+	foundRealZero := false
+	for _, point := range report.Points {
+		if point.Remaining == nil || point.Completed == nil || point.TotalScope == nil {
+			foundUnavailable = true
+			continue
+		}
+		if *point.Completed == 0 {
+			foundRealZero = true
+		}
+		if *point.Completed > *point.TotalScope || *point.Remaining != *point.TotalScope-*point.Completed {
+			t.Fatalf("invalid chart invariant at %s: %+v", point.BucketDate, point)
+		}
+	}
+	if !foundUnavailable {
+		t.Fatal("partial history did not include unavailable pre-history null points")
+	}
+	if !foundRealZero {
+		t.Fatal("real completed=0 point was not preserved as zero")
+	}
+}
+
+func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	workspaceService := workspaces.NewService(
+		workspaces.NewRepository(fixture.tenant).WithUserDB(fixture.control),
+	)
+	outsideWorkspace, err := workspaceService.CreateWorkspace("outside-owner", "Outside workspace")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.sprint.ID+"/chart?workspace_id="+outsideWorkspace.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	request.SetPathValue("sprint_id", fixture.sprint.ID)
+	response := httptest.NewRecorder()
+	handler.sprintChart(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("non-member workspace status = %d, body=%s; want 404", response.Code, response.Body.String())
+	}
+
+	secondSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+		"outside-owner",
+		sprints.CreateSprintRequest{
+			WorkspaceID: outsideWorkspace.ID,
+			Name:        "Other sprint",
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+secondSprint.ID+"/chart?workspace_id="+fixture.workspace.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	request.SetPathValue("sprint_id", secondSprint.ID)
+	response = httptest.NewRecorder()
+	handler.sprintChart(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("cross-workspace sprint status = %d, body=%s; want 404", response.Code, response.Body.String())
+	}
+}
+
+func TestSprintChartUnavailableHistoryAndPeriodValidation(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	requestNoHistory := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.noHistory.ID+"/chart?workspace_id="+fixture.workspace.ID+"&start_date=2026-03-01&end_date=2026-03-03",
+		nil,
+	)
+	requestNoHistory.SetPathValue("username", "@member@example.test")
+	requestNoHistory.SetPathValue("sprint_id", fixture.noHistory.ID)
+	response := httptest.NewRecorder()
+	handler.sprintChart(response, requestNoHistory)
+	if response.Code != http.StatusOK {
+		t.Fatalf("no-history status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report SprintChartReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	if report.HistoryAvailable {
+		t.Fatalf("no-history report history_available = true")
+	}
+	if report.HistoryAvailableFrom != nil {
+		t.Fatalf("no-history history_available_from = %v, want nil", *report.HistoryAvailableFrom)
+	}
+	for _, point := range report.Points {
+		if point.Remaining != nil || point.Completed != nil || point.TotalScope != nil {
+			t.Fatalf("no-history point contains real metrics: %+v", point)
+		}
+	}
+
+	invalidRequest := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.sprint.ID+"/chart?workspace_id="+fixture.workspace.ID+"&start_date=2026-03-05&end_date=2026-03-01",
+		nil,
+	)
+	invalidRequest.SetPathValue("username", "@member@example.test")
+	invalidRequest.SetPathValue("sprint_id", fixture.sprint.ID)
+	invalidResponse := httptest.NewRecorder()
+	handler.sprintChart(invalidResponse, invalidRequest)
+	if invalidResponse.Code != http.StatusBadRequest {
+		t.Fatalf("invalid period status = %d, body=%s; want 400", invalidResponse.Code, invalidResponse.Body.String())
+	}
+
+	tooLongRequest := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.sprint.ID+"/chart?workspace_id="+fixture.workspace.ID+"&start_date=2026-01-01&end_date=2027-01-02",
+		nil,
+	)
+	tooLongRequest.SetPathValue("username", "@member@example.test")
+	tooLongRequest.SetPathValue("sprint_id", fixture.sprint.ID)
+	tooLongResponse := httptest.NewRecorder()
+	handler.sprintChart(tooLongResponse, tooLongRequest)
+	if tooLongResponse.Code != http.StatusBadRequest {
+		t.Fatalf("over-366 period status = %d, body=%s; want 400", tooLongResponse.Code, tooLongResponse.Body.String())
 	}
 }

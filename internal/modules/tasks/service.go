@@ -219,6 +219,76 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 	return report, nil
 }
 
+// SprintBurndownReport builds an authorized sprint chart from indexed daily projections.
+func (s *Service) SprintBurndownReport(
+	userID, workspaceID, sprintID, startDate, endDate string,
+) (*SprintBurndownReport, error) {
+	if _, err := s.requireMembership(workspaceID, userID); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(sprintID) == "" {
+		return nil, ErrTaskNotFound
+	}
+	start, err := time.Parse(time.DateOnly, startDate)
+	if err != nil {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	end, err := time.Parse(time.DateOnly, endDate)
+	if err != nil || end.Before(start) {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	if end.Sub(start)/(24*time.Hour)+1 > MaxSprintBurndownPeriodDays {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	if err := s.repo.EnsureCollections(); err != nil {
+		return nil, err
+	}
+
+	projection, snapshots, err := s.repo.SprintBurndownDailyInPeriod(
+		workspaceID, sprintID, startDate, endDate,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	historyAvailable := false
+	var historyAvailableFrom *string
+	historyDate := ""
+	if projection != nil && strings.TrimSpace(projection.HistoryAvailableFrom) != "" && len(snapshots) > 0 {
+		historyDate = projection.HistoryAvailableFrom
+		historyStart, parseErr := time.Parse(time.DateOnly, historyDate)
+		if parseErr != nil {
+			return nil, ErrInvalidSprintBurndownPeriod
+		}
+		historyAvailable = !end.Before(historyStart)
+		updated := historyStart.Format(time.RFC3339)
+		historyAvailableFrom = &updated
+	}
+
+	points, err := BuildSprintBurndownPoints(startDate, endDate, historyDate, snapshots)
+	if err != nil {
+		return nil, err
+	}
+	if !historyAvailable {
+		points, err = BuildSprintBurndownPoints(startDate, endDate, "", nil)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	report := &SprintBurndownReport{
+		Unit:                 "tasks",
+		Points:               points,
+		HistoryAvailable:     historyAvailable,
+		HistoryAvailableFrom: historyAvailableFrom,
+	}
+	if projection != nil && strings.TrimSpace(projection.LastUpdatedAt) != "" {
+		updatedAt := projection.LastUpdatedAt
+		report.ProjectionUpdatedAt = &updatedAt
+	}
+	return report, nil
+}
+
 func (s *Service) requireOwner(workspaceID, userID string) (*workspaces.Workspace, error) {
 	workspace, err := s.workspaces.GetWorkspace(userID, workspaceID)
 	if err != nil {
@@ -1029,6 +1099,8 @@ func normalizeTaskDateTime(value string) (string, error) {
 var (
 	// ErrInvalidInsightsPeriod dikembalikan saat rentang laporan tidak valid.
 	ErrInvalidInsightsPeriod = errors.New("rentang laporan tidak valid")
+	// ErrInvalidSprintBurndownPeriod is returned for invalid or oversized sprint chart dates.
+	ErrInvalidSprintBurndownPeriod = errors.New("invalid sprint burndown period")
 	// ErrEmptyTitle dikembalikan saat judul kosong.
 	ErrEmptyTitle = errors.New("judul wajib diisi")
 	// ErrTaskNotFound dikembalikan saat tugas tidak ditemukan atau tidak dapat diakses.

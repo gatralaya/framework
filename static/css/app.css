@@ -63,10 +63,6 @@
     @apply pointer-events-none absolute rounded-full blur-3xl;
   }
 
-  .gradient-text {
-    @apply bg-gradient-to-r from-sky-500 via-indigo-500 to-violet-500 bg-clip-text text-transparent;
-  }
-
   /* Tree landing digambar dengan pseudo-element: setiap li menggambar garis
      vertikal dari induknya dan garis horizontal ke label; anak terakhir
      berhenti di tengah baris (0.625rem = setengah leading-5). */

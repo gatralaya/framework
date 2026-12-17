@@ -32,6 +32,7 @@ describe("private app router", () => {
     [`/${username}/workspaces`, "/workspaces", "user"],
     [`/${username}/sprints`, "/sprints", "user"],
     [`/${username}/plan`, "/plan", "user"],
+    [`/${username}/insights/sprints/burndown`, "/insights/sprints/burndown", "user"],
     [`/${username}/insights`, "/insights", "user"],
     ...optionalPrivateRoutes,
   ] as const)("resolves existing private URL %s", (url, path, mount) => {
@@ -41,6 +42,10 @@ describe("private app router", () => {
   it("extracts user namespace and does not resolve unrelated paths", () => {
     expect(userFromPrivatePath(`/${username}/tasks`)).toBe(username);
     expect(resolvePrivateRoute("/unrelated/path")).toBeUndefined();
+    expect(resolvePrivateRoute(`/${username}/insights/sprints/burnup`)).toMatchObject({
+      path: "/insights",
+      menuKey: "insights",
+    });
   });
 
   it("renders a module-owned loading shape for every lazy private page", () => {
@@ -139,6 +144,157 @@ describe("private app router", () => {
       await waitFor(() => expect(window.location.pathname).toBe(`${userPath}/tasks`));
     });
 
+  });
+
+  it("loads one canonical sprint chart page under Insights and retains Overview", async () => {
+    const chartMenu = [
+      {
+        key: "tasks",
+        href: "/tasks",
+        labelKey: "app.menu.tasks",
+        children: [
+          {
+            key: "insights",
+            href: "/insights",
+            labelKey: "app.menu.insights",
+            children: [
+              {
+                key: "insights-overview",
+                href: "/insights",
+                labelKey: "app.menu.overview",
+              },
+              {
+                key: "burndown-burnup",
+                href: "/insights/sprints/burndown",
+                labelKey: "app.menu.burndown-burnup",
+              },
+            ],
+          },
+        ],
+      },
+    ];
+    const response = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path === "/api/auth/me") {
+          return response({ user: { id: "alice", email } });
+        }
+        if (path.endsWith("/api/workspaces")) {
+          return response({
+            workspaces: [
+              { id: "workspace-1", name: "Team", type: "shared", role: "owner" },
+            ],
+          });
+        }
+        if (path.includes("/api/sprints?workspace_id=")) {
+          return response({
+            sprints: [
+              {
+                id: "sprint-1",
+                workspace_id: "workspace-1",
+                name: "Sprint",
+                start_date: "2026-12-01",
+                end_date: "2026-12-01",
+                created_at: "2026-12-01T00:00:00Z",
+                updated_at: "2026-12-01T00:00:00Z",
+              },
+            ],
+          });
+        }
+        if (path.includes("/api/insights/sprints/sprint-1/chart")) {
+          return response({
+            sprint: {
+              id: "sprint-1",
+              name: "Sprint",
+              start_date: "2026-12-01",
+              end_date: "2026-12-01",
+            },
+            period: {
+              start: "2026-12-01T00:00:00Z",
+              end: "2026-12-01T23:59:59Z",
+            },
+            unit: "tasks",
+            history_available: true,
+            history_available_from: "2026-12-01T00:00:00Z",
+            projection_updated_at: "2026-12-01T12:00:00Z",
+            points: [
+              {
+                bucket_date: "2026-12-01",
+                remaining: 1,
+                completed: 0,
+                total_scope: 1,
+              },
+            ],
+          });
+        }
+        return response({});
+      }),
+    );
+    window.history.replaceState(null, "", `${userPath}/insights/sprints/burndown`);
+
+    render(
+      <App
+        initial={{
+          path: `${userPath}/insights/sprints/burndown`,
+          user: { id: "alice", email },
+          menu: chartMenu,
+        }}
+      />,
+    );
+
+    expect(
+      await screen.findByRole("img", {
+        name: t("insights.sprint_chart.burndown.label"),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("img", {
+        name: t("insights.sprint_chart.burnup.label"),
+      }),
+    ).toBeNull();
+    const navigation = within(
+      screen.getByRole("navigation", { name: "Navigasi aplikasi" }),
+    );
+    const overviewLink = navigation.getByRole("link", {
+      name: t("app.menu.overview"),
+    });
+    expect(overviewLink.getAttribute("href")).toBe(`${userPath}/insights`);
+    const menuLink = navigation.getByRole("link", {
+      name: t("app.menu.burndown-burnup"),
+    });
+    expect(menuLink.getAttribute("aria-current")).toBe("page");
+    expect(navigation.getAllByRole("link", {
+      name: t("app.menu.burndown-burnup"),
+    })).toHaveLength(1);
+    const tablist = screen.getByRole("tablist", {
+      name: t("insights.sprint_chart.tabs"),
+    });
+    expect(
+      screen.getByRole("button", {
+        name: t("insights.sprint_chart.sprint"),
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", {
+        name: t("insights.sprint_chart.workspace"),
+      }),
+    ).toHaveLength(1);
+    expect(within(tablist).getByRole("tab", { name: t("insights.sprint_chart.burndown.title") }).getAttribute("aria-selected")).toBe("true");
+    expect(within(tablist).getByRole("tab", { name: t("insights.sprint_chart.burnup.title") }).getAttribute("aria-selected")).toBe("false");
+    fireEvent.click(within(tablist).getByRole("tab", { name: t("insights.sprint_chart.burnup.title") }));
+    expect(window.location.pathname).toBe(`${userPath}/insights/sprints/burndown`);
+    expect(
+      await screen.findByRole("img", {
+        name: t("insights.sprint_chart.burnup.label"),
+      }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("img", { name: t("insights.sprint_chart.burndown.label") })).toBeNull();
   });
 
   it("shares the verified session with Insights instead of checking it again", async () => {

@@ -455,7 +455,12 @@ function PrivateRoute({
   const PageFallback = route.loadingFallback;
 
   useEffect(() => {
-    if (route.path !== "/tasks") setHeaderActions(null);
+    if (
+      route.path !== "/tasks" &&
+      route.path !== "/insights/sprints/burndown"
+    ) {
+      setHeaderActions(null);
+    }
   }, [route.path]);
 
   return (
@@ -479,11 +484,15 @@ function PrivateRoute({
               route.path === "/tasks" ||
               route.path === "/sprints" ||
               route.path === "/plan" ||
-              route.path === "/insights"
+              route.path === "/insights" ||
+              route.path === "/insights/sprints/burndown"
             }
             onSelect={(workspaceID) => {
               const params = new URLSearchParams(window.location.search);
               params.set("workspace", workspaceID);
+              if (route.path === "/insights/sprints/burndown") {
+                params.delete("sprint");
+              }
               navigate(
                 `${window.location.pathname}?${params.toString()}${window.location.hash}`,
               );

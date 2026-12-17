@@ -24,7 +24,7 @@ func TestBuiltInModulesRegister(t *testing.T) {
 	}
 }
 
-func TestTaskMenuContainsSprintsPlanAndInsights(t *testing.T) {
+func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 	app, err := framework.New(framework.Config{
 		Port:        "0",
 		DatabaseURL: ":memory:",
@@ -36,6 +36,19 @@ func TestTaskMenuContainsSprintsPlanAndInsights(t *testing.T) {
 	app.MountModules()
 
 	menu := framework.Menu()
+	var containsMenuKey func([]framework.MenuItem, string) bool
+	containsMenuKey = func(items []framework.MenuItem, key string) bool {
+		for _, item := range items {
+			if item.Key == key || containsMenuKey(item.Children, key) {
+				return true
+			}
+		}
+		return false
+	}
+	if containsMenuKey(menu, "metrics") {
+		t.Fatal("Metrics menu should not be registered")
+	}
+
 	var tasks *framework.MenuItem
 	for index := range menu {
 		if menu[index].Key == "tasks" {
@@ -60,6 +73,30 @@ func TestTaskMenuContainsSprintsPlanAndInsights(t *testing.T) {
 	}
 	if !reflect.DeepEqual(childKeys, want) {
 		t.Fatalf("tasks submenu = %v, want %v", childKeys, want)
+	}
+	var insights *framework.MenuItem
+	for index := range tasks.Children {
+		if tasks.Children[index].Key == "insights" {
+			insights = &tasks.Children[index]
+			break
+		}
+	}
+	if insights == nil {
+		t.Fatal("insights menu is not nested below tasks")
+	}
+	if len(insights.Children) != 2 {
+		t.Fatalf("insights submenu has %d items, want Overview and one chart: %#v", len(insights.Children), insights.Children)
+	}
+	overview, chart := insights.Children[0], insights.Children[1]
+	if overview.Key != "insights-overview" ||
+		overview.Href != "/insights" ||
+		overview.LabelKey != "app.menu.overview" {
+		t.Fatalf("insights overview menu = %#v, want Overview at existing route", overview)
+	}
+	if chart.Key != "burndown-burnup" ||
+		chart.Href != "/insights/sprints/burndown" ||
+		chart.LabelKey != "app.menu.burndown-burnup" {
+		t.Fatalf("insights chart menu = %#v, want one Burnup & Burndown child at canonical route", chart)
 	}
 	for _, item := range menu {
 		if item.Key == "sprints" || item.Key == "plan" || item.Key == "insights" {

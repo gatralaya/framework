@@ -126,6 +126,7 @@ func Register(a *framework.App) {
 			return ctx.Err()
 		}
 		processed := 0
+		processedSprintBurndown := 0
 		store := collectionstore.New(a.DB().DB)
 		result, err := store.Search(ctx, collectionstore.UsersCollection, collectionstore.SearchOptions{
 			Limit: collectionstore.MaxSearchLimit,
@@ -139,13 +140,24 @@ func Register(a *framework.App) {
 				return err
 			}
 			batch, processErr := ProcessStatusOutboxBatch(ctx, tenantDB.DB, statusProjectionBatchSize)
-			tenantDB.Release()
 			if processErr != nil {
+				tenantDB.Release()
 				return processErr
 			}
+			sprintBatch, sprintProcessErr := processSprintBurndownOutboxBatch(
+				ctx, tenantDB.DB, sprintBurndownProjectionBatchSize, false,
+			)
+			tenantDB.Release()
+			if sprintProcessErr != nil {
+				return sprintProcessErr
+			}
 			processed += batch
+			processedSprintBurndown += sprintBatch
 		}
-		log.Printf("module=tasks job=tasks.status_projection status=ok processed_events=%d", processed)
+		log.Printf(
+			"module=tasks job=tasks.status_projection status=ok processed_events=%d processed_sprint_burndown_events=%d",
+			processed, processedSprintBurndown,
+		)
 		return nil
 	})
 	scheduler.RegisterSchedule(scheduler.Schedule{

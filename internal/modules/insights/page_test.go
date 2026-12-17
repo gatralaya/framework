@@ -31,3 +31,24 @@ func TestInsightsPageUsesSharedAppBootstrapAndPreservesLegacyURL(t *testing.T) {
 		t.Fatal("insights template must leave initial-data parsing to the shared entry")
 	}
 }
+
+func TestSprintChartHasOneCanonicalPublicRoute(t *testing.T) {
+	handler := NewHandler(nil, nil)
+	routes := routes(handler)
+	found := 0
+	for _, route := range routes {
+		if route.Method != http.MethodGet || !strings.HasPrefix(route.Path, "/insights/sprints/") {
+			continue
+		}
+		found++
+		if route.Path != "/insights/sprints/burndown" {
+			t.Errorf("unexpected sprint chart page route %s", route.Path)
+		}
+		if route.Access != framework.AccessPublic {
+			t.Errorf("GET %s access = %v, want public", route.Path, route.Access)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("registered %d sprint chart page routes, want exactly one", found)
+	}
+}

@@ -1,1 +1,7 @@
-export type { InsightsReport, Workspace } from "./api";
+export type {
+  InsightsReport,
+  Sprint,
+  SprintChartPoint,
+  SprintChartReport,
+  Workspace,
+} from "./api";

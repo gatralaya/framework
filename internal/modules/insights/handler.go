@@ -14,6 +14,7 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -25,6 +26,7 @@ type Handler struct {
 	store        *collectionstore.Store
 	pageTemplate *template.Template
 	baseURL      string
+	service      *Service
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -36,12 +38,21 @@ func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *H
 		tenants:      tenants,
 		store:        collectionstore.New(controlDB),
 		pageTemplate: parsePage(),
+		service:      NewService(controlDB, tenants),
 	}
 }
 
 // WithBaseURL configures page metadata.
 func (h *Handler) WithBaseURL(baseURL string) *Handler {
 	h.baseURL = baseURL
+	return h
+}
+
+// WithTenantDB configures a direct tenant database for focused handler tests.
+func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
+	if h.service != nil {
+		h.service.WithTenantDB(db)
+	}
 	return h
 }
 
@@ -94,6 +105,67 @@ func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
 		return "", false
 	}
 	return userID, result.Documents[0].ID == userID
+}
+
+func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	sprintID := strings.TrimSpace(r.PathValue("sprint_id"))
+	if sprintID == "" {
+		sprintID = strings.TrimSpace(r.URL.Query().Get("sprint_id"))
+	}
+	if sprintID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.sprint_id_required"))
+		return
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+
+	startOverride := strings.TrimSpace(r.URL.Query().Get("start_date"))
+	if startOverride == "" {
+		startOverride = strings.TrimSpace(r.URL.Query().Get("start"))
+	}
+	endOverride := strings.TrimSpace(r.URL.Query().Get("end_date"))
+	if endOverride == "" {
+		endOverride = strings.TrimSpace(r.URL.Query().Get("end"))
+	}
+
+	report, err := h.service.SprintBurndownReport(
+		userID, workspaceID, sprintID, startOverride, endOverride,
+	)
+	if err != nil {
+		h.writeSprintChartError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) writeSprintChartError(w http.ResponseWriter, r *http.Request, err error) {
+	lang := framework.Resolve(r)
+	switch {
+	case errors.Is(err, workspaces.ErrWorkspaceNotFound):
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.workspace_not_found"))
+	case errors.Is(err, sprints.ErrSprintNotFound):
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "sprints.error_not_found"))
+	case errors.Is(err, ErrSprintChartPeriodTooLong):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.sprint_chart_period_too_long"))
+	case errors.Is(err, ErrSprintChartPeriodInvalid), errors.Is(err, tasks.ErrInvalidSprintBurndownPeriod):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.sprint_chart_period_invalid"))
+	default:
+		log.Printf("sprint chart operation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.sprint_chart_failed"))
+	}
 }
 
 func (h *Handler) report(w http.ResponseWriter, r *http.Request) {

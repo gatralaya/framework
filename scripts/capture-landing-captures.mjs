@@ -19,6 +19,8 @@ const targetPaths = {
   sprints: "/sprints",
   plan: "/plan",
   insights: "/insights",
+  "insights-burndown": "/insights/sprints/burndown",
+  "insights-burnup": "/insights/sprints/burndown",
   usage: "/usage",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
@@ -98,6 +100,18 @@ for (const [viewportName, viewport] of viewports) {
         if ((await sprintToggle.getAttribute("aria-expanded")) !== "true") {
           await sprintToggle.click();
         }
+        await page.waitForTimeout(500);
+      }
+      if (target === "insights-burndown" || target === "insights-burnup") {
+        const chartName = target.endsWith("burnup") ? "Burnup" : "Burndown";
+        const chartTab = page.getByRole("tab", { name: new RegExp(chartName, "i") });
+        await chartTab.waitFor({ state: "visible" });
+        if ((await chartTab.getAttribute("aria-selected")) !== "true") {
+          await chartTab.click();
+        }
+        await page
+          .getByRole("img", { name: new RegExp(chartName, "i") })
+          .waitFor({ state: "visible" });
         await page.waitForTimeout(500);
       }
       await capture(page, `${target}-${viewportName}`);

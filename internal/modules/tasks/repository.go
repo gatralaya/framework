@@ -22,17 +22,23 @@ import (
 )
 
 const (
-	taskItemsCollection            = "task_items"
-	taskGroupsCollection           = "task_groups_v2"
-	taskSettingsCollection         = "task_settings_v2"
-	taskCommentsCollection         = "task_comments"
-	taskMigrationsCollection       = "task_migrations"
-	taskStatusOutboxCollection     = "task_status_outbox"
-	taskStatusProcessedCollection  = "task_status_processed"
-	taskStatusTaskStateCollection  = "task_status_task_state"
-	taskStatusDailyCollection      = "task_status_daily"
-	taskStatusProjectionCollection = "task_status_projection"
-	taskJSONContentType            = "application/json"
+	taskItemsCollection                    = "task_items"
+	taskGroupsCollection                   = "task_groups_v2"
+	taskSettingsCollection                 = "task_settings_v2"
+	taskCommentsCollection                 = "task_comments"
+	taskMigrationsCollection               = "task_migrations"
+	taskStatusOutboxCollection             = "task_status_outbox"
+	taskStatusProcessedCollection          = "task_status_processed"
+	taskStatusTaskStateCollection          = "task_status_task_state"
+	taskStatusDailyCollection              = "task_status_daily"
+	taskStatusProjectionCollection         = "task_status_projection"
+	taskSprintBurndownOutboxCollection     = "task_sprint_burndown_outbox"
+	taskSprintBurndownProcessedCollection  = "task_sprint_burndown_processed"
+	taskSprintBurndownTaskStateCollection  = "task_sprint_burndown_state"
+	taskSprintBurndownDailyCollection      = "task_sprint_burndown_daily"
+	taskSprintBurndownProjectionCollection = "task_sprint_burndown_projection"
+	taskSprintBurndownInitCollection       = "task_sprint_burndown_init"
+	taskJSONContentType                    = "application/json"
 )
 
 var (
@@ -184,6 +190,80 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "last_updated_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		},
 	},
+	{
+		Name: taskSprintBurndownOutboxCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "sort_key", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "processed", Type: collectionstore.FieldBoolean, Required: true, Indexed: true},
+			{Key: "processed_at", Type: collectionstore.FieldText, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"processed", "sort_key"}},
+			{Fields: []string{"workspace_id", "task_id", "changed_at"}},
+		},
+	},
+	{
+		Name: taskSprintBurndownProcessedCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "task_id", "changed_at"}},
+		},
+	},
+	{
+		Name: taskSprintBurndownTaskStateCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "sprint_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "is_done", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "last_changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "task_id"}, Unique: true},
+		},
+	},
+	{
+		Name: taskSprintBurndownDailyCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "sprint_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "bucket_date", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "total_scope", Type: collectionstore.FieldInteger, Required: true},
+			{Key: "completed", Type: collectionstore.FieldInteger, Required: true},
+			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "sprint_id", "bucket_date"}, Unique: true},
+		},
+	},
+	{
+		Name: taskSprintBurndownProjectionCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "sprint_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "history_available_from", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "last_event_changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "last_processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "last_updated_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "sprint_id"}, Unique: true},
+		},
+	},
+	{
+		Name: taskSprintBurndownInitCollection,
+		Fields: []collectionstore.Field{
+			{Key: "initialized_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+	},
 }
 
 // Repository mengakses task, komentar, group, dan settings melalui collection store.
@@ -248,7 +328,10 @@ func (r *Repository) EnsureCollections() error {
 			return fmt.Errorf("ensure collection %s: %w", current.Name, err)
 		}
 	}
-	return r.migrateUnassignedTasksToTodo(ctx)
+	if err := r.migrateUnassignedTasksToTodo(ctx); err != nil {
+		return err
+	}
+	return r.initializeSprintBurndownHistory(ctx)
 }
 
 func (r *Repository) migrateUnassignedTasksToTodo(ctx context.Context) error {
@@ -273,7 +356,7 @@ func (r *Repository) migrateUnassignedTasksToTodo(ctx context.Context) error {
 			if task.ArchivedAt != nil || task.SprintID != nil || task.Status == TaskStatusTodo {
 				continue
 			}
-			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, Now(), false); err != nil {
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, Now(), false, false); err != nil {
 				return err
 			}
 			task.CompletedAt = nil
@@ -817,14 +900,14 @@ func seedStarterTasks(
 			}
 			if withStatusHistory && finalStatus != TaskStatusTodo {
 				demoStartedAt, demoCompletedAt := starterDemoTransitionTimes(index, now)
-				if err := moveTaskTx(ctx, tx, task, TaskStatusInProgress, nil, demoStartedAt, true); err != nil {
+				if err := moveTaskTx(ctx, tx, task, TaskStatusInProgress, nil, demoStartedAt, true, true); err != nil {
 					return err
 				}
 				if err := updateTaskTx(ctx, tx, task); err != nil {
 					return err
 				}
 				if finalStatus == TaskStatusDone {
-					if err := moveTaskTx(ctx, tx, task, TaskStatusDone, nil, demoCompletedAt, true); err != nil {
+					if err := moveTaskTx(ctx, tx, task, TaskStatusDone, nil, demoCompletedAt, true, true); err != nil {
 						return err
 					}
 					task.CompletedAt = stringPointer(demoCompletedAt)
@@ -1450,13 +1533,30 @@ func (r *Repository) SetSprintInWorkspace(id, workspaceID string, sprintID *stri
 		if task.ArchivedAt != nil {
 			return nil
 		}
+		beforeSprintID := cloneStringPointer(task.SprintID)
+		beforeIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+		if err != nil {
+			return err
+		}
 		if sprintID == nil {
 			if task.Status != TaskStatusTodo {
-				if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true); err != nil {
+				if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true, false); err != nil {
 					return err
 				}
 			}
 			task.CompletedAt = nil
+		}
+		if !sameStringPointer(beforeSprintID, sprintID) {
+			afterIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+			if err != nil {
+				return err
+			}
+			if err := insertSprintBurndownEventTx(
+				ctx, tx, task.WorkspaceID, task.ID, beforeSprintID, beforeIsDone,
+				sprintID, afterIsDone, now,
+			); err != nil {
+				return err
+			}
 		}
 		task.SprintID = sprintID
 		task.UpdatedAt = now
@@ -1496,8 +1596,13 @@ func UnassignSprintTasksTx(
 		if err != nil {
 			return err
 		}
+		beforeSprintID := cloneStringPointer(task.SprintID)
+		beforeIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+		if err != nil {
+			return err
+		}
 		if task.ArchivedAt == nil && task.Status != TaskStatusTodo {
-			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true); err != nil {
+			if err := moveTaskTx(ctx, tx, task, TaskStatusTodo, nil, now, true, false); err != nil {
 				return err
 			}
 		} else if task.ArchivedAt != nil {
@@ -1520,6 +1625,17 @@ func UnassignSprintTasksTx(
 			task.Status = TaskStatusTodo
 		}
 		task.CompletedAt = nil
+		if beforeSprintID != nil {
+			afterIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+			if err != nil {
+				return err
+			}
+			if err := insertSprintBurndownEventTx(
+				ctx, tx, task.WorkspaceID, task.ID, beforeSprintID, beforeIsDone, nil, afterIsDone, now,
+			); err != nil {
+				return err
+			}
+		}
 		task.SprintID = nil
 		task.UpdatedAt = now
 		if err := updateTaskTx(ctx, tx, task); err != nil {
@@ -1557,7 +1673,7 @@ func (r *Repository) UpdateTaskInWorkspace(
 			requestedPosition = *req.Position
 		}
 		if newStatus != task.Status || requestedPosition != task.Position {
-			if err := moveTaskTx(ctx, tx, task, newStatus, req.Position, now, true); err != nil {
+			if err := moveTaskTx(ctx, tx, task, newStatus, req.Position, now, true, true); err != nil {
 				return err
 			}
 		}
@@ -1631,6 +1747,18 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 		}
 		if len(children) > 0 {
 			return ErrParentHasSubtasks
+		}
+		if task.SprintID != nil {
+			beforeIsDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+			if err != nil {
+				return err
+			}
+			if err := insertSprintBurndownEventTx(
+				ctx, tx, task.WorkspaceID, task.ID, task.SprintID, beforeIsDone,
+				nil, false, Now(),
+			); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.DeleteMany(ctx, taskStatusOutboxCollection, []collectionstore.Filter{
 			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
@@ -2313,13 +2441,24 @@ func insertTask(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Insert(ctx, taskItemsCollection, collectionstore.Document{
+	if _, err := tx.Insert(ctx, taskItemsCollection, collectionstore.Document{
 		ID:          task.ID,
 		Payload:     payload,
 		ContentType: taskJSONContentType,
 		Metadata:    taskMetadata(task),
-	})
-	return err
+	}); err != nil {
+		return err
+	}
+	if task.SprintID == nil {
+		return nil
+	}
+	isDone, err := taskStatusDoneTx(ctx, tx, task.WorkspaceID, task.Status)
+	if err != nil {
+		return err
+	}
+	return insertSprintBurndownEventTx(
+		ctx, tx, task.WorkspaceID, task.ID, nil, false, task.SprintID, isDone, task.CreatedAt,
+	)
 }
 
 func updateTaskTx(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
@@ -2557,6 +2696,7 @@ func moveTaskTx(
 	requestedPosition *int64,
 	changedAt string,
 	recordEvent bool,
+	recordSprintMetric bool,
 ) error {
 	oldStatus := task.Status
 	oldGroup, err := tasksByGroupTx(ctx, tx, task.WorkspaceID, oldStatus, false)
@@ -2616,6 +2756,14 @@ func moveTaskTx(
 			beforeIsDone, afterIsDone, changedAt,
 		); err != nil {
 			return err
+		}
+		if recordSprintMetric && task.SprintID != nil && beforeIsDone != afterIsDone {
+			if err := insertSprintBurndownEventTx(
+				ctx, tx, task.WorkspaceID, task.ID, task.SprintID, beforeIsDone,
+				task.SprintID, afterIsDone, changedAt,
+			); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

@@ -6,6 +6,8 @@ import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
 import { getInsights, listWorkspaces, type InsightsReport } from "./api";
 
+export { SprintChartApp } from "./components/SprintChartApp";
+
 function readParam(name: string, search?: string) {
   return new URLSearchParams(search ?? window.location.search).get(name) ?? "";
 }
