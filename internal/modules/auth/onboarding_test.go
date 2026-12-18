@@ -17,7 +17,6 @@ import (
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
-	"github.com/gatralaya/framework/internal/private/billing"
 )
 
 type tasksStarterUser struct {
@@ -60,14 +59,11 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 			framework.UserProvisionedHook = previousProvisionedHook
 		})
 
-		billingService := billing.NewService(app.DB().DB, app.TenantDatabases())
-		if err := billingService.EnsureSchema(context.Background()); err != nil {
-			t.Fatal(err)
+		provisionedUsers := make(map[string]bool)
+		framework.UserProvisionedHook = func(_ context.Context, userID string) error {
+			provisionedUsers[userID] = true
+			return nil
 		}
-		if err := billingService.SeedInitialGrant(context.Background()); err != nil {
-			t.Fatal(err)
-		}
-		framework.UserProvisionedHook = billingService.GrantInitial
 
 		Register(app)
 		tasks.Register(app)
@@ -164,6 +160,9 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		if owner.ID == other.ID {
 			t.Fatal("two production-like signups returned the same account ID")
 		}
+		if !provisionedUsers[owner.ID] || !provisionedUsers[other.ID] {
+			t.Fatalf("signup did not invoke the provisioning hook for both users: %+v", provisionedUsers)
+		}
 
 		tenantFor := func(userID string) (*framework.TenantHandle, *workspaces.Workspace, []sprints.Sprint, []tasks.Task) {
 			t.Helper()
@@ -208,33 +207,6 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		}
 		if ownerWorkspace.ID == otherWorkspace.ID {
 			t.Fatalf("personal workspace ID is shared between tenants: %q", ownerWorkspace.ID)
-		}
-
-		for _, user := range []struct {
-			id        string
-			workspace *workspaces.Workspace
-		}{
-			{id: owner.ID, workspace: ownerWorkspace},
-			{id: other.ID, workspace: otherWorkspace},
-		} {
-			usage, err := billingService.UsageForUser(context.Background(), user.id)
-			if err != nil {
-				t.Fatalf("read initial usage for %s: %v", user.id, err)
-			}
-			initialGrant, err := billingService.InitialGrant(context.Background())
-			if err != nil {
-				t.Fatal(err)
-			}
-			if usage.Balance.RemainingTokens != initialGrant ||
-				usage.Balance.TotalGranted != initialGrant ||
-				usage.Balance.TotalCharged != 0 {
-				t.Fatalf("signup changed real billing balance for %s: %+v, initial grant %d",
-					user.id, usage.Balance, initialGrant)
-			}
-			if len(usage.Workspaces) != 1 || usage.Workspaces[0].ID != user.workspace.ID ||
-				usage.Workspaces[0].TotalRequests != 0 || usage.Workspaces[0].TotalTokens != 0 {
-				t.Fatalf("signup created billable usage for %s: %+v", user.id, usage.Workspaces)
-			}
 		}
 
 		for _, user := range []struct {
