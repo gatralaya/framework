@@ -120,7 +120,7 @@ export function LangSwitch({
     <div
       role="group"
       aria-label="Bahasa / Language"
-      className="inline-flex h-6 items-center gap-0.25 rounded-none border border-slate-200 bg-white/70 p-0.25 text-[10px] font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
+      className="inline-flex h-6 items-center gap-0.25 rounded border border-slate-200 bg-white/70 p-0.25 text-[10px] font-semibold shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/70"
     >
       {LANGS.map((l) => (
         <Button
@@ -250,7 +250,7 @@ export function AppShell({
   mobileActions,
   showHeaderPreferencesControls = true,
   showControlPanelPreferencesControls = true,
-  mainClassName = "px-6 py-10",
+  mainClassName = "px-6 py-6",
   children,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

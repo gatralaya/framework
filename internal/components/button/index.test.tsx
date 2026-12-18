@@ -3,12 +3,12 @@ import { fireEvent, render } from "@testing-library/react";
 import { Button } from "./index";
 
 describe("Button", () => {
-  it("memakai varian primary, sudut tajam, dan type button secara default", () => {
+  it("memakai varian primary, sudut kecil, dan type button secara default", () => {
     const { container } = render(<Button>Simpan</Button>);
     const el = container.firstElementChild as HTMLButtonElement;
 
     expect(el.className.split(" ")).toEqual(
-      expect.arrayContaining(["btn", "btn-primary", "rounded-none"])
+      expect.arrayContaining(["btn", "btn-primary", "rounded"])
     );
     expect(el.type).toBe("button");
     expect(el.textContent).toBe("Simpan");
@@ -28,7 +28,7 @@ describe("Button", () => {
     expect(secondary.className).toContain("btn");
     expect(secondary.className).not.toContain("btn-primary");
     expect(bare.className).not.toContain("btn");
-    expect(bare.className).toContain("rounded-none");
+    expect(bare.className).toContain("rounded");
   });
 
   it("meneruskan className, atribut HTML, dan type submit", () => {

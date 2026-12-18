@@ -62,6 +62,19 @@ afterEach(() => {
 });
 
 describe("AppShell mobile navigation", () => {
+  it("uses equal vertical and horizontal padding in the main panel", () => {
+    render(
+      <AppShell title="Dashboard" nav={null} rightHeader={null}>
+        <p>Dashboard content</p>
+      </AppShell>,
+    );
+
+    const main = screen.getByRole("main");
+    expect(main.className).toContain("px-6");
+    expect(main.className).toContain("py-6");
+    expect(main.className).not.toContain("py-10");
+  });
+
   it("places the hamburger before the brand on mobile", () => {
     render(
       <AppShell

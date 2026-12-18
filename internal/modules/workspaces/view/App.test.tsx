@@ -112,6 +112,12 @@ describe("WorkspacesPage", () => {
     render(<WorkspacesPage username="owner@example.com" onManage={onManage} />);
 
     expect(await screen.findByText("Tim Produk")).toBeTruthy();
+    const listHeading = screen.getByRole("heading", {
+      name: t("workspaces.list"),
+    });
+    expect(listHeading.parentElement?.parentElement?.className).toContain(
+      "rounded",
+    );
     expect(screen.getByText(t("workspaces.personal_locked"))).toBeTruthy();
     expect(
       screen.getAllByRole("link", { name: t("workspaces.open_tasks") }).length,

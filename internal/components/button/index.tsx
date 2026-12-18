@@ -13,11 +13,9 @@ const VARIANTS: Record<ButtonVariant, string> = {
   bare: "cursor-pointer",
 };
 
-// Button adalah tombol bersama tanpa sudut membulat ("no corner").
 // Varian primary/secondary me-reuse `.btn` dari app.css; `bare` hanya
-// menyiapkan kursor sehingga tab, ikon, dan switch bahasa tetap memakai
-// gaya kustomnya sendiri. Default type="button" agar tidak tak sengaja
-// men-submit form; tombol submit harus memasang type="submit".
+// menyiapkan kursor untuk gaya kustomnya sendiri. Default type="button" agar
+// tidak tak sengaja men-submit form; tombol submit harus memasang type="submit".
 export function Button({
   variant = "primary",
   className,
@@ -27,7 +25,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`${VARIANTS[variant]} rounded-none${className ? ` ${className}` : ""}`}
+      className={`${VARIANTS[variant]} rounded${className ? ` ${className}` : ""}`}
       {...props}
     />
   );

@@ -87,10 +87,20 @@ describe("SprintChartApp", () => {
 
     render(<SprintChartApp search="?workspace=workspace-1&sprint=sprint-1" user={user} userLoading={false} />);
 
+    expect(screen.queryByRole("heading", {
+      name: t("insights.sprint_chart.title"),
+    })).toBeNull();
     expect(await screen.findByRole("img", { name: t("insights.sprint_chart.burndown.label") })).toBeTruthy();
     expect(screen.queryByRole("img", { name: t("insights.sprint_chart.burnup.label") })).toBeNull();
     const tabs = screen.getByRole("tablist", { name: t("insights.sprint_chart.tabs") });
-    expect(within(tabs).getByRole("tab", { name: t("insights.sprint_chart.burndown.title") }).getAttribute("aria-selected")).toBe("true");
+    expect(tabs.className).toContain("grid-cols-2");
+    expect(tabs.className).toContain("bg-slate-100");
+    const burndownTab = within(tabs).getByRole("tab", {
+      name: t("insights.sprint_chart.burndown.title"),
+    });
+    expect(burndownTab.getAttribute("aria-selected")).toBe("true");
+    expect(burndownTab.className).toContain("rounded");
+    expect(burndownTab.className).toContain("bg-white");
     expect(within(tabs).getByRole("tab", { name: t("insights.sprint_chart.burnup.title") }).getAttribute("aria-selected")).toBe("false");
     expect(screen.getAllByText(t("insights.sprint_chart.remaining")).length).toBeGreaterThan(0);
 
@@ -114,6 +124,7 @@ describe("SprintChartApp", () => {
     ).toBeTruthy();
 
     const table = screen.getByRole("table", { name: t("insights.sprint_chart.table_caption") });
+    expect(table.parentElement?.className).toContain("rounded");
     expect(table.querySelectorAll("tbody tr")).toHaveLength(3);
     expect(table.textContent).toContain(t("insights.sprint_chart.unavailable"));
     expect(table.textContent).toContain(t("insights.sprint_chart.completed"));

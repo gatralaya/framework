@@ -74,7 +74,7 @@ export function WorkspacePageSkeleton({ search }: PrivatePageProps) {
         <Block className="h-11 flex-1" />
         <Block className="h-11 w-24" />
       </div>
-      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <div className="overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
         <div className="border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <Block className="h-3 w-28" />
         </div>

@@ -7,15 +7,12 @@ type CardProps = HTMLAttributes<HTMLElement> & {
   as?: CardElement;
 };
 
-// Card adalah kontainer bersama tanpa sudut membulat ("no corner").
-// Gaya dasar memakai kelas `.card` dari app.css (border, latar, shadow,
-// padding). Inline style memastikan radius tetap nol meskipun urutan CSS
-// compiled menempatkan `.card` setelah utility `rounded-none`.
+// Inline style menjaga radius kecil tetap berlaku apa pun urutan CSS.
 export function Card({ as: Tag = "div", className, style, ...props }: CardProps) {
   return (
     <Tag
-      className={`card rounded-none${className ? ` ${className}` : ""}`}
-      style={{ ...style, borderRadius: 0 }}
+      className={`card rounded${className ? ` ${className}` : ""}`}
+      style={{ ...style, borderRadius: "4px" }}
       {...props}
     />
   );

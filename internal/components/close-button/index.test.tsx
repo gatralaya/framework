@@ -9,6 +9,7 @@ describe("CloseButton", () => {
 
     const button = screen.getByRole("button", { name: "Remove task" });
     expect(button.getAttribute("type")).toBe("button");
+    expect(button.className).toContain("rounded");
     expect(button.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     fireEvent.click(button);
     expect(onClick).toHaveBeenCalledOnce();

@@ -355,7 +355,7 @@ function DashboardSkeleton({ features }: { features: MenuItem[] }) {
             <div
               key={feature.key}
               data-dashboard-skeleton-card
-              className="card flex min-h-36 flex-col justify-between rounded-none p-3 sm:min-h-40 sm:p-6 sm:text-base md:p-8"
+              className="card rounded flex min-h-36 flex-col justify-between p-3 sm:min-h-40 sm:p-6 sm:text-base md:p-8"
             >
               <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-4">
                 <div aria-hidden="true" className="h-4 w-3/5 animate-pulse bg-slate-200 dark:bg-slate-800" />
@@ -666,7 +666,7 @@ export function App({ initial }: { initial: Initial }) {
       }
       nav={<SiteNav items={menu} path={path} username={user?.email} />}
       rightPanel={<DashboardManual />}
-      mainClassName="px-3 py-4 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10"
+      mainClassName="px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10 xl:py-10"
       rightHeader={
         <WorkspaceHeaderPill user={user} search={search} />
       }
@@ -709,7 +709,7 @@ export function App({ initial }: { initial: Initial }) {
                 <a
                   key={item.key}
                   href={item.href}
-                  className="card group flex min-h-36 flex-col justify-between rounded-none p-3 text-sm transition hover:border-sky-300 hover:shadow-md sm:min-h-40 sm:p-6 sm:text-base dark:hover:border-sky-800 md:p-8"
+                  className="card group flex min-h-36 flex-col justify-between rounded p-3 text-sm transition hover:border-sky-300 hover:shadow-md sm:min-h-40 sm:p-6 sm:text-base dark:hover:border-sky-800 md:p-8"
                 >
                   <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-4">
                     <span className="font-semibold tracking-tight">{t(item.labelKey)}</span>

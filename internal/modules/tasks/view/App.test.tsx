@@ -499,7 +499,9 @@ describe("TasksPage", () => {
       <TasksPage username="test@example.com" view="board" onViewChange={onViewChange} />,
     );
     expect(await screen.findByText("Mulai")).toBeTruthy();
-    expect(screen.getByRole("tab", { name: t("tasks.view.board") }).getAttribute("aria-selected")).toBe("true");
+    const boardTab = screen.getByRole("tab", { name: t("tasks.view.board") });
+    expect(boardTab.getAttribute("aria-selected")).toBe("true");
+    expect(boardTab.className).toContain("rounded");
 
     rerender(<TasksPage username="test@example.com" view="list" onViewChange={onViewChange} />);
     expect(screen.getByRole("tab", { name: t("tasks.view.list") }).getAttribute("aria-selected")).toBe("true");
@@ -1232,6 +1234,7 @@ describe("TasksPage", () => {
       name: t("tasks.search.label"),
     })) as HTMLInputElement;
     await screen.findByRole("tab", { name: t("tasks.view.board") });
+    expect(search.className).toContain("rounded");
     const replaceSpy = vi.spyOn(window.history, "replaceState");
     const pushSpy = vi.spyOn(window.history, "pushState");
 

@@ -145,10 +145,10 @@ describe("InsightsApp", () => {
     const skeletonCards = loadingStatus.querySelectorAll(".card");
     expect(skeletonCards).toHaveLength(8);
     expect(loadingStatus.querySelectorAll(".btn")).toHaveLength(0);
-    expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded-none"))).toBe(
+    expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded"))).toBe(
       true,
     );
-    expect(Array.from(skeletonCards).every((card) => (card as HTMLElement).style.borderRadius === "0px")).toBe(
+    expect(Array.from(skeletonCards).every((card) => (card as HTMLElement).style.borderRadius === "4px")).toBe(
       true,
     );
 

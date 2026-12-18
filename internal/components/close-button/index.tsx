@@ -16,7 +16,7 @@ export function CloseButton({
     <button
       type="button"
       aria-label={label}
-      className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-none text-current transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800 dark:focus-visible:ring-offset-slate-950${className ? ` ${className}` : ""}`}
+      className={`inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded text-current transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-800 dark:focus-visible:ring-offset-slate-950${className ? ` ${className}` : ""}`}
       {...props}
     >
       <svg

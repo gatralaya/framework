@@ -32,7 +32,7 @@ export function LoginPage() {
         </Card>
         <a
           href="/"
-          className="btn mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-none"
+          className="btn mt-3 flex h-10 w-full items-center justify-center gap-2 rounded"
         >
           <span aria-hidden="true">←</span>
           <span>{t("auth.login.back")}</span>
@@ -72,9 +72,9 @@ export function AuthPage({ user, loading, onUserChange, showLogout = true }: Pro
           <div className="animate-pulse space-y-4">
             <div>
               <div className="mb-1.5 h-4 w-16 rounded-none bg-slate-200 dark:bg-slate-800"></div>
-              <div className="h-10 w-full rounded-none bg-slate-200 dark:bg-slate-800"></div>
+              <div className="h-10 w-full rounded bg-slate-200 dark:bg-slate-800"></div>
             </div>
-            <div className="h-10 w-full rounded-none bg-slate-200 dark:bg-slate-800"></div>
+            <div className="h-10 w-full rounded bg-slate-200 dark:bg-slate-800"></div>
           </div>
         </Card>
       ) : (

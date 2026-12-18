@@ -635,7 +635,7 @@ describe("TaskList", () => {
     );
     expect(articles[0]?.parentElement?.className).toBe("space-y-2.5");
     expect(articles[0]?.parentElement).toBe(articles[1]?.parentElement);
-    expect(articles[0]?.className).toContain("rounded-none");
+    expect(articles[0]?.className).toContain("rounded");
     expect(articles[0]?.className).toContain("border-slate-200");
     const groupSection = articles[0]?.closest("section");
     expect(groupSection?.className).toBe("space-y-2.5");
@@ -645,6 +645,9 @@ describe("TaskList", () => {
     );
     expect(groupSection?.querySelector("header")?.className).toContain(
       "border-slate-200",
+    );
+    expect(groupSection?.querySelector("header")?.className).toContain(
+      "rounded",
     );
 
     const statusTrigger = screen.getByRole("button", {

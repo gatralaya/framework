@@ -25,11 +25,17 @@
   h1, h2, h3, h4, h5, h6 { font-family: var(--font-title); }
   /* Selaras dengan variant `dark:` Tailwind v4 (kelas .dark pada <html>). */
   html.dark body { @apply bg-slate-950 text-slate-100; }
+  button { @apply rounded; }
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="hidden"]),
+  textarea,
+  select {
+    @apply rounded;
+  }
 }
 
 @layer components {
   .btn {
-    @apply inline-flex items-center justify-center rounded-none border border-transparent px-4 py-2 text-sm font-medium transition shadow-sm focus:outline-none focus:ring-2;
+    @apply inline-flex items-center justify-center rounded border border-transparent px-4 py-2 text-sm font-medium transition shadow-sm focus:outline-none focus:ring-2;
   }
 
   .btn-primary {
@@ -37,7 +43,7 @@
   }
 
   .input {
-    @apply block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-sky-400;
+    @apply block w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-sky-400;
   }
 
   html.dark input[type="date"],
@@ -46,7 +52,7 @@
   }
 
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white/85 p-6 shadow-xl shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80;
+    @apply rounded border border-slate-200 bg-white/85 p-6 shadow-xl shadow-slate-900/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/80;
   }
 
   /* Primitif artistik bersama (landing + halaman aplikasi). */
@@ -609,7 +615,6 @@ body,
   display: block;
   width: max-content;
   max-width: 100%;
-  overflow: auto;
   border-collapse: collapse;
   font-size: 0.875rem;
 }

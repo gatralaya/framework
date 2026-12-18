@@ -134,11 +134,13 @@ function markdownComponents(
     ),
     hr: () => <hr className="my-3 border-slate-200 dark:border-slate-800" />,
     table: ({ children }) => (
-      <table
-        className={`my-2 w-full border-collapse text-left ${compact ? "text-[11px]" : "text-xs"}`}
-      >
-        {children}
-      </table>
+      <div className="max-w-full overflow-x-auto rounded">
+        <table
+          className={`my-2 w-full border-collapse text-left ${compact ? "text-[11px]" : "text-xs"}`}
+        >
+          {children}
+        </table>
+      </div>
     ),
     th: ({ children }) => (
       <th className="border border-slate-200 px-2 py-1 font-semibold dark:border-slate-800">

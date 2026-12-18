@@ -18,6 +18,7 @@ describe("TextField", () => {
 
     const field = screen.getByRole("textbox", { name: "Task title" });
     expect(field.getAttribute("placeholder")).toBe("Add a task");
+    expect(field.className).toContain("rounded");
     expect(field.className).toContain("focus-visible:ring-2");
     fireEvent.change(field, { target: { value: "Prepare release" } });
     expect(onChange).toHaveBeenCalledOnce();
@@ -37,6 +38,7 @@ describe("TextField", () => {
 
     const field = screen.getByRole("textbox", { name: "Task details" });
     expect(field.tagName).toBe("TEXTAREA");
+    expect(field.className).toContain("rounded");
     expect(field.getAttribute("rows")).toBe("3");
   });
 });

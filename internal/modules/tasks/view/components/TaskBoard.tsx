@@ -175,7 +175,7 @@ export function TaskBoard({
             }}
             className={`min-w-0 max-w-xs pb-2 ${dropTargetGroup === group.id ? "ring-2 ring-indigo-400" : ""}`}
           >
-            <header className="mb-3 flex items-center justify-between gap-2 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+            <header className="mb-3 flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
               <div
                 draggable={!busy}
                 onDragStart={(event) => {

@@ -27,7 +27,7 @@ type TextareaFieldProps = CommonProps &
 type TextFieldProps = InputFieldProps | TextareaFieldProps;
 
 const CONTROL_CLASSES =
-  "input transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-offset-slate-950";
+  "input rounded transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-offset-slate-950";
 
 export function TextField(props: TextFieldProps) {
   if (props.as === "textarea") {

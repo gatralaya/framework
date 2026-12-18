@@ -156,10 +156,11 @@ describe("WorkspaceManagementPage", () => {
     expect(
       within(page).getByRole("button", { name: t("tasks.workspace.transfer") }),
     ).toBeTruthy();
-    expect(
-      within(page).getByRole("tab", { name: t("tasks.workspace.tab_members") })
-        .getAttribute("aria-selected"),
-    ).toBe("true");
+    const membersTab = within(page).getByRole("tab", {
+      name: t("tasks.workspace.tab_members"),
+    });
+    expect(membersTab.getAttribute("aria-selected")).toBe("true");
+    expect(membersTab.className).toContain("rounded");
 
     fireEvent.click(
       within(page).getByRole("tab", {

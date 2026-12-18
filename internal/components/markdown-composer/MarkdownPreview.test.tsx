@@ -74,7 +74,9 @@ describe("MarkdownPreview", () => {
     expect(screen.getByRole("heading", { name: "Notes" })).toBeTruthy();
     expect(screen.getByText("Important").tagName).toBe("STRONG");
     expect(screen.getByRole("listitem").textContent).toBe("First item");
-    expect(screen.getByRole("table")).toBeTruthy();
+    const table = screen.getByRole("table");
+    expect(table).toBeTruthy();
+    expect(table.parentElement?.className).toContain("rounded");
     expect(screen.getByText("old").tagName).toBe("DEL");
   });
 

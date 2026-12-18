@@ -539,7 +539,7 @@ export function MarkdownComposer({
             rows={6}
             disabled={disabled}
             textareaRef={textareaRef}
-            controlClassName="markdown-composer-control min-h-36 max-h-[40dvh] resize-y rounded-none border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent sm:min-h-48 sm:max-h-[45vh]"
+            controlClassName="markdown-composer-control min-h-36 max-h-[40dvh] resize-y rounded border-0 bg-transparent px-2.5 py-2.5 text-sm leading-5 shadow-none focus:border-transparent focus:ring-0 focus-visible:ring-0 focus-visible:ring-offset-0 dark:bg-transparent sm:min-h-48 sm:max-h-[45vh]"
           />
         </div>
         <div

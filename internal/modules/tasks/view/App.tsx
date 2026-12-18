@@ -997,7 +997,7 @@ export function TasksPage({
         <div
           role="tablist"
           aria-label={t("tasks.views")}
-          className="grid grid-cols-3 gap-1 border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto dark:border-slate-800 dark:bg-slate-900"
+          className="grid grid-cols-3 gap-1 rounded border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto dark:border-slate-800 dark:bg-slate-900"
         >
           {TASK_TAB_VIEWS.map((tab) => (
             <button
@@ -1010,7 +1010,7 @@ export function TasksPage({
               tabIndex={view === tab ? 0 : -1}
               onClick={() => onViewChange(tab)}
               onKeyDown={(event) => handleTabKeyDown(event, tab)}
-              className={`min-w-0 px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+              className={`min-w-0 rounded px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 view === tab
                   ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
                   : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -1028,7 +1028,7 @@ export function TasksPage({
               onChange={(event) => onQueryChange(event.currentTarget.value)}
               aria-label={t("tasks.search.label")}
               placeholder={t("tasks.search.placeholder")}
-              className="h-9 w-full border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+              className="h-9 w-full rounded border border-slate-300 bg-white px-3 pr-9 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
             {query.length > 0 && (
               <Button

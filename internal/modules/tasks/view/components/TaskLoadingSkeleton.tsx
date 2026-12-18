@@ -16,7 +16,7 @@ function SkeletonBlock({ className }: { className: string }) {
 
 function TaskCardSkeleton({ completed = false }: { completed?: boolean }) {
   return (
-    <article className="rounded-none border border-slate-200 bg-white p-3 shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-950">
+    <article className="rounded border border-slate-200 bg-white p-3 shadow-sm transition-shadow dark:border-slate-800 dark:bg-slate-950">
       <div className="min-w-0">
         <div className="flex min-w-0 items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -46,7 +46,7 @@ function BoardSkeleton() {
       <div className="grid w-max grid-flow-col grid-cols-[repeat(3,minmax(18rem,20rem))] gap-3 pb-2">
         {TASK_STATUSES.map((status) => (
           <section key={status} className="min-w-0 max-w-xs pb-2">
-            <header className="mb-3 flex items-center justify-between gap-2 border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
+            <header className="mb-3 flex items-center justify-between gap-2 rounded border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900">
               <div className="flex min-w-0 items-center gap-2">
                 <SkeletonBlock className="h-3 w-3" />
                 <SkeletonBlock className="h-2 w-2 rounded-full" />
@@ -80,7 +80,7 @@ function BoardSkeleton() {
 
 function ListGroupHeaderSkeleton({ isTodo }: { isTodo: boolean }) {
   return (
-    <header className="flex items-center justify-between gap-1.5 border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
+    <header className="flex items-center justify-between gap-1.5 rounded border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
       <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
         <SkeletonBlock className="hidden h-3 w-3 shrink-0 sm:block" />
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">

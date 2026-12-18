@@ -255,6 +255,27 @@ describe("SiteNav", () => {
     expect(onUserMenuClick).toHaveBeenCalledOnce();
   });
 
+  it("hides the settings icon when the navigation is collapsed", async () => {
+    render(
+      <SiteNav
+        items={[]}
+        username="owner@example.test"
+        onUserMenuClick={vi.fn()}
+        iconOnly
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    const accountButton = screen.getByRole("button", {
+      name: `owner@example.test (${t("app.nav.settings")})`,
+    });
+
+    expect(accountButton.querySelector("svg")).toBeNull();
+    expect(accountButton.firstElementChild?.textContent).toBe("O");
+  });
+
   it("modul baru tanpa ikon khusus memakai ikon cadangan", () => {
     render(
       <SiteNav

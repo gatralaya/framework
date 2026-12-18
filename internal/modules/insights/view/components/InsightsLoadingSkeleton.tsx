@@ -16,7 +16,7 @@ function PeriodToolbarSkeleton({ customPeriod }: { customPeriod: boolean }) {
       {(["7d", "14d", "30d", "custom"] as const).map((preset) => (
         <div
           key={preset}
-          className="btn rounded-none bg-slate-200 shadow-none dark:bg-slate-800"
+          className="btn rounded bg-slate-200 shadow-none dark:bg-slate-800"
         >
           <span className="invisible">{t(`insights.period.${preset}`)}</span>
         </div>

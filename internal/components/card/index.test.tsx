@@ -3,14 +3,14 @@ import { render } from "@testing-library/react";
 import { Card } from "./index";
 
 describe("Card", () => {
-  it("merender konten dengan gaya card tanpa sudut membulat", () => {
+  it("merender konten dengan sudut kecil", () => {
     const { container: view } = render(<Card>Isi kartu</Card>);
     const el = view.firstElementChild as HTMLElement;
 
     expect(el.className.split(" ")).toEqual(
-      expect.arrayContaining(["card", "rounded-none"])
+      expect.arrayContaining(["card", "rounded"])
     );
-    expect(el.style.borderRadius).toBe("0px");
+    expect(el.style.borderRadius).toBe("4px");
     expect(el.textContent).toBe("Isi kartu");
   });
 

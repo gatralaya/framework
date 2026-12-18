@@ -314,8 +314,11 @@ describe("App dashboard", () => {
       name: t("auth.form.loading"),
     });
     expect(dashboardSkeleton.getAttribute("aria-busy")).toBe("true");
-    expect(dashboardSkeleton.querySelector("[data-dashboard-skeleton-hero]")).toBeTruthy();
-    expect(dashboardSkeleton.querySelectorAll("[data-dashboard-skeleton-card]")).toHaveLength(3);
+    const hero = dashboardSkeleton.querySelector("[data-dashboard-skeleton-hero]");
+    expect(hero?.classList.contains("rounded")).toBe(true);
+    const skeletonCards = dashboardSkeleton.querySelectorAll("[data-dashboard-skeleton-card]");
+    expect(skeletonCards).toHaveLength(3);
+    expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded"))).toBe(true);
     expect(within(main).queryByText(t("app.dashboard.guest"))).toBeNull();
 
     resolveResponse({
@@ -406,6 +409,7 @@ describe("App dashboard", () => {
       "/tasks?view=backlog",
     ]);
     for (const card of featureCards) {
+      expect(card.classList.contains("rounded")).toBe(true);
       expect(card.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
     }
   });

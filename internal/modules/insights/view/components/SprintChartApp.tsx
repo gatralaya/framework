@@ -1,7 +1,6 @@
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -511,11 +510,6 @@ export function SprintChartApp({
     sprintID,
   ]);
 
-  const selectedSprint = useMemo(
-    () => sprints.find((sprint) => sprint.id === sprintID) ?? null,
-    [sprints, sprintID],
-  );
-
   const changeWorkspace = (next: string) => {
     setChartError("");
     setWorkspaceID(next);
@@ -560,19 +554,10 @@ export function SprintChartApp({
   return (
     <div className="mx-auto w-full max-w-6xl">
       <div className="space-y-4">
-        <div>
-          <h1 className="text-xl font-semibold">{t("insights.sprint_chart.title")}</h1>
-          {selectedSprint && (
-            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              {selectedSprint.name}
-            </p>
-          )}
-        </div>
-
         <div
           role="tablist"
           aria-label={t("insights.sprint_chart.tabs")}
-          className="flex border-b border-slate-200 dark:border-slate-800"
+          className="grid grid-cols-2 gap-1 rounded border border-slate-200 bg-slate-100 p-1 sm:inline-flex sm:w-auto dark:border-slate-800 dark:bg-slate-900"
           onKeyDown={(event) => {
             let next: "burndown" | "burnup" | undefined;
             if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
@@ -600,10 +585,10 @@ export function SprintChartApp({
               aria-selected={activeChart === chart}
               aria-controls="sprint-chart-panel"
               tabIndex={activeChart === chart ? 0 : -1}
-              className={`border-b-2 px-4 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+              className={`min-w-0 rounded px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                 activeChart === chart
-                  ? "border-sky-600 text-sky-700 dark:text-sky-300"
-                  : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
               }`}
               onClick={() => setActiveChart(chart)}
             >
@@ -724,7 +709,7 @@ export function SprintChartApp({
             </div>
             <Card className="p-4">
               <h2 className="font-semibold">{t("insights.sprint_chart.table_title")}</h2>
-              <div className="mt-3 overflow-x-auto">
+              <div className="mt-3 overflow-x-auto rounded border border-slate-200 dark:border-slate-800">
                 <table className="w-full border-collapse text-sm">
                   <caption className="sr-only">{t("insights.sprint_chart.table_caption")}</caption>
                   <thead>

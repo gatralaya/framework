@@ -47,7 +47,7 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	if strings.Contains(body, "md:grid-cols-") || strings.Contains(body, "SiteNav") {
 		t.Fatal("login page unexpectedly renders the site shell")
 	}
-	if !strings.Contains(body, `href="/"`) || !strings.Contains(body, `mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-none`) {
+	if !strings.Contains(body, `href="/"`) || !strings.Contains(body, `mt-3 flex h-10 w-full items-center justify-center gap-2 rounded`) {
 		t.Fatal("login page does not render a CTA back to the landing page")
 	}
 	logoIndex := strings.Index(body, `viewBox="0 0 800 700"`)

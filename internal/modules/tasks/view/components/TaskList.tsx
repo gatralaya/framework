@@ -161,7 +161,7 @@ export function TaskList({
                 : "space-y-2.5"
             }
           >
-            <header className="flex items-center justify-between gap-1.5 border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
+            <header className="flex items-center justify-between gap-1.5 rounded border border-slate-200 bg-slate-100 px-2 py-2 sm:gap-3 sm:px-3 dark:border-slate-800 dark:bg-slate-900">
               <div
                 draggable={!busy}
                 onDragStart={(event) => {

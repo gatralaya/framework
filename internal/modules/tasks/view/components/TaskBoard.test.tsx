@@ -164,6 +164,7 @@ describe("TaskBoard", () => {
     expect(column?.querySelector("header")?.className).toContain(
       "border-slate-200",
     );
+    expect(column?.querySelector("header")?.className).toContain("rounded");
     expect(column?.querySelector("header")?.className).toContain(
       "bg-slate-100",
     );

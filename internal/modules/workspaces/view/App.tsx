@@ -237,7 +237,7 @@ export function WorkspacesPage({
           className="h-11 min-w-0 flex-1 border border-slate-300 px-3 text-base dark:border-slate-700 dark:bg-slate-950"
         />
       </CrudForm>
-      <div className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <div className="overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             {t("workspaces.list")}
