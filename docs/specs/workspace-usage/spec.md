@@ -912,3 +912,13 @@ menghentikan target dengan error yang menjelaskan dependency tersebut.
 - Rollback modul menghentikan charging dan consumer tanpa menghapus saldo,
   grant, charge ledger, atau data workspace. Penghapusan billing data merupakan
   keputusan terpisah dan harus dilakukan dengan cleanup yang aman.
+
+### Contoh penggunaan akun baru
+
+Pada akun baru yang berhasil provisioned, halaman Usage dapat menampilkan satu
+contoh penggunaan sintetis yang berlokalisasi untuk workspace personal. Contoh
+itu wajib ditandai **sampel tidak dapat ditagihkan** / **non-billable sample**
+dan hanya bersifat presentasi. Ia tidak boleh ditulis ke grant, saldo, charge
+ledger, aggregate workspace, atau total akun dan tidak mengurangi grant awal
+yang dikonfigurasi. Contoh tidak boleh ditingkatkan menjadi billing data oleh
+retry, worker, migrasi, atau seed ulang.

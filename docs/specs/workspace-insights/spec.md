@@ -35,9 +35,9 @@ Fakta kondisi saat ini:
 - Data sprint tidak memiliki siklus hidup atau kolom tujuan/hasil
   ([`sprints/model.go`](../../../internal/modules/sprints/model.go)).
 - Pembuatan akun saat ini memiliki seed task dan sprint awal. Seed riwayat
-  Insights hanya dipanggil saat `GATRA_DEV=1`; akun baru dalam mode
-  production-like dengan `GATRA_DEV` kosong karena itu tidak memiliki event
-  status starter untuk menghasilkan throughput/waktu siklus sampel
+  Insights diterapkan untuk semua akun baru pada mode development maupun
+  production-like tanpa gate `GATRA_DEV`; event status starter diproses melalui
+  consumer normal untuk menghasilkan throughput/waktu siklus sampel
   ([`auth/service.go`](../../../internal/modules/auth/service.go),
   [`tasks/repository.go`](../../../internal/modules/tasks/repository.go)).
 

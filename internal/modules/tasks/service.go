@@ -130,21 +130,25 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 		dailyCounts[daily[i].BucketDate] += daily[i].ThroughputCount
 	}
 
-	states, err := s.repo.StatusStatesInCompletionPeriod(workspaceID, start, end)
+	states, err := s.repo.StatusStatesInPeriod(workspaceID, start, end)
 	if err != nil {
 		return nil, err
 	}
 	durations := make([]int64, 0, len(states))
 	includesSyntheticStarterActivity := false
 	for i := range states {
-		if strings.HasPrefix(states[i].TaskID, "starter-") {
-			if states[i].FirstCompletedAt != nil {
-				completed, parseErr := time.Parse(time.RFC3339Nano, *states[i].FirstCompletedAt)
-				if parseErr != nil {
-					completed, parseErr = time.Parse(time.RFC3339, *states[i].FirstCompletedAt)
+		if states[i].SyntheticStarterActivity {
+			for _, timestamp := range []*string{states[i].FirstStartedAt, states[i].FirstCompletedAt} {
+				if timestamp == nil {
+					continue
 				}
-				if parseErr == nil && !completed.Before(startTime) && !completed.After(endTime) {
+				eventTime, parseErr := time.Parse(time.RFC3339Nano, *timestamp)
+				if parseErr != nil {
+					eventTime, parseErr = time.Parse(time.RFC3339, *timestamp)
+				}
+				if parseErr == nil && !eventTime.Before(startTime) && !eventTime.After(endTime) {
 					includesSyntheticStarterActivity = true
+					break
 				}
 			}
 		}
@@ -160,6 +164,9 @@ func (s *Service) InsightsReport(userID, workspaceID, start, end string) (*Insig
 			completed, err2 = time.Parse(time.RFC3339, *states[i].FirstCompletedAt)
 		}
 		if err != nil || err2 != nil {
+			continue
+		}
+		if completed.Before(startTime) || completed.After(endTime) {
 			continue
 		}
 		duration := int64(completed.Sub(started).Seconds())
@@ -240,6 +247,22 @@ func (s *Service) SprintBurndownReport(
 	if end.Sub(start)/(24*time.Hour)+1 > MaxSprintBurndownPeriodDays {
 		return nil, ErrInvalidSprintBurndownPeriod
 	}
+	now, nowErr := time.Parse(time.RFC3339Nano, Now())
+	if nowErr != nil {
+		now = time.Now().UTC()
+	}
+	now = now.UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	if end.After(today) {
+		points, err := BuildSprintBurndownPoints(startDate, endDate, "", nil)
+		if err != nil {
+			return nil, err
+		}
+		return &SprintBurndownReport{
+			Unit:   "tasks",
+			Points: points,
+		}, nil
+	}
 	if err := s.repo.EnsureCollections(); err != nil {
 		return nil, err
 	}
@@ -277,9 +300,11 @@ func (s *Service) SprintBurndownReport(
 	}
 
 	report := &SprintBurndownReport{
-		Unit:                 "tasks",
-		Points:               points,
-		HistoryAvailable:     historyAvailable,
+		Unit:             "tasks",
+		Points:           points,
+		HistoryAvailable: historyAvailable,
+		IncludesSyntheticStarterActivity: historyAvailable &&
+			sprintBurndownIncludesSyntheticStarterActivity(startDate, endDate, snapshots),
 		HistoryAvailableFrom: historyAvailableFrom,
 	}
 	if projection != nil && strings.TrimSpace(projection.LastUpdatedAt) != "" {

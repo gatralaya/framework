@@ -29,24 +29,26 @@ type Attachment struct {
 
 // StatusChangeEvent merekam perubahan status task tanpa konten task.
 type StatusChangeEvent struct {
-	ID           string     `json:"id"`
-	WorkspaceID  string     `json:"workspace_id"`
-	TaskID       string     `json:"task_id"`
-	BeforeStatus TaskStatus `json:"before_status"`
-	AfterStatus  TaskStatus `json:"after_status"`
-	BeforeIsDone bool       `json:"before_is_done"`
-	AfterIsDone  bool       `json:"after_is_done"`
-	ChangedAt    string     `json:"changed_at"`
-	ProcessedAt  *string    `json:"processed_at,omitempty"`
+	ID                       string     `json:"id"`
+	WorkspaceID              string     `json:"workspace_id"`
+	TaskID                   string     `json:"task_id"`
+	BeforeStatus             TaskStatus `json:"before_status"`
+	AfterStatus              TaskStatus `json:"after_status"`
+	BeforeIsDone             bool       `json:"before_is_done"`
+	AfterIsDone              bool       `json:"after_is_done"`
+	SyntheticStarterActivity bool       `json:"synthetic_starter_activity,omitempty"`
+	ChangedAt                string     `json:"changed_at"`
+	ProcessedAt              *string    `json:"processed_at,omitempty"`
 }
 
 // StatusTaskState stores the first start and first completion in a metric projection.
 type StatusTaskState struct {
-	WorkspaceID      string  `json:"workspace_id"`
-	TaskID           string  `json:"task_id"`
-	FirstStartedAt   *string `json:"first_started_at,omitempty"`
-	FirstCompletedAt *string `json:"first_completed_at,omitempty"`
-	UpdatedAt        string  `json:"updated_at"`
+	WorkspaceID              string  `json:"workspace_id"`
+	TaskID                   string  `json:"task_id"`
+	FirstStartedAt           *string `json:"first_started_at,omitempty"`
+	FirstCompletedAt         *string `json:"first_completed_at,omitempty"`
+	SyntheticStarterActivity bool    `json:"synthetic_starter_activity,omitempty"`
+	UpdatedAt                string  `json:"updated_at"`
 }
 
 // StatusDailyProjection aggregates first completions in UTC date buckets.
@@ -209,24 +211,25 @@ type TaskParent struct {
 
 // Task merekam satu tugas dalam workspace.
 type Task struct {
-	ID           string     `json:"id"`
-	OwnerID      string     `json:"-"`
-	WorkspaceID  string     `json:"workspace_id"`
-	SprintID     *string    `json:"sprint_id,omitempty"`
-	CreatedByID  string     `json:"-"`
-	Title        string     `json:"title"`
-	Details      string     `json:"details"`
-	Status       TaskStatus `json:"status"`
-	Position     int64      `json:"position"`
-	AssigneeID   *string    `json:"-"`
-	AssignedByID *string    `json:"-"`
-	AssignedAt   *string    `json:"assigned_at"`
-	StartedAt    *string    `json:"started_at"`
-	DueDate      *string    `json:"due_date"`
-	CompletedAt  *string    `json:"completed_at,omitempty"`
-	ArchivedAt   *string    `json:"archived_at,omitempty"`
-	CreatedAt    string     `json:"created_at"`
-	UpdatedAt    string     `json:"updated_at"`
+	ID                       string     `json:"id"`
+	OwnerID                  string     `json:"-"`
+	WorkspaceID              string     `json:"workspace_id"`
+	SprintID                 *string    `json:"sprint_id,omitempty"`
+	CreatedByID              string     `json:"-"`
+	Title                    string     `json:"title"`
+	Details                  string     `json:"details"`
+	Status                   TaskStatus `json:"status"`
+	Position                 int64      `json:"position"`
+	AssigneeID               *string    `json:"-"`
+	AssignedByID             *string    `json:"-"`
+	AssignedAt               *string    `json:"assigned_at"`
+	StartedAt                *string    `json:"started_at"`
+	DueDate                  *string    `json:"due_date"`
+	CompletedAt              *string    `json:"completed_at,omitempty"`
+	ArchivedAt               *string    `json:"archived_at,omitempty"`
+	CreatedAt                string     `json:"created_at"`
+	UpdatedAt                string     `json:"updated_at"`
+	SyntheticStarterActivity bool       `json:"-"`
 
 	// ParentTaskID kosong untuk task biasa; relasi ditetapkan saat pembuatan.
 	ParentTaskID string `json:"parent_task_id"`

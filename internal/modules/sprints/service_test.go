@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -49,6 +50,44 @@ func TestNormalizeSprintDates(t *testing.T) {
 	}
 	if _, _, err := normalizeSprintDates(nil, stringPointer("2026-99-99")); !errors.Is(err, ErrSprintInvalidDate) {
 		t.Fatalf("invalid date error = %v", err)
+	}
+}
+
+func TestSprintRepositoryListPaginatesAndOrders(t *testing.T) {
+	db := sprintTestDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	workspaceService := workspaces.NewService(workspaces.NewRepository(db))
+	workspace, err := workspaceService.PersonalWorkspace("owner")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 101; i++ {
+		start := "2026-01-" + fmt.Sprintf("%02d", i%28+1)
+		sprint := &Sprint{
+			ID:          fmt.Sprintf("sprint-%03d", i),
+			WorkspaceID: workspace.ID,
+			Name:        fmt.Sprintf("Sprint %03d", i),
+			StartDate:   &start,
+			CreatedAt:   "2026-01-01T00:00:00Z",
+		}
+		if err := repo.Insert(context.Background(), sprint); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, err := repo.List(context.Background(), workspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(items) != 101 {
+		t.Fatalf("sprint count = %d, want 101", len(items))
+	}
+	for i := 1; i < len(items); i++ {
+		if sprintOrderDate(items[i-1]) > sprintOrderDate(items[i]) {
+			t.Fatalf("sprints are not chronologically ordered: %q then %q", sprintOrderDate(items[i-1]), sprintOrderDate(items[i]))
+		}
 	}
 }
 
@@ -171,8 +210,32 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 			assigned++
 		}
 	}
-	if assigned != 12 || backlog != 2 {
-		t.Fatalf("seed active distribution = %d sprint, %d backlog; want 12 and 2", assigned, backlog)
+	if assigned != 10 || backlog != 1 {
+		t.Fatalf("seed active distribution = %d sprint, %d backlog; want 10 and 1", assigned, backlog)
+	}
+}
+
+func TestDeletedStarterSprintIsNotRecreated(t *testing.T) {
+	db := sprintTestDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	seeded, err := repo.EnsureStarterSprints(context.Background(), "owner-workspace", "2026-12-13T10:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := repo.Delete(context.Background(), "owner-workspace", seeded[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := repo.EnsureStarterSprints(context.Background(), "owner-workspace", "2026-12-13T10:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sprint := range reloaded {
+		if sprint != nil && sprint.ID == seeded[0].ID {
+			t.Fatalf("deleted starter sprint was recreated: %+v", sprint)
+		}
 	}
 }
 
@@ -187,7 +250,7 @@ func TestSeedStarterSprintsIncludeStartAndEndDates(t *testing.T) {
 		t.Fatalf("seeded sprints = %d; want 5", len(seeded))
 	}
 
-	base := time.Date(2026, 12, 13, 0, 0, 0, 0, time.UTC)
+	base := time.Date(2026, 11, 29, 0, 0, 0, 0, time.UTC)
 	for index, sprint := range seeded {
 		if sprint.StartDate == nil || sprint.EndDate == nil {
 			t.Fatalf("starter sprint %d = %+v; start and end dates must be set", index+1, sprint)
@@ -209,10 +272,7 @@ func TestSeedStarterSprintsIncludeStartAndEndDates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reloaded[0].StartDate == nil || reloaded[0].EndDate == nil {
-		t.Fatalf("starter sprint dates were not backfilled: %+v", reloaded[0])
-	}
-	if *reloaded[0].StartDate != "2026-12-13" || *reloaded[0].EndDate != "2026-12-19" {
-		t.Fatalf("backfilled sprint dates = %s - %s", *reloaded[0].StartDate, *reloaded[0].EndDate)
+	if reloaded[0].StartDate != nil || reloaded[0].EndDate != nil {
+		t.Fatalf("retry reset edited starter sprint dates: %+v", reloaded[0])
 	}
 }

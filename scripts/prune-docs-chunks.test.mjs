@@ -19,7 +19,7 @@ test("retains chunks referenced by dynamic imports from the App entry", async (t
   await writeFile(resolve(root, "static/js/docs.js"), "");
   await writeFile(
     resolve(root, "static/js/entry.js"),
-    'const load=()=>import("./chunks/docs-App-admin.js");const panel=()=>import("./chunks/docs-UsageManual-admin.js");',
+    'const load=()=>import("./chunks/docs-App-admin.js");const panel=()=>import("./chunks/docs-UsageManual-admin.js");const stale=()=>import("./chunks/docs-missing.js");',
   );
   await writeFile(resolve(chunksDir, "docs-mermaid.core-core.js"), "");
   await writeFile(resolve(chunksDir, "docs-App-admin.js"), "");

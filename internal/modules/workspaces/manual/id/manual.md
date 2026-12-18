@@ -10,6 +10,15 @@ di dalamnya.
   dikelola melalui **Kelola workspace**.
 - Pilih **Buka tugas** untuk melihat task.
 
+## Data awal akun baru
+
+Workspace personal akun baru berisi lima sprint, task starter aktif dan
+terarsip, serta contoh riwayat untuk laporan. Data tersebut sintetis,
+teridentifikasi sebagai contoh, dan hanya dibuat untuk akun baru. Pengguna
+dapat mengubah atau menghapus starter tersebut seperti data miliknya sendiri.
+Percobaan ulang onboarding menyelesaikan data yang belum ada tanpa menimpa
+perubahan pengguna atau menyalin data dari akun lain.
+
 ## Workspace bersama
 
 - **Anggota:** owner dapat mengeluarkan anggota atau memindahkan kepemilikan.

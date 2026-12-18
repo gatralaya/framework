@@ -68,33 +68,45 @@ func (r *Repository) StatusDailyInPeriod(workspaceID, start, end string) ([]Stat
 	return items, nil
 }
 
-// StatusStatesInCompletionPeriod reads indexed task cycle states for one workspace.
-func (r *Repository) StatusStatesInCompletionPeriod(workspaceID, start, end string) ([]StatusTaskState, error) {
-	result, err := r.store.Search(context.Background(), taskStatusTaskStateCollection, collectionstore.SearchOptions{
-		Filters: []collectionstore.Filter{
-			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
-			{Field: "first_completed_at", Op: collectionstore.OpGreaterEq, Value: start},
-			{Field: "first_completed_at", Op: collectionstore.OpLessEq, Value: end},
-		},
-		Limit: collectionstore.MaxSearchLimit,
-	})
-	if err != nil {
-		if errors.Is(err, collectionstore.ErrCollectionFound) {
-			return []StatusTaskState{}, nil
+// StatusStatesInPeriod reads task states with starts or completions in a workspace period.
+func (r *Repository) StatusStatesInPeriod(workspaceID, start, end string) ([]StatusTaskState, error) {
+	states := make([]StatusTaskState, 0)
+	seen := make(map[string]bool)
+	for _, field := range []string{"first_started_at", "first_completed_at"} {
+		options := collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{
+				{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+				{Field: field, Op: collectionstore.OpGreaterEq, Value: start},
+				{Field: field, Op: collectionstore.OpLessEq, Value: end},
+			},
+			SortBy: "task_id",
+			Limit:  collectionstore.MaxSearchLimit,
 		}
-		return nil, err
+		for {
+			result, err := r.store.Search(context.Background(), taskStatusTaskStateCollection, options)
+			if err != nil {
+				if errors.Is(err, collectionstore.ErrCollectionFound) {
+					break
+				}
+				return nil, err
+			}
+			for i := range result.Documents {
+				var item StatusTaskState
+				if err := json.Unmarshal(result.Documents[i].Payload, &item); err != nil {
+					return nil, err
+				}
+				if item.WorkspaceID == workspaceID && !seen[item.TaskID] {
+					states = append(states, item)
+					seen[item.TaskID] = true
+				}
+			}
+			if result.NextCursor == "" {
+				break
+			}
+			options.Cursor = result.NextCursor
+		}
 	}
-	items := make([]StatusTaskState, 0, len(result.Documents))
-	for i := range result.Documents {
-		var item StatusTaskState
-		if err := json.Unmarshal(result.Documents[i].Payload, &item); err != nil {
-			return nil, err
-		}
-		if item.WorkspaceID == workspaceID {
-			items = append(items, item)
-		}
-	}
-	return items, nil
+	return states, nil
 }
 
 // ProcessStatusOutboxBatch processes a bounded batch of durable status events.
@@ -191,6 +203,7 @@ func updateStatusTaskStateTx(
 	} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
 		return err
 	}
+	state.SyntheticStarterActivity = state.SyntheticStarterActivity || event.SyntheticStarterActivity
 
 	if event.BeforeStatus == TaskStatusTodo &&
 		event.AfterStatus != TaskStatusTodo &&
@@ -292,10 +305,11 @@ func insertProcessedStatusEventTx(
 		Payload:     payload,
 		ContentType: taskJSONContentType,
 		Metadata: map[string]any{
-			"workspace_id": event.WorkspaceID,
-			"task_id":      event.TaskID,
-			"changed_at":   event.ChangedAt,
-			"processed_at": processedAt,
+			"workspace_id":               event.WorkspaceID,
+			"task_id":                    event.TaskID,
+			"changed_at":                 event.ChangedAt,
+			"processed_at":               processedAt,
+			"synthetic_starter_activity": event.SyntheticStarterActivity,
 		},
 	})
 	return err
@@ -385,9 +399,10 @@ func statusDailyDocumentID(workspaceID, bucketDate string) string {
 
 func statusTaskStateMetadata(state StatusTaskState) map[string]any {
 	metadata := map[string]any{
-		"workspace_id": state.WorkspaceID,
-		"task_id":      state.TaskID,
-		"updated_at":   state.UpdatedAt,
+		"workspace_id":               state.WorkspaceID,
+		"task_id":                    state.TaskID,
+		"updated_at":                 state.UpdatedAt,
+		"synthetic_starter_activity": state.SyntheticStarterActivity,
 	}
 	if state.FirstStartedAt != nil {
 		metadata["first_started_at"] = *state.FirstStartedAt

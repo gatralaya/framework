@@ -20,3 +20,11 @@ sprint.
 
 Use the avatar menu to assign or unassign a task. Archived tasks are hidden and
 keep their sprint association when restored.
+
+## New-account starter sprints
+
+A new account's personal workspace contains five example sprints, including
+completed, current, and future sprints. Future sprints and unavailable history
+are shown as unavailable; the system does not represent future work as complete
+or fabricate a zero. Retrying onboarding does not change names, dates, or
+memberships that the user has edited or deleted.

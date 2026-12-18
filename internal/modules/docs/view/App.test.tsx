@@ -5,6 +5,7 @@ import {
   render,
   renderHook,
   waitFor,
+  within,
 } from "@testing-library/react";
 import mermaid from "mermaid";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -185,10 +186,20 @@ describe("docs navigation", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState(null, "", "/docs/en/introduction");
 
-    const { getByRole, getByText, queryByText } = render(
+    const { container } = render(
       <DocsPage lang="en" sections={[]} page={page} />,
     );
 
+    const nav = container.querySelector<HTMLElement>("#docs-sidebar");
+    if (!nav) throw new Error("Docs navigation was not rendered");
+    const navSearch = nav.querySelector('[role="search"]');
+    const headerSearch = container.querySelector('header [role="search"]');
+    expect(navSearch?.parentElement?.className).toContain("lg:hidden");
+    const headerSearchClasses = headerSearch?.parentElement?.className.split(/\s+/) ?? [];
+    expect(headerSearchClasses).toContain("hidden");
+    expect(headerSearchClasses).toContain("lg:block");
+
+    const { getByRole, getByText, queryByText } = within(nav);
     const search = getByRole("searchbox");
     fireEvent.change(search, { target: { value: "tasks" } });
 

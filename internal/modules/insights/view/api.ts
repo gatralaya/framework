@@ -48,6 +48,7 @@ export type SprintChartReport = {
   unit: "tasks";
   points: SprintChartPoint[];
   history_available: boolean;
+  includes_synthetic_starter_activity: boolean;
   history_available_from: string | null;
   projection_updated_at: string | null;
 };
@@ -75,6 +76,27 @@ export type InsightsReport = {
   history_available: boolean;
   includes_synthetic_starter_activity: boolean;
   projection_updated_at?: string;
+};
+
+export type VelocityReport = {
+  workspace_id: string;
+  unit: "tasks";
+  includes_synthetic_starter_activity: boolean;
+  points: Array<{
+    sprint: {
+      id: string;
+      name: string;
+      start_date: string | null;
+      end_date: string | null;
+    };
+    reference_date: string;
+    velocity: number | null;
+    history_available: boolean;
+    history_available_from: string | null;
+    projection_updated_at: string | null;
+    projection_delayed: boolean;
+  }>;
+  generated_at: string;
 };
 
 export async function listWorkspaces(username: string): Promise<{ workspaces: Workspace[] }> {
@@ -115,4 +137,15 @@ export async function getInsights(
     params.set("end", end);
   }
   return request<InsightsReport>(`/${username}/api/insights?${params.toString()}`);
+}
+
+export async function getVelocity(
+  username: string,
+  workspaceID: string,
+): Promise<VelocityReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  return request<VelocityReport>(
+    `/${username}/api/insights/velocity?${params.toString()}`,
+    "insights.velocity.error_load",
+  );
 }

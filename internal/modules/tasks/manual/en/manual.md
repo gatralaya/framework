@@ -39,3 +39,10 @@ their comments; workspace owners can delete members' comments.
 
 Add, reorder, rename, or delete status groups with the group controls. Switch
 workspaces from the left navigation.
+
+## New-account sample data
+
+New-account starter tasks are separate from billable usage data and can be
+edited or archived. Report notices explain when synthetic history affects the
+displayed period or sprint. Retrying onboarding does not create duplicate tasks
+or restore user edits and deletions.

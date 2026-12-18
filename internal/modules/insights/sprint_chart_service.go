@@ -40,13 +40,14 @@ type SprintChartPeriod struct {
 
 // SprintChartReport is the chart response shared by burndown and burnup views.
 type SprintChartReport struct {
-	Sprint               SprintChartSprint           `json:"sprint"`
-	Period               SprintChartPeriod           `json:"period"`
-	Unit                 string                      `json:"unit"`
-	Points               []tasks.SprintBurndownPoint `json:"points"`
-	HistoryAvailable     bool                        `json:"history_available"`
-	HistoryAvailableFrom *string                     `json:"history_available_from"`
-	ProjectionUpdatedAt  *string                     `json:"projection_updated_at"`
+	Sprint                           SprintChartSprint           `json:"sprint"`
+	Period                           SprintChartPeriod           `json:"period"`
+	Unit                             string                      `json:"unit"`
+	Points                           []tasks.SprintBurndownPoint `json:"points"`
+	HistoryAvailable                 bool                        `json:"history_available"`
+	IncludesSyntheticStarterActivity bool                        `json:"includes_synthetic_starter_activity"`
+	HistoryAvailableFrom             *string                     `json:"history_available_from"`
+	ProjectionUpdatedAt              *string                     `json:"projection_updated_at"`
 }
 
 // SprintChartService coordinates sprint chart authorization, period validation, and projections.
@@ -213,10 +214,11 @@ func (s *SprintChartService) SprintBurndownReport(
 			Start: start.Format(time.RFC3339),
 			End:   end.Format(time.RFC3339),
 		},
-		Unit:                 chart.Unit,
-		Points:               chart.Points,
-		HistoryAvailable:     chart.HistoryAvailable,
-		HistoryAvailableFrom: chart.HistoryAvailableFrom,
-		ProjectionUpdatedAt:  chart.ProjectionUpdatedAt,
+		Unit:                             chart.Unit,
+		Points:                           chart.Points,
+		HistoryAvailable:                 chart.HistoryAvailable,
+		IncludesSyntheticStarterActivity: chart.IncludesSyntheticStarterActivity,
+		HistoryAvailableFrom:             chart.HistoryAvailableFrom,
+		ProjectionUpdatedAt:              chart.ProjectionUpdatedAt,
 	}, nil
 }

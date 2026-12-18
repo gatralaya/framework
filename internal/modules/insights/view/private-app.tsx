@@ -4,6 +4,7 @@ import type {
 } from "../../../components/private-app/contract";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import { SprintChartLoadingSkeleton } from "./components/SprintChartLoadingSkeleton";
+import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
 
 function InsightsRouteLoading({ search }: PrivatePageProps) {
   const customPeriod = new URLSearchParams(search).get("preset") === "custom";
@@ -22,6 +23,16 @@ function sprintChartRouteLoading() {
   };
 }
 
+function velocityRouteLoading() {
+  return function VelocityRouteLoading() {
+    return (
+      <div data-route-skeleton="insights-velocity">
+        <VelocityLoadingSkeleton />
+      </div>
+    );
+  };
+}
+
 async function loadInsightsManual() {
   const { InsightsManual } = await import("./components/InsightsManual");
   return { default: InsightsManual };
@@ -29,6 +40,21 @@ async function loadInsightsManual() {
 
 export const privateAppContribution: PrivateAppContribution = {
   routes: [
+    {
+      path: "/insights/velocity",
+      mount: "user",
+      menuKey: "insights-velocity",
+      loadingFallback: velocityRouteLoading(),
+      load: async () => {
+        const { VelocityApp } = await import("./App");
+        return {
+          default: function VelocityPage({ search, user, userLoading }: PrivatePageProps) {
+            return <VelocityApp search={search} user={user} userLoading={userLoading} />;
+          },
+        };
+      },
+      loadPanel: loadInsightsManual,
+    },
     {
       path: "/insights/sprints/burndown",
       mount: "user",

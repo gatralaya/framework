@@ -107,7 +107,13 @@ export async function pruneDocsChunks({
     const file = queue.pop();
     if (keep.has(file)) continue;
     keep.add(file);
-    const source = await readFile(file, "utf8");
+    let source;
+    try {
+      source = await readFile(file, "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") continue;
+      throw error;
+    }
     for (const dependency of chunkDependencies(source, file, files)) {
       queue.push(dependency);
     }

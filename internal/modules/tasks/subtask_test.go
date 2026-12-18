@@ -347,19 +347,30 @@ func newLegacyTaskDB(t *testing.T) (*sql.DB, *collectionstore.Store) {
 		t.Fatal(err)
 	}
 
-	legacy := taskCollectionSpecs[0]
-	legacy.Fields = make([]collectionstore.Field, 0, len(taskCollectionSpecs[0].Fields))
-	for _, field := range taskCollectionSpecs[0].Fields {
+	var legacy collectionstore.CollectionSpec
+	for _, spec := range taskCollectionSpecs {
+		if spec.Name == taskItemsCollection {
+			legacy = spec
+			break
+		}
+	}
+	if legacy.Name == "" {
+		t.Fatal("task items schema is missing")
+	}
+	fields := make([]collectionstore.Field, 0, len(legacy.Fields))
+	for _, field := range legacy.Fields {
 		if field.Key != "parent_task_id" {
-			legacy.Fields = append(legacy.Fields, field)
+			fields = append(fields, field)
 		}
 	}
-	legacy.Indexes = make([]collectionstore.IndexSpec, 0, len(taskCollectionSpecs[0].Indexes))
-	for _, index := range taskCollectionSpecs[0].Indexes {
+	legacy.Fields = fields
+	indexes := make([]collectionstore.IndexSpec, 0, len(legacy.Indexes))
+	for _, index := range legacy.Indexes {
 		if !indexHasField(index, "parent_task_id") {
-			legacy.Indexes = append(legacy.Indexes, index)
+			indexes = append(indexes, index)
 		}
 	}
+	legacy.Indexes = indexes
 	if _, err := store.CreateCollection(ctx, legacy); err != nil {
 		t.Fatal(err)
 	}

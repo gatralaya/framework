@@ -84,10 +84,10 @@ func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 	if insights == nil {
 		t.Fatal("insights menu is not nested below tasks")
 	}
-	if len(insights.Children) != 2 {
-		t.Fatalf("insights submenu has %d items, want Overview and one chart: %#v", len(insights.Children), insights.Children)
+	if len(insights.Children) != 3 {
+		t.Fatalf("insights submenu has %d items, want Overview, chart, and velocity: %#v", len(insights.Children), insights.Children)
 	}
-	overview, chart := insights.Children[0], insights.Children[1]
+	overview, chart, velocity := insights.Children[0], insights.Children[1], insights.Children[2]
 	if overview.Key != "insights-overview" ||
 		overview.Href != "/insights" ||
 		overview.LabelKey != "app.menu.overview" {
@@ -97,6 +97,11 @@ func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 		chart.Href != "/insights/sprints/burndown" ||
 		chart.LabelKey != "app.menu.burndown-burnup" {
 		t.Fatalf("insights chart menu = %#v, want one Burnup & Burndown child at canonical route", chart)
+	}
+	if velocity.Key != "insights-velocity" ||
+		velocity.Href != "/insights/velocity" ||
+		velocity.LabelKey != "app.menu.velocity" {
+		t.Fatalf("insights velocity menu = %#v, want Velocity child after the chart", velocity)
 	}
 	for _, item := range menu {
 		if item.Key == "sprints" || item.Key == "plan" || item.Key == "insights" {

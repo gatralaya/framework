@@ -40,3 +40,11 @@ komentarnya; owner workspace dapat menghapus komentar anggota.
 
 Tambah, urutkan, ganti nama, atau hapus grup status melalui kontrol grup.
 Pilih workspace dari navigasi kiri untuk berpindah.
+
+## Data contoh akun baru
+
+Task starter akun baru dipisahkan dari data billable dan dapat diedit atau
+diarsipkan. Pemberitahuan pada laporan menjelaskan saat riwayat sintetis
+mempengaruhi periode atau sprint yang ditampilkan. Pengulangan penyediaan
+onboarding tidak membuat task duplikat atau mengembalikan edit/penghapusan
+pengguna.

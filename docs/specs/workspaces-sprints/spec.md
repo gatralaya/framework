@@ -241,25 +241,26 @@ status-change control; their status remains read-only until sprint assignment.
 ### FR-12 [Must] Seed the personal workspace after new account creation
 
 When a new account is created successfully, the system must reuse that user's
-existing personal workspace if it already exists and must not create a
-duplicate personal workspace. Immediately after successful account creation,
-the personal workspace must contain or receive exactly one default sprint named
-`Sprint 1` and six example active Todo tasks: three assigned to `Sprint 1` and
-three unassigned in derived Backlog. Seeding must be transactional or have
-equivalent retry-safe recovery: repeating the same signup-seed operation, or
-retrying a partial seed, must not duplicate the personal workspace, sprint,
-tasks, or seed marker. Existing personal-workspace tasks and data must be
-preserved: seeding must not delete or edit existing tasks, change existing task
+existing personal workspace if it already exists and must not create a duplicate
+personal workspace. Immediately after successful account creation, the personal
+workspace must contain or receive the approved complete-seed baseline: five
+workspace-scoped sprints and 20 active starter tasks (14 Todo, 4 In Progress,
+and 2 Done) plus 3 archived Done tasks, subject to the deterministic timeline
+and report-disclosure rules in the Complete New-User Demo Seed specification.
+Seeding must be transactional or have equivalent retry-safe recovery: repeating
+the same signup-seed operation or retrying a partial seed must not duplicate
+the personal workspace, sprint records, tasks, status events, or projection
+contributions. Existing personal-workspace tasks and data must be preserved:
+seeding must not delete or edit existing tasks, change existing task
 relationships or status, or remove existing sprint associations. It may only
-create the default sprint and the six unassigned/assigned example tasks needed
-for a new account seed. Seeded tasks must belong to the personal workspace,
-start Todo and active/not archived, and use the selected locale for their
-titles and other localized seed content where localized content is required.
+create the approved starter records, stable seed metadata, and canonical
+projections needed for a new account. Seeded tasks must belong to the personal
+workspace and use the selected locale for titles and localized seed content.
 The seed operation must validate account success, personal-workspace ownership,
-workspace consistency, sprint name, task status/active state, and seed counts
-before reporting seed success. A failure must not present seed success or leave
-a partial seed that will be reported as complete; retry must converge to the
-required state without duplicate records.
+workspace consistency, sprint/task counts and states, and seed provenance before
+reporting success. A failure must not present seed success or leave a partial
+seed that will be reported as complete; retry must converge without duplicate
+records or replacement of user-edited state.
 
 ### FR-13 [Must] Enforce the no-sprint/Todo domain invariant
 

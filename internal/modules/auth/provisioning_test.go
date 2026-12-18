@@ -11,6 +11,7 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	framework "github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 )
 
@@ -101,6 +102,148 @@ func mustOpenTenant(t *testing.T, root, userID string) *sql.DB {
 	t.Cleanup(func() { _ = resolver.Close(t.Context()) })
 	t.Cleanup(func() { db.Release() })
 	return db.DB
+}
+
+func TestProvisioningRetryAfterSeedFailureDoesNotDuplicateProjections(t *testing.T) {
+	log := stubConcurrentSender(t)
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("GATRA_DEV", "")
+	t.Setenv("OTP_RESEND_COOLDOWN", "1ns")
+	db := concurrentTestDB(t)
+	root := t.TempDir()
+	service := NewService(NewRepository(db.DB), "test-secret")
+	service.SetTenantDatabaseResolver(framework.NewTenantDatabaseResolver(
+		filepath.Join(t.TempDir(), "control.db"),
+		root,
+	))
+
+	previousProvisionedHook := framework.UserProvisionedHook
+	t.Cleanup(func() { framework.UserProvisionedHook = previousProvisionedHook })
+	failedOnce := false
+	framework.UserProvisionedHook = func(context.Context, string) error {
+		if !failedOnce {
+			failedOnce = true
+			return errors.New("injected post-seed failure")
+		}
+		return nil
+	}
+
+	email := "partial-retry@example.com"
+	if _, _, err := service.RequestOTP(email, "en"); err != nil {
+		t.Fatalf("request OTP before partial failure: %v", err)
+	}
+	if _, err := service.VerifyOTPAndLogin(email, log.code(t, email), "en"); err == nil {
+		t.Fatal("signup should fail after seed when the provisioned hook fails")
+	}
+	user, err := service.repo.GetUserByEmail(email)
+	if err != nil || user == nil {
+		t.Fatalf("user missing after partial provisioning: user=%+v err=%v", user, err)
+	}
+	state, err := service.repo.GetProvisioning(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state == nil || state.Status != ProvisionStatusFailed {
+		t.Fatalf("provisioning state after injected failure = %+v, want failed", state)
+	}
+
+	tenant := mustOpenTenant(t, root, user.ID)
+	taskRepo := tasks.NewRepository(tenant)
+	seededTasks, err := taskRepo.ListTasks(user.ID)
+	if err != nil || len(seededTasks) != 20 {
+		t.Fatalf("partially seeded active tasks = %d err=%v; want 20", len(seededTasks), err)
+	}
+	personal, err := tasks.NewService(taskRepo).PersonalWorkspace(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seededSprints, err := sprints.NewRepository(tenant).List(context.Background(), personal.ID)
+	if err != nil || len(seededSprints) != 5 {
+		t.Fatalf("partially seeded sprints = %d err=%v; want 5", len(seededSprints), err)
+	}
+	countDocuments := func(collection string) int {
+		t.Helper()
+		result, err := collectionstore.New(tenant).Search(context.Background(), collection, collectionstore.SearchOptions{Limit: 100})
+		if err != nil {
+			t.Fatalf("count %s: %v", collection, err)
+		}
+		return len(result.Documents)
+	}
+	statusOutboxCount := countDocuments("task_status_outbox")
+	sprintOutboxCount := countDocuments("task_sprint_burndown_outbox")
+	if statusOutboxCount != 14 || sprintOutboxCount == 0 {
+		t.Fatalf("seed outbox counts = status:%d sprint:%d; want 14 and >0", statusOutboxCount, sprintOutboxCount)
+	}
+
+	editedTitle := "Edited before provisioning retry"
+	edited, err := tasks.NewService(taskRepo).UpdateTask(seededTasks[0].ID, user.ID, tasks.UpdateRequest{
+		Title:       &editedTitle,
+		WorkspaceID: &personal.ID,
+	})
+	if err != nil || edited == nil || edited.Title != editedTitle {
+		t.Fatalf("edit seed before retry: task=%+v err=%v", edited, err)
+	}
+
+	statusEvents, err := tasks.ProcessStatusOutboxBatch(context.Background(), tenant, 100)
+	if err != nil || statusEvents == 0 {
+		t.Fatalf("process status outbox before retry: processed=%d err=%v", statusEvents, err)
+	}
+	sprintEvents, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), tenant, 100)
+	if err != nil || sprintEvents != 0 {
+		t.Fatalf("sprint seed projections should already be caught up before retry: processed=%d err=%v", sprintEvents, err)
+	}
+
+	if _, _, err := service.RequestOTP(email, "en"); err != nil {
+		t.Fatalf("request retry OTP: %v", err)
+	}
+	if _, err := service.VerifyOTPAndLogin(email, log.code(t, email), "en"); err != nil {
+		t.Fatalf("retry provisioning after partial seed: %v", err)
+	}
+	state, err = service.repo.GetProvisioning(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if state == nil || state.Status != ProvisionStatusComplete || state.Step != ProvisionStepSeeded {
+		t.Fatalf("provisioning state after retry = %+v, want complete/seeded", state)
+	}
+
+	seededTasks, err = taskRepo.ListTasks(user.ID)
+	if err != nil || len(seededTasks) != 20 {
+		t.Fatalf("active tasks after retry = %d err=%v; want 20", len(seededTasks), err)
+	}
+	editedPreserved := false
+	for _, task := range seededTasks {
+		if task.ID == edited.ID && task.Title == editedTitle {
+			editedPreserved = true
+		}
+	}
+	if !editedPreserved {
+		t.Fatal("retry replaced the user edit made after partial seeding")
+	}
+	seededSprints, err = sprints.NewRepository(tenant).List(context.Background(), personal.ID)
+	if err != nil || len(seededSprints) != 5 {
+		t.Fatalf("sprints after retry = %d err=%v; want 5", len(seededSprints), err)
+	}
+	if got := countDocuments("task_status_outbox"); got != statusOutboxCount {
+		t.Fatalf("status outbox count after retry = %d, want unchanged %d", got, statusOutboxCount)
+	}
+	if got := countDocuments("task_sprint_burndown_outbox"); got != sprintOutboxCount {
+		t.Fatalf("sprint outbox count after retry = %d, want unchanged %d", got, sprintOutboxCount)
+	}
+	statusEvents, err = tasks.ProcessStatusOutboxBatch(context.Background(), tenant, 100)
+	if err != nil || statusEvents != statusOutboxCount {
+		t.Fatalf("retry changed status event delivery count: processed=%d err=%v", statusEvents, err)
+	}
+	sprintEvents, err = tasks.ProcessSprintBurndownOutboxBatch(context.Background(), tenant, 100)
+	if err != nil || sprintEvents != 0 {
+		t.Fatalf("retry created duplicate sprint projections: processed=%d err=%v", sprintEvents, err)
+	}
+	if got := countDocuments("task_status_processed"); got != statusOutboxCount {
+		t.Fatalf("status projection count after retry = %d, want %d", got, statusOutboxCount)
+	}
+	if got := countDocuments("task_sprint_burndown_processed"); got != sprintOutboxCount {
+		t.Fatalf("sprint projection count after retry = %d, want %d", got, sprintOutboxCount)
+	}
 }
 
 func TestDeleteExpiredOTPIsBoundedAndLeavesValidOTP(t *testing.T) {

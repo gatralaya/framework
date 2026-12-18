@@ -21,6 +21,7 @@ const targetPaths = {
   insights: "/insights",
   "insights-burndown": "/insights/sprints/burndown",
   "insights-burnup": "/insights/sprints/burndown",
+  "insights-velocity": "/insights/velocity",
   usage: "/usage",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
@@ -85,8 +86,11 @@ async function capture(page, name) {
 }
 
 for (const [viewportName, viewport] of viewports) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, locale: "id-ID" });
   try {
+    await context.addCookies([
+      { name: "gatra_lang", value: "id", url: base, sameSite: "Lax" },
+    ]);
     await authenticate(context);
     const page = await context.newPage();
 
@@ -111,6 +115,14 @@ for (const [viewportName, viewport] of viewports) {
         }
         await page
           .getByRole("img", { name: new RegExp(chartName, "i") })
+          .waitFor({ state: "visible" });
+        await page.waitForTimeout(500);
+      }
+      if (target === "insights-velocity") {
+        await page
+          .getByRole("img", {
+            name: /Grafik batang jumlah task|Bar chart of completed task/i,
+          })
           .waitFor({ state: "visible" });
         await page.waitForTimeout(500);
       }

@@ -26,6 +26,7 @@ type Handler struct {
 	baseURL            string
 	overviewService    *OverviewService
 	sprintChartService *SprintChartService
+	velocityService    *VelocityService
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -37,6 +38,7 @@ func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *H
 		pageTemplate:       parsePage(),
 		overviewService:    NewOverviewService(controlDB, tenants),
 		sprintChartService: NewSprintChartService(controlDB, tenants),
+		velocityService:    NewVelocityService(controlDB, tenants),
 	}
 }
 
@@ -53,6 +55,9 @@ func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
 	}
 	if h.sprintChartService != nil {
 		h.sprintChartService.WithTenantDB(db)
+	}
+	if h.velocityService != nil {
+		h.velocityService.WithTenantDB(db)
 	}
 	return h
 }
@@ -106,6 +111,34 @@ func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
 		return "", false
 	}
 	return userID, result.Documents[0].ID == userID
+}
+
+func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+	report, err := h.velocityService.Report(userID, workspaceID)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		log.Printf("velocity operation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
 }
 
 func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {

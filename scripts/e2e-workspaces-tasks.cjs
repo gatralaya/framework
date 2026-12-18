@@ -11,7 +11,6 @@
 
 const { spawn, spawnSync } = require("node:child_process");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..");
@@ -91,6 +90,17 @@ async function call(method, urlPath, options = {}) {
   };
 }
 
+async function waitForJSON(method, urlPath, cookie, predicate, label, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  let latest = null;
+  while (Date.now() < deadline) {
+    latest = await call(method, urlPath, { cookie });
+    if (latest.status === 200 && predicate(latest.json)) return latest;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${label} tidak catch up sebelum timeout: ${latest?.text ?? "no response"}`);
+}
+
 async function uploadAttachment(ownerNamespace, workspaceID, attachmentID, filename, content, options = {}) {
   const boundary = `----gatra-e2e-${Date.now()}-${attachmentID}`;
   const body = Buffer.concat([
@@ -144,7 +154,7 @@ async function signIn(email) {
 }
 
 async function run() {
-  tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "gatra-e2e-"));
+  tempDir = fs.mkdtempSync(path.join(ROOT, ".e2e-workspaces-tasks-"));
   const controlDB = path.join(tempDir, "control.db");
   const tenantDir = path.join(tempDir, "tenants");
   fs.mkdirSync(tenantDir, { recursive: true });
@@ -174,8 +184,8 @@ async function run() {
       APP_ENV: "development",
       GATRA_DEV: "1",
       MAILER_ENABLED: "false",
-      SCHEDULER_ENABLED: "false",
-      JOBS_ENABLED: "false",
+      SCHEDULER_ENABLED: "true",
+      JOBS_ENABLED: "true",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -207,6 +217,273 @@ async function run() {
   const me = await call("GET", "/api/auth/me", { cookie: owner.cookie, expected: 200 });
   assert(me.json.user.id === owner.userID, "id user pada /api/auth/me tidak sesuai");
 
+  step("signup seed: billing, role boundaries, and locale-ready private pages");
+  const ownerUsage = await call("GET", `${ownerScope}/api/usage`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const memberUsage = await call("GET", `${memberScope}/api/usage`, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  for (const [label, usage] of [["owner", ownerUsage], ["member", memberUsage]]) {
+    assert(
+      usage.json.balance.remaining_tokens === 100000 &&
+        usage.json.balance.total_granted === 100000 &&
+        usage.json.balance.total_charged === 0,
+      `${label} signup changed the real initial grant or balance: ${usage.text}`,
+    );
+    assert(
+      Array.isArray(usage.json.workspaces) &&
+        usage.json.workspaces.length === 1 &&
+        usage.json.workspaces[0].total_requests === 0 &&
+        usage.json.workspaces[0].total_tokens === 0 &&
+        !Object.hasOwn(usage.json, "sample"),
+      `${label} sample usage leaked into billing API data: ${usage.text}`,
+    );
+  }
+
+  const ownerVisibility = await call("GET", `${ownerScope}/api/admin/visibility`, {
+    cookie: owner.cookie,
+  });
+  assert(ownerVisibility.status === 403, `ordinary account Admin visibility status=${ownerVisibility.status}`);
+  const ownerAdminAPI = await call("GET", "/api/admin/billing/initial-grant", {
+    cookie: owner.cookie,
+  });
+  assert(ownerAdminAPI.status === 403, `ordinary account read Admin config: HTTP ${ownerAdminAPI.status}`);
+  const ownerAdminPage = await call("GET", "/admin/billing", { cookie: owner.cookie });
+  assert(
+    ownerAdminPage.status === 403 && !ownerAdminPage.text.includes("/static/js/entry.js"),
+    `ordinary account received Admin page: HTTP ${ownerAdminPage.status}`,
+  );
+
+  const ownerLocalePages = [
+    "/workspaces",
+    "/tasks?view=board",
+    "/tasks?view=list",
+    "/tasks?view=archive",
+    "/sprints",
+    "/plan",
+    "/insights",
+    "/insights/velocity",
+    "/insights/sprints/burndown",
+    "/usage",
+  ];
+  for (const lang of ["id", "en"]) {
+    const cookie = `${owner.cookie}; gatra_lang=${lang}`;
+    for (const page of ownerLocalePages) {
+      const response = await call("GET", `${ownerScope}${page}`, { cookie, expected: 200 });
+      assert(
+        response.text.includes('id="app"') && response.text.includes(`"lang":"${lang}"`),
+        `private page ${page} did not bootstrap locale ${lang}`,
+      );
+    }
+  }
+
+  const initial = await call("GET", `${ownerScope}/api/workspaces`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const memberInitial = await call("GET", `${memberScope}/api/workspaces`, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  const personal = initial.json.workspaces.find((workspace) => workspace.type === "personal");
+  const memberPersonal = memberInitial.json.workspaces.find((workspace) => workspace.type === "personal");
+  assert(personal && personal.id && memberPersonal && memberPersonal.id, "signup personal workspaces missing");
+  assert(personal.id !== memberPersonal.id, "two signup tenants share a personal workspace ID");
+  assert(personal.role === "owner" && memberPersonal.role === "owner", "signup personal workspace role is not owner");
+
+  const ownerSeededTasks = await call("GET", `${ownerScope}/api/tasks?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const memberSeededTasks = await call("GET", `${memberScope}/api/tasks?workspace_id=${memberPersonal.id}`, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  const ownerArchived = await call("GET", `${ownerScope}/api/tasks/archived?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const statusCounts = (tasks) =>
+    tasks.reduce((counts, task) => {
+      counts[task.status] = (counts[task.status] || 0) + 1;
+      return counts;
+    }, {});
+  const seededCounts = statusCounts(ownerSeededTasks.json.tasks);
+  assert(
+    ownerSeededTasks.json.tasks.length === 20 &&
+      seededCounts.todo === 14 &&
+      seededCounts.in_progress === 4 &&
+      seededCounts.done === 2 &&
+      ownerArchived.json.tasks.length === 3,
+    `signup seed baseline mismatch: active=${JSON.stringify(seededCounts)} archived=${ownerArchived.text}`,
+  );
+  assert(
+    memberSeededTasks.json.tasks.length === 20 &&
+      memberSeededTasks.json.tasks.every((task) => task.workspace_id === memberPersonal.id),
+    `second tenant seed is incomplete or cross-scoped: ${memberSeededTasks.text}`,
+  );
+  assert(
+    ownerSeededTasks.json.tasks.every((task) => task.workspace_id === personal.id),
+    `owner seed contains a task from another workspace: ${ownerSeededTasks.text}`,
+  );
+
+  const ownerSprints = await call("GET", `${ownerScope}/api/sprints?workspace_id=${personal.id}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const memberSprints = await call("GET", `${memberScope}/api/sprints?workspace_id=${memberPersonal.id}`, {
+    cookie: member.cookie,
+    expected: 200,
+  });
+  assert(
+    ownerSprints.json.sprints.length === 5 &&
+      memberSprints.json.sprints.length === 5 &&
+      ownerSprints.json.sprints.every((sprint) => sprint.workspace_id === personal.id) &&
+      memberSprints.json.sprints.every((sprint) => sprint.workspace_id === memberPersonal.id),
+    "signup sprint records are missing or cross-tenant",
+  );
+
+  const wrongTenantTask = await call("GET", `${memberScope}/api/tasks?workspace_id=${personal.id}`, {
+    cookie: member.cookie,
+  });
+  assert(
+    wrongTenantTask.status === 403 || wrongTenantTask.status === 404,
+    `second tenant accessed first tenant tasks: HTTP ${wrongTenantTask.status}`,
+  );
+
+  step("signup seed: projection catch-up and synthetic-data disclosure");
+  const caughtUpOwnerInsights = await waitForJSON(
+    "GET",
+    `${ownerScope}/api/insights?workspace_id=${personal.id}`,
+    owner.cookie,
+    (report) =>
+      report?.history_available &&
+      report.includes_synthetic_starter_activity &&
+      report.throughput > 0 &&
+      report.cycle_task_count > 0,
+    "owner Insights projection",
+  );
+  const memberInsights = await waitForJSON(
+    "GET",
+    `${memberScope}/api/insights?workspace_id=${memberPersonal.id}`,
+    member.cookie,
+    (report) =>
+      report?.history_available &&
+      report.includes_synthetic_starter_activity &&
+      report.throughput > 0,
+    "second tenant Insights projection",
+  );
+  assert(caughtUpOwnerInsights.json.period.preset === "7d", "default seeded Insights period is not 7d");
+  assert(memberInsights.json.throughput > 0, "second tenant seeded Insights has no activity");
+
+  const excludedInsights = await call(
+    "GET",
+    `${ownerScope}/api/insights?workspace_id=${personal.id}&preset=custom&start=2000-01-01&end=2000-01-02`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  assert(
+    excludedInsights.json.includes_synthetic_starter_activity === false,
+    `report outside seeded history disclosed synthetic activity: ${excludedInsights.text}`,
+  );
+  const wrongTenantReport = await call(
+    "GET",
+    `${memberScope}/api/insights?workspace_id=${personal.id}`,
+    { cookie: member.cookie },
+  );
+  assert(
+    wrongTenantReport.status === 403 || wrongTenantReport.status === 404,
+    `second tenant accessed first tenant report: HTTP ${wrongTenantReport.status}`,
+  );
+
+  const today = new Date().toISOString().slice(0, 10);
+  const currentSprint = ownerSprints.json.sprints.find(
+    (sprint) => sprint.start_date && sprint.end_date && sprint.start_date <= today && sprint.end_date >= today,
+  );
+  const futureSprint = ownerSprints.json.sprints.find((sprint) => sprint.start_date && sprint.start_date > today);
+  assert(currentSprint && futureSprint, "signup seed must include current and future sprints");
+  const seedChartStartDate = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  const completedChart = await waitForJSON(
+    "GET",
+    `${ownerScope}/api/insights/sprints/${currentSprint.id}/chart?workspace_id=${personal.id}` +
+      `&start_date=${seedChartStartDate}&end_date=${today}`,
+    owner.cookie,
+    (report) =>
+      report?.history_available &&
+      report.includes_synthetic_starter_activity &&
+      Array.isArray(report.points) &&
+      report.points.some((point) => point.remaining !== null || point.completed !== null),
+    "completed sprint chart projection",
+  );
+  assert(
+    completedChart.json.sprint.id === currentSprint.id,
+    `current chart returned a different sprint: ${completedChart.text}`,
+  );
+  const completedSeedSprints = ownerSprints.json.sprints.filter(
+    (sprint) => sprint.end_date && sprint.end_date < today,
+  );
+  assert(completedSeedSprints.length === 2, `signup seed should include two completed sprints: ${ownerSprints.text}`);
+  for (const sprint of completedSeedSprints) {
+    const report = await waitForJSON(
+      "GET",
+      `${ownerScope}/api/insights/sprints/${sprint.id}/chart?workspace_id=${personal.id}`,
+      owner.cookie,
+      (value) =>
+        value?.history_available &&
+        value.includes_synthetic_starter_activity &&
+        value.points?.some((point) => point.completed > 0),
+      `completed seed sprint ${sprint.name} history`,
+    );
+    assert(report.json.sprint.id === sprint.id, `chart returned the wrong sprint: ${report.text}`);
+  }
+  const futureChart = await call(
+    "GET",
+    `${ownerScope}/api/insights/sprints/${futureSprint.id}/chart?workspace_id=${personal.id}`,
+    { cookie: owner.cookie, expected: 200 },
+  );
+  const futureChartUnavailable =
+    futureChart.json.history_available === false &&
+      futureChart.json.points.every(
+        (point) => point.remaining === null && point.completed === null && point.total_scope === null,
+      );
+  const velocity = await waitForJSON(
+    "GET",
+    `${ownerScope}/api/insights/velocity?workspace_id=${personal.id}`,
+    owner.cookie,
+    (report) =>
+      report.points?.some(
+        (point) =>
+          point.sprint.end_date &&
+          point.sprint.end_date < today &&
+          point.history_available &&
+          point.velocity !== null,
+      ),
+    "seeded velocity projection",
+  );
+  assert(
+    typeof velocity.json.includes_synthetic_starter_activity === "boolean",
+    `velocity response omitted synthetic-activity provenance: ${velocity.text}`,
+  );
+  const completedVelocityPoints = velocity.json.points.filter(
+    (point) =>
+      point.sprint.end_date &&
+      point.sprint.end_date < today &&
+      point.history_available &&
+      point.velocity > 0,
+  );
+  assert(
+    completedVelocityPoints.length === 2,
+    `both completed seed sprints should have projected velocity: ${velocity.text}`,
+  );
+  assert(
+    velocity.json.points.some((point) => point.sprint.id === futureSprint.id && point.velocity === null),
+    `future sprint velocity should be unavailable: ${velocity.text}`,
+  );
+
   step("shell halaman SPA workspaces, tasks, sprints & plan");
   const tasksShell = await call("GET", `${ownerScope}/tasks?view=board`, {
     cookie: owner.cookie,
@@ -236,14 +513,6 @@ async function run() {
 
   // ---------- WORKSPACES ----------
   step("workspaces: personal workspace ter-buat saat signup");
-  const initial = await call("GET", `${ownerScope}/api/workspaces`, {
-    cookie: owner.cookie,
-    expected: 200,
-  });
-  assert(Array.isArray(initial.json.workspaces), `workspaces bukan array: ${initial.text}`);
-  const personal = initial.json.workspaces.find((workspace) => workspace.type === "personal");
-  assert(personal && personal.id, "workspace personal tidak ditemukan");
-  assert(personal.role === "owner", `role workspace personal = ${personal.role}`);
 
   step("workspaces: create, get, update");
   const created = await call("POST", `${ownerScope}/api/workspaces`, {
@@ -424,10 +693,15 @@ async function run() {
   );
   assert(list.json.tasks.every((item) => item.id && item.title), "starter tasks tidak valid");
   const starterAssigned = list.json.tasks.filter((item) => item.sprint_id).length;
-  const starterBacklog = list.json.tasks.filter((item) => !item.sprint_id).length;
+  const starterBacklogTasks = list.json.tasks.filter((item) => !item.sprint_id);
+  const starterBacklog = starterBacklogTasks.length;
+  const knownSeedSprintIDs = new Set(ownerSprints.json.sprints.map((sprint) => sprint.id));
   assert(
-    starterAssigned === 18 && starterBacklog === 2,
-    `starter distribution = ${starterAssigned} sprint, ${starterBacklog} backlog; ingin 18 dan 2`,
+    starterAssigned === 19 &&
+      starterBacklog === 1 &&
+      starterBacklogTasks[0].status === "todo" &&
+      list.json.tasks.every((item) => !item.sprint_id || knownSeedSprintIDs.has(item.sprint_id)),
+    `starter tasks have invalid sprint associations: ${starterAssigned} assigned, ${starterBacklog} backlog`,
   );
   assert(Array.isArray(list.json.groups) && list.json.groups.length >= 3, "grup bawaan tidak lengkap");
   assert(list.json.workspace && list.json.workspace.id === personal.id, "workspace respons task tidak sesuai");
@@ -969,6 +1243,10 @@ async function run() {
     expected: 404,
   });
 
+  assert(
+    futureChartUnavailable,
+    `future sprint chart fabricated values: ${futureChart.text}`,
+  );
   console.log("E2E WORKSPACES + TASKS OK");
 }
 

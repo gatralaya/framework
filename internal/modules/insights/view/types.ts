@@ -3,5 +3,6 @@ export type {
   Sprint,
   SprintChartPoint,
   SprintChartReport,
+  VelocityReport,
   Workspace,
 } from "./api";

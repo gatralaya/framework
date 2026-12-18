@@ -148,7 +148,7 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	oldSprintsNow := sprints.Now
 	oldWorkspacesNow := workspaces.Now
 	oldInsightsNow := Now
-	tasks.Now = func() string { return "2026-03-01T22:00:00-05:00" }
+	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
 	sprints.Now = func() string { return "2026-03-01T22:00:00-05:00" }
 	workspaces.Now = func() string { return "2026-03-01T22:00:00-05:00" }
 	Now = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
@@ -323,6 +323,32 @@ func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 	if !foundRealZero {
 		t.Fatal("real completed=0 point was not preserved as zero")
 	}
+
+	request = httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/sprints/"+fixture.sprint.ID+
+			"/chart?workspace_id="+fixture.workspace.ID+"&start_date=2026-03-01&end_date=2026-03-06",
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	request.SetPathValue("sprint_id", fixture.sprint.ID)
+	response = httptest.NewRecorder()
+	handler.sprintChart(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("future chart status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatalf("decode future chart response: %v", err)
+	}
+	if report.HistoryAvailable || report.IncludesSyntheticStarterActivity ||
+		report.HistoryAvailableFrom != nil {
+		t.Fatalf("future chart exposes history: %+v", report)
+	}
+	for _, point := range report.Points {
+		if point.Remaining != nil || point.Completed != nil || point.TotalScope != nil {
+			t.Fatalf("future chart contains point values: %+v", point)
+		}
+	}
 }
 
 func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
@@ -377,6 +403,234 @@ func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 	handler.sprintChart(response, request)
 	if response.Code != http.StatusNotFound {
 		t.Fatalf("cross-workspace sprint status = %d, body=%s; want 404", response.Code, response.Body.String())
+	}
+}
+
+func TestVelocityFutureAndNoHistoryResponseShape(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/velocity?workspace_id="+fixture.workspace.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	response := httptest.NewRecorder()
+	handler.velocity(response, request)
+
+	if response.Code != http.StatusOK {
+		t.Fatalf("velocity status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report VelocityReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatalf("decode velocity response: %v", err)
+	}
+	if report.WorkspaceID != fixture.workspace.ID || report.Unit != "tasks" {
+		t.Fatalf("velocity metadata = %+v", report)
+	}
+	if len(report.Points) != 2 {
+		t.Fatalf("velocity points = %d, want 2", len(report.Points))
+	}
+	for _, point := range report.Points {
+		if point.ReferenceDate != "2026-03-31" {
+			t.Fatalf("reference date = %q, want 2026-03-31", point.ReferenceDate)
+		}
+		if point.Velocity != nil || point.HistoryAvailable {
+			t.Fatalf("future reference returned velocity/history: %+v", point)
+		}
+		if point.Sprint.ID == fixture.noHistory.ID && !point.ProjectionDelayed {
+			t.Fatalf("missing projection metadata should delay velocity: %+v", point)
+		}
+		if point.Sprint.ID == fixture.sprint.ID && point.ProjectionDelayed {
+			t.Fatalf("processed projection should not be delayed: %+v", point)
+		}
+	}
+}
+
+func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	oldNow := Now
+	Now = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { Now = oldNow })
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/velocity?workspace_id="+fixture.workspace.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	response := httptest.NewRecorder()
+	handler.velocity(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("velocity status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report VelocityReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	foundRealZero := false
+	for _, point := range report.Points {
+		if point.Sprint.ID == fixture.sprint.ID {
+			if !point.HistoryAvailable || point.Velocity == nil || *point.Velocity != 0 {
+				t.Fatalf("reference-date velocity = %+v, want history=true and zero", point)
+			}
+			foundRealZero = true
+		}
+		if point.Sprint.ID == fixture.noHistory.ID {
+			if point.HistoryAvailable || point.Velocity != nil {
+				t.Fatalf("no-history velocity = %+v, want unavailable null", point)
+			}
+		}
+	}
+	if !foundRealZero {
+		t.Fatal("sprint with projection not found in velocity report")
+	}
+
+	workspaceService := workspaces.NewService(
+		workspaces.NewRepository(fixture.tenant).WithUserDB(fixture.control),
+	)
+	outside, err := workspaceService.CreateWorkspace("outside-owner", "Outside")
+	if err != nil {
+		t.Fatal(err)
+	}
+	request = httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/velocity?workspace_id="+outside.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	response = httptest.NewRecorder()
+	handler.velocity(response, request)
+	if response.Code != http.StatusNotFound {
+		t.Fatalf("non-member velocity status = %d, body=%s; want 404", response.Code, response.Body.String())
+	}
+}
+
+func TestVelocityOpenSprintUsesCurrentUTCDate(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	sprintService := sprints.NewService(sprints.NewRepository(fixture.tenant))
+	openSprint, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+		WorkspaceID: fixture.workspace.ID,
+		Name:        "Open sprint",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	oldNow := Now
+	Now = func() time.Time {
+		return time.Date(2026, 3, 31, 23, 30, 0, 0, time.FixedZone("UTC+7", 7*60*60)).UTC()
+	}
+	t.Cleanup(func() { Now = oldNow })
+
+	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	oldCurrentUser := framework.CurrentUser
+	framework.CurrentUser = func(*http.Request) (string, bool) {
+		return fixture.memberID, true
+	}
+	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
+
+	request := httptest.NewRequest(
+		http.MethodGet,
+		"/@member@example.test/api/insights/velocity?workspace_id="+fixture.workspace.ID,
+		nil,
+	)
+	request.SetPathValue("username", "@member@example.test")
+	response := httptest.NewRecorder()
+	handler.velocity(response, request)
+	if response.Code != http.StatusOK {
+		t.Fatalf("velocity status = %d, body=%s; want 200", response.Code, response.Body.String())
+	}
+	var report VelocityReport
+	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
+		t.Fatal(err)
+	}
+	for _, point := range report.Points {
+		if point.Sprint.ID == openSprint.ID {
+			if point.ReferenceDate != "2026-03-31" {
+				t.Fatalf("open sprint reference date = %q, want 2026-03-31", point.ReferenceDate)
+			}
+			return
+		}
+	}
+	t.Fatal("open sprint missing from velocity report")
+}
+
+func TestVelocityReportUsesSeededSprintProjectionAndDisclosure(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	now := "2026-03-05T12:00:00Z"
+	oldTasksNow := tasks.Now
+	oldNow := Now
+	tasks.Now = func() string { return now }
+	Now = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { tasks.Now = oldTasksNow })
+	t.Cleanup(func() { Now = oldNow })
+
+	seededSprints, err := sprints.SeedStarterSprints(fixture.tenant, fixture.ownerID, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(seededSprints) != 5 {
+		t.Fatalf("seeded sprints = %d, want five", len(seededSprints))
+	}
+	endDate := now[:10]
+	seededSprints[2].EndDate = &endDate
+	if err := sprints.NewRepository(fixture.tenant).Update(context.Background(), seededSprints[2]); err != nil {
+		t.Fatal(err)
+	}
+	sprintIDs := make([]string, len(seededSprints))
+	for i := range seededSprints {
+		sprintIDs[i] = seededSprints[i].ID
+	}
+	if err := tasks.SeedStarterTasksWithStatusHistory(
+		fixture.tenant, fixture.ownerID, "en", now, sprintIDs...,
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
+		t.Fatal(err)
+	}
+	if processed, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
+		t.Fatal(err)
+	} else if processed == 0 {
+		t.Fatal("seed produced no sprint projection events")
+	}
+
+	report, err := NewVelocityService(fixture.control, nil).
+		WithTenantDB(fixture.tenant).
+		Report(fixture.ownerID, seededSprints[0].WorkspaceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !report.IncludesSyntheticStarterActivity {
+		t.Fatalf("velocity report omitted synthetic disclosure: %+v", report)
+	}
+	pastSprintsWithVelocity := 0
+	for _, point := range report.Points {
+		if point.Sprint.ID == seededSprints[0].ID || point.Sprint.ID == seededSprints[1].ID {
+			if !point.HistoryAvailable || point.Velocity == nil || *point.Velocity != 1 {
+				t.Fatalf("seeded past sprint velocity = %+v, want projected velocity 1", point)
+			}
+			pastSprintsWithVelocity++
+		}
+	}
+	if pastSprintsWithVelocity != 2 {
+		t.Fatalf("seeded past sprints with velocity = %d, want 2", pastSprintsWithVelocity)
 	}
 }
 

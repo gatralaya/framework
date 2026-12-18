@@ -33,6 +33,13 @@ func Register(a *framework.App) {
 		ParentKey: "insights",
 		AfterKey:  "insights-overview",
 	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "insights-velocity",
+		Href:      "/insights/velocity",
+		LabelKey:  "app.menu.velocity",
+		ParentKey: "insights",
+		AfterKey:  "burndown-burnup",
+	})
 	a.RegisterUserMount(framework.Group{
 		Prefix: "/{username}",
 		Routes: routes(handler),

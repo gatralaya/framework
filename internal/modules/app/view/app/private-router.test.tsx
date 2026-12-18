@@ -32,6 +32,7 @@ describe("private app router", () => {
     [`/${username}/workspaces`, "/workspaces", "user"],
     [`/${username}/sprints`, "/sprints", "user"],
     [`/${username}/plan`, "/plan", "user"],
+    [`/${username}/insights/velocity`, "/insights/velocity", "user"],
     [`/${username}/insights/sprints/burndown`, "/insights/sprints/burndown", "user"],
     [`/${username}/insights`, "/insights", "user"],
     ...optionalPrivateRoutes,
@@ -168,6 +169,11 @@ describe("private app router", () => {
                 href: "/insights/sprints/burndown",
                 labelKey: "app.menu.burndown-burnup",
               },
+              {
+                key: "insights-velocity",
+                href: "/insights/velocity",
+                labelKey: "app.menu.velocity",
+              },
             ],
           },
         ],
@@ -264,8 +270,6 @@ describe("private app router", () => {
     const insightsGroup = navigation.getByRole("button", {
       name: t("app.menu.insights"),
     });
-    expect(insightsGroup.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(insightsGroup);
     expect(insightsGroup.getAttribute("aria-expanded")).toBe("true");
     const overviewLink = navigation.getByRole("link", {
       name: t("app.menu.overview"),
@@ -553,6 +557,70 @@ describe("private app router", () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         `${userPath}/api/sprints?workspace_id=shared-1`,
+        expect.anything(),
+      ),
+    );
+    expect(window.location.search).toContain("workspace=shared-1");
+  });
+
+  it("uses the app header workspace selector on the Velocity page", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `${userPath}/insights/velocity?workspace=personal-1`,
+    );
+    const response = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path === "/api/auth/me") {
+        return response({ user: { id: "alice", email } });
+      }
+      if (path === `${userPath}/api/workspaces`) {
+        return response({
+          workspaces: [
+            { id: "personal-1", name: "Pribadi", type: "personal", role: "owner" },
+            { id: "shared-1", name: "Tim Produk", type: "shared", role: "owner" },
+          ],
+        });
+      }
+      if (path.includes("/api/insights/velocity?workspace_id=")) {
+        return response({
+          workspace_id: path.endsWith("shared-1") ? "shared-1" : "personal-1",
+          unit: "tasks",
+          includes_synthetic_starter_activity: false,
+          generated_at: "2026-12-18T00:00:00Z",
+          points: [],
+        });
+      }
+      return response({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(
+      <App
+        initial={{
+          path: `${userPath}/insights/velocity?workspace=personal-1`,
+          user: { id: "alice", email },
+          menu,
+        }}
+      />,
+    );
+
+    expect(await screen.findByText(t("insights.velocity.no_sprints"))).toBeTruthy();
+    expect(screen.getByText(t("app.menu.insights-velocity"))).toBeTruthy();
+    expect(
+      screen.getAllByRole("button", { name: t("tasks.workspace.label") }),
+    ).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: t("tasks.workspace.label") }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Tim Produk" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        `${userPath}/api/insights/velocity?workspace_id=shared-1`,
         expect.anything(),
       ),
     );

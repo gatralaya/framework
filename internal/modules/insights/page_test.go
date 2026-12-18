@@ -52,3 +52,21 @@ func TestSprintChartHasOneCanonicalPublicRoute(t *testing.T) {
 		t.Fatalf("registered %d sprint chart page routes, want exactly one", found)
 	}
 }
+
+func TestVelocityHasOneCanonicalPublicRoute(t *testing.T) {
+	handler := NewHandler(nil, nil)
+	routes := routes(handler)
+	found := 0
+	for _, route := range routes {
+		if route.Method != http.MethodGet || route.Path != "/insights/velocity" {
+			continue
+		}
+		found++
+		if route.Access != framework.AccessPublic {
+			t.Errorf("GET %s access = %v, want public", route.Path, route.Access)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("registered %d velocity page routes, want exactly one", found)
+	}
+}

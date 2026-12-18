@@ -3,7 +3,9 @@ package sprints
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,8 +19,9 @@ import (
 
 const sprintCollection = "sprint_records"
 const (
-	starterSprintSeedKey = "signup_default_sprint_v1"
-	starterSprintCount   = 5
+	starterSprintSeedKey              = "signup_default_sprint_v1"
+	starterSprintCount                = 5
+	starterSprintTombstonesCollection = "starter_sprint_tombstones"
 )
 
 var sprintCollectionSpec = collectionstore.CollectionSpec{
@@ -37,6 +40,18 @@ var sprintCollectionSpec = collectionstore.CollectionSpec{
 	},
 }
 
+var starterSprintTombstoneCollectionSpec = collectionstore.CollectionSpec{
+	Name: starterSprintTombstonesCollection,
+	Fields: []collectionstore.Field{
+		{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "seed_key", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "deleted_at", Type: collectionstore.FieldText, Required: true},
+	},
+	Indexes: []collectionstore.IndexSpec{
+		{Fields: []string{"workspace_id", "seed_key"}},
+	},
+}
+
 // Repository mengakses Sprint melalui collection store tenant.
 type Repository struct {
 	db    *sql.DB
@@ -52,6 +67,9 @@ func NewRepository(db *sql.DB) *Repository {
 func (r *Repository) EnsureCollections(ctx context.Context) error {
 	if _, err := r.store.EnsureCollection(ctx, sprintCollectionSpec); err != nil {
 		return fmt.Errorf("ensure collection %s: %w", sprintCollection, err)
+	}
+	if _, err := r.store.EnsureCollection(ctx, starterSprintTombstoneCollectionSpec); err != nil {
+		return fmt.Errorf("ensure collection %s: %w", starterSprintTombstonesCollection, err)
 	}
 	return nil
 }
@@ -102,7 +120,7 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 			if index > 0 {
 				seedKey = fmt.Sprintf("signup_default_sprint_v%d", index+1)
 			}
-			startDate := baseDate.AddDate(0, 0, index*7)
+			startDate := baseDate.AddDate(0, 0, (index-2)*7)
 			endDate := startDate.AddDate(0, 0, 6)
 			start := startDate.Format("2006-01-02")
 			end := endDate.Format("2006-01-02")
@@ -121,43 +139,17 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 				if err != nil {
 					return err
 				}
-				changed := false
-				if existing.StartDate == nil {
-					existing.StartDate = &start
-					changed = true
-				}
-				if existing.EndDate == nil {
-					existing.EndDate = &end
-					changed = true
-				}
-				if changed {
-					payload, err := json.Marshal(existing)
-					if err != nil {
-						return err
-					}
-					if err := tx.Update(ctx, sprintCollection, existing.ID, collectionstore.DocumentPatch{
-						Payload: &payload,
-						Metadata: map[string]any{
-							"workspace_id": existing.WorkspaceID,
-							"name":         existing.Name,
-							"seed_key":     existing.SeedKey,
-							"start_date":   pointerValue(existing.StartDate),
-							"end_date":     pointerValue(existing.EndDate),
-							"created_at":   existing.CreatedAt,
-							"updated_at":   existing.UpdatedAt,
-						},
-					}); err != nil {
-						return err
-					}
-				}
 				sprints = append(sprints, existing)
 				continue
 			}
 
-			id, err := appid.NewULID()
-			if err != nil {
+			tombstoneID := starterSprintTombstoneID(workspaceID, seedKey)
+			if _, err := tx.Get(ctx, starterSprintTombstonesCollection, tombstoneID); err == nil {
+				continue
+			} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
 				return err
 			}
+			id := starterSprintID(workspaceID, seedKey)
 			sprint := &Sprint{
 				ID:          id,
 				WorkspaceID: workspaceID,
@@ -200,31 +192,67 @@ func (r *Repository) EnsureStarterSprints(ctx context.Context, workspaceID, now 
 
 // List mengembalikan seluruh sprint dalam workspace.
 func (r *Repository) List(ctx context.Context, workspaceID string) ([]Sprint, error) {
-	result, err := r.store.Search(ctx, sprintCollection, collectionstore.SearchOptions{
-		Filters: []collectionstore.Filter{{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID}},
-		Limit:   collectionstore.MaxSearchLimit,
-	})
-	if errors.Is(err, collectionstore.ErrCollectionFound) {
-		return []Sprint{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	items := make([]Sprint, 0, len(result.Documents))
-	for i := range result.Documents {
-		item, err := decodeSprint(&result.Documents[i])
+	items := make([]Sprint, 0)
+	cursor := ""
+	for {
+		result, err := r.store.Search(ctx, sprintCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID}},
+			Limit:   collectionstore.MaxSearchLimit,
+			Cursor:  cursor,
+		})
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			return []Sprint{}, nil
+		}
 		if err != nil {
 			return nil, err
 		}
-		items = append(items, *item)
+		for i := range result.Documents {
+			item, err := decodeSprint(&result.Documents[i])
+			if err != nil {
+				return nil, err
+			}
+			items = append(items, *item)
+		}
+		if result.NextCursor == "" {
+			break
+		}
+		cursor = result.NextCursor
 	}
 	sort.Slice(items, func(i, j int) bool {
+		keyI := sprintOrderDate(items[i])
+		keyJ := sprintOrderDate(items[j])
+		if keyI != keyJ {
+			return keyI < keyJ
+		}
+		timeI, errI := time.Parse(time.RFC3339Nano, items[i].CreatedAt)
+		timeJ, errJ := time.Parse(time.RFC3339Nano, items[j].CreatedAt)
+		if errI == nil && errJ == nil && !timeI.Equal(timeJ) {
+			return timeI.Before(timeJ)
+		}
 		if items[i].CreatedAt != items[j].CreatedAt {
 			return items[i].CreatedAt < items[j].CreatedAt
 		}
-		return items[i].Name < items[j].Name
+		if items[i].Name != items[j].Name {
+			return items[i].Name < items[j].Name
+		}
+		return items[i].ID < items[j].ID
 	})
 	return items, nil
+}
+
+func sprintOrderDate(sprint Sprint) string {
+	if sprint.StartDate != nil {
+		if _, err := time.Parse(time.DateOnly, *sprint.StartDate); err == nil {
+			return *sprint.StartDate
+		}
+	}
+	if created, err := time.Parse(time.RFC3339Nano, sprint.CreatedAt); err == nil {
+		return created.UTC().Format(time.DateOnly)
+	}
+	if len(sprint.CreatedAt) >= len(time.DateOnly) {
+		return sprint.CreatedAt[:len(time.DateOnly)]
+	}
+	return sprint.CreatedAt
 }
 
 // Get mengambil sprint pada workspace.
@@ -277,11 +305,50 @@ func (r *Repository) Delete(ctx context.Context, workspaceID, sprintID string) e
 		if err != nil || sprint.WorkspaceID != workspaceID {
 			return nil
 		}
+		if sprint.SeedKey != "" {
+			tombstoneID := starterSprintTombstoneID(workspaceID, sprint.SeedKey)
+			payload, err := json.Marshal(map[string]string{
+				"workspace_id": workspaceID,
+				"seed_key":     sprint.SeedKey,
+				"deleted_at":   Now(),
+			})
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Get(ctx, starterSprintTombstonesCollection, tombstoneID); err != nil {
+				if errors.Is(err, collectionstore.ErrDocumentFound) {
+					if _, err := tx.Insert(ctx, starterSprintTombstonesCollection, collectionstore.Document{
+						ID:          tombstoneID,
+						Payload:     payload,
+						ContentType: "application/json",
+						Metadata: map[string]any{
+							"workspace_id": workspaceID,
+							"seed_key":     sprint.SeedKey,
+							"deleted_at":   Now(),
+						},
+					}); err != nil {
+						return err
+					}
+				} else {
+					return err
+				}
+			}
+		}
 		if err := tasks.UnassignSprintTasksTx(ctx, tx, workspaceID, sprintID, Now()); err != nil {
 			return err
 		}
 		return tx.Delete(ctx, sprintCollection, sprintID)
 	})
+}
+
+func starterSprintID(workspaceID, seedKey string) string {
+	sum := sha256.Sum256([]byte(workspaceID + "\x00" + seedKey))
+	return "starter-sprint-" + hex.EncodeToString(sum[:])
+}
+
+func starterSprintTombstoneID(workspaceID, seedKey string) string {
+	sum := sha256.Sum256([]byte("sprint-tombstone\x00" + workspaceID + "\x00" + seedKey))
+	return "starter-sprint-tombstone-" + hex.EncodeToString(sum[:])
 }
 
 func decodeSprint(record *collectionstore.Record) (*Sprint, error) {

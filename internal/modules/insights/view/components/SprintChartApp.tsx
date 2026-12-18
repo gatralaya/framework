@@ -686,6 +686,11 @@ export function SprintChartApp({
 
         {!pageLoading && !workspaceError && !sprintsError && !chartError && report && report.history_available && report.points.length > 0 && (
           <>
+            {report.includes_synthetic_starter_activity && (
+              <Card role="status" className="p-4 text-sm text-amber-800 dark:text-amber-200">
+                {t("insights.sample_data.disclosure")}
+              </Card>
+            )}
             {report.history_available_from && (
               <Card role="status" className="p-4 text-sm text-amber-800 dark:text-amber-200">
                 {t("insights.sprint_chart.history_partial", {

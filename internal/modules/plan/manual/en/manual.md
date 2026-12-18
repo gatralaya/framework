@@ -11,3 +11,9 @@ Plan shows sprints and active tasks in the selected workspace.
 - Pink arrows show task dependencies when available. Tasks or sprints without
   valid start and end dates remain visible without a bar.
 - Use the chart arrows to scroll the timeline.
+
+Starter tasks and sprints for a new account use example dates derived from the
+account creation date. They can be edited or moved like ordinary work. Future
+sprints or ranges remain visible, but data without valid history is not shown
+as completed. Synthetic-data notices in Insights reports remain separate from
+Plan scheduling data.

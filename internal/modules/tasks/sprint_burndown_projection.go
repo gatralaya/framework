@@ -21,8 +21,11 @@ const sprintBurndownBaselineID = "baseline-v1"
 
 // sprintMetricDelta is the daily change in one sprint's task counts.
 type sprintMetricDelta struct {
-	totalScope int64
-	completed  int64
+	totalScope          int64
+	completed           int64
+	syntheticTotalScope int64
+	syntheticCompleted  int64
+	syntheticEventCount int64
 }
 
 // SprintBurndownProjectionForSprint reads history metadata for one workspace sprint.
@@ -112,6 +115,92 @@ func (r *Repository) SprintBurndownDailyInPeriod(
 		cursor = result.NextCursor
 	}
 	return projection, items, nil
+}
+
+// SprintBurndownVelocityData reads projection metadata and latest daily snapshots
+// for all requested sprint reference dates in a workspace.
+func (r *Repository) SprintBurndownVelocityData(
+	workspaceID string,
+	referenceDates map[string]string,
+) (map[string]*SprintBurndownProjection, map[string]*SprintBurndownDailyProjection, error) {
+	projections := make(map[string]*SprintBurndownProjection)
+	projectionCursor := ""
+	for {
+		result, err := r.store.Search(context.Background(), taskSprintBurndownProjectionCollection,
+			collectionstore.SearchOptions{
+				Filters: []collectionstore.Filter{{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID}},
+				Limit:   collectionstore.MaxSearchLimit,
+				Cursor:  projectionCursor,
+			})
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			break
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range result.Documents {
+			var projection SprintBurndownProjection
+			if err := json.Unmarshal(result.Documents[i].Payload, &projection); err != nil {
+				return nil, nil, err
+			}
+			projectionCopy := projection
+			projections[projection.SprintID] = &projectionCopy
+		}
+		if result.NextCursor == "" {
+			break
+		}
+		projectionCursor = result.NextCursor
+	}
+
+	maxReferenceDate := ""
+	for _, referenceDate := range referenceDates {
+		if referenceDate > maxReferenceDate {
+			maxReferenceDate = referenceDate
+		}
+	}
+	latest := make(map[string]*SprintBurndownDailyProjection)
+	if maxReferenceDate == "" {
+		return projections, latest, nil
+	}
+	dailyCursor := ""
+	for {
+		result, err := r.store.Search(context.Background(), taskSprintBurndownDailyCollection,
+			collectionstore.SearchOptions{
+				Filters: []collectionstore.Filter{
+					{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+					{Field: "bucket_date", Op: collectionstore.OpLessEq, Value: maxReferenceDate},
+				},
+				SortBy: "bucket_date",
+				Limit:  collectionstore.MaxSearchLimit,
+				Cursor: dailyCursor,
+			})
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			break
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		for i := range result.Documents {
+			daily, err := decodeSprintBurndownDaily(&result.Documents[i])
+			if err != nil {
+				return nil, nil, err
+			}
+			referenceDate, requested := referenceDates[daily.SprintID]
+			if !requested || daily.BucketDate > referenceDate {
+				continue
+			}
+			current := latest[daily.SprintID]
+			if current == nil || daily.BucketDate > current.BucketDate {
+				dailyCopy := *daily
+				latest[daily.SprintID] = &dailyCopy
+			}
+		}
+		if result.NextCursor == "" {
+			break
+		}
+		dailyCursor = result.NextCursor
+	}
+	return projections, latest, nil
 }
 
 // ProcessSprintBurndownOutboxBatch projects a bounded batch of task metric events.
@@ -213,8 +302,9 @@ func (r *Repository) initializeSprintBurndownHistory(ctx context.Context) error 
 			if err != nil {
 				return err
 			}
-			if err := insertSprintBurndownEventTx(
+			if err := insertSprintBurndownEventWithProvenanceTx(
 				ctx, tx, task.WorkspaceID, task.ID, nil, false, task.SprintID, isDone, changedAt,
+				task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}
@@ -274,20 +364,26 @@ func processSprintBurndownEvent(
 
 		deltas := make(map[string]sprintMetricDelta, 2)
 		if stateExists {
-			addSprintMetricContribution(deltas, state.SprintID, -1, state.IsDone)
-			addSprintMetricContribution(deltas, event.AfterSprintID, 1, event.AfterIsDone)
+			addSprintMetricContribution(deltas, state.SprintID, -1, state.IsDone, state.SyntheticStarterActivity)
+			addSprintMetricContribution(
+				deltas, event.AfterSprintID, 1, event.AfterIsDone, event.SyntheticStarterActivity,
+			)
 		} else {
-			addSprintMetricContribution(deltas, event.AfterSprintID, 1, event.AfterIsDone)
+			addSprintMetricContribution(
+				deltas, event.AfterSprintID, 1, event.AfterIsDone, event.SyntheticStarterActivity,
+			)
 			if event.AfterSprintID == nil {
-				addSprintMetricContribution(deltas, event.BeforeSprintID, 0, false)
+				addSprintMetricContribution(deltas, event.BeforeSprintID, 0, false, event.SyntheticStarterActivity)
 			}
 		}
 
 		state = SprintBurndownTaskState{
-			WorkspaceID:   event.WorkspaceID,
-			TaskID:        event.TaskID,
-			SprintID:      cloneStringPointer(event.AfterSprintID),
-			IsDone:        event.AfterIsDone,
+			WorkspaceID: event.WorkspaceID,
+			TaskID:      event.TaskID,
+			SprintID:    cloneStringPointer(event.AfterSprintID),
+			IsDone:      event.AfterIsDone,
+			SyntheticStarterActivity: event.SyntheticStarterActivity ||
+				(stateExists && state.SyntheticStarterActivity),
 			LastChangedAt: changedAtText,
 		}
 		if err := saveSprintBurndownTaskStateTx(ctx, tx, stateID, state, stateRecord, stateExists); err != nil {
@@ -296,6 +392,11 @@ func processSprintBurndownEvent(
 
 		sprintIDs := make([]string, 0, len(deltas))
 		for sprintID := range deltas {
+			if event.SyntheticStarterActivity {
+				delta := deltas[sprintID]
+				delta.syntheticEventCount++
+				deltas[sprintID] = delta
+			}
 			sprintIDs = append(sprintIDs, sprintID)
 		}
 		sort.Strings(sprintIDs)
@@ -324,6 +425,7 @@ func addSprintMetricContribution(
 	sprintID *string,
 	sign int64,
 	isDone bool,
+	syntheticStarterActivity bool,
 ) {
 	if sprintID == nil || strings.TrimSpace(*sprintID) == "" {
 		return
@@ -332,6 +434,12 @@ func addSprintMetricContribution(
 	delta.totalScope += sign
 	if isDone {
 		delta.completed += sign
+	}
+	if syntheticStarterActivity {
+		delta.syntheticTotalScope += sign
+		if isDone {
+			delta.syntheticCompleted += sign
+		}
 	}
 	deltas[*sprintID] = delta
 }
@@ -350,11 +458,12 @@ func saveSprintBurndownTaskStateTx(
 		return err
 	}
 	metadata := map[string]any{
-		"workspace_id":    state.WorkspaceID,
-		"task_id":         state.TaskID,
-		"sprint_id":       pointerValue(state.SprintID),
-		"is_done":         state.IsDone,
-		"last_changed_at": state.LastChangedAt,
+		"workspace_id":               state.WorkspaceID,
+		"task_id":                    state.TaskID,
+		"sprint_id":                  pointerValue(state.SprintID),
+		"is_done":                    state.IsDone,
+		"synthetic_starter_activity": state.SyntheticStarterActivity,
+		"last_changed_at":            state.LastChangedAt,
 	}
 	if !exists {
 		_, err = tx.Insert(ctx, taskSprintBurndownTaskStateCollection, collectionstore.Document{
@@ -397,6 +506,11 @@ func applySprintBurndownDailyDeltaTx(
 		}
 		daily.TotalScope += delta.totalScope
 		daily.Completed += delta.completed
+		daily.SyntheticTotalScope += delta.syntheticTotalScope
+		daily.SyntheticCompleted += delta.syntheticCompleted
+		if daily.BucketDate == bucketDate {
+			daily.SyntheticEventCount += delta.syntheticEventCount
+		}
 		daily.UpdatedAt = updatedAt
 		if err := validateSprintBurndownDaily(*daily); err != nil {
 			return err
@@ -409,16 +523,21 @@ func applySprintBurndownDailyDeltaTx(
 		return nil
 	}
 	daily := SprintBurndownDailyProjection{
-		WorkspaceID: workspaceID,
-		SprintID:    sprintID,
-		BucketDate:  bucketDate,
-		TotalScope:  delta.totalScope,
-		Completed:   delta.completed,
-		UpdatedAt:   updatedAt,
+		WorkspaceID:         workspaceID,
+		SprintID:            sprintID,
+		BucketDate:          bucketDate,
+		TotalScope:          delta.totalScope,
+		Completed:           delta.completed,
+		SyntheticTotalScope: delta.syntheticTotalScope,
+		SyntheticCompleted:  delta.syntheticCompleted,
+		SyntheticEventCount: delta.syntheticEventCount,
+		UpdatedAt:           updatedAt,
 	}
 	if baseline != nil {
 		daily.TotalScope += baseline.TotalScope
 		daily.Completed += baseline.Completed
+		daily.SyntheticTotalScope += baseline.SyntheticTotalScope
+		daily.SyntheticCompleted += baseline.SyntheticCompleted
 	}
 	if err := validateSprintBurndownDaily(daily); err != nil {
 		return err
@@ -512,12 +631,15 @@ func saveSprintBurndownDailyTx(
 // sprintBurndownDailyMetadata returns the indexed metadata for a daily snapshot.
 func sprintBurndownDailyMetadata(daily SprintBurndownDailyProjection) map[string]any {
 	return map[string]any{
-		"workspace_id": daily.WorkspaceID,
-		"sprint_id":    daily.SprintID,
-		"bucket_date":  daily.BucketDate,
-		"total_scope":  daily.TotalScope,
-		"completed":    daily.Completed,
-		"updated_at":   daily.UpdatedAt,
+		"workspace_id":          daily.WorkspaceID,
+		"sprint_id":             daily.SprintID,
+		"bucket_date":           daily.BucketDate,
+		"total_scope":           daily.TotalScope,
+		"completed":             daily.Completed,
+		"synthetic_total_scope": daily.SyntheticTotalScope,
+		"synthetic_completed":   daily.SyntheticCompleted,
+		"synthetic_event_count": daily.SyntheticEventCount,
+		"updated_at":            daily.UpdatedAt,
 	}
 }
 
@@ -525,6 +647,14 @@ func sprintBurndownDailyMetadata(daily SprintBurndownDailyProjection) map[string
 func validateSprintBurndownDaily(daily SprintBurndownDailyProjection) error {
 	if daily.TotalScope < 0 || daily.Completed < 0 || daily.Completed > daily.TotalScope {
 		return errors.New("sprint burndown projection invariant violated")
+	}
+	if daily.SyntheticTotalScope < 0 || daily.SyntheticTotalScope > daily.TotalScope {
+		return errors.New("sprint burndown synthetic projection invariant violated")
+	}
+	if daily.SyntheticCompleted < 0 ||
+		daily.SyntheticCompleted > daily.SyntheticTotalScope ||
+		daily.SyntheticCompleted > daily.Completed {
+		return errors.New("sprint burndown synthetic completion invariant violated")
 	}
 	return nil
 }
@@ -606,10 +736,11 @@ func insertProcessedSprintBurndownEventTx(
 		Payload:     payload,
 		ContentType: taskJSONContentType,
 		Metadata: map[string]any{
-			"workspace_id": event.WorkspaceID,
-			"task_id":      event.TaskID,
-			"changed_at":   event.ChangedAt,
-			"processed_at": processedAt,
+			"workspace_id":               event.WorkspaceID,
+			"task_id":                    event.TaskID,
+			"changed_at":                 event.ChangedAt,
+			"processed_at":               processedAt,
+			"synthetic_starter_activity": event.SyntheticStarterActivity,
 		},
 	})
 	return err
@@ -631,11 +762,12 @@ func markSprintBurndownEventProcessedTx(
 	return tx.Update(ctx, taskSprintBurndownOutboxCollection, event.ID, collectionstore.DocumentPatch{
 		Payload: &payload,
 		Metadata: map[string]any{
-			"workspace_id": event.WorkspaceID,
-			"task_id":      event.TaskID,
-			"changed_at":   event.ChangedAt,
-			"processed":    true,
-			"processed_at": processedAt,
+			"workspace_id":               event.WorkspaceID,
+			"task_id":                    event.TaskID,
+			"changed_at":                 event.ChangedAt,
+			"processed":                  true,
+			"processed_at":               processedAt,
+			"synthetic_starter_activity": event.SyntheticStarterActivity,
 		},
 	})
 }
@@ -660,19 +792,37 @@ func insertSprintBurndownEventTx(
 	afterIsDone bool,
 	changedAt string,
 ) error {
+	return insertSprintBurndownEventWithProvenanceTx(
+		ctx, tx, workspaceID, taskID, beforeSprintID, beforeIsDone, afterSprintID, afterIsDone, changedAt, false,
+	)
+}
+
+// insertSprintBurndownEventWithProvenanceTx appends a transition with its sample-data provenance.
+func insertSprintBurndownEventWithProvenanceTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, taskID string,
+	beforeSprintID *string,
+	beforeIsDone bool,
+	afterSprintID *string,
+	afterIsDone bool,
+	changedAt string,
+	syntheticStarterActivity bool,
+) error {
 	eventID, err := appid.NewULID()
 	if err != nil {
 		return err
 	}
 	event := SprintBurndownEvent{
-		ID:             eventID,
-		WorkspaceID:    workspaceID,
-		TaskID:         taskID,
-		BeforeSprintID: cloneStringPointer(beforeSprintID),
-		BeforeIsDone:   beforeIsDone,
-		AfterSprintID:  cloneStringPointer(afterSprintID),
-		AfterIsDone:    afterIsDone,
-		ChangedAt:      changedAt,
+		ID:                       eventID,
+		WorkspaceID:              workspaceID,
+		TaskID:                   taskID,
+		BeforeSprintID:           cloneStringPointer(beforeSprintID),
+		BeforeIsDone:             beforeIsDone,
+		AfterSprintID:            cloneStringPointer(afterSprintID),
+		AfterIsDone:              afterIsDone,
+		SyntheticStarterActivity: syntheticStarterActivity,
+		ChangedAt:                changedAt,
 	}
 	payload, err := json.Marshal(event)
 	if err != nil {
@@ -687,12 +837,13 @@ func insertSprintBurndownEventTx(
 		Payload:     payload,
 		ContentType: taskJSONContentType,
 		Metadata: map[string]any{
-			"workspace_id": workspaceID,
-			"task_id":      taskID,
-			"changed_at":   changedAt,
-			"sort_key":     sortKey,
-			"processed":    false,
-			"processed_at": nil,
+			"workspace_id":               workspaceID,
+			"task_id":                    taskID,
+			"changed_at":                 changedAt,
+			"sort_key":                   sortKey,
+			"processed":                  false,
+			"processed_at":               nil,
+			"synthetic_starter_activity": syntheticStarterActivity,
 		},
 	})
 	return err

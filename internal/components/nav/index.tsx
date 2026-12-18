@@ -407,7 +407,7 @@ export function SiteNav({
       );
     }
     if (child.children?.length) {
-      const isExpanded = expanded[child.key] ?? child.key !== "insights";
+      const isExpanded = expanded[child.key] ?? (child.key !== "insights" || childActive);
       const submenuID = `${navID}-nav-${child.key}-submenu`;
       return (
         <div key={child.key} className="flex shrink-0 flex-col">

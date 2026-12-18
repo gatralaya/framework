@@ -296,6 +296,26 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		}
 		return nil, fmt.Errorf("isi data awal tenant: %w", err)
 	}
+	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
+		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			log.Printf("auth: catat kegagalan proyeksi status seed %s: %v", user.ID, markErr)
+		}
+		return nil, fmt.Errorf("proyeksikan status data awal: %w", err)
+	}
+	for {
+		processed, err := tasks.ProcessSprintBurndownOutboxBatch(
+			context.Background(), seedDB, 100,
+		)
+		if err != nil {
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan proyeksi sprint seed %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("proyeksikan chart data awal: %w", err)
+		}
+		if processed == 0 {
+			break
+		}
+	}
 	if framework.UserProvisionedHook != nil {
 		if err := framework.UserProvisionedHook(context.Background(), user.ID); err != nil {
 			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {

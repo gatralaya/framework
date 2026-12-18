@@ -20,3 +20,12 @@ tidak dapat diubah sampai dimasukkan ke sprint.
 
 Gunakan menu avatar untuk memilih atau menghapus penanggung jawab. Task arsip
 tidak ditampilkan dan mempertahankan sprint-nya saat dipulihkan.
+
+## Sprint awal akun baru
+
+Workspace personal akun baru berisi lima sprint contoh, termasuk sprint
+selesai, sprint berjalan, dan sprint mendatang. Sprint mendatang dan riwayat
+yang belum tersedia ditampilkan sebagai belum tersedia; sistem tidak mengisi
+hasil sebagai nol atau menyatakan task masa depan sudah selesai. Percobaan
+ulang onboarding tidak mengubah nama, tanggal, atau keanggotaan yang sudah
+diubah atau dihapus pengguna.

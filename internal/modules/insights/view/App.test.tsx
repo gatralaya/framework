@@ -274,10 +274,7 @@ describe("InsightsApp", () => {
       });
       const { unmount } = renderInsightsApp();
 
-      const disclosure =
-        locale === "id"
-          ? "Periode laporan ini mencakup data contoh sintetis pada jumlah task selesai dan lama pengerjaan."
-          : "This report period includes synthetic sample data in throughput and cycle-time metrics.";
+      const disclosure = t("insights.sample_data.disclosure");
       expect(await screen.findByText(disclosure)).toBeTruthy();
 
       unmount();

@@ -48,3 +48,33 @@ selector includes only sprints from the selected workspace.
   unavailable values.
 - If history is unavailable or a chart request fails, the page shows a clear
   state and does not draw a false zero chart.
+- A notice identifies synthetic starter tasks whenever the selected sprint chart
+  includes them; it is absent when the displayed period excludes them.
+
+## Velocity
+
+Open **Tasks > Insights > Velocity**, then choose a workspace. The page shows
+the trend for every sprint in the selected workspace, in chronological order.
+Velocity is the number of completed task records, with each subtask counted as
+a separate item; it is not story points.
+
+The reference date is the sprint end date when available. If a sprint has no
+end date, the reference date is the current UTC date when the report is loaded,
+so its value can change. The bar chart shows the number of tasks completed on
+the reference date. The table lists every sprint's name and period, reference
+date, velocity, and history status.
+
+- **0** means history is available and no tasks were completed on the reference
+  date.
+- **Reference date has not arrived** means the sprint end date is in the future;
+  velocity is not available yet.
+- **History is not available** means the reference date has arrived, but the
+  projection has no data for that date. This is not zero.
+- **Projection last updated** shows the date the data was updated, when available.
+  **Data may be delayed** indicates that projection updates may not be complete.
+- A notice identifies synthetic starter tasks when completed sample tasks
+  contribute to the displayed velocity.
+
+Data comes from available sprint chart projections. There is no automatic
+backfill for history from before projections became available, so older sprints
+may remain marked **History is not available**.

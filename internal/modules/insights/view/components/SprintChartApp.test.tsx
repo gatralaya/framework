@@ -76,6 +76,7 @@ describe("SprintChartApp", () => {
       },
       unit: "tasks",
       history_available: true,
+      includes_synthetic_starter_activity: true,
       history_available_from: "2026-12-02T00:00:00Z",
       projection_updated_at: "2026-12-03T10:00:00Z",
       points: [
@@ -91,6 +92,7 @@ describe("SprintChartApp", () => {
       name: t("insights.sprint_chart.title"),
     })).toBeNull();
     expect(await screen.findByRole("img", { name: t("insights.sprint_chart.burndown.label") })).toBeTruthy();
+    expect(screen.getByText(t("insights.sample_data.disclosure"))).toBeTruthy();
     expect(screen.queryByRole("img", { name: t("insights.sprint_chart.burnup.label") })).toBeNull();
     const tabs = screen.getByRole("tablist", { name: t("insights.sprint_chart.tabs") });
     expect(tabs.className).toContain("grid-cols-2");
@@ -151,6 +153,7 @@ describe("SprintChartApp", () => {
       period: { start: "2026-12-01T00:00:00Z", end: "2026-12-01T23:59:59Z" },
       unit: "tasks",
       history_available: true,
+      includes_synthetic_starter_activity: false,
       history_available_from: "2026-12-01T00:00:00Z",
       projection_updated_at: null,
       points: [
@@ -170,6 +173,7 @@ describe("SprintChartApp", () => {
     const burndown = within(tablist).getByRole("tab", { name: t("insights.sprint_chart.burndown.title") });
     const burnup = within(tablist).getByRole("tab", { name: t("insights.sprint_chart.burnup.title") });
     await screen.findByRole("img", { name: t("insights.sprint_chart.burndown.label") });
+    expect(screen.queryByText(t("insights.sample_data.disclosure"))).toBeNull();
 
     fireEvent.keyDown(burndown, { key: "ArrowRight" });
     expect(burnup.getAttribute("aria-selected")).toBe("true");
@@ -221,6 +225,7 @@ describe("SprintChartApp", () => {
       period: { start: "2026-12-01T00:00:00Z", end: "2026-12-03T23:59:59Z" },
       unit: "tasks",
       history_available: false,
+      includes_synthetic_starter_activity: false,
       history_available_from: null,
       projection_updated_at: null,
       points: [
@@ -255,6 +260,7 @@ describe("SprintChartApp", () => {
       period: { start: "2026-12-01T00:00:00Z", end: "2026-12-01T23:59:59Z" },
       unit: "tasks",
       history_available: true,
+      includes_synthetic_starter_activity: false,
       history_available_from: "2026-12-01T00:00:00Z",
       projection_updated_at: null,
       points: [
@@ -312,6 +318,7 @@ describe("SprintChartApp", () => {
       period: { start: "2026-12-01T00:00:00Z", end: "2026-12-03T23:59:59Z" },
       unit: "tasks",
       history_available: true,
+      includes_synthetic_starter_activity: false,
       history_available_from: null,
       projection_updated_at: null,
       points: [
@@ -354,6 +361,7 @@ describe("SprintChartApp", () => {
       period: { start: "2026-12-01T00:00:00Z", end: "2026-12-03T23:59:59Z" },
       unit: "tasks",
       history_available: true,
+      includes_synthetic_starter_activity: false,
       history_available_from: null,
       projection_updated_at: null,
       points: [

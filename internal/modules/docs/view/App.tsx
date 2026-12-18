@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -88,7 +89,8 @@ function handleDocLinkClick(
   onNavigate(`${target.pathname}${target.search}${target.hash}`);
 }
 
-function HeaderSearch({
+function DocsSearch({
+  placement,
   lang,
   query,
   onQueryChange,
@@ -97,6 +99,7 @@ function HeaderSearch({
   activeSlug,
   onNavigate,
 }: {
+  placement: "header" | "navigation";
   lang: Lang;
   query: string;
   onQueryChange: (query: string) => void;
@@ -105,13 +108,22 @@ function HeaderSearch({
   activeSlug: string;
   onNavigate: (href: string) => void;
 }) {
+  const inputId = useId();
+  const inNavigation = placement === "navigation";
+
   return (
-    <div className="absolute left-1/2 top-1/2 z-50 w-[min(44vw,28rem)] -translate-x-1/2 -translate-y-1/2 md:w-[min(36vw,28rem)]">
+    <div
+      className={
+        inNavigation
+          ? "relative w-full lg:hidden"
+          : "absolute left-1/2 top-1/2 z-50 hidden w-[min(36vw,28rem)] -translate-x-1/2 -translate-y-1/2 lg:block"
+      }
+    >
       <form
         role="search"
         onSubmit={(event) => event.preventDefault()}
       >
-        <label htmlFor="docs-search" className="sr-only">
+        <label htmlFor={inputId} className="sr-only">
           {t("docs.search.label")}
         </label>
         <div className="relative">
@@ -127,7 +139,7 @@ function HeaderSearch({
             <path strokeLinecap="round" d="m16 16 4 4" />
           </svg>
           <input
-            id="docs-search"
+            id={inputId}
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
@@ -151,7 +163,13 @@ function HeaderSearch({
       </form>
 
       {query.trim() && (
-        <div className="absolute inset-x-0 top-12 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900">
+        <div
+          className={
+            inNavigation
+              ? "relative mt-2 max-h-[calc(100vh-14rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+              : "absolute inset-x-0 top-12 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          }
+        >
           {searching ? (
             <p role="status" className="px-2 py-2 text-sm text-slate-500 dark:text-slate-400">
               {t("docs.search.loading")}
@@ -740,7 +758,8 @@ export function DocsPage({ lang, sections, page }: Props) {
             {t("app.menu.docs")}
           </a>
         </div>
-        <HeaderSearch
+        <DocsSearch
+          placement="header"
           lang={lang}
           query={searchQuery}
           onQueryChange={updateSearchQuery}
@@ -781,6 +800,18 @@ export function DocsPage({ lang, sections, page }: Props) {
             (navOpen ? "translate-x-0" : "-translate-x-full")
           }
         >
+          <div className="mb-6 lg:hidden">
+            <DocsSearch
+              placement="navigation"
+              lang={lang}
+              query={searchQuery}
+              onQueryChange={updateSearchQuery}
+              results={searchResults}
+              searching={searching}
+              activeSlug={activeSlug}
+              onNavigate={(href) => void navigateTo(href)}
+            />
+          </div>
           <DocNav
             sections={sections}
             activeSlug={activeSlug}

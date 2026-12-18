@@ -11,3 +11,10 @@ Plan menampilkan sprint dan task aktif pada workspace yang dipilih.
 - Jika tersedia, panah merah muda menunjukkan dependency task. Task atau sprint
   tanpa tanggal mulai dan selesai yang valid tetap tampil tanpa batang.
 - Gunakan panah chart untuk menggulir timeline.
+
+Task dan sprint starter pada akun baru menggunakan tanggal contoh yang
+diturunkan dari tanggal akun dibuat. Mereka dapat diedit atau dipindahkan
+seperti pekerjaan biasa. Sprint atau rentang masa depan tetap terlihat, tetapi
+sprint atau task yang belum memiliki riwayat valid tidak ditampilkan seolah-olah
+telah selesai. Pemberitahuan data sintetis pada laporan Wawasan tetap terpisah
+dari data jadwal Plan.

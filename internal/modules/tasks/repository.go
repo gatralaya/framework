@@ -38,6 +38,7 @@ const (
 	taskSprintBurndownDailyCollection      = "task_sprint_burndown_daily"
 	taskSprintBurndownProjectionCollection = "task_sprint_burndown_projection"
 	taskSprintBurndownInitCollection       = "task_sprint_burndown_init"
+	starterTaskTombstonesCollection        = "starter_task_tombstones"
 	taskJSONContentType                    = "application/json"
 )
 
@@ -49,6 +50,17 @@ var (
 )
 
 var taskCollectionSpecs = []collectionstore.CollectionSpec{
+	{
+		Name: starterTaskTombstonesCollection,
+		Fields: []collectionstore.Field{
+			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "deleted_at", Type: collectionstore.FieldText, Required: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"workspace_id", "task_id"}},
+		},
+	},
 	{
 		Name: taskItemsCollection,
 		Fields: []collectionstore.Field{
@@ -71,6 +83,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
 			{Key: "parent_task_id", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "sprint_id", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "status", "is_archived"}},
@@ -137,6 +150,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "after_is_done", Type: collectionstore.FieldBoolean, Required: true},
 			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "processed_at", Type: collectionstore.FieldText},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "changed_at"}},
@@ -150,6 +164,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "changed_at"}},
@@ -163,6 +178,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "first_started_at", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "first_completed_at", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "first_completed_at"}},
@@ -199,6 +215,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "sort_key", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "processed", Type: collectionstore.FieldBoolean, Required: true, Indexed: true},
 			{Key: "processed_at", Type: collectionstore.FieldText, Indexed: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"processed", "sort_key"}},
@@ -212,6 +229,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "processed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 		},
 		Indexes: []collectionstore.IndexSpec{
 			{Fields: []string{"workspace_id", "task_id", "changed_at"}},
@@ -224,6 +242,7 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "sprint_id", Type: collectionstore.FieldText, Indexed: true},
 			{Key: "is_done", Type: collectionstore.FieldBoolean, Required: true},
+			{Key: "synthetic_starter_activity", Type: collectionstore.FieldBoolean},
 			{Key: "last_changed_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		},
 		Indexes: []collectionstore.IndexSpec{
@@ -238,6 +257,9 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "bucket_date", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "total_scope", Type: collectionstore.FieldInteger, Required: true},
 			{Key: "completed", Type: collectionstore.FieldInteger, Required: true},
+			{Key: "synthetic_total_scope", Type: collectionstore.FieldInteger},
+			{Key: "synthetic_completed", Type: collectionstore.FieldInteger},
+			{Key: "synthetic_event_count", Type: collectionstore.FieldInteger},
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
 		},
 		Indexes: []collectionstore.IndexSpec{
@@ -861,15 +883,23 @@ func seedStarterTasks(
 			finalStatus, completedAt, archivedAt := starterTaskState(index, now)
 			if existing != nil {
 				if existing.OwnerID != ownerID || existing.WorkspaceID != workspace.ID ||
-					existing.CreatedByID != ownerID || !starterTitleMatches(existing.Title, index) ||
-					existing.AssigneeID != nil || !sameStringPointer(existing.SprintID, sprintAssociation) {
+					existing.CreatedByID != ownerID {
 					return fmt.Errorf("starter task %d does not match the expected seed", index+1)
 				}
 				continue
 			}
+			if _, err := tx.Get(ctx, starterTaskTombstonesCollection, id); err == nil {
+				continue
+			} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+				return err
+			}
 			initialStatus := finalStatus
 			createdAt := now
 			seedArchivedAt := archivedAt
+			if withStatusHistory && finalStatus == TaskStatusTodo &&
+				starterSprintIndex(index) == 0 && startedAt != nil {
+				createdAt = *startedAt
+			}
 			if withStatusHistory && finalStatus != TaskStatusTodo {
 				demoStartedAt, _ := starterDemoTransitionTimes(index, now)
 				startedAt = &demoStartedAt
@@ -879,21 +909,22 @@ func seedStarterTasks(
 				archivedAt = nil
 			}
 			task := &Task{
-				ID:          id,
-				OwnerID:     ownerID,
-				WorkspaceID: workspace.ID,
-				CreatedByID: ownerID,
-				Title:       title,
-				Details:     "",
-				Status:      initialStatus,
-				Position:    nextPosition,
-				SprintID:    sprintAssociation,
-				StartedAt:   startedAt,
-				DueDate:     dueDate,
-				CompletedAt: completedAt,
-				ArchivedAt:  archivedAt,
-				CreatedAt:   createdAt,
-				UpdatedAt:   now,
+				ID:                       id,
+				OwnerID:                  ownerID,
+				WorkspaceID:              workspace.ID,
+				CreatedByID:              ownerID,
+				SyntheticStarterActivity: withStatusHistory,
+				Title:                    title,
+				Details:                  "",
+				Status:                   initialStatus,
+				Position:                 nextPosition,
+				SprintID:                 sprintAssociation,
+				StartedAt:                startedAt,
+				DueDate:                  dueDate,
+				CompletedAt:              completedAt,
+				ArchivedAt:               archivedAt,
+				CreatedAt:                createdAt,
+				UpdatedAt:                now,
 			}
 			if err := insertTask(ctx, tx, task); err != nil {
 				return err
@@ -928,9 +959,16 @@ func seedStarterTasks(
 			if err != nil {
 				return err
 			}
-			expectedSprint := starterSprintAssociation(index, sprintIDs)
-			if task == nil || task.WorkspaceID != workspace.ID ||
-				!sameStringPointer(task.SprintID, expectedSprint) {
+			id := starterTaskID(ownerID, workspace.ID, index)
+			if task == nil {
+				if _, tombstoneErr := tx.Get(ctx, starterTaskTombstonesCollection, id); tombstoneErr == nil {
+					continue
+				} else if !errors.Is(tombstoneErr, collectionstore.ErrDocumentFound) {
+					return tombstoneErr
+				}
+				return fmt.Errorf("starter task %d failed seed validation", index+1)
+			}
+			if task.WorkspaceID != workspace.ID {
 				return fmt.Errorf("starter task %d failed seed validation", index+1)
 			}
 		}
@@ -953,23 +991,29 @@ func seedStarterTasks(
 				if existing != nil {
 					continue
 				}
+				if _, err := tx.Get(ctx, starterTaskTombstonesCollection, subtaskID); err == nil {
+					continue
+				} else if !errors.Is(err, collectionstore.ErrDocumentFound) {
+					return err
+				}
 				startedAt, dueDate := starterSubtaskDates(parentIndex, subtaskIndex, now)
 				title := starterSubtaskTitle(lang, parentIndex, subtaskIndex)
 				subtask := &Task{
-					ID:           subtaskID,
-					OwnerID:      ownerID,
-					WorkspaceID:  workspace.ID,
-					CreatedByID:  ownerID,
-					Title:        title,
-					Details:      "",
-					Status:       TaskStatusTodo,
-					Position:     nextPosition,
-					SprintID:     starterSprintAssociation(parentIndex, sprintIDs),
-					StartedAt:    startedAt,
-					DueDate:      dueDate,
-					CreatedAt:    now,
-					UpdatedAt:    now,
-					ParentTaskID: parentID,
+					ID:                       subtaskID,
+					OwnerID:                  ownerID,
+					WorkspaceID:              workspace.ID,
+					CreatedByID:              ownerID,
+					SyntheticStarterActivity: withStatusHistory,
+					Title:                    title,
+					Details:                  "",
+					Status:                   TaskStatusTodo,
+					Position:                 nextPosition,
+					SprintID:                 starterSprintAssociation(parentIndex, sprintIDs),
+					StartedAt:                startedAt,
+					DueDate:                  dueDate,
+					CreatedAt:                *startedAt,
+					UpdatedAt:                now,
+					ParentTaskID:             parentID,
 				}
 				if err := insertTask(ctx, tx, subtask); err != nil {
 					return err
@@ -999,7 +1043,9 @@ func starterTaskDates(index int, now string) (*string, *string) {
 	}
 	offset := index
 	if sprintIndex := starterSprintIndex(index); sprintIndex >= 0 {
-		offset = sprintIndex * 7
+		offset = (sprintIndex - 2) * 7
+	} else if index == 10 {
+		offset = 0
 	}
 	start := base.AddDate(0, 0, offset).Format(time.RFC3339)
 	due := base.AddDate(0, 0, offset+3).Format(time.RFC3339)
@@ -1033,7 +1079,7 @@ func starterDemoTransitionTimes(index int, now string) (string, string) {
 	var completionDaysAgo int
 	switch index {
 	case 8:
-		completionDaysAgo = 1
+		completionDaysAgo = 8
 	case 9:
 		completionDaysAgo = 2
 	case 12:
@@ -1055,8 +1101,17 @@ func starterSubtaskDates(parentIndex, subtaskIndex int, now string) (*string, *s
 	if parsed, err := time.Parse(time.RFC3339, now); err == nil {
 		base = parsed.UTC()
 	}
-	start := base.AddDate(0, 0, parentIndex*7+subtaskIndex).Format(time.RFC3339)
-	due := base.AddDate(0, 0, parentIndex*7+subtaskIndex+2).Format(time.RFC3339)
+	sprintIndex := starterSprintIndex(parentIndex)
+	offset := (sprintIndex - 2) * 7
+	if sprintIndex < 0 {
+		offset = subtaskIndex
+	} else if sprintIndex == 2 {
+		offset = 0
+	} else {
+		offset += subtaskIndex
+	}
+	start := base.AddDate(0, 0, offset).Format(time.RFC3339)
+	due := base.AddDate(0, 0, offset+2).Format(time.RFC3339)
 	return &start, &due
 }
 
@@ -1075,13 +1130,6 @@ func starterSubtaskTitle(lang string, parentIndex, subtaskIndex int) string {
 	return indonesian[subtaskIndex]
 }
 
-func starterTitleMatches(title string, index int) bool {
-	if index < 0 || index >= len(starterTaskTitles("id")) {
-		return false
-	}
-	return title == starterTaskTitles("id")[index] || title == starterTaskTitles("en")[index]
-}
-
 func sameStringPointer(left, right *string) bool {
 	if left == nil || right == nil {
 		return left == nil && right == nil
@@ -1091,27 +1139,24 @@ func sameStringPointer(left, right *string) bool {
 
 func starterSprintIndex(index int) int {
 	switch {
-	case index < 4:
+	case index < 3:
 		return 0
-	case index < 7:
-		return 1
-	case index < 9:
+	case index < 4:
 		return 2
-	case index < 11:
+	case index < 8:
+		return 1
+	case index == 8:
+		return 0
+	case index == 9:
+		return 1
+	case index == 11:
 		return 3
-	case index < 13:
-		return 4
 	default:
 		return -1
 	}
 }
 
 func starterSprintAssociation(index int, sprintIDs []string) *string {
-	// Keep two starter items in the backlog so new users see both backlog
-	// and sprint workflows populated.
-	if index == 10 || index == 11 {
-		return nil
-	}
 	sprintIndex := starterSprintIndex(index)
 	if sprintIndex < 0 || sprintIndex >= len(sprintIDs) {
 		return nil
@@ -1551,9 +1596,9 @@ func (r *Repository) SetSprintInWorkspace(id, workspaceID string, sprintID *stri
 			if err != nil {
 				return err
 			}
-			if err := insertSprintBurndownEventTx(
+			if err := insertSprintBurndownEventWithProvenanceTx(
 				ctx, tx, task.WorkspaceID, task.ID, beforeSprintID, beforeIsDone,
-				sprintID, afterIsDone, now,
+				sprintID, afterIsDone, now, task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}
@@ -1617,7 +1662,7 @@ func UnassignSprintTasksTx(
 				}
 				if err := insertStatusChangeEventTx(
 					ctx, tx, task.WorkspaceID, task.ID, task.Status, TaskStatusTodo,
-					beforeIsDone, afterIsDone, now,
+					beforeIsDone, afterIsDone, now, task.SyntheticStarterActivity,
 				); err != nil {
 					return err
 				}
@@ -1630,8 +1675,9 @@ func UnassignSprintTasksTx(
 			if err != nil {
 				return err
 			}
-			if err := insertSprintBurndownEventTx(
+			if err := insertSprintBurndownEventWithProvenanceTx(
 				ctx, tx, task.WorkspaceID, task.ID, beforeSprintID, beforeIsDone, nil, afterIsDone, now,
+				task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}
@@ -1753,9 +1799,9 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 			if err != nil {
 				return err
 			}
-			if err := insertSprintBurndownEventTx(
+			if err := insertSprintBurndownEventWithProvenanceTx(
 				ctx, tx, task.WorkspaceID, task.ID, task.SprintID, beforeIsDone,
-				nil, false, Now(),
+				nil, false, Now(), task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}
@@ -1774,6 +1820,35 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 			{Field: "task_id", Op: collectionstore.OpEqual, Value: id},
 		}); err != nil {
 			return err
+		}
+		if strings.HasPrefix(id, "starter-") {
+			tombstoneID := id
+			payload, err := json.Marshal(map[string]string{
+				"workspace_id": workspaceID,
+				"task_id":      id,
+				"deleted_at":   Now(),
+			})
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Get(ctx, starterTaskTombstonesCollection, tombstoneID); err != nil {
+				if errors.Is(err, collectionstore.ErrDocumentFound) {
+					if _, err := tx.Insert(ctx, starterTaskTombstonesCollection, collectionstore.Document{
+						ID:          tombstoneID,
+						Payload:     payload,
+						ContentType: taskJSONContentType,
+						Metadata: map[string]any{
+							"workspace_id": workspaceID,
+							"task_id":      id,
+							"deleted_at":   Now(),
+						},
+					}); err != nil {
+						return err
+					}
+				} else {
+					return err
+				}
+			}
 		}
 		if err := tx.Delete(ctx, taskItemsCollection, id); err != nil {
 			return err
@@ -2456,8 +2531,9 @@ func insertTask(ctx context.Context, tx *collectionstore.Tx, task *Task) error {
 	if err != nil {
 		return err
 	}
-	return insertSprintBurndownEventTx(
+	return insertSprintBurndownEventWithProvenanceTx(
 		ctx, tx, task.WorkspaceID, task.ID, nil, false, task.SprintID, isDone, task.CreatedAt,
+		task.SyntheticStarterActivity,
 	)
 }
 
@@ -2489,25 +2565,26 @@ func taskMetadata(task *Task) map[string]any {
 		archivedAt = *task.ArchivedAt
 	}
 	return map[string]any{
-		"workspace_id":   task.WorkspaceID,
-		"owner_id":       task.OwnerID,
-		"created_by_id":  task.CreatedByID,
-		"title":          task.Title,
-		"details":        task.Details,
-		"status":         string(task.Status),
-		"position":       task.Position,
-		"assignee_id":    pointerValue(task.AssigneeID),
-		"assigned_by_id": pointerValue(task.AssignedByID),
-		"assigned_at":    pointerValue(task.AssignedAt),
-		"started_at":     pointerValue(task.StartedAt),
-		"due_date":       pointerValue(task.DueDate),
-		"completed_at":   pointerValue(task.CompletedAt),
-		"archived_at":    archivedAt,
-		"is_archived":    task.ArchivedAt != nil,
-		"sprint_id":      pointerValue(task.SprintID),
-		"created_at":     task.CreatedAt,
-		"updated_at":     task.UpdatedAt,
-		"parent_task_id": task.ParentTaskID,
+		"workspace_id":               task.WorkspaceID,
+		"owner_id":                   task.OwnerID,
+		"created_by_id":              task.CreatedByID,
+		"title":                      task.Title,
+		"details":                    task.Details,
+		"status":                     string(task.Status),
+		"position":                   task.Position,
+		"assignee_id":                pointerValue(task.AssigneeID),
+		"assigned_by_id":             pointerValue(task.AssignedByID),
+		"assigned_at":                pointerValue(task.AssignedAt),
+		"started_at":                 pointerValue(task.StartedAt),
+		"due_date":                   pointerValue(task.DueDate),
+		"completed_at":               pointerValue(task.CompletedAt),
+		"archived_at":                archivedAt,
+		"is_archived":                task.ArchivedAt != nil,
+		"sprint_id":                  pointerValue(task.SprintID),
+		"created_at":                 task.CreatedAt,
+		"updated_at":                 task.UpdatedAt,
+		"parent_task_id":             task.ParentTaskID,
+		"synthetic_starter_activity": task.SyntheticStarterActivity,
 	}
 }
 
@@ -2655,6 +2732,7 @@ func decodeTask(record *collectionstore.Record) (*Task, error) {
 	task.OwnerID, _ = record.Metadata["owner_id"].(string)
 	task.WorkspaceID, _ = record.Metadata["workspace_id"].(string)
 	task.CreatedByID, _ = record.Metadata["created_by_id"].(string)
+	task.SyntheticStarterActivity, _ = record.Metadata["synthetic_starter_activity"].(bool)
 	task.SprintID = metadataStringPointer(record.Metadata["sprint_id"])
 	task.AssigneeID = metadataStringPointer(record.Metadata["assignee_id"])
 	task.AssignedByID = metadataStringPointer(record.Metadata["assigned_by_id"])
@@ -2753,14 +2831,14 @@ func moveTaskTx(
 		}
 		if err := insertStatusChangeEventTx(
 			ctx, tx, task.WorkspaceID, task.ID, oldStatus, newStatus,
-			beforeIsDone, afterIsDone, changedAt,
+			beforeIsDone, afterIsDone, changedAt, task.SyntheticStarterActivity,
 		); err != nil {
 			return err
 		}
 		if recordSprintMetric && task.SprintID != nil && beforeIsDone != afterIsDone {
-			if err := insertSprintBurndownEventTx(
+			if err := insertSprintBurndownEventWithProvenanceTx(
 				ctx, tx, task.WorkspaceID, task.ID, task.SprintID, beforeIsDone,
-				task.SprintID, afterIsDone, changedAt,
+				task.SprintID, afterIsDone, changedAt, task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}
@@ -2799,20 +2877,22 @@ func insertStatusChangeEventTx(
 	beforeStatus, afterStatus TaskStatus,
 	beforeIsDone, afterIsDone bool,
 	changedAt string,
+	syntheticStarterActivity bool,
 ) error {
 	eventID, err := appid.NewULID()
 	if err != nil {
 		return err
 	}
 	event := StatusChangeEvent{
-		ID:           eventID,
-		WorkspaceID:  workspaceID,
-		TaskID:       taskID,
-		BeforeStatus: beforeStatus,
-		AfterStatus:  afterStatus,
-		BeforeIsDone: beforeIsDone,
-		AfterIsDone:  afterIsDone,
-		ChangedAt:    changedAt,
+		ID:                       eventID,
+		WorkspaceID:              workspaceID,
+		TaskID:                   taskID,
+		BeforeStatus:             beforeStatus,
+		AfterStatus:              afterStatus,
+		BeforeIsDone:             beforeIsDone,
+		AfterIsDone:              afterIsDone,
+		SyntheticStarterActivity: syntheticStarterActivity,
+		ChangedAt:                changedAt,
 	}
 	payload, err := json.Marshal(event)
 	if err != nil {
@@ -2823,13 +2903,14 @@ func insertStatusChangeEventTx(
 		Payload:     payload,
 		ContentType: taskJSONContentType,
 		Metadata: map[string]any{
-			"workspace_id":   workspaceID,
-			"task_id":        taskID,
-			"before_status":  string(beforeStatus),
-			"after_status":   string(afterStatus),
-			"before_is_done": beforeIsDone,
-			"after_is_done":  afterIsDone,
-			"changed_at":     changedAt,
+			"workspace_id":               workspaceID,
+			"task_id":                    taskID,
+			"before_status":              string(beforeStatus),
+			"after_status":               string(afterStatus),
+			"before_is_done":             beforeIsDone,
+			"after_is_done":              afterIsDone,
+			"changed_at":                 changedAt,
+			"synthetic_starter_activity": syntheticStarterActivity,
 		},
 	})
 	return err

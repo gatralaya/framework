@@ -967,3 +967,63 @@ func TestInsightsReportHasEmptyDailySeriesWithoutHistory(t *testing.T) {
 		t.Fatalf("period over two years error = %v, want ErrInvalidInsightsPeriod", err)
 	}
 }
+
+func TestSprintBurndownReportHidesFuturePeriods(t *testing.T) {
+	oldNow := Now
+	Now = func() string { return "2026-03-05T12:00:00Z" }
+	t.Cleanup(func() { Now = oldNow })
+
+	db := testDB(t)
+	service := NewService(NewRepository(db))
+	workspace, err := service.PersonalWorkspace("user-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := service.CreateTaskInWorkspace(
+		"user-1", workspace.ID, "Burndown task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assignTaskToSprintForTest(t, service, task)
+	if _, err := ProcessSprintBurndownOutboxBatch(context.Background(), db, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, period := range [][2]string{
+		{"2026-03-01", "2026-03-06"},
+		{"2026-03-06", "2026-03-07"},
+	} {
+		report, err := service.SprintBurndownReport(
+			"user-1", workspace.ID, "test-sprint", period[0], period[1],
+		)
+		if err != nil {
+			t.Fatalf("future report for %s through %s: %v", period[0], period[1], err)
+		}
+		if report.HistoryAvailable || report.IncludesSyntheticStarterActivity ||
+			report.HistoryAvailableFrom != nil {
+			t.Fatalf("future report exposes history: %+v", report)
+		}
+		for _, point := range report.Points {
+			if point.Remaining != nil || point.Completed != nil || point.TotalScope != nil {
+				t.Fatalf("future report contains synthetic point values: %+v", point)
+			}
+		}
+	}
+
+	current, err := service.SprintBurndownReport(
+		"user-1", workspace.ID, "test-sprint", "2026-03-01", "2026-03-05",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !current.HistoryAvailable {
+		t.Fatalf("current-period history became unavailable: %+v", current)
+	}
+	lastPoint := current.Points[len(current.Points)-1]
+	if lastPoint.TotalScope == nil || *lastPoint.TotalScope != 1 ||
+		lastPoint.Completed == nil || *lastPoint.Completed != 0 ||
+		lastPoint.Remaining == nil || *lastPoint.Remaining != 1 {
+		t.Fatalf("current-period point = %+v, want total=1 completed=0 remaining=1", lastPoint)
+	}
+}

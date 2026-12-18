@@ -4,9 +4,134 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
-import { getInsights, listWorkspaces, type InsightsReport } from "./api";
+import { getInsights, getVelocity, listWorkspaces, type InsightsReport, type VelocityReport, type Workspace } from "./api";
+import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
+import { VelocityReportView } from "./components/VelocityReport";
 
 export { SprintChartApp } from "./components/SprintChartApp";
+
+export function VelocityApp({
+  search,
+  user,
+  userLoading,
+}: {
+  search?: string;
+  user: SessionUser | null;
+  userLoading: boolean;
+}) {
+  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [workspacesLoading, setWorkspacesLoading] = useState(true);
+  const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
+  const [report, setReport] = useState<VelocityReport | null>(null);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (search === undefined) return;
+    setWorkspaceID(readParam("workspace", search));
+  }, [search]);
+
+  useEffect(() => {
+    if (userLoading) return;
+    if (!user?.email) {
+      setWorkspaces([]);
+      setWorkspaceID("");
+      setWorkspacesLoading(false);
+      setError("");
+      return;
+    }
+
+    let cancelled = false;
+    setWorkspacesLoading(true);
+    setError("");
+    void listWorkspaces(user.email)
+      .then((data) => {
+        if (cancelled) return;
+        const items = data.workspaces ?? [];
+        setWorkspaces(items);
+        setWorkspaceID((current) =>
+          current && items.some((workspace) => workspace.id === current)
+            ? current
+            : (items.find((workspace) => workspace.type === "personal") ?? items[0])?.id ?? "",
+        );
+      })
+      .catch((cause) => {
+        if (cancelled) return;
+        setWorkspaces([]);
+        setWorkspaceID("");
+        setReport(null);
+        setError(cause instanceof Error ? cause.message : t("insights.velocity.error_load"));
+      })
+      .finally(() => {
+        if (!cancelled) setWorkspacesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, userLoading]);
+
+  useEffect(() => {
+    if (userLoading || workspacesLoading || error || !user?.email || !workspaceID) {
+      if (!userLoading && !workspacesLoading && (!workspaceID || error)) {
+        setReport(null);
+        setReportLoading(false);
+      }
+      return;
+    }
+
+    let cancelled = false;
+    setReport(null);
+    setReportLoading(true);
+    setError("");
+    void getVelocity(user.email, workspaceID)
+      .then((data) => {
+        if (!cancelled) setReport(data);
+      })
+      .catch((cause) => {
+        if (!cancelled) {
+          setReport(null);
+          setError(cause instanceof Error ? cause.message : t("insights.velocity.error_load"));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setReportLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, userLoading, workspacesLoading, workspaceID, error]);
+
+  const loading = userLoading || workspacesLoading || reportLoading;
+
+  return (
+    <div className="mx-auto w-full max-w-6xl">
+      <div className="space-y-4">
+        <h1 className="text-xl font-semibold">{t("insights.velocity.title")}</h1>
+        {loading ? (
+          <VelocityLoadingSkeleton />
+        ) : error ? (
+          <Card role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
+            {error}
+          </Card>
+        ) : workspaces.length === 0 ? (
+          <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
+            {t("insights.velocity.no_workspaces")}
+          </Card>
+        ) : (
+          <>
+            {report && report.points.length === 0 ? (
+              <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
+                {t("insights.velocity.no_sprints")}
+              </Card>
+            ) : report ? (
+              <VelocityReportView report={report} />
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function readParam(name: string, search?: string) {
   return new URLSearchParams(search ?? window.location.search).get(name) ?? "";

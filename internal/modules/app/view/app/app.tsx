@@ -485,6 +485,7 @@ function PrivateRoute({
               route.path === "/sprints" ||
               route.path === "/plan" ||
               route.path === "/insights" ||
+              route.path === "/insights/velocity" ||
               route.path === "/insights/sprints/burndown"
             }
             onSelect={(workspaceID) => {

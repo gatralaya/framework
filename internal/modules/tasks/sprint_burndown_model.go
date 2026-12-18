@@ -12,34 +12,39 @@ const MaxSprintBurndownPeriodDays = 366
 
 // SprintBurndownEvent records a task scope or completion transition.
 type SprintBurndownEvent struct {
-	ID             string  `json:"id"`
-	WorkspaceID    string  `json:"workspace_id"`
-	TaskID         string  `json:"task_id"`
-	BeforeSprintID *string `json:"before_sprint_id"`
-	BeforeIsDone   bool    `json:"before_is_done"`
-	AfterSprintID  *string `json:"after_sprint_id"`
-	AfterIsDone    bool    `json:"after_is_done"`
-	ChangedAt      string  `json:"changed_at"`
-	ProcessedAt    *string `json:"processed_at,omitempty"`
+	ID                       string  `json:"id"`
+	WorkspaceID              string  `json:"workspace_id"`
+	TaskID                   string  `json:"task_id"`
+	BeforeSprintID           *string `json:"before_sprint_id"`
+	BeforeIsDone             bool    `json:"before_is_done"`
+	AfterSprintID            *string `json:"after_sprint_id"`
+	AfterIsDone              bool    `json:"after_is_done"`
+	SyntheticStarterActivity bool    `json:"synthetic_starter_activity,omitempty"`
+	ChangedAt                string  `json:"changed_at"`
+	ProcessedAt              *string `json:"processed_at,omitempty"`
 }
 
 // SprintBurndownTaskState stores the latest projected sprint membership of one task.
 type SprintBurndownTaskState struct {
-	WorkspaceID   string  `json:"workspace_id"`
-	TaskID        string  `json:"task_id"`
-	SprintID      *string `json:"sprint_id"`
-	IsDone        bool    `json:"is_done"`
-	LastChangedAt string  `json:"last_changed_at"`
+	WorkspaceID              string  `json:"workspace_id"`
+	TaskID                   string  `json:"task_id"`
+	SprintID                 *string `json:"sprint_id"`
+	IsDone                   bool    `json:"is_done"`
+	SyntheticStarterActivity bool    `json:"synthetic_starter_activity,omitempty"`
+	LastChangedAt            string  `json:"last_changed_at"`
 }
 
 // SprintBurndownDailyProjection stores end-of-day scope and completion counts.
 type SprintBurndownDailyProjection struct {
-	WorkspaceID string `json:"workspace_id"`
-	SprintID    string `json:"sprint_id"`
-	BucketDate  string `json:"bucket_date"`
-	TotalScope  int64  `json:"total_scope"`
-	Completed   int64  `json:"completed"`
-	UpdatedAt   string `json:"updated_at"`
+	WorkspaceID         string `json:"workspace_id"`
+	SprintID            string `json:"sprint_id"`
+	BucketDate          string `json:"bucket_date"`
+	TotalScope          int64  `json:"total_scope"`
+	Completed           int64  `json:"completed"`
+	SyntheticTotalScope int64  `json:"synthetic_total_scope,omitempty"`
+	SyntheticCompleted  int64  `json:"synthetic_completed,omitempty"`
+	SyntheticEventCount int64  `json:"synthetic_event_count,omitempty"`
+	UpdatedAt           string `json:"updated_at"`
 }
 
 // SprintBurndownProjection records history availability and projection freshness.
@@ -62,11 +67,12 @@ type SprintBurndownPoint struct {
 
 // SprintBurndownReport contains the projected daily chart data for one sprint.
 type SprintBurndownReport struct {
-	Unit                 string                `json:"unit"`
-	Points               []SprintBurndownPoint `json:"points"`
-	HistoryAvailable     bool                  `json:"history_available"`
-	HistoryAvailableFrom *string               `json:"history_available_from"`
-	ProjectionUpdatedAt  *string               `json:"projection_updated_at"`
+	Unit                             string                `json:"unit"`
+	Points                           []SprintBurndownPoint `json:"points"`
+	HistoryAvailable                 bool                  `json:"history_available"`
+	IncludesSyntheticStarterActivity bool                  `json:"includes_synthetic_starter_activity"`
+	HistoryAvailableFrom             *string               `json:"history_available_from"`
+	ProjectionUpdatedAt              *string               `json:"projection_updated_at"`
 }
 
 // BuildSprintBurndownPoints fills daily points from indexed snapshots and marks pre-history days unavailable.
@@ -128,4 +134,24 @@ func BuildSprintBurndownPoints(
 		points = append(points, point)
 	}
 	return points, nil
+}
+
+func sprintBurndownIncludesSyntheticStarterActivity(
+	startDate, endDate string,
+	snapshots []SprintBurndownDailyProjection,
+) bool {
+	start, startErr := time.Parse(time.DateOnly, startDate)
+	end, endErr := time.Parse(time.DateOnly, endDate)
+	if startErr != nil || endErr != nil {
+		return false
+	}
+
+	for i := range snapshots {
+		bucket, err := time.Parse(time.DateOnly, snapshots[i].BucketDate)
+		if err == nil && !bucket.Before(start) && !bucket.After(end) &&
+			snapshots[i].SyntheticEventCount > 0 {
+			return true
+		}
+	}
+	return false
 }
