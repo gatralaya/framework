@@ -28,6 +28,18 @@ func TestLoadAndTranslate(t *testing.T) {
 	if got := T("en", "docs.page.title"); got != "Gatra Framework — Documentation" {
 		t.Errorf("en docs.page.title = %q", got)
 	}
+	if got := T("id", "insights.page.title"); got != "Wawasan Produktivitas Workspace — Gatra Framework" {
+		t.Errorf("id insights.page.title = %q", got)
+	}
+	if got := T("en", "insights.page.title"); got != "Workspace Productivity Insights — Gatra Framework" {
+		t.Errorf("en insights.page.title = %q", got)
+	}
+	if got := T("id", "insights.page.meta"); got != "Pantau task aktif, throughput tim, task selesai, dan lama pengerjaan dalam laporan Wawasan Workspace Gatra." {
+		t.Errorf("id insights.page.meta = %q", got)
+	}
+	if got := T("en", "insights.page.meta"); got != "Track active tasks, team throughput, completed work, and cycle time in Gatra workspace reports." {
+		t.Errorf("en insights.page.meta = %q", got)
+	}
 	if got := T("id", "app.menu.usage"); got != "Penggunaan" {
 		t.Errorf("id app.menu.usage = %q", got)
 	}

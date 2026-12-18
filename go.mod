@@ -6,6 +6,8 @@ require (
 	github.com/alecthomas/chroma/v2 v2.2.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/oklog/ulid/v2 v2.1.2
+	github.com/tdewolff/minify/v2 v2.25.0
+	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/yuin/goldmark v1.7.8
 	github.com/yuin/goldmark-highlighting/v2 v2.0.0-20230729083705-37449abec8cc
 	modernc.org/sqlite v1.33.0
