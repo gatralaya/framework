@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { IconDotsVertical, IconTrash } from "@tabler/icons-react";
 import { t, getLang } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
-import { CloseButton } from "../../../../components/close-button";
 import { Modal } from "../../../../components/modal";
 import type { TaskItem } from "../types";
 import { TaskLoadingSkeleton } from "./TaskLoadingSkeleton";
@@ -27,6 +27,135 @@ function formatTaskDateTime(value: string) {
   }).format(new Date(value));
 }
 
+function ArchiveActionsMenu({
+  item,
+  busy,
+  onDetails,
+  onRestore,
+  onDelete,
+}: {
+  item: TaskItem;
+  busy: boolean;
+  onDetails: () => void;
+  onRestore: () => void;
+  onDelete: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [open]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+      containerRef.current
+        ?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')
+        ?.focus();
+      return;
+    }
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const items = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      ) ?? [],
+    );
+    if (items.length === 0) return;
+    const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+    const nextIndex =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? items.length - 1
+          : (currentIndex + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
+            items.length;
+    items[nextIndex]?.focus();
+  };
+
+  const runAction = (action: () => void) => {
+    setOpen(false);
+    action();
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="relative"
+      onKeyDown={open ? handleKeyDown : undefined}
+    >
+      <Button
+        type="button"
+        variant="bare"
+        aria-label={t("tasks.archive.more_actions", { title: item.title })}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown") {
+            event.preventDefault();
+            setOpen(true);
+          }
+        }}
+        className="h-8 w-8 p-0 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+      >
+        <IconDotsVertical aria-hidden="true" className="h-4 w-4" />
+      </Button>
+      {open && (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={t("tasks.archive.more_actions", { title: item.title })}
+          className="absolute right-0 top-full z-[70] mt-1 min-w-32 overflow-hidden rounded border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+          style={{ borderRadius: "4px" }}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => runAction(onDetails)}
+            aria-label={t("tasks.archive.view_task", { title: item.title })}
+            className="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {t("tasks.archive.details")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={busy}
+            onClick={() => runAction(onRestore)}
+            aria-label={t("tasks.archive.restore_task", { title: item.title })}
+            className="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            {t("tasks.archive.restore")}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={busy}
+            onClick={() => runAction(onDelete)}
+            aria-label={t("tasks.delete_aria", { title: item.title })}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
+          >
+            <IconTrash aria-hidden="true" className="h-3.5 w-3.5" />
+            {t("tasks.archive.delete")}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TaskArchive({
   items,
   loading,
@@ -48,12 +177,16 @@ export function TaskArchive({
   return items.length === 0 ? (
     <p
       role={searchEmpty ? "status" : undefined}
-      className="border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+      className="rounded border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400"
+      style={{ borderRadius: "4px" }}
     >
       {searchEmpty ? t("tasks.search.no_results") : t("tasks.archive.empty")}
     </p>
   ) : (
-    <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+    <div
+      className="overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+      style={{ borderRadius: "4px" }}
+    >
       {items.map((item, index) => (
         <article
           key={item.id}
@@ -103,37 +236,19 @@ export function TaskArchive({
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
-            <Button
-              variant="bare"
-              onClick={() => setSelectedTask(item)}
-              aria-label={t("tasks.archive.view_task", { title: item.title })}
-              className="h-8 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900"
-            >
-              {t("tasks.archive.details")}
-            </Button>
-            <Button
-              variant="bare"
-              disabled={busy}
-              onClick={() => {
+          <div className="flex items-center justify-end">
+            <ArchiveActionsMenu
+              item={item}
+              busy={busy}
+              onDetails={() => setSelectedTask(item)}
+              onRestore={() => {
                 if (selectedTask?.id === item.id) setSelectedTask(null);
                 onRestore(item);
               }}
-              aria-label={t("tasks.archive.restore_task", {
-                title: item.title,
-              })}
-              className="h-8 px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-300 dark:hover:bg-slate-900"
-            >
-              {t("tasks.archive.restore")}
-            </Button>
-            <CloseButton
-              disabled={busy}
-              onClick={() => {
+              onDelete={() => {
                 if (selectedTask?.id === item.id) setSelectedTask(null);
                 onDelete(item.id);
               }}
-              aria-label={t("tasks.delete_aria", { title: item.title })}
-              className="text-slate-400 hover:text-red-600 dark:hover:text-red-400"
             />
           </div>
         </article>

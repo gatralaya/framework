@@ -408,7 +408,10 @@ export function PlanApp({
         {loading || !workspacesLoaded ? (
           <PlanLoadingSkeleton />
         ) : sprints.length === 0 ? (
-          <p className="border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <p
+            className="rounded border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400"
+            style={{ borderRadius: "4px" }}
+          >
             {t("plan.empty")}
           </p>
         ) : (

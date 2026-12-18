@@ -10,7 +10,8 @@ function SprintsRouteLoading(_props: PrivatePageProps) {
       <div
         aria-hidden="true"
         data-route-skeleton="sprints"
-        className="grid gap-3 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-[minmax(14rem,1fr)_minmax(9rem,auto)_minmax(9rem,auto)_auto] sm:items-end sm:p-4"
+        className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:items-end sm:p-4"
+        style={{ borderRadius: "4px" }}
       >
         <div className="h-9 animate-pulse bg-slate-200 dark:bg-slate-800" />
         <div className="h-9 animate-pulse bg-slate-200 dark:bg-slate-800" />

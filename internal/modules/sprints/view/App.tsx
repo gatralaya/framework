@@ -450,7 +450,7 @@ export function SprintsApp({
           actionsClassName="contents"
           submitClassName="h-11 w-full sm:w-auto"
           onSubmit={submitCreate}
-          className="grid gap-3 border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:grid-cols-[minmax(14rem,1fr)_minmax(9rem,auto)_minmax(9rem,auto)_auto] sm:items-end sm:p-4"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 rounded-[4px] border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:items-end sm:p-4"
         >
           <label className="min-w-0">
             <span className="mb-1 block text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -507,7 +507,7 @@ export function SprintsApp({
               loadingContent={null}
               empty={sprints.length === 0 && !error}
               emptyContent={
-                <p className="border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                <p className="rounded border border-slate-200 px-4 py-5 text-sm text-slate-500 dark:border-slate-800 dark:text-slate-400" style={{ borderRadius: "4px" }}>
                   {t("sprints.empty")}
                 </p>
               }
@@ -534,7 +534,8 @@ export function SprintsApp({
                 onDrop={(event) => {
                   if (draggedTaskID) handleTaskDrop(event, sprint.id);
                 }}
-                className={`border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "sprint" && dropTarget.sprintID === sprint.id ? " ring-2 ring-indigo-500" : ""}`}
+                className={`rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "sprint" && dropTarget.sprintID === sprint.id ? " ring-2 ring-indigo-500" : ""}`}
+                style={{ borderRadius: "4px" }}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
                   {editing?.id === sprint.id ? (
@@ -698,7 +699,8 @@ export function SprintsApp({
               onDrop={(event) => {
                 if (draggedTaskID) handleTaskDrop(event, null);
               }}
-              className={`border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "backlog" ? " ring-2 ring-indigo-500" : ""}`}
+              className={`rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950${dropTarget?.kind === "backlog" ? " ring-2 ring-indigo-500" : ""}`}
+              style={{ borderRadius: "4px" }}
             >
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 sm:px-4">
                 <h2 className="font-semibold">{t("sprints.backlog")}</h2>

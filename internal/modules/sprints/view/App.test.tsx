@@ -205,6 +205,9 @@ describe("SprintsApp", () => {
     const createForm = await screen.findByRole("form", {
       name: t("sprints.create"),
     });
+    expect(createForm.className).toContain(
+      "grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]",
+    );
     const createName = within(createForm).getByRole("textbox", {
       name: t("sprints.name_placeholder"),
     }) as HTMLInputElement;
@@ -294,6 +297,10 @@ describe("SprintsApp", () => {
     expect(skeleton.getAttribute("aria-busy")).toBe("true");
     expect(skeleton.querySelector('[aria-hidden="true"]')).not.toBeNull();
     expect(skeleton.querySelectorAll("section")).toHaveLength(3);
+    for (const section of skeleton.querySelectorAll("section")) {
+      expect(section.classList.contains("rounded")).toBe(true);
+      expect((section as HTMLElement).style.borderRadius).toBe("4px");
+    }
     expect(api.listOverview).not.toHaveBeenCalled();
 
     await act(async () => {

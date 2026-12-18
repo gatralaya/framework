@@ -145,7 +145,10 @@ function BacklogSkeleton() {
 
 function ArchiveSkeleton() {
   return (
-    <div className="overflow-hidden border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+    <div
+      className="overflow-hidden rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+      style={{ borderRadius: "4px" }}
+    >
       {[0, 1, 2].map((item) => (
         <article
           key={item}

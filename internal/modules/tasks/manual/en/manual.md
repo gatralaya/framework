@@ -8,7 +8,8 @@ Manage tasks in the selected workspace.
 - **List**: view tasks by status; use the arrows to reorder.
 - **Backlog**: active tasks not in a sprint. Add them to a sprint before
   changing status.
-- **Archive**: view archived tasks and restore them to make them active again.
+- **Archive**: view archived tasks. Open the three-dot menu to view details,
+  restore, or delete a task.
 
 ## Searching tasks
 

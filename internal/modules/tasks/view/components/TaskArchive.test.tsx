@@ -3,6 +3,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -97,6 +98,7 @@ describe("TaskArchive", () => {
   });
 
   it("menampilkan baris arsip dengan ruang dan aksi responsif", () => {
+    const onDelete = vi.fn();
     render(
       <TaskArchive
         items={[
@@ -115,15 +117,31 @@ describe("TaskArchive", () => {
         loading={false}
         busy={false}
         onRestore={vi.fn()}
-        onDelete={vi.fn()}
+        onDelete={onDelete}
       />,
     );
 
     const row = screen.getByRole("article");
+    const archiveList = row.parentElement as HTMLElement;
+    expect(archiveList.classList.contains("rounded")).toBe(true);
+    expect(archiveList.style.borderRadius).toBe("4px");
     expect(row.className).toContain("min-h-20");
     expect(row.className).toContain("sm:grid-cols-[minmax(0,1fr)_auto]");
     expect(row.className).toContain("sm:py-4");
     expect(row.querySelector("h3")?.className).toContain("sm:text-base");
+    fireEvent.click(
+      within(row).getByRole("button", {
+        name: t("tasks.archive.more_actions", { title: "Archived task" }),
+      }),
+    );
+    expect(screen.getAllByRole("menuitem")).toHaveLength(3);
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: t("tasks.delete_aria", { title: "Archived task" }),
+      }),
+    );
+    expect(onDelete).toHaveBeenCalledWith("archived-task");
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("membedakan arsip tanpa hasil pencarian dari arsip kosong", () => {
@@ -206,6 +224,11 @@ describe("TaskArchive", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
+        name: t("tasks.archive.more_actions", { title: "Archived task" }),
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
         name: t("tasks.archive.view_task", { title: "Archived task" }),
       }),
     );

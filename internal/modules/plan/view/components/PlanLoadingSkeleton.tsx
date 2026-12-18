@@ -23,7 +23,10 @@ export function PlanLoadingSkeleton({ announce = true }: { announce?: boolean })
           <div className={`${block} h-3 w-24`} />
           <div className={`${block} h-8 w-28`} />
         </div>
-        <div className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+        <div
+          className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+          style={{ borderRadius: "4px" }}
+        >
           <div className="grid h-10 grid-cols-[minmax(10rem,14rem)_repeat(6,minmax(3rem,1fr))] border-b border-slate-200 dark:border-slate-800">
             <div className="border-r border-slate-200 dark:border-slate-800" />
             {Array.from({ length: 6 }, (_, index) => (

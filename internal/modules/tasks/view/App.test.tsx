@@ -604,6 +604,11 @@ describe("TasksPage", () => {
 
     fireEvent.click(
       screen.getByRole("button", {
+        name: t("tasks.archive.more_actions", { title: "Arsip terbaru" }),
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("menuitem", {
         name: t("tasks.archive.restore_task", { title: "Arsip terbaru" }),
       }),
     );

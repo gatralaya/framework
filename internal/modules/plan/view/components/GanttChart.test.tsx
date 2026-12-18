@@ -56,6 +56,18 @@ describe("GanttChart", () => {
       />,
     );
 
+    const chart = screen.getByRole("grid", { name: t("plan.chart_label") });
+    expect(chart.classList.contains("rounded")).toBe(true);
+    expect((chart as HTMLElement).style.borderRadius).toBe("4px");
+    const createButton = screen.getByRole("button", {
+      name: t("plan.create_task", { name: sprint.name }),
+    });
+    const toggleButton = screen.getByRole("button", {
+      name: t("plan.sprint_toggle", { name: sprint.name }),
+    });
+    expect((createButton as HTMLElement).style.borderRadius).toBe("4px");
+    expect((toggleButton as HTMLElement).style.borderRadius).toBe("4px");
+
     fireEvent.click(
       screen.getByRole("button", {
         name: t("plan.create_task", { name: sprint.name }),

@@ -319,6 +319,15 @@ describe("App dashboard", () => {
     const skeletonCards = dashboardSkeleton.querySelectorAll("[data-dashboard-skeleton-card]");
     expect(skeletonCards).toHaveLength(3);
     expect(Array.from(skeletonCards).every((card) => card.classList.contains("rounded"))).toBe(true);
+    for (const card of skeletonCards) {
+      expect(card.firstElementChild?.className).toContain("flex-wrap");
+      expect(card.firstElementChild?.firstElementChild?.className).toContain(
+        "w-8",
+      );
+      expect(card.firstElementChild?.lastElementChild?.className).toContain(
+        "animate-pulse",
+      );
+    }
     expect(within(main).queryByText(t("app.dashboard.guest"))).toBeNull();
 
     resolveResponse({
@@ -411,6 +420,11 @@ describe("App dashboard", () => {
     for (const card of featureCards) {
       expect(card.classList.contains("rounded")).toBe(true);
       expect(card.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
+      expect(card.firstElementChild?.className).toContain("flex-wrap");
+      expect(card.firstElementChild?.firstElementChild?.querySelector("svg")).not.toBeNull();
+      expect(card.firstElementChild?.lastElementChild?.className).toContain(
+        "font-semibold",
+      );
     }
   });
 

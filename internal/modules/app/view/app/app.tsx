@@ -357,11 +357,11 @@ function DashboardSkeleton({ features }: { features: MenuItem[] }) {
               data-dashboard-skeleton-card
               className="card rounded flex min-h-36 flex-col justify-between p-3 sm:min-h-40 sm:p-6 sm:text-base md:p-8"
             >
-              <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-4">
-                <div aria-hidden="true" className="h-4 w-3/5 animate-pulse bg-slate-200 dark:bg-slate-800" />
+              <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
                 <div className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-slate-50 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-900">
                   <div aria-hidden="true" className="h-4 w-4 animate-pulse bg-slate-200 dark:bg-slate-800" />
                 </div>
+                <div aria-hidden="true" className="h-4 w-3/5 animate-pulse bg-slate-200 dark:bg-slate-800" />
               </div>
               {feature.descKey && (
                 <div aria-hidden="true" className="mt-4 space-y-2">
@@ -712,11 +712,11 @@ export function App({ initial }: { initial: Initial }) {
                   href={item.href}
                   className="card group flex min-h-36 flex-col justify-between rounded p-3 text-sm transition hover:border-sky-300 hover:shadow-md sm:min-h-40 sm:p-6 sm:text-base dark:hover:border-sky-800 md:p-8"
                 >
-                  <div className="flex min-w-0 items-start justify-between gap-2 sm:gap-4">
-                    <span className="font-semibold tracking-tight">{t(item.labelKey)}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
                     <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-slate-50 text-slate-500 transition-colors sm:h-9 sm:w-9 group-hover:border-sky-200 group-hover:bg-sky-50 group-hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:group-hover:border-sky-800 dark:group-hover:bg-sky-950 dark:group-hover:text-sky-400">
                       <FeatureIcon feature={item.key} />
                     </span>
+                    <span className="min-w-0 break-words font-semibold tracking-tight">{t(item.labelKey)}</span>
                   </div>
                   {item.descKey && (
                     <span className="mt-4 flex items-end justify-between gap-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400">

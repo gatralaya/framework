@@ -569,7 +569,8 @@ export function GanttChart({
                     ),
                   )
                 }
-                className="h-8 w-20 border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                className="h-8 w-20 rounded border border-slate-300 bg-white px-2 text-sm dark:border-slate-700 dark:bg-slate-950"
+                style={{ borderRadius: "4px" }}
               />
             </label>
           }
@@ -590,7 +591,8 @@ export function GanttChart({
         aria-describedby="plan-dependency-descriptions"
         tabIndex={0}
         onKeyDown={onGridKeyDown}
-        className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+        className="min-h-0 max-h-[calc(100dvh-12rem)] flex-1 overflow-auto rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+        style={{ borderRadius: "4px" }}
       >
         <div id="plan-dependency-descriptions" className="sr-only">
           {dependencyDescriptions.map((description, index) => (
@@ -763,7 +765,8 @@ export function GanttChart({
                       title={t("plan.create_task", { name: sprint.name })}
                       onClick={() => onCreateTask?.(sprint)}
                       disabled={busy}
-                      className="inline-flex h-7 w-7 items-center justify-center border border-slate-200 text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950 dark:hover:text-indigo-300"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded border border-slate-200 text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950 dark:hover:text-indigo-300"
+                      style={{ borderRadius: "4px" }}
                     >
                       <IconPlus aria-hidden="true" className="h-4 w-4" />
                     </button>
@@ -775,7 +778,8 @@ export function GanttChart({
                         name: sprint.name,
                       })}
                       onClick={() => toggleSprint(sprint.id)}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-slate-200 text-sm text-slate-600 transition hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white"
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-200 text-sm text-slate-600 transition hover:text-slate-900 sm:h-8 sm:w-8 dark:border-slate-700 dark:text-slate-300 dark:hover:text-white"
+                      style={{ borderRadius: "4px" }}
                     >
                       {isExpanded ? (
                         <IconChevronUp

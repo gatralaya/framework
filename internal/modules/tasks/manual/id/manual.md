@@ -9,7 +9,8 @@ Kelola task di workspace yang dipilih.
 - **List**: lihat task per status; gunakan panah untuk mengurutkan.
 - **Backlog**: task aktif yang belum masuk sprint. Masukkan ke sprint sebelum
   mengubah status.
-- **Archive**: lihat task arsip dan pulihkan untuk mengaktifkannya kembali.
+- **Archive**: lihat task arsip. Buka menu tiga titik untuk melihat detail,
+  memulihkan, atau menghapus task.
 
 ## Mencari tugas
 

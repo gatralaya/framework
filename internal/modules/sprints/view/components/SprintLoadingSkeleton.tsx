@@ -6,7 +6,8 @@ export function SprintLoadingSkeleton() {
       {[0, 1].map((sprint) => (
         <section
           key={sprint}
-          className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+          className="rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950"
+          style={{ borderRadius: "4px" }}
         >
           <header className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
             <div className="space-y-2">
@@ -37,7 +38,7 @@ export function SprintLoadingSkeleton() {
           </ul>
         </section>
       ))}
-      <section className="border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950">
+      <section className="rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-950" style={{ borderRadius: "4px" }}>
         <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-800 sm:px-4">
           <div className={`${block} h-4 w-24`} />
           <div className={`${block} h-9 w-28`} />
