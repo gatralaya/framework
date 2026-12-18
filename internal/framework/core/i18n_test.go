@@ -10,10 +10,10 @@ func TestLoadAndTranslate(t *testing.T) {
 	if err := Load("../../../locales"); err != nil {
 		t.Fatalf("load: %v", err)
 	}
-	if got := T("id", "landing.title"); got != "Gatra Framework — Fondasi untuk Aplikasi Bisnis yang Mudah Dikembangkan" {
+	if got := T("id", "landing.title"); got != "Gatralaya — Satu Ruang Kerja untuk Alur Bisnis Anda" {
 		t.Errorf("id landing.title = %q", got)
 	}
-	if got := T("en", "landing.title"); got != "Gatra Framework — A Foundation for Business Apps You Can Grow" {
+	if got := T("en", "landing.title"); got != "Gatralaya — One Workspace for Your Business" {
 		t.Errorf("en landing.title = %q", got)
 	}
 	if got := T("id", "docs.brand"); got != "Gatra Framework" {
@@ -46,10 +46,10 @@ func TestLoadAndTranslate(t *testing.T) {
 	if got := T("en", "app.menu.usage"); got != "Usage" {
 		t.Errorf("en app.menu.usage = %q", got)
 	}
-	if got := T("id", "landing.cta.title"); got != "Lihat Gatra Framework bekerja" {
+	if got := T("id", "landing.cta.title"); got != "Kelola alur bisnis dalam satu ruang kerja" {
 		t.Errorf("id landing.cta.title = %q", got)
 	}
-	if got := T("en", "landing.cta.title"); got != "See Gatra Framework in action" {
+	if got := T("en", "landing.cta.title"); got != "Manage your business in one workspace" {
 		t.Errorf("en landing.cta.title = %q", got)
 	}
 	// Key yang belum ada → key itu sendiri (bukan kosong).
@@ -57,7 +57,7 @@ func TestLoadAndTranslate(t *testing.T) {
 		t.Errorf("missing key = %q", got)
 	}
 	// Bahasa tak dikenal → jatuh ke default.
-	if got := T("xx", "landing.cta.title"); got != "Lihat Gatra Framework bekerja" {
+	if got := T("xx", "landing.cta.title"); got != "Kelola alur bisnis dalam satu ruang kerja" {
 		t.Errorf("unknown lang = %q", got)
 	}
 }
