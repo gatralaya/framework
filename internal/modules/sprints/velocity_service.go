@@ -1,5 +1,5 @@
 // Package insights — kontrak laporan velocity per sprint.
-package insights
+package sprints
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"time"
 
 	framework "github.com/gatralaya/framework/internal/framework/core"
-	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -95,7 +94,7 @@ func (s *VelocityService) Report(userID, workspaceID string) (*VelocityReport, e
 		return nil, err
 	}
 
-	sprintRepo := sprints.NewRepository(tenantOpenDB)
+	sprintRepo := NewRepository(tenantOpenDB)
 	if err := sprintRepo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
@@ -109,7 +108,7 @@ func (s *VelocityService) Report(userID, workspaceID string) (*VelocityReport, e
 		return nil, err
 	}
 
-	now := Now().UTC()
+	now := time.Now().UTC()
 	today := now.Format(time.DateOnly)
 	points := make([]VelocityPoint, 0, len(sprintItems))
 	includesSyntheticStarterActivity := false

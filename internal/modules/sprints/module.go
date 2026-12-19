@@ -46,6 +46,33 @@ func Register(a *framework.App) {
 		ParentKey: "tasks",
 		AfterKey:  "tasks-archive",
 	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "sprints-management",
+		Href:      "/sprints",
+		LabelKey:  "app.menu.sprints-management",
+		ParentKey: "sprints",
+	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "burndown-burnup",
+		Href:      "/sprints/burndown",
+		LabelKey:  "app.menu.burndown-burnup",
+		ParentKey: "sprints",
+		AfterKey:  "sprints-management",
+	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "sprints-velocity",
+		Href:      "/sprints/velocity",
+		LabelKey:  "app.menu.velocity",
+		ParentKey: "sprints",
+		AfterKey:  "burndown-burnup",
+	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "sprints-completion",
+		Href:      "/sprints/completion",
+		LabelKey:  "app.menu.insights-sprint-completion",
+		ParentKey: "sprints",
+		AfterKey:  "sprints-velocity",
+	})
 
 	a.RegisterUserMount(framework.Group{
 		Prefix: "/{username}",

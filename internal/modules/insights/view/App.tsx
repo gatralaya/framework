@@ -4,445 +4,132 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
-import { getAgingWIP, getDeliveryWorkload, getFlow, getInsights, getVelocity, listWorkspaces, type AgingWIPReport, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type VelocityReport, type Workspace } from "./api";
-import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
-import { VelocityReportView } from "./components/VelocityReport";
-import { SprintCompletionLoadingSkeleton } from "./components/SprintCompletionLoadingSkeleton";
-import { SprintCompletionReportView } from "./components/SprintCompletionReport";
-import { getSprintCompletion, type SprintCompletionReport } from "./api";
 
-export { SprintChartApp } from "./components/SprintChartApp";
 
-export function SprintCompletionApp({
-  search,
-  user,
-  userLoading,
-}: {
-  search?: string;
-  user: SessionUser | null;
-  userLoading: boolean;
-}) {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [workspacesLoading, setWorkspacesLoading] = useState(true);
-  const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
-  const [report, setReport] = useState<SprintCompletionReport | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [error, setError] = useState("");
+import { getAgingWIP, getDeliveryWorkload, getFlow, getInsights, listWorkspaces, type AgingWIPReport, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type Workspace } from "./api";
 
-  useEffect(() => {
-    if (search === undefined) return;
-    setWorkspaceID(readParam("workspace", search));
-  }, [search]);
-
-  useEffect(() => {
-    if (userLoading) return;
-    if (!user?.email) {
-      setWorkspaces([]);
-      setWorkspaceID("");
-      setWorkspacesLoading(false);
-      setError("");
-      return;
-    }
-
-    let cancelled = false;
-    setWorkspacesLoading(true);
-    setError("");
-    void listWorkspaces(user.email)
-      .then((data) => {
-        if (cancelled) return;
-        const items = data.workspaces ?? [];
-        setWorkspaces(items);
-        setWorkspaceID((current) =>
-          current && items.some((workspace) => workspace.id === current)
-            ? current
-            : (items.find((workspace) => workspace.type === "personal") ?? items[0])?.id ?? "",
-        );
-      })
-      .catch((cause) => {
-        if (cancelled) return;
-        setWorkspaces([]);
-        setWorkspaceID("");
-        setReport(null);
-        setError(cause instanceof Error ? cause.message : t("insights.completion.error_load"));
-      })
-      .finally(() => {
-        if (!cancelled) setWorkspacesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.email, userLoading]);
-
-  useEffect(() => {
-    if (userLoading || workspacesLoading || error || !user?.email || !workspaceID) {
-      if (!userLoading && !workspacesLoading && (!workspaceID || error)) {
-        setReport(null);
-        setReportLoading(false);
-      }
-      return;
-    }
-
-    let cancelled = false;
-    setReport(null);
-    setReportLoading(true);
-    setError("");
-    void getSprintCompletion(user.email, workspaceID)
-      .then((data) => {
-        if (!cancelled) setReport(data);
-      })
-      .catch((cause) => {
-        if (!cancelled) {
-          setReport(null);
-          setError(cause instanceof Error ? cause.message : t("insights.completion.error_load"));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setReportLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.email, userLoading, workspacesLoading, workspaceID, error]);
-
-  const loading = userLoading || workspacesLoading || reportLoading;
-
-  return (
-    <div className="w-full">
-      <div className="space-y-4">
-        <h1 className="text-xl font-semibold">{t("insights.completion.title")}</h1>
-        {loading ? (
-          <SprintCompletionLoadingSkeleton />
-        ) : error ? (
-          <Card role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
-            {error}
-          </Card>
-        ) : workspaces.length === 0 ? (
-          <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-            {t("insights.completion.no_workspaces")}
-          </Card>
-        ) : report && report.points.length === 0 ? (
-          <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-            {t("insights.completion.no_sprints")}
-          </Card>
-        ) : report ? (
-          <SprintCompletionReportView report={report} />
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-export function VelocityApp({
-  search,
-  user,
-  userLoading,
-}: {
-  search?: string;
-  user: SessionUser | null;
-  userLoading: boolean;
-}) {
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
-  const [workspacesLoading, setWorkspacesLoading] = useState(true);
-  const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
-  const [report, setReport] = useState<VelocityReport | null>(null);
-  const [reportLoading, setReportLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    if (search === undefined) return;
-    setWorkspaceID(readParam("workspace", search));
-  }, [search]);
-
-  useEffect(() => {
-    if (userLoading) return;
-    if (!user?.email) {
-      setWorkspaces([]);
-      setWorkspaceID("");
-      setWorkspacesLoading(false);
-      setError("");
-      return;
-    }
-
-    let cancelled = false;
-    setWorkspacesLoading(true);
-    setError("");
-    void listWorkspaces(user.email)
-      .then((data) => {
-        if (cancelled) return;
-        const items = data.workspaces ?? [];
-        setWorkspaces(items);
-        setWorkspaceID((current) =>
-          current && items.some((workspace) => workspace.id === current)
-            ? current
-            : (items.find((workspace) => workspace.type === "personal") ?? items[0])?.id ?? "",
-        );
-      })
-      .catch((cause) => {
-        if (cancelled) return;
-        setWorkspaces([]);
-        setWorkspaceID("");
-        setReport(null);
-        setError(cause instanceof Error ? cause.message : t("insights.velocity.error_load"));
-      })
-      .finally(() => {
-        if (!cancelled) setWorkspacesLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.email, userLoading]);
-
-  useEffect(() => {
-    if (userLoading || workspacesLoading || error || !user?.email || !workspaceID) {
-      if (!userLoading && !workspacesLoading && (!workspaceID || error)) {
-        setReport(null);
-        setReportLoading(false);
-      }
-      return;
-    }
-
-    let cancelled = false;
-    setReport(null);
-    setReportLoading(true);
-    setError("");
-    void getVelocity(user.email, workspaceID)
-      .then((data) => {
-        if (!cancelled) setReport(data);
-      })
-      .catch((cause) => {
-        if (!cancelled) {
-          setReport(null);
-          setError(cause instanceof Error ? cause.message : t("insights.velocity.error_load"));
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setReportLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.email, userLoading, workspacesLoading, workspaceID, error]);
-
-  const loading = userLoading || workspacesLoading || reportLoading;
-
-  return (
-    <div className="mx-auto w-full max-w-6xl">
-      <div className="space-y-4">
-        <h1 className="text-xl font-semibold">{t("insights.velocity.title")}</h1>
-        {loading ? (
-          <VelocityLoadingSkeleton />
-        ) : error ? (
-          <Card role="alert" className="p-4 text-sm text-red-700 dark:text-red-300">
-            {error}
-          </Card>
-        ) : workspaces.length === 0 ? (
-          <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-            {t("insights.velocity.no_workspaces")}
-          </Card>
-        ) : (
-          <>
-            {report && report.points.length === 0 ? (
-              <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-                {t("insights.velocity.no_sprints")}
-              </Card>
-            ) : report ? (
-              <VelocityReportView report={report} />
-            ) : null}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function readParam(name: string, search?: string) {
-  return new URLSearchParams(search ?? window.location.search).get(name) ?? "";
-}
-
-function getCustomRangeIssue(start: string, end: string) {
-  if (!start || !end) return "invalid";
-  const startDate = new Date(`${start}T00:00:00Z`);
-  const endDate = new Date(`${end}T00:00:00Z`);
-  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate < startDate) {
-    return "invalid";
-  }
-  const maxEndDate = new Date(startDate);
-  maxEndDate.setUTCFullYear(maxEndDate.getUTCFullYear() + 2);
-  return endDate > maxEndDate ? "too_long" : "";
-}
-
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString();
-}
-
-function formatChartDate(value: string, withYear = false) {
-  const date = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat(getLang() === "en" ? "en-US" : "id-ID", {
-    day: "numeric",
-    month: "short",
-    ...(withYear ? { year: "numeric" } : {}),
-    timeZone: "UTC",
-  }).format(date);
-}
-
-function formatCycle(seconds: number) {
-  if (!seconds) return "0";
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return `${hours}h`;
-  return `${Math.floor(seconds / 60)}m`;
+function getCustomRangeIssue(start: string, end: string): string {
+  if (!start || !end) return "";
+  const s = new Date(`${start}T00:00:00Z`).getTime();
+  const e = new Date(`${end}T00:00:00Z`).getTime();
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return t("insights.period.invalid");
+  if ((e - s) / 86400000 > 731) return t("insights.period.too_long");
+  return "";
 }
 
 function ThroughputChart({
   points,
   historyAvailable,
 }: {
-  points: NonNullable<InsightsReport["throughput_by_day"]>;
+  points: { bucket_date: string; throughput_count: number }[];
   historyAvailable: boolean;
 }) {
+  if (!historyAvailable) {
+    return (
+      <Card className="p-4 text-sm text-slate-500">
+        {t("insights.history.unavailable")}
+      </Card>
+    );
+  }
   const width = 720;
   const height = 250;
-  const left = 56;
-  const right = 20;
-  const top = 24;
-  const bottom = 190;
-  const chartWidth = width - left - right;
-  const chartHeight = bottom - top;
-  const maximum = points.reduce(
-    (value, point) => Math.max(value, point.throughput_count),
-    1,
-  );
-  const x = (index: number) =>
-    left + (points.length <= 1 ? chartWidth / 2 : (index * chartWidth) / (points.length - 1));
-  const y = (value: number) => bottom - (value / maximum) * chartHeight;
-  const line = points
-    .map((point, index) => `${index === 0 ? "M" : "L"} ${x(index)} ${y(point.throughput_count)}`)
+  const padding = { top: 16, right: 20, bottom: 42, left: 48 };
+  const chartWidth = width - padding.left - padding.right;
+  const chartHeight = height - padding.top - padding.bottom;
+  const maxCount = Math.max(1, ...points.map((point) => point.throughput_count));
+  const coordinates = points.map((point, index) => ({
+    ...point,
+    x: padding.left + (points.length <= 1 ? chartWidth / 2 : (index / (points.length - 1)) * chartWidth),
+    y: padding.top + chartHeight - (point.throughput_count / maxCount) * chartHeight,
+  }));
+  const line = coordinates
+    .map((point, index) => `${index === 0 ? "M" : "L"}${point.x},${point.y}`)
     .join(" ");
-  const yTicks = [...new Set([maximum, Math.ceil(maximum / 2), 0])];
-  const xTickIndexes = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])];
+  const labelStep = Math.max(1, Math.ceil(points.length / 6));
+  const hasThroughput = points.some((point) => point.throughput_count > 0);
 
   return (
     <Card className="p-4">
       <h2 className="font-semibold">{t("insights.chart.title")}</h2>
-      {!historyAvailable ? (
-        <p role="status" className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-          {t("insights.history.not_available")}
+      {!hasThroughput && (
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          {t("insights.chart.no_throughput")}
         </p>
-      ) : (
-        <>
-          {points.length > 0 && (
-            <svg
-              viewBox={`0 0 ${width} ${height}`}
-              role="img"
-              aria-label={t("insights.chart.label")}
-              className="mt-3 h-auto w-full overflow-visible text-slate-500 dark:text-slate-400"
-            >
-              {yTicks.map((tick) => (
-                <g key={tick}>
-                  <line
-                    x1={left}
-                    x2={width - right}
-                    y1={y(tick)}
-                    y2={y(tick)}
-                    stroke="currentColor"
-                    strokeOpacity="0.2"
-                  />
-                  <text
-                    x={left - 10}
-                    y={y(tick) + 4}
-                    textAnchor="end"
-                    className="fill-current text-[12px]"
-                  >
-                    {tick}
-                  </text>
-                </g>
-              ))}
-              <line
-                x1={left}
-                x2={width - right}
-                y1={bottom}
-                y2={bottom}
-                stroke="currentColor"
-                strokeOpacity="0.5"
-              />
-              <path d={line} fill="none" stroke="#0284c7" strokeWidth="3" />
-              {points.map((point, index) => (
-                <circle
-                  key={point.bucket_date}
-                  cx={x(index)}
-                  cy={y(point.throughput_count)}
-                  r="4"
-                  fill="#0284c7"
-                >
-                  <title>
-                    {`${formatChartDate(point.bucket_date, true)}: ${point.throughput_count}`}
-                  </title>
-                </circle>
-              ))}
-              {xTickIndexes.map((index) => {
-                const point = points[index];
-                if (!point) return null;
-                return (
-                  <text
-                    key={point.bucket_date}
-                    x={x(index)}
-                    y={bottom + 22}
-                    textAnchor={index === 0 ? "start" : index === points.length - 1 ? "end" : "middle"}
-                    className="fill-current text-[12px]"
-                  >
-                    {formatChartDate(point.bucket_date)}
-                  </text>
-                );
-              })}
-              <text
-                x={(left + width - right) / 2}
-                y={height - 3}
-                textAnchor="middle"
-                className="fill-current text-[12px]"
-              >
-                {t("insights.chart.axis.date")}
-              </text>
-              <text
-                transform={`translate(14 ${(top + bottom) / 2}) rotate(-90)`}
-                textAnchor="middle"
-                className="fill-current text-[12px]"
-              >
-                {t("insights.chart.axis.count")}
-              </text>
-            </svg>
-          )}
-          {points.length > 0 && (
-            <table className="sr-only">
-              <caption>{t("insights.chart.table_caption")}</caption>
-              <thead>
-                <tr>
-                  <th scope="col">{t("insights.chart.axis.date")}</th>
-                  <th scope="col">{t("insights.chart.axis.count")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map((point) => (
-                  <tr key={point.bucket_date}>
-                    <th scope="row">{formatChartDate(point.bucket_date, true)}</th>
-                    <td>{point.throughput_count}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-          {points.length > 0 && points.every((point) => point.throughput_count === 0) && (
-            <p role="status" className="mt-2 text-sm text-slate-500 dark:text-slate-400">
-              {t("insights.chart.no_throughput")}
-            </p>
-          )}
-        </>
       )}
+      <div className="mt-3 w-full overflow-x-auto">
+        <svg
+          role="img"
+          aria-label={t("insights.chart.label")}
+          viewBox={`0 0 ${width} ${height}`}
+          className="mx-auto block min-w-[540px] max-w-full text-slate-500"
+        >
+          {[0, Math.ceil(maxCount / 2), maxCount].filter((value, index, values) => values.indexOf(value) === index).map((value) => {
+            const y = padding.top + chartHeight - (value / maxCount) * chartHeight;
+            return (
+              <g key={value}>
+                <line x1={padding.left} x2={width - padding.right} y1={y} y2={y} stroke="currentColor" strokeOpacity="0.16" />
+                <text x={padding.left - 10} y={y + 4} textAnchor="end" className="fill-current text-[11px]">{value}</text>
+              </g>
+            );
+          })}
+          <line x1={padding.left} x2={width - padding.right} y1={padding.top + chartHeight} y2={padding.top + chartHeight} stroke="currentColor" strokeOpacity="0.4" />
+          {coordinates.length > 1 && <path d={line} fill="none" stroke="#6366f1" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />}
+          {coordinates.map((point) => (
+            <circle key={point.bucket_date} cx={point.x} cy={point.y} r="4" fill="#6366f1">
+              <title>{`${point.bucket_date}: ${point.throughput_count}`}</title>
+            </circle>
+          ))}
+          {coordinates.filter((_, index) => index % labelStep === 0 || index === coordinates.length - 1).map((point) => (
+            <text key={point.bucket_date} x={point.x} y={height - 14} textAnchor="middle" className="fill-current text-[11px]">
+              {point.bucket_date.slice(5)}
+            </text>
+          ))}
+        </svg>
+      </div>
+      <div className="sr-only">
+        <table>
+          <caption>{t("insights.chart.table_caption")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t("insights.chart.axis.date")}</th>
+              <th scope="col">{t("insights.chart.axis.count")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {points.map((point) => (
+              <tr key={point.bucket_date}>
+                <td>{point.bucket_date}</td>
+                <td>{point.throughput_count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
+}
+
+function formatDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toISOString().slice(0, 10);
+}
+
+function formatCycle(seconds: number | null): string {
+  if (seconds === null) return "—";
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+  if (seconds < 86400) return `${(seconds / 3600).toFixed(1)}h`;
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.round((seconds % 86400) / 3600);
+  return `${days}d ${hours}h`;
+}
+
+function readParam(name: string, search?: string): string {
+  if (search !== undefined) {
+    return new URLSearchParams(search).get(name) ?? "";
+  }
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get(name) ?? "";
 }
 
 export function InsightsApp({

@@ -273,13 +273,13 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 			chartStart := time.Now().UTC().AddDate(0, 0, -7).Format(time.DateOnly)
 			chartEnd := time.Now().UTC().Format(time.DateOnly)
 			chart, body := call(http.MethodGet,
-				scope+"/api/insights/sprints/"+completedSprint.ID+"/chart?workspace_id="+user.workspace.ID+
+				scope+"/api/sprints/"+completedSprint.ID+"/chart?workspace_id="+user.workspace.ID+
 					"&start_date="+chartStart+"&end_date="+chartEnd,
 				user.cookie, "")
 			if chart.StatusCode != http.StatusOK {
 				t.Fatalf("seeded chart for %s status = %d body=%s", user.id, chart.StatusCode, body)
 			}
-			var chartReport insights.SprintChartReport
+			var chartReport sprints.SprintChartReport
 			if err := json.Unmarshal([]byte(body), &chartReport); err != nil {
 				t.Fatal(err)
 			}
@@ -296,13 +296,13 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 					continue
 				}
 				pastChart, body := call(http.MethodGet,
-					scope+"/api/insights/sprints/"+sprint.ID+"/chart?workspace_id="+user.workspace.ID+
+					scope+"/api/sprints/"+sprint.ID+"/chart?workspace_id="+user.workspace.ID+
 						"&start_date="+*sprint.StartDate+"&end_date="+*sprint.EndDate,
 					user.cookie, "")
 				if pastChart.StatusCode != http.StatusOK {
 					t.Fatalf("past seeded chart for %s status = %d body=%s", user.id, pastChart.StatusCode, body)
 				}
-				var pastChartReport insights.SprintChartReport
+				var pastChartReport sprints.SprintChartReport
 				if err := json.Unmarshal([]byte(body), &pastChartReport); err != nil {
 					t.Fatal(err)
 				}
@@ -323,11 +323,11 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 			}
 
 			velocity, body := call(http.MethodGet,
-				scope+"/api/insights/velocity?workspace_id="+user.workspace.ID, user.cookie, "")
+				scope+"/api/sprints/velocity?workspace_id="+user.workspace.ID, user.cookie, "")
 			if velocity.StatusCode != http.StatusOK {
 				t.Fatalf("seeded velocity for %s status = %d body=%s", user.id, velocity.StatusCode, body)
 			}
-			var velocityReport insights.VelocityReport
+			var velocityReport sprints.VelocityReport
 			if err := json.Unmarshal([]byte(body), &velocityReport); err != nil {
 				t.Fatal(err)
 			}

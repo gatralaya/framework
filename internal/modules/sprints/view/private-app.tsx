@@ -28,13 +28,67 @@ export const privateAppContribution: PrivateAppContribution = {
     {
       path: "/sprints",
       mount: "user",
-      menuKey: "sprints",
+      menuKey: "sprints-management",
       loadingFallback: SprintsRouteLoading,
       load: async () => {
         const { SprintsApp } = await import("./App");
         return {
           default: function SprintsPage({ search }: PrivatePageProps) {
             return <SprintsApp search={search} />;
+          },
+        };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/sprints/burndown",
+      mount: "user",
+      menuKey: "burndown-burnup",
+      loadingFallback: SprintsRouteLoading,
+      load: async () => {
+        const { SprintChartApp } = await import("./components/SprintChartApp");
+        return {
+          default: function SprintBurndownPage(props: PrivatePageProps) {
+            return <SprintChartApp {...props} />;
+          },
+        };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/sprints/velocity",
+      mount: "user",
+      menuKey: "sprints-velocity",
+      loadingFallback: SprintsRouteLoading,
+      load: async () => {
+        const { SprintVelocityPage } = await import("./components/SprintMetricsPages");
+        return {
+          default: function SprintVelocityRoute(props: PrivatePageProps) {
+            return <SprintVelocityPage {...props} />;
+          },
+        };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/sprints/completion",
+      mount: "user",
+      menuKey: "sprints-completion",
+      loadingFallback: SprintsRouteLoading,
+      load: async () => {
+        const { SprintCompletionPage } = await import("./components/SprintMetricsPages");
+        return {
+          default: function SprintCompletionRoute(props: PrivatePageProps) {
+            return <SprintCompletionPage {...props} />;
           },
         };
       },

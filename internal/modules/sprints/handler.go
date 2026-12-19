@@ -309,3 +309,66 @@ func decodeBody(r *http.Request, value any) error {
 	}
 	return json.Unmarshal(body, value)
 }
+
+func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	sprintID := strings.TrimSpace(r.PathValue("sprint_id"))
+	if sprintID == "" {
+		sprintID = strings.TrimSpace(r.URL.Query().Get("sprint_id"))
+	}
+	if sprintID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	startStr := strings.TrimSpace(r.URL.Query().Get("start"))
+	endStr := strings.TrimSpace(r.URL.Query().Get("end"))
+	report, err := NewSprintChartService(h.controlDB, h.tenants).SprintBurndownReport(userID, workspaceID, sprintID, startStr, endStr)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	report, err := NewVelocityService(h.controlDB, h.tenants).Report(userID, workspaceID)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) sprintCompletion(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	report, err := NewSprintCompletionService(h.controlDB, h.tenants).Report(userID, workspaceID)
+	if err != nil {
+		h.writeError(w, r, err)
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}

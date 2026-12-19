@@ -38,8 +38,8 @@ func Register(a *framework.App) {
 		Href:      "/plan",
 		LabelKey:  "app.menu.plan",
 		DescKey:   "app.dashboard.plan_desc",
-		ParentKey: "tasks",
-		AfterKey:  "sprints",
+		ParentKey: "sprints",
+		AfterKey:  "sprints-management",
 	})
 
 	a.RegisterUserMount(framework.Group{

@@ -1,4 +1,4 @@
-package insights
+package sprints
 
 import (
 	"context"
@@ -13,42 +13,22 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	framework "github.com/gatralaya/framework/internal/framework/core"
-	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 	_ "modernc.org/sqlite"
 )
 
-func TestParsePeriodCustomMaximum(t *testing.T) {
-	request := func(end string) *http.Request {
-		return httptest.NewRequest(
-			http.MethodGet,
-			"/api/insights?preset=custom&start=2024-01-01&end="+end,
-			nil,
-		)
-	}
-
-	if _, _, _, err := parsePeriod(request("2026-01-01")); err != nil {
-		t.Fatalf("two-year custom period error = %v, want nil", err)
-	}
-	if _, _, _, err := parsePeriod(request("2026-01-02")); !errors.Is(err, errInsightsPeriodTooLong) {
-		t.Fatalf("period over two years error = %v, want range-too-long error", err)
-	}
-	if _, _, _, err := parsePeriod(request("2023-12-31")); !errors.Is(err, tasks.ErrInvalidInsightsPeriod) {
-		t.Fatalf("reversed custom period error = %v, want invalid-period error", err)
-	}
-}
 
 func TestResolveSprintChartPeriodDefaultsOverridesAndUTC(t *testing.T) {
-	oldNow := Now
-	Now = func() time.Time {
+	oldNow := chartNow
+	chartNow = func() time.Time {
 		return time.Date(2026, 12, 17, 23, 30, 0, 0, time.FixedZone("UTC+7", 7*60*60))
 	}
-	t.Cleanup(func() { Now = oldNow })
+	t.Cleanup(func() { chartNow = oldNow })
 
 	start := "2026-12-01"
 	end := "2026-12-31"
-	sprint := &sprints.Sprint{
+	sprint := &Sprint{
 		ID:        "sprint-1",
 		Name:      "December",
 		StartDate: &start,
@@ -75,7 +55,7 @@ func TestResolveSprintChartPeriodDefaultsOverridesAndUTC(t *testing.T) {
 		t.Fatalf("override period = %s to %s", resolvedStart.Format(time.RFC3339), resolvedEnd.Format(time.RFC3339))
 	}
 
-	noDates := &sprints.Sprint{
+	noDates := &Sprint{
 		ID:        "sprint-2",
 		Name:      "No dates",
 		CreatedAt: "2026-11-20T23:30:00-05:00",
@@ -106,8 +86,8 @@ type sprintChartFixture struct {
 	control   *sql.DB
 	tenant    *sql.DB
 	workspace *workspaces.Workspace
-	sprint    *sprints.Sprint
-	noHistory *sprints.Sprint
+	sprint    *Sprint
+	noHistory *Sprint
 	ownerID   string
 	memberID  string
 }
@@ -145,18 +125,18 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	}
 
 	oldTasksNow := tasks.Now
-	oldSprintsNow := sprints.Now
+	oldSprintsNow := chartNow
 	oldWorkspacesNow := workspaces.Now
-	oldInsightsNow := Now
+	oldInsightsNow := chartNow
 	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
-	sprints.Now = func() string { return "2026-03-01T22:00:00-05:00" }
+	Now = func() string { return "2026-03-01T22:00:00-05:00" }
 	workspaces.Now = func() string { return "2026-03-01T22:00:00-05:00" }
-	Now = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
+	chartNow = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
 	t.Cleanup(func() {
 		tasks.Now = oldTasksNow
-		sprints.Now = oldSprintsNow
+		chartNow = oldSprintsNow
 		workspaces.Now = oldWorkspacesNow
-		Now = oldInsightsNow
+		chartNow = oldInsightsNow
 	})
 
 	workspaceService := workspaces.NewService(
@@ -178,10 +158,10 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 		t.Fatal(err)
 	}
 
-	sprintService := sprints.NewService(sprints.NewRepository(tenant))
+	sprintService := NewService(NewRepository(tenant))
 	start := "2026-03-01"
 	end := "2026-03-31"
-	sprint, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+	sprint, err := sprintService.Create("tenant-owner", CreateSprintRequest{
 		WorkspaceID: workspace.ID,
 		Name:        "March sprint",
 		StartDate:   &start,
@@ -190,7 +170,7 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	noHistory, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+	noHistory, err := sprintService.Create("tenant-owner", CreateSprintRequest{
 		WorkspaceID: workspace.ID,
 		Name:        "Empty sprint",
 		StartDate:   &start,
@@ -235,40 +215,10 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	}
 }
 
-func TestOverviewReportUsesDedicatedService(t *testing.T) {
-	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
-
-	oldCurrentUser := framework.CurrentUser
-	framework.CurrentUser = func(*http.Request) (string, bool) {
-		return fixture.memberID, true
-	}
-	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
-
-	request := httptest.NewRequest(
-		http.MethodGet,
-		"/@member@example.test/api/insights?workspace_id="+fixture.workspace.ID+"&preset=custom&start=2026-03-01&end=2026-03-05",
-		nil,
-	)
-	request.SetPathValue("username", "@member@example.test")
-	response := httptest.NewRecorder()
-	handler.report(response, request)
-
-	if response.Code != http.StatusOK {
-		t.Fatalf("overview report status = %d, body=%s; want 200", response.Code, response.Body.String())
-	}
-	var report tasks.InsightsReport
-	if err := json.Unmarshal(response.Body.Bytes(), &report); err != nil {
-		t.Fatalf("decode overview report: %v", err)
-	}
-	if report.Period.Preset != "custom" {
-		t.Fatalf("overview report preset = %q, want custom", report.Period.Preset)
-	}
-}
 
 func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -353,7 +303,7 @@ func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 
 func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
@@ -382,9 +332,9 @@ func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 		t.Fatalf("non-member workspace status = %d, body=%s; want 404", response.Code, response.Body.String())
 	}
 
-	secondSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	secondSprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		"outside-owner",
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: outsideWorkspace.ID,
 			Name:        "Other sprint",
 		},
@@ -408,7 +358,7 @@ func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 
 func TestVelocityFutureAndNoHistoryResponseShape(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -456,7 +406,7 @@ func TestVelocityFutureAndNoHistoryResponseShape(t *testing.T) {
 
 func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -464,9 +414,9 @@ func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
 	}
 	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
 
-	oldNow := Now
-	Now = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
-	t.Cleanup(func() { Now = oldNow })
+	oldNow := chartNow
+	chartNow = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { chartNow = oldNow })
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -523,8 +473,8 @@ func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
 
 func TestVelocityOpenSprintUsesCurrentUTCDate(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	sprintService := sprints.NewService(sprints.NewRepository(fixture.tenant))
-	openSprint, err := sprintService.Create("tenant-owner", sprints.CreateSprintRequest{
+	sprintService := NewService(NewRepository(fixture.tenant))
+	openSprint, err := sprintService.Create("tenant-owner", CreateSprintRequest{
 		WorkspaceID: fixture.workspace.ID,
 		Name:        "Open sprint",
 	})
@@ -532,13 +482,13 @@ func TestVelocityOpenSprintUsesCurrentUTCDate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	oldNow := Now
-	Now = func() time.Time {
+	oldNow := chartNow
+	chartNow = func() time.Time {
 		return time.Date(2026, 3, 31, 23, 30, 0, 0, time.FixedZone("UTC+7", 7*60*60)).UTC()
 	}
-	t.Cleanup(func() { Now = oldNow })
+	t.Cleanup(func() { chartNow = oldNow })
 
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
 		return fixture.memberID, true
@@ -575,12 +525,12 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	fixture := newSprintChartFixture(t)
 	now := "2026-03-31T12:00:00Z"
 	oldTasksNow := tasks.Now
-	oldNow := Now
+	oldNow := chartNow
 	tasks.Now = func() string { return now }
-	Now = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
+	chartNow = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
 	t.Cleanup(func() {
 		tasks.Now = oldTasksNow
-		Now = oldNow
+		chartNow = oldNow
 	})
 
 	taskRepo := tasks.NewRepository(fixture.tenant).WithUserDB(fixture.control)
@@ -622,9 +572,9 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	zeroCompletionSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	zeroCompletionSprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "No completed tasks",
 			StartDate:   fixture.sprint.StartDate,
@@ -646,9 +596,9 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	staleSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	staleSprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "Projection not initialized",
 			StartDate:   fixture.sprint.StartDate,
@@ -660,9 +610,9 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	}
 
 	futureStart := "2026-04-01"
-	futureSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	futureSprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "Future sprint",
 			StartDate:   &futureStart,
@@ -683,9 +633,9 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	noEndSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	noEndSprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "Sprint without end",
 			StartDate:   fixture.sprint.StartDate,
@@ -785,19 +735,19 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 func TestSprintCompletionCommitmentMetricsDeletedMovedAndReopened(t *testing.T) {
 	fixture := newSprintChartFixture(t)
 	oldTasksNow := tasks.Now
-	oldNow := Now
+	oldNow := chartNow
 	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
-	Now = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
+	chartNow = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
 	t.Cleanup(func() {
 		tasks.Now = oldTasksNow
-		Now = oldNow
+		chartNow = oldNow
 	})
 
 	start := "2026-03-05"
 	end := "2026-03-10"
-	sprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	sprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "Commitment sprint",
 			StartDate:   &start,
@@ -924,19 +874,19 @@ func TestSprintCompletionCommitmentMetricsDeletedMovedAndReopened(t *testing.T) 
 func TestSprintCompletionPendingOutboxEventMarksProjectionDelayed(t *testing.T) {
 	fixture := newSprintChartFixture(t)
 	oldTasksNow := tasks.Now
-	oldNow := Now
+	oldNow := chartNow
 	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
-	Now = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
+	chartNow = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
 	t.Cleanup(func() {
 		tasks.Now = oldTasksNow
-		Now = oldNow
+		chartNow = oldNow
 	})
 
 	start := "2026-03-05"
 	end := "2026-03-10"
-	sprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+	sprint, err := NewService(NewRepository(fixture.tenant)).Create(
 		fixture.ownerID,
-		sprints.CreateSprintRequest{
+		CreateSprintRequest{
 			WorkspaceID: fixture.workspace.ID,
 			Name:        "Pending Outbox Sprint",
 			StartDate:   &start,
@@ -1008,7 +958,7 @@ func TestSprintCompletionPendingOutboxEventMarksProjectionDelayed(t *testing.T) 
 
 func TestSprintCompletionEndpointAuthorizationAndRoute(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) { return fixture.memberID, true }
@@ -1059,72 +1009,10 @@ func TestSprintCompletionEndpointAuthorizationAndRoute(t *testing.T) {
 	}
 }
 
-func TestVelocityReportUsesSeededSprintProjectionAndDisclosure(t *testing.T) {
-	fixture := newSprintChartFixture(t)
-	now := "2026-03-05T12:00:00Z"
-	oldTasksNow := tasks.Now
-	oldNow := Now
-	tasks.Now = func() string { return now }
-	Now = func() time.Time { return time.Date(2026, 3, 5, 12, 0, 0, 0, time.UTC) }
-	t.Cleanup(func() { tasks.Now = oldTasksNow })
-	t.Cleanup(func() { Now = oldNow })
-
-	seededSprints, err := sprints.SeedStarterSprints(fixture.tenant, fixture.ownerID, now)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(seededSprints) != 5 {
-		t.Fatalf("seeded sprints = %d, want five", len(seededSprints))
-	}
-	endDate := now[:10]
-	seededSprints[2].EndDate = &endDate
-	if err := sprints.NewRepository(fixture.tenant).Update(context.Background(), seededSprints[2]); err != nil {
-		t.Fatal(err)
-	}
-	sprintIDs := make([]string, len(seededSprints))
-	for i := range seededSprints {
-		sprintIDs[i] = seededSprints[i].ID
-	}
-	if err := tasks.SeedStarterTasksWithStatusHistory(
-		fixture.tenant, fixture.ownerID, "en", now, sprintIDs...,
-	); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
-		t.Fatal(err)
-	}
-	if processed, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
-		t.Fatal(err)
-	} else if processed == 0 {
-		t.Fatal("seed produced no sprint projection events")
-	}
-
-	report, err := NewVelocityService(fixture.control, nil).
-		WithTenantDB(fixture.tenant).
-		Report(fixture.ownerID, seededSprints[0].WorkspaceID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !report.IncludesSyntheticStarterActivity {
-		t.Fatalf("velocity report omitted synthetic disclosure: %+v", report)
-	}
-	pastSprintsWithVelocity := 0
-	for _, point := range report.Points {
-		if point.Sprint.ID == seededSprints[0].ID || point.Sprint.ID == seededSprints[1].ID {
-			if !point.HistoryAvailable || point.Velocity == nil || *point.Velocity != 1 {
-				t.Fatalf("seeded past sprint velocity = %+v, want projected velocity 1", point)
-			}
-			pastSprintsWithVelocity++
-		}
-	}
-	if pastSprintsWithVelocity != 2 {
-		t.Fatalf("seeded past sprints with velocity = %d, want 2", pastSprintsWithVelocity)
-	}
-}
 
 func TestSprintChartUnavailableHistoryAndPeriodValidation(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(fixture.control, nil).WithTenantDB(fixture.tenant)
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {

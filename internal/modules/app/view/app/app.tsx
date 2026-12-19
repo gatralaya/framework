@@ -256,15 +256,20 @@ export function resolvePrivateRoute(
   routes: PrivateRouteRecord[] = privateRoutes,
 ): PrivateRouteRecord | undefined {
   const cleanPath = pathname.split(/[?#]/, 1)[0] ?? pathname;
+  let match: PrivateRouteRecord | undefined;
   for (const route of routes) {
+    let matches = false;
     if (route.mount === "root") {
-      if (cleanPath === route.path || cleanPath.startsWith(`${route.path}/`)) return route;
-      continue;
+      matches = cleanPath === route.path || cleanPath.startsWith(`${route.path}/`);
+    } else {
+      const suffix = cleanPath.slice(cleanPath.indexOf("/", 1));
+      matches = suffix === route.path || suffix.startsWith(`${route.path}/`);
     }
-    const suffix = cleanPath.slice(cleanPath.indexOf("/", 1));
-    if (suffix === route.path || suffix.startsWith(`${route.path}/`)) return route;
+    if (matches && (!match || route.path.length > match.path.length)) {
+      match = route;
+    }
   }
-  return undefined;
+  return match;
 }
 
 const privatePageComponents = new WeakMap<
@@ -457,7 +462,7 @@ function PrivateRoute({
   useEffect(() => {
     if (
       route.path !== "/tasks" &&
-      route.path !== "/insights/sprints/burndown"
+      route.path !== "/sprints/burndown"
     ) {
       setHeaderActions(null);
     }
@@ -485,13 +490,14 @@ function PrivateRoute({
               route.path === "/sprints" ||
               route.path === "/plan" ||
               route.path === "/insights" ||
-              route.path === "/insights/velocity" ||
-              route.path === "/insights/sprints/burndown"
+              route.path === "/sprints/velocity" ||
+              route.path === "/sprints/burndown" ||
+              route.path === "/sprints/completion"
             }
             onSelect={(workspaceID) => {
               const params = new URLSearchParams(window.location.search);
               params.set("workspace", workspaceID);
-              if (route.path === "/insights/sprints/burndown") {
+              if (route.path === "/sprints/burndown") {
                 params.delete("sprint");
               }
               navigate(

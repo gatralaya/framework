@@ -5,7 +5,8 @@ above the left navigation.
 
 ## Create and manage sprints
 
-Create a sprint with a name and optional start and end dates. The end date
+Open **Sprints > Manage Sprints** to manage sprints. Create a sprint with a name
+and optional start and end dates. The end date
 cannot be earlier than the start date. Use **Edit** to update a sprint or
 **Delete** to remove it. Deleting a sprint removes its task associations but
 does not delete the tasks.
@@ -28,3 +29,10 @@ completed, current, and future sprints. Future sprints and unavailable history
 are shown as unavailable; the system does not represent future work as complete
 or fabricate a zero. Retrying onboarding does not change names, dates, or
 memberships that the user has edited or deleted.
+
+## Sprint Metrics (Burndown/Burnup, Velocity, Sprint Completion)
+
+Sprint metrics are now consolidated under the **Sprint** module:
+- **Burndown / Burnup**: `/sprints/burndown` (`GET /api/sprints/{sprint_id}/chart`)
+- **Velocity**: `/sprints/velocity` (`GET /api/sprints/velocity`)
+- **Sprint Completion**: `/sprints/completion` (`GET /api/sprints/completion`)

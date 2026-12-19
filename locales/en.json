@@ -113,6 +113,7 @@
   "app.menu.workspaces": "Workspaces",
   "app.menu.usage": "Usage",
   "app.menu.sprints": "Sprints",
+  "app.menu.sprints-management": "Manage Sprints",
   "app.menu.plan": "Plan",
   "app.dashboard.sprints_desc": "Create sprints, then move tasks from Backlog into a sprint.",
   "app.dashboard.plan_desc": "Set task start dates and deadlines on the sprint timeline.",

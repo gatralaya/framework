@@ -368,6 +368,30 @@ export function SiteNav({
   });
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const activeParents = new Set<string>();
+    const collectActiveParents = (items: MenuItem[]) => {
+      for (const item of items) {
+        if (item.children?.length && isActive(item, path)) {
+          activeParents.add(item.key);
+          collectActiveParents(item.children);
+        }
+      }
+    };
+    collectActiveParents(visibleList);
+    if (activeParents.size === 0) return;
+    setExpanded((current) => {
+      let changed = false;
+      const next = { ...current };
+      for (const key of activeParents) {
+        if (!next[key]) {
+          next[key] = true;
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [path, visibleList]);
   const itemBase = iconOnly ? COMPACT_BASE : BASE;
   const iconClassName = "h-4 w-4 shrink-0";
   const handleNavigate = (event: MouseEvent<HTMLAnchorElement>, href: string) => {
@@ -388,7 +412,7 @@ export function SiteNav({
     event.preventDefault();
     onNavigate(`${target.pathname}${target.search}${target.hash}`);
   };
-  const renderSubmenuItem = (child: MenuItem): ReactNode => {
+  const renderSubmenuItem = (child: MenuItem, nestedDot = false): ReactNode => {
     const childActive = isActive(child, path);
     const childOff = disabled?.(child) ?? false;
     if (childOff) {
@@ -400,14 +424,14 @@ export function SiteNav({
         >
           <span
             aria-hidden="true"
-            className="absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700"
+            className={`absolute ${nestedDot ? "-left-[15px]" : "-left-3"} top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700`}
           />
           {t(child.labelKey)}
         </span>
       );
     }
     if (child.children?.length) {
-      const isExpanded = expanded[child.key] ?? (child.key !== "insights" || childActive);
+      const isExpanded = expanded[child.key] ?? childActive;
       const submenuID = `${navID}-nav-${child.key}-submenu`;
       return (
         <div key={child.key} className="flex shrink-0 flex-col">
@@ -430,7 +454,7 @@ export function SiteNav({
           >
             <span
               aria-hidden="true"
-              className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
+              className={`absolute ${nestedDot ? "-left-[15px]" : "-left-3"} top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
                 childActive
                   ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
                   : "bg-slate-300 dark:bg-slate-700"
@@ -446,9 +470,13 @@ export function SiteNav({
           <div
             id={submenuID}
             hidden={!isExpanded}
-            className="ml-3 flex flex-col pl-2"
+            className="relative ml-3 flex flex-col pl-2"
           >
-            {renderSubmenuItems(child.children)}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-1 top-0 bottom-5 z-10 border-l border-slate-200 dark:border-slate-800"
+            />
+            {renderSubmenuItems(child.children, "nested")}
           </div>
         </div>
       );
@@ -464,7 +492,7 @@ export function SiteNav({
       >
         <span
           aria-hidden="true"
-          className={`absolute -left-3 top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
+          className={`absolute ${nestedDot ? "-left-[15px]" : "-left-3"} top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full ${
             childActive
               ? "bg-sky-500 ring-2 ring-white dark:ring-slate-950"
               : "bg-slate-300 dark:bg-slate-700"
@@ -474,16 +502,13 @@ export function SiteNav({
       </a>
     );
   };
-  const renderSubmenuItems = (children: MenuItem[]) =>
-    children.map((child, index) => (
+  const renderSubmenuItems = (
+    children: MenuItem[],
+    connector: "top" | "nested" | false = false,
+  ) =>
+    children.map((child) => (
       <div key={child.key} className="relative">
-        {index < children.length - 1 && (
-          <span
-            aria-hidden="true"
-            className="absolute -left-[9.5px] top-5 -bottom-5 border-l border-slate-200 dark:border-slate-800"
-          />
-        )}
-        {renderSubmenuItem(child)}
+        {renderSubmenuItem(child, connector === "nested")}
       </div>
     ));
   const regularItems = visibleList.filter((item) => !item.atEnd);
@@ -511,7 +536,7 @@ export function SiteNav({
           </span>
         );
       }
-      const isExpanded = expanded[item.key] ?? true;
+      const isExpanded = expanded[item.key] ?? active;
       const submenuID = `${navID}-nav-${item.key}-submenu`;
       return (
         <div key={item.key} className="flex shrink-0 flex-col">
@@ -557,9 +582,13 @@ export function SiteNav({
           <div
             id={submenuID}
             hidden={iconOnly || !isExpanded}
-            className="ml-5 flex flex-col pl-2"
+            className="relative ml-5 flex flex-col pl-2"
           >
-            {renderSubmenuItems(item.children)}
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute -left-px top-0 bottom-5 z-10 border-l border-slate-200 dark:border-slate-800"
+            />
+            {renderSubmenuItems(item.children, "top")}
           </div>
         </div>
       );

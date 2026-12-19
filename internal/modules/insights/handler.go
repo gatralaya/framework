@@ -15,7 +15,6 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
-	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -26,9 +25,6 @@ type Handler struct {
 	pageTemplate            *template.Template
 	baseURL                 string
 	overviewService         *OverviewService
-	sprintChartService      *SprintChartService
-	velocityService         *VelocityService
-	sprintCompletionService *SprintCompletionService
 	flowService             *FlowService
 	deliveryWorkloadService *DeliveryWorkloadService
 	agingWIPService         *AgingWIPService
@@ -42,9 +38,6 @@ func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *H
 		store:                   collectionstore.New(controlDB),
 		pageTemplate:            parsePage(),
 		overviewService:         NewOverviewService(controlDB, tenants),
-		sprintChartService:      NewSprintChartService(controlDB, tenants),
-		velocityService:         NewVelocityService(controlDB, tenants),
-		sprintCompletionService: NewSprintCompletionService(controlDB, tenants),
 		flowService:             NewFlowService(controlDB, tenants),
 		deliveryWorkloadService: NewDeliveryWorkloadService(controlDB, tenants),
 		agingWIPService:         NewAgingWIPService(controlDB, tenants),
@@ -62,17 +55,8 @@ func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
 	if h.overviewService != nil {
 		h.overviewService.WithTenantDB(db)
 	}
-	if h.sprintChartService != nil {
-		h.sprintChartService.WithTenantDB(db)
-	}
 	if h.flowService != nil {
 		h.flowService.WithTenantDB(db)
-	}
-	if h.velocityService != nil {
-		h.velocityService.WithTenantDB(db)
-	}
-	if h.sprintCompletionService != nil {
-		h.sprintCompletionService.WithTenantDB(db)
 	}
 	if h.deliveryWorkloadService != nil {
 		h.deliveryWorkloadService.WithTenantDB(db)
@@ -131,34 +115,6 @@ func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
 	return userID, result.Documents[0].ID == userID
 }
 
-func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.resolveUserID(r)
-	if !ok {
-		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
-		return
-	}
-	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
-	if workspaceID == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
-		return
-	}
-	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
-		framework.WriteChargeError(w, r, err)
-		return
-	}
-	report, err := h.velocityService.Report(userID, workspaceID)
-	if err != nil {
-		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
-			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
-			return
-		}
-		log.Printf("velocity operation: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
-		return
-	}
-	framework.JSON(w, http.StatusOK, report)
-}
-
 func (h *Handler) flow(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.resolveUserID(r)
 	if !ok {
@@ -167,122 +123,19 @@ func (h *Handler) flow(w http.ResponseWriter, r *http.Request) {
 	}
 	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
 	if workspaceID == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	weeks := defaultFlowWeeks
-	if rawWeeks := strings.TrimSpace(r.URL.Query().Get("weeks")); rawWeeks != "" {
-		parsed, err := strconv.Atoi(rawWeeks)
-		if err != nil || parsed <= 0 {
-			framework.ErrorJSON(w, http.StatusBadRequest, "invalid weeks parameter")
-			return
-		}
-		weeks = parsed
-	}
-	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
-		framework.WriteChargeError(w, r, err)
-		return
-	}
-	report, err := h.flowService.Report(userID, workspaceID, weeks)
+	report, err := h.flowService.Report(userID, workspaceID, 0)
 	if err != nil {
-		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) || errors.Is(err, tasks.ErrTaskNotFound) {
 			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
 			return
 		}
-		log.Printf("flow operation: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
 		return
 	}
 	framework.JSON(w, http.StatusOK, report)
-}
-
-func (h *Handler) sprintCompletion(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.resolveUserID(r)
-	if !ok {
-		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
-		return
-	}
-	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
-	if workspaceID == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
-		return
-	}
-	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
-		framework.WriteChargeError(w, r, err)
-		return
-	}
-	report, err := h.sprintCompletionService.Report(userID, workspaceID)
-	if err != nil {
-		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
-			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
-			return
-		}
-		log.Printf("sprint completion operation: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
-		return
-	}
-	framework.JSON(w, http.StatusOK, report)
-}
-
-func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {
-	userID, ok := h.resolveUserID(r)
-	if !ok {
-		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
-		return
-	}
-
-	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
-	if workspaceID == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
-		return
-	}
-	sprintID := strings.TrimSpace(r.PathValue("sprint_id"))
-	if sprintID == "" {
-		sprintID = strings.TrimSpace(r.URL.Query().Get("sprint_id"))
-	}
-	if sprintID == "" {
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.sprint_id_required"))
-		return
-	}
-	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
-		framework.WriteChargeError(w, r, err)
-		return
-	}
-
-	startOverride := strings.TrimSpace(r.URL.Query().Get("start_date"))
-	if startOverride == "" {
-		startOverride = strings.TrimSpace(r.URL.Query().Get("start"))
-	}
-	endOverride := strings.TrimSpace(r.URL.Query().Get("end_date"))
-	if endOverride == "" {
-		endOverride = strings.TrimSpace(r.URL.Query().Get("end"))
-	}
-
-	report, err := h.sprintChartService.SprintBurndownReport(
-		userID, workspaceID, sprintID, startOverride, endOverride,
-	)
-	if err != nil {
-		h.writeSprintChartError(w, r, err)
-		return
-	}
-	framework.JSON(w, http.StatusOK, report)
-}
-
-func (h *Handler) writeSprintChartError(w http.ResponseWriter, r *http.Request, err error) {
-	lang := framework.Resolve(r)
-	switch {
-	case errors.Is(err, workspaces.ErrWorkspaceNotFound):
-		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.workspace_not_found"))
-	case errors.Is(err, sprints.ErrSprintNotFound):
-		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "sprints.error_not_found"))
-	case errors.Is(err, ErrSprintChartPeriodTooLong):
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.sprint_chart_period_too_long"))
-	case errors.Is(err, ErrSprintChartPeriodInvalid), errors.Is(err, tasks.ErrInvalidSprintBurndownPeriod):
-		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.sprint_chart_period_invalid"))
-	default:
-		log.Printf("sprint chart operation: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.sprint_chart_failed"))
-	}
 }
 
 func (h *Handler) report(w http.ResponseWriter, r *http.Request) {

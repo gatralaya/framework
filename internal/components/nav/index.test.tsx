@@ -336,10 +336,14 @@ describe("SiteNav", () => {
     expect(submenu?.hidden).toBe(false);
     const childRows = Array.from(submenu?.children ?? []);
     const connector = childRows[0]?.querySelector(":scope > span[aria-hidden='true']");
-    expect(connector?.className).toContain("-left-[9.5px]");
-    expect(connector?.className).toContain("top-5");
-    expect(connector?.className).toContain("-bottom-5");
-    expect(childRows[2]?.querySelector(":scope > span[aria-hidden='true']")).toBeNull();
+    expect(connector?.className).toContain("-left-3");
+    expect(connector?.className).toContain("top-[19.5px]");
+    expect(connector?.className).toContain("w-1.5");
+    expect(connector?.className).toContain("border-t");
+    const parentConnector = submenu?.querySelector(":scope > span[aria-hidden='true']");
+    expect(parentConnector?.className).toContain("-left-1");
+    expect(parentConnector?.className).toContain("top-0");
+    expect(parentConnector?.className).toContain("bottom-5");
     const overview = screen.getByRole("link", { name: t("app.menu.overview") });
     expect(overview.getAttribute("href")).toBe(`/${username}/insights`);
     const chart = screen.getByRole("link", { name: t("app.menu.burndown-burnup") });

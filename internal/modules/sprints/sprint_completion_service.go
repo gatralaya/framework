@@ -1,5 +1,5 @@
 // Package insights — laporan completion rate sprint.
-package insights
+package sprints
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"time"
 
 	framework "github.com/gatralaya/framework/internal/framework/core"
-	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -83,7 +82,7 @@ const (
 func (s *SprintCompletionService) populateSprintCompletionMetrics(
 	taskRepo *tasks.Repository,
 	workspaceID string,
-	sprint sprints.Sprint,
+	sprint Sprint,
 	point *SprintCompletionPoint,
 	today time.Time,
 ) {
@@ -266,7 +265,7 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		return nil, err
 	}
 
-	sprintRepo := sprints.NewRepository(tenantOpenDB)
+	sprintRepo := NewRepository(tenantOpenDB)
 	if err := sprintRepo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
@@ -280,7 +279,7 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		return nil, err
 	}
 
-	now := Now().UTC()
+	now := time.Now().UTC()
 	today := now.Format(time.DateOnly)
 	todayDate := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	referenceDates := make(map[string]string, len(sprintItems))

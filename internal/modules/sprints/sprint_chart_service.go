@@ -1,5 +1,5 @@
 // Package insights — endpoint chart burndown dan burnup sprint.
-package insights
+package sprints
 
 import (
 	"context"
@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/core"
-	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -22,7 +21,7 @@ var (
 )
 
 // Now returns the UTC time used for sprint chart period defaults.
-var Now = func() time.Time { return time.Now().UTC() }
+var chartNow = time.Now
 
 // SprintChartSprint is the sprint metadata included in the chart response.
 type SprintChartSprint struct {
@@ -69,7 +68,7 @@ func (s *SprintChartService) WithTenantDB(db *sql.DB) *SprintChartService {
 }
 
 // ResolveSprintChartPeriod applies sprint defaults and optional date overrides.
-func ResolveSprintChartPeriod(sprint *sprints.Sprint, startOverride, endOverride string) (time.Time, time.Time, error) {
+func ResolveSprintChartPeriod(sprint *Sprint, startOverride, endOverride string) (time.Time, time.Time, error) {
 	if sprint == nil {
 		return time.Time{}, time.Time{}, ErrSprintChartPeriodInvalid
 	}
@@ -101,7 +100,7 @@ func ResolveSprintChartPeriod(sprint *sprints.Sprint, startOverride, endOverride
 		endText = strings.TrimSpace(*sprint.EndDate)
 	}
 	if endText == "" {
-		now := Now().UTC()
+		now := chartNow().UTC()
 		end = time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, time.UTC)
 	} else {
 		parsed, err := time.Parse(time.DateOnly, endText)
@@ -137,7 +136,7 @@ func (s *SprintChartService) SprintBurndownReport(
 		return nil, workspaces.ErrWorkspaceNotFound
 	}
 	if strings.TrimSpace(sprintID) == "" {
-		return nil, sprints.ErrSprintNotFound
+		return nil, ErrSprintNotFound
 	}
 	ownerID, err := workspaces.OwnerIDFromWorkspaceID(workspaceID)
 	if err != nil {
@@ -170,7 +169,7 @@ func (s *SprintChartService) SprintBurndownReport(
 		return nil, err
 	}
 
-	sprintRepo := sprints.NewRepository(tenantOpenDB)
+	sprintRepo := NewRepository(tenantOpenDB)
 	if err := sprintRepo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
@@ -179,7 +178,7 @@ func (s *SprintChartService) SprintBurndownReport(
 		return nil, err
 	}
 	if sprint == nil {
-		return nil, sprints.ErrSprintNotFound
+		return nil, ErrSprintNotFound
 	}
 
 	start, end, err := ResolveSprintChartPeriod(sprint, startOverride, endOverride)

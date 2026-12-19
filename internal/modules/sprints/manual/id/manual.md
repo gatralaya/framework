@@ -5,7 +5,8 @@ switcher di atas navigasi kiri.
 
 ## Membuat dan mengelola sprint
 
-Buat sprint dengan nama dan, jika perlu, tanggal mulai serta selesai. Tanggal
+Buka **Sprint > Kelola Sprint** untuk mengelola sprint. Buat sprint dengan nama
+dan, jika perlu, tanggal mulai serta selesai. Tanggal
 selesai tidak boleh lebih awal dari tanggal mulai. Gunakan **Ubah** untuk
 mengedit atau **Hapus** untuk menghapus sprint. Menghapus sprint melepaskan
 task dari sprint, tetapi tidak menghapus task.
@@ -29,3 +30,10 @@ yang belum tersedia ditampilkan sebagai belum tersedia; sistem tidak mengisi
 hasil sebagai nol atau menyatakan task masa depan sudah selesai. Percobaan
 ulang onboarding tidak mengubah nama, tanggal, atau keanggotaan yang sudah
 diubah atau dihapus pengguna.
+
+## Metrik Sprint (Burndown/Burnup, Velocity, Sprint Completion)
+
+Metrik sprint kini tersedia di bawah modul **Sprint**:
+- **Burndown / Burnup**: `/sprints/burndown` (`GET /api/sprints/{sprint_id}/chart`)
+- **Velocity**: `/sprints/velocity` (`GET /api/sprints/velocity`)
+- **Sprint Completion**: `/sprints/completion` (`GET /api/sprints/completion`)

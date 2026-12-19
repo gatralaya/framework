@@ -1,6 +1,7 @@
 # Plan
 
-Plan menampilkan sprint dan task aktif pada workspace yang dipilih.
+Buka **Tugas > Sprint > Rencana** untuk melihat sprint dan task aktif pada
+workspace yang dipilih.
 
 - Gunakan pemilih skala untuk mengatur timeline per hari, minggu, bulan,
   kuartal, semester, tahun, atau jumlah hari kustom.

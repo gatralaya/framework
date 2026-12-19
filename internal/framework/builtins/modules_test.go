@@ -68,7 +68,6 @@ func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 		"tasks-board",
 		"tasks-archive",
 		"sprints",
-		"plan",
 		"insights",
 	}
 	if !reflect.DeepEqual(childKeys, want) {
@@ -84,33 +83,31 @@ func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 	if insights == nil {
 		t.Fatal("insights menu is not nested below tasks")
 	}
-	if len(insights.Children) != 4 {
-		t.Fatalf("insights submenu has %d items, want Overview, chart, velocity, and sprint completion: %#v", len(insights.Children), insights.Children)
+	if insights.Href != "/insights" || len(insights.Children) != 0 {
+		t.Fatalf("insights menu = %#v, want a direct Insights page without an Overview submenu", insights)
 	}
-	overview, chart, velocity, completion := insights.Children[0], insights.Children[1], insights.Children[2], insights.Children[3]
-	if overview.Key != "insights-overview" ||
-		overview.Href != "/insights" ||
-		overview.LabelKey != "app.menu.overview" {
-		t.Fatalf("insights overview menu = %#v, want Overview at existing route", overview)
+
+	var sprints *framework.MenuItem
+	for index := range tasks.Children {
+		if tasks.Children[index].Key == "sprints" {
+			sprints = &tasks.Children[index]
+			break
+		}
 	}
-	if chart.Key != "burndown-burnup" ||
-		chart.Href != "/insights/sprints/burndown" ||
-		chart.LabelKey != "app.menu.burndown-burnup" {
-		t.Fatalf("insights chart menu = %#v, want one Burnup & Burndown child at canonical route", chart)
+	if sprints == nil {
+		t.Fatal("sprints menu is not nested below tasks")
 	}
-	if velocity.Key != "insights-velocity" ||
-		velocity.Href != "/insights/velocity" ||
-		velocity.LabelKey != "app.menu.velocity" {
-		t.Fatalf("insights velocity menu = %#v, want Velocity child after the chart", velocity)
+	wantSprintChildren := []string{"sprints-management", "plan", "burndown-burnup", "sprints-velocity", "sprints-completion"}
+	sprintChildKeys := make([]string, len(sprints.Children))
+	for index, child := range sprints.Children {
+		sprintChildKeys[index] = child.Key
 	}
-	if completion.Key != "insights-sprint-completion" ||
-		completion.Href != "/insights/sprint-completion" ||
-		completion.LabelKey != "app.menu.insights-sprint-completion" {
-		t.Fatalf("insights sprint completion menu = %#v, want Sprint Completion child after Velocity", completion)
+	if !reflect.DeepEqual(sprintChildKeys, wantSprintChildren) {
+		t.Fatalf("sprints submenu = %v, want %v", sprintChildKeys, wantSprintChildren)
 	}
 	for _, item := range menu {
 		if item.Key == "sprints" || item.Key == "plan" || item.Key == "insights" {
-			t.Fatalf("%s should be nested below tasks, got root item: %#v", item.Key, item)
+			t.Fatalf("%s should not be a root menu item: %#v", item.Key, item)
 		}
 	}
 }

@@ -104,3 +104,124 @@ export async function assignTaskMember(
     assignee_id: assigneeID,
   });
 }
+
+export type SprintChartPoint = {
+  bucket_date: string;
+  remaining: number | null;
+  completed: number | null;
+  total_scope: number | null;
+};
+
+export type SprintChartReport = {
+  sprint: {
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+  };
+  period: {
+    start: string;
+    end: string;
+  };
+  unit: "tasks";
+  points: SprintChartPoint[];
+  history_available: boolean;
+  includes_synthetic_starter_activity: boolean;
+  history_available_from: string | null;
+  projection_updated_at: string | null;
+};
+
+export async function listSprints(
+  username: string,
+  workspaceID: string,
+): Promise<Overview> {
+  return listOverview(username, workspaceID);
+}
+
+export async function getSprintChart(
+  username: string,
+  workspaceID: string,
+  sprintID: string,
+  start = "",
+  end = "",
+): Promise<SprintChartReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  if (start) params.set("start", start);
+  if (end) params.set("end", end);
+  return request(
+    `/${username}/api/sprints/${encodeURIComponent(sprintID)}/chart?${params.toString()}`,
+  ) as Promise<SprintChartReport>;
+}
+
+export type VelocityPoint = {
+  id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+  reference_date: string;
+  velocity: number | null;
+  history_available: boolean;
+  history_available_from: string | null;
+  projection_updated_at: string | null;
+  projection_delayed: boolean;
+};
+
+export type VelocityReport = {
+  workspace_id: string;
+  unit: "tasks";
+  generated_at: string;
+  points: VelocityPoint[];
+};
+
+export async function getVelocity(
+  username: string,
+  workspaceID: string,
+): Promise<VelocityReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  return request(
+    `/${username}/api/sprints/velocity?${params.toString()}`,
+  ) as Promise<VelocityReport>;
+}
+
+export type SprintCompletionPoint = {
+  id: string;
+  name: string;
+  start_date: string | null;
+  end_date: string | null;
+  reference_date: string;
+  completed: number | null;
+  total_scope: number | null;
+  completion_rate: number | null;
+  initial_scope: number | null;
+  commitment_reliability: number | null;
+  scope_additions: number | null;
+  scope_removals: number | null;
+  carryover: number | null;
+  history_available: boolean;
+  history_available_from: string | null;
+  projection_updated_at: string | null;
+  projection_delayed: boolean;
+  metrics_status: string;
+  initial_scope_status: string;
+  commitment_reliability_status: string;
+  scope_additions_status: string;
+  scope_removals_status: string;
+  carryover_status: string;
+};
+
+export type SprintCompletionReport = {
+  workspace_id: string;
+  unit: "tasks";
+  generated_at: string;
+  points: SprintCompletionPoint[];
+};
+
+export async function getSprintCompletion(
+  username: string,
+  workspaceID: string,
+): Promise<SprintCompletionReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  return request(
+    `/${username}/api/sprints/completion?${params.toString()}`,
+  ) as Promise<SprintCompletionReport>;
+}

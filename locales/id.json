@@ -113,6 +113,7 @@
   "app.menu.workspaces": "Workspace",
   "app.menu.usage": "Penggunaan",
   "app.menu.sprints": "Sprint",
+  "app.menu.sprints-management": "Kelola Sprint",
   "app.menu.plan": "Rencana",
   "app.dashboard.sprints_desc": "Buat sprint, lalu pindahkan task dari Backlog ke sprint.",
   "app.dashboard.plan_desc": "Atur tanggal mulai dan tenggat task pada timeline sprint.",

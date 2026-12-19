@@ -1,6 +1,7 @@
 # Plan
 
-Plan shows sprints and active tasks in the selected workspace.
+Open **Tasks > Sprints > Plan** to see sprints and active tasks in the selected
+workspace.
 
 - Use the scale picker to set the timeline to days, weeks, months, quarters,
   semesters, years, or a custom number of days.
