@@ -22,6 +22,7 @@ const targetPaths = {
   "insights-burndown": "/insights/sprints/burndown",
   "insights-burnup": "/insights/sprints/burndown",
   "insights-velocity": "/insights/velocity",
+  "insights-sprint-completion": "/insights/sprint-completion",
   usage: "/usage",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
@@ -122,6 +123,14 @@ for (const [viewportName, viewport] of viewports) {
         await page
           .getByRole("img", {
             name: /Grafik batang jumlah task|Bar chart of completed task/i,
+          })
+          .waitFor({ state: "visible" });
+        await page.waitForTimeout(500);
+      }
+      if (target === "insights-sprint-completion") {
+        await page
+          .getByRole("img", {
+            name: /Grafik persentase penyelesaian untuk setiap sprint|Completion percentage chart for each sprint/i,
           })
           .waitFor({ state: "visible" });
         await page.waitForTimeout(500);

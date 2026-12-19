@@ -38,6 +38,7 @@
   "landing.hero.burndown_preview_alt": "Preview of the Gatralaya Remaining Work (Burndown) chart",
   "landing.hero.burnup_preview_alt": "Preview of the Gatralaya Completed Work (Burnup) chart",
   "landing.hero.velocity_preview_alt": "Preview of the Gatralaya Sprint Velocity chart",
+  "landing.hero.sprint_completion_preview_alt": "Preview of the Gatralaya Sprint Completion report",
   "landing.hero.usage_preview_alt": "Preview of the Gatralaya Usage page",
   "landing.hero.cta_primary": "Sign in to the app",
   "landing.hero.cta_secondary": "Read the quickstart",

@@ -38,6 +38,7 @@
   "landing.hero.burndown_preview_alt": "Pratinjau grafik Sisa Pekerjaan (Burndown) Gatralaya",
   "landing.hero.burnup_preview_alt": "Pratinjau grafik Capaian Pekerjaan (Burnup) Gatralaya",
   "landing.hero.velocity_preview_alt": "Pratinjau grafik Kecepatan Sprint Gatralaya",
+  "landing.hero.sprint_completion_preview_alt": "Pratinjau laporan Penyelesaian Sprint Gatralaya",
   "landing.hero.usage_preview_alt": "Pratinjau halaman Penggunaan Gatralaya",
   "landing.hero.cta_primary": "Masuk ke aplikasi",
   "landing.hero.cta_secondary": "Baca quickstart",
