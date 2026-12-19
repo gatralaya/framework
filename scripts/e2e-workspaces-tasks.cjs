@@ -133,6 +133,10 @@ function scope(email) {
   return `/@${email}`;
 }
 
+function hasPrivateModule(name) {
+  return fs.existsSync(path.join(ROOT, "internal", "private", name, "module.go"));
+}
+
 async function signIn(email) {
   const requested = await call("POST", "/api/auth/otp/request", {
     body: { email },
@@ -201,6 +205,8 @@ async function run() {
   const memberEmail = `member-${stamp}@example.test`;
   const ownerScope = scope(ownerEmail);
   const memberScope = scope(memberEmail);
+  const hasUsageModule = hasPrivateModule("usage");
+  const hasAdminModule = hasPrivateModule("admin");
 
   step("health check & auth guard");
   const health = await call("GET", "/health", { expected: 200 });
@@ -217,45 +223,84 @@ async function run() {
   const me = await call("GET", "/api/auth/me", { cookie: owner.cookie, expected: 200 });
   assert(me.json.user.id === owner.userID, "id user pada /api/auth/me tidak sesuai");
 
-  step("signup seed: billing, role boundaries, and locale-ready private pages");
-  const ownerUsage = await call("GET", `${ownerScope}/api/usage`, {
-    cookie: owner.cookie,
-    expected: 200,
-  });
-  const memberUsage = await call("GET", `${memberScope}/api/usage`, {
-    cookie: member.cookie,
-    expected: 200,
-  });
-  for (const [label, usage] of [["owner", ownerUsage], ["member", memberUsage]]) {
+  step("signup seed: optional billing modules and private-page access");
+  if (hasUsageModule) {
+    const ownerUsage = await call("GET", `${ownerScope}/api/usage`, {
+      cookie: owner.cookie,
+      expected: 200,
+    });
+    const memberUsage = await call("GET", `${memberScope}/api/usage`, {
+      cookie: member.cookie,
+      expected: 200,
+    });
+    for (const [label, usage] of [["owner", ownerUsage], ["member", memberUsage]]) {
+      assert(
+        usage.json.balance.remaining_tokens === 100000 &&
+          usage.json.balance.total_granted === 100000 &&
+          usage.json.balance.total_charged === 0,
+        `${label} signup changed the real initial grant or balance: ${usage.text}`,
+      );
+      assert(
+        Array.isArray(usage.json.workspaces) &&
+          usage.json.workspaces.length === 1 &&
+          usage.json.workspaces[0].total_requests === 0 &&
+          usage.json.workspaces[0].total_tokens === 0 &&
+          !Object.hasOwn(usage.json, "sample"),
+        `${label} sample usage leaked into billing API data: ${usage.text}`,
+      );
+    }
+  } else {
+    const ownerUsage = await call("GET", `${ownerScope}/api/usage`, {
+      cookie: owner.cookie,
+    });
     assert(
-      usage.json.balance.remaining_tokens === 100000 &&
-        usage.json.balance.total_granted === 100000 &&
-        usage.json.balance.total_charged === 0,
-      `${label} signup changed the real initial grant or balance: ${usage.text}`,
+      ownerUsage.status === 404,
+      `Usage API should be absent without its private module, got HTTP ${ownerUsage.status}`,
     );
+    const ownerUsagePage = await call("GET", `${ownerScope}/usage`, {
+      cookie: owner.cookie,
+    });
     assert(
-      Array.isArray(usage.json.workspaces) &&
-        usage.json.workspaces.length === 1 &&
-        usage.json.workspaces[0].total_requests === 0 &&
-        usage.json.workspaces[0].total_tokens === 0 &&
-        !Object.hasOwn(usage.json, "sample"),
-      `${label} sample usage leaked into billing API data: ${usage.text}`,
+      ownerUsagePage.status === 404,
+      `Usage page should be absent without its private module, got HTTP ${ownerUsagePage.status}`,
     );
   }
 
-  const ownerVisibility = await call("GET", `${ownerScope}/api/admin/visibility`, {
-    cookie: owner.cookie,
-  });
-  assert(ownerVisibility.status === 403, `ordinary account Admin visibility status=${ownerVisibility.status}`);
-  const ownerAdminAPI = await call("GET", "/api/admin/billing/initial-grant", {
-    cookie: owner.cookie,
-  });
-  assert(ownerAdminAPI.status === 403, `ordinary account read Admin config: HTTP ${ownerAdminAPI.status}`);
-  const ownerAdminPage = await call("GET", "/admin/billing", { cookie: owner.cookie });
-  assert(
-    ownerAdminPage.status === 403 && !ownerAdminPage.text.includes("/static/js/entry.js"),
-    `ordinary account received Admin page: HTTP ${ownerAdminPage.status}`,
-  );
+  if (hasAdminModule) {
+    const ownerVisibility = await call("GET", `${ownerScope}/api/admin/visibility`, {
+      cookie: owner.cookie,
+    });
+    assert(ownerVisibility.status === 403, `ordinary account Admin visibility status=${ownerVisibility.status}`);
+    const ownerAdminAPI = await call("GET", "/api/admin/billing/initial-grant", {
+      cookie: owner.cookie,
+    });
+    assert(ownerAdminAPI.status === 403, `ordinary account read Admin config: HTTP ${ownerAdminAPI.status}`);
+    const ownerAdminPage = await call("GET", "/admin/billing", { cookie: owner.cookie });
+    assert(
+      ownerAdminPage.status === 403 && !ownerAdminPage.text.includes("/static/js/entry.js"),
+      `ordinary account received Admin page: HTTP ${ownerAdminPage.status}`,
+    );
+  } else {
+    const ownerVisibility = await call("GET", `${ownerScope}/api/admin/visibility`, {
+      cookie: owner.cookie,
+    });
+    assert(
+      ownerVisibility.status === 404,
+      `Admin visibility should be absent without its private module, got HTTP ${ownerVisibility.status}`,
+    );
+    const ownerAdminAPI = await call("GET", "/api/admin/billing/initial-grant", {
+      cookie: owner.cookie,
+    });
+    assert(
+      ownerAdminAPI.status === 404,
+      `Admin billing API should be absent without its private module, got HTTP ${ownerAdminAPI.status}`,
+    );
+    const ownerAdminPage = await call("GET", "/admin/billing", { cookie: owner.cookie });
+    assert(
+      ownerAdminPage.status === 404,
+      `Admin billing page should be absent without its private module, got HTTP ${ownerAdminPage.status}`,
+    );
+  }
 
   const ownerLocalePages = [
     "/workspaces",
@@ -267,8 +312,8 @@ async function run() {
     "/insights",
     "/insights/velocity",
     "/insights/sprints/burndown",
-    "/usage",
   ];
+  if (hasUsageModule) ownerLocalePages.push("/usage");
   for (const lang of ["id", "en"]) {
     const cookie = `${owner.cookie}; gatra_lang=${lang}`;
     for (const page of ownerLocalePages) {
@@ -482,6 +527,54 @@ async function run() {
   assert(
     velocity.json.points.some((point) => point.sprint.id === futureSprint.id && point.velocity === null),
     `future sprint velocity should be unavailable: ${velocity.text}`,
+  );
+  const sprintCompletion = await waitForJSON(
+    "GET",
+    `${ownerScope}/api/insights/sprint-completion?workspace_id=${personal.id}`,
+    owner.cookie,
+    (report) =>
+      report?.workspace_id === personal.id &&
+      report.unit === "tasks" &&
+      Array.isArray(report.points) &&
+      report.points.some((point) => point.end_date && point.end_date < today && point.history_available),
+    "sprint completion projection",
+  );
+  assert(
+    sprintCompletion.json.points.length === ownerSprints.json.sprints.length,
+    `sprint completion omitted workspace sprints: ${sprintCompletion.text}`,
+  );
+  for (const point of sprintCompletion.json.points) {
+    if (point.history_available && point.total_scope > 0) {
+      assert(
+        point.completion_rate === (point.completed / point.total_scope) * 100,
+        `sprint completion rate does not match its aggregates: ${JSON.stringify(point)}`,
+      );
+    } else {
+      assert(
+        point.completion_rate === null,
+        `unavailable or empty sprint should not have a completion rate: ${JSON.stringify(point)}`,
+      );
+    }
+  }
+  assert(
+    sprintCompletion.json.points.some(
+      (point) =>
+        point.id === futureSprint.id &&
+        point.reference_date > today &&
+        point.completed === null &&
+        point.total_scope === null &&
+        point.completion_rate === null,
+    ),
+    `future sprint completion should be unavailable: ${sprintCompletion.text}`,
+  );
+  const wrongTenantCompletion = await call(
+    "GET",
+    `${memberScope}/api/insights/sprint-completion?workspace_id=${personal.id}`,
+    { cookie: member.cookie },
+  );
+  assert(
+    wrongTenantCompletion.status === 403 || wrongTenantCompletion.status === 404,
+    `second tenant accessed first tenant sprint completion: HTTP ${wrongTenantCompletion.status}`,
   );
 
   step("shell halaman SPA workspaces, tasks, sprints & plan");

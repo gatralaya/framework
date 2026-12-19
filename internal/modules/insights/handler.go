@@ -21,12 +21,13 @@ import (
 
 // Handler serves workspace insights from projections.
 type Handler struct {
-	store              *collectionstore.Store
-	pageTemplate       *template.Template
-	baseURL            string
-	overviewService    *OverviewService
-	sprintChartService *SprintChartService
-	velocityService    *VelocityService
+	store                   *collectionstore.Store
+	pageTemplate            *template.Template
+	baseURL                 string
+	overviewService         *OverviewService
+	sprintChartService      *SprintChartService
+	velocityService         *VelocityService
+	sprintCompletionService *SprintCompletionService
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -34,11 +35,12 @@ var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
 // NewHandler creates an insights API handler.
 func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *Handler {
 	return &Handler{
-		store:              collectionstore.New(controlDB),
-		pageTemplate:       parsePage(),
-		overviewService:    NewOverviewService(controlDB, tenants),
-		sprintChartService: NewSprintChartService(controlDB, tenants),
-		velocityService:    NewVelocityService(controlDB, tenants),
+		store:                   collectionstore.New(controlDB),
+		pageTemplate:            parsePage(),
+		overviewService:         NewOverviewService(controlDB, tenants),
+		sprintChartService:      NewSprintChartService(controlDB, tenants),
+		velocityService:         NewVelocityService(controlDB, tenants),
+		sprintCompletionService: NewSprintCompletionService(controlDB, tenants),
 	}
 }
 
@@ -58,6 +60,9 @@ func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
 	}
 	if h.velocityService != nil {
 		h.velocityService.WithTenantDB(db)
+	}
+	if h.sprintCompletionService != nil {
+		h.sprintCompletionService.WithTenantDB(db)
 	}
 	return h
 }
@@ -135,6 +140,34 @@ func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("velocity operation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) sprintCompletion(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+	report, err := h.sprintCompletionService.Report(userID, workspaceID)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		log.Printf("sprint completion operation: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
 		return
 	}
