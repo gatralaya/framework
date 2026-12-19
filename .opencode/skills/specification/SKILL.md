@@ -46,23 +46,36 @@ ikuti konvensi kode dan validasi terfokus yang relevan.
    dokumen sumber, dan batas repo yang relevan. Bedakan fakta terverifikasi,
    asumsi, rekomendasi, dan keputusan yang sudah disetujui. Cantumkan referensi
    repo untuk fakta penting agar builder dapat memeriksanya.
-3. **Pemilik kebutuhan memegang keputusan.** Jangan mengarang keputusan yang
+3. **Standar industri diverifikasi, bukan diasumsikan.** Untuk domain dan risiko
+   yang relevan, identifikasi standar, regulasi, atau panduan industri yang
+   benar-benar berlaku. Verifikasi edisi/status terkini melalui sumber resmi
+   atau sumber primer; jangan mengandalkan ingatan model atau menyebut sesuatu
+   “terbaru” tanpa pemeriksaan. Catat organisasi/penerbit, identitas dan versi
+   atau edisi, status, tanggal pemeriksaan/publikasi bila tersedia, serta tautan
+   sumber. Hubungkan hanya persyaratan yang relevan ke `FR-*`, `NFR-*`, atau
+   `AC-*`; jangan menyalin standar panjang lebar atau menambahkan standar yang
+   tidak berdampak pada scope. Bedakan standar wajib/regulasi dari rekomendasi
+   dan panduan, tandai draft sebagai draft, dan jangan mengklaim kepatuhan tanpa
+   bukti validasi. Jika standar terbaru berbenturan dengan batas repo,
+   kompatibilitas, atau keputusan produk, jelaskan trade-off dan minta keputusan
+   pemilik kebutuhan alih-alih mengubah scope diam-diam.
+4. **Pemilik kebutuhan memegang keputusan.** Jangan mengarang keputusan yang
    memengaruhi perilaku, hak akses, data, biaya, kompatibilitas, atau UX secara
    material. Ajukan pertanyaan terarah ketika jawabannya mengubah scope atau
    kontrak; catat keputusan dan siapa yang menyetujuinya.
-4. **Normatif dan tidak ambigu.** Gunakan kata “harus” untuk kewajiban. Nyatakan
+5. **Normatif dan tidak ambigu.** Gunakan kata “harus” untuk kewajiban. Nyatakan
    aktor, kondisi awal, pemicu, hasil yang terlihat, serta perilaku gagal/tepi
    jika relevan. Hindari “sesuai kebutuhan”, “berjalan normal”, atau syarat yang
    memerlukan interpretasi builder.
-5. **Terukur dan dapat ditelusuri.** Beri ID stabil pada requirement (`FR-01`,
+6. **Terukur dan dapat ditelusuri.** Beri ID stabil pada requirement (`FR-01`,
    `NFR-01`), acceptance criteria (`AC-01`), dan task (`T1`). Hubungkan setiap
    requirement ke acceptance criteria dan task/validasi yang membuktikannya.
    Jangan membuat matriks formal terpisah jika referensi ID di bagian sudah
    cukup.
-6. **Proporsional dan ringkas.** Sertakan hanya detail yang memengaruhi scope,
+7. **Proporsional dan ringkas.** Sertakan hanya detail yang memengaruhi scope,
    keputusan, implementasi, atau validasi. Jangan mengisi bagian dengan
    “tidak berubah/tidak berlaku”; hilangkan saja bila tidak relevan.
-7. **Scope terkunci.** Tulis non-goal dan batas eksplisit. Perubahan terhadap
+8. **Scope terkunci.** Tulis non-goal dan batas eksplisit. Perubahan terhadap
    keputusan yang telah disetujui memerlukan keputusan manusia baru dan revisi
    spec sebelum implementasi.
 
@@ -154,6 +167,9 @@ atau perilaku material.
 
 - [ ] Masalah, aktor, kondisi sekarang, dan hasil yang diinginkan jelas.
 - [ ] Fakta penting bersumber; scope, keputusan, asumsi, dan pertanyaan terbuka jelas.
+- [ ] Standar/panduan yang relevan diverifikasi dari sumber resmi, versinya
+      dicatat, dan persyaratan yang diterapkan tertaut ke requirement/kriteria;
+      klaim kepatuhan didukung validasi.
 - [ ] Requirement dan acceptance criteria dapat dipahami mandiri, diuji, serta
   saling tertelusur ke task/validasi.
 - [ ] Risiko, dependency, status approval, dan operasi yang relevan tercakup.

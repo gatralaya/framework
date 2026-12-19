@@ -15,6 +15,9 @@ this prompt conflicts with that skill, the skill wins.
   task boundaries, and acceptance criteria.
 - Inspect relevant repository behavior and source documents; distinguish
   verified facts, assumptions, recommendations, and approved decisions.
+- For applicable domains, verify current industry standards and guidance from
+  official or primary sources; record versions, status, links, and how relevant
+  requirements affect the spec. Never claim compliance without validation.
 - Produce a self-contained `spec.md` with traceable requirements, testable
   acceptance criteria, a dependency-aware backlog, and proportionate quality,
   risk, and rollout considerations.
