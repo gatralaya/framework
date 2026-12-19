@@ -17,6 +17,23 @@ function isReferenceDateFuture(value: string) {
   return value > new Date().toISOString().slice(0, 10);
 }
 
+export function calculateVelocityAverage(report: VelocityReportData) {
+  const available = report.points
+    .map((point) => point.velocity)
+    .filter((velocity): velocity is number => velocity !== null);
+  if (available.length === 0) return { average: null, count: 0 };
+  return {
+    average: available.reduce((sum, velocity) => sum + velocity, 0) / available.length,
+    count: available.length,
+  };
+}
+
+function formatVelocityAverage(value: number) {
+  return new Intl.NumberFormat(getLang() === "en" ? "en-US" : "id-ID", {
+    maximumFractionDigits: 1,
+  }).format(value);
+}
+
 function VelocityChart({ report }: { report: VelocityReportData }) {
   const width = Math.max(720, report.points.length * 120);
   const height = 330;
@@ -26,6 +43,7 @@ function VelocityChart({ report }: { report: VelocityReportData }) {
   const bottom = 232;
   const chartWidth = width - left - right;
   const chartHeight = bottom - top;
+  const { average } = calculateVelocityAverage(report);
   const maximum = Math.max(1, ...report.points.flatMap((point) =>
     point.velocity === null ? [] : [point.velocity],
   ));
@@ -78,6 +96,32 @@ function VelocityChart({ report }: { report: VelocityReportData }) {
             stroke="currentColor"
             strokeOpacity="0.5"
           />
+          {average !== null && (
+            <g data-testid="velocity-average-line">
+              <line
+                x1={left}
+                x2={width - right}
+                y1={y(average)}
+                y2={y(average)}
+                stroke="#7c3aed"
+                strokeWidth="2"
+                strokeDasharray="6 4"
+                aria-label={t("insights.velocity.average.chart_label", {
+                  value: formatVelocityAverage(average),
+                })}
+              />
+              <text
+                x={width - right - 4}
+                y={Math.max(top + 12, y(average) - 6)}
+                textAnchor="end"
+                className="fill-violet-700 dark:fill-violet-300 text-[12px] font-medium"
+              >
+                {t("insights.velocity.average.chart_label", {
+                  value: formatVelocityAverage(average),
+                })}
+              </text>
+            </g>
+          )}
           {report.points.map((point, index) => {
             const center = x(index);
             if (point.velocity === null) {
@@ -160,6 +204,16 @@ function VelocityChart({ report }: { report: VelocityReportData }) {
           </svg>
           {t("insights.velocity.status.unavailable")}
         </span>
+        {average !== null && (
+          <span>
+            <svg aria-hidden="true" viewBox="0 0 12 12" className="mr-2 inline-block h-3 w-3 align-middle">
+              <line x1="1" x2="11" y1="6" y2="6" stroke="#7c3aed" strokeWidth="2" strokeDasharray="3 2" />
+            </svg>
+            {t("insights.velocity.average.chart_label", {
+              value: formatVelocityAverage(average),
+            })}
+          </span>
+        )}
       </div>
     </Card>
   );
@@ -175,6 +229,9 @@ function pointStatus(point: VelocityReportData["points"][number]) {
 }
 
 export function VelocityReportView({ report }: { report: VelocityReportData }) {
+  const { average, count } = calculateVelocityAverage(report);
+  const formattedAverage = average === null ? "—" : formatVelocityAverage(average);
+
   return (
     <>
       {report.includes_synthetic_starter_activity && (
@@ -182,6 +239,20 @@ export function VelocityReportView({ report }: { report: VelocityReportData }) {
           {t("insights.sample_data.disclosure")}
         </Card>
       )}
+      <Card className="p-4">
+        <h2 className="font-semibold">{t("insights.velocity.average.label")}</h2>
+        <p className="mt-2 text-2xl font-semibold">
+          {formattedAverage}
+          {average !== null && (
+            <span className="ml-2 text-sm font-normal text-slate-500 dark:text-slate-400">
+              {t("insights.velocity.average.unit")}
+            </span>
+          )}
+        </p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          {t("insights.velocity.average.basis", { count: String(count) })}
+        </p>
+      </Card>
       <VelocityChart report={report} />
       <Card className="p-4">
         <h2 className="font-semibold">{t("insights.velocity.table.title")}</h2>

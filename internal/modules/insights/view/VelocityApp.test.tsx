@@ -101,6 +101,12 @@ describe("VelocityApp", () => {
         updatedAt: "2026-12-02T10:00:00Z",
       }),
       point({
+        id: "completed",
+        name: "Completed sprint",
+        referenceDate: "2026-12-08",
+        velocity: 3,
+      }),
+      point({
         id: "future",
         name: "Upcoming sprint",
         referenceDate: "2099-12-31",
@@ -125,8 +131,13 @@ describe("VelocityApp", () => {
     expect(sprintLabel).toBeTruthy();
     expect(sprintLabel?.hasAttribute("textLength")).toBe(false);
     expect(sprintLabel?.hasAttribute("lengthAdjust")).toBe(false);
+    expect(screen.getByRole("heading", { name: t("insights.velocity.average.label") })).toBeTruthy();
+    expect(screen.getByText(t("insights.velocity.average.basis", { count: "2" }))).toBeTruthy();
+    expect(screen.getAllByText(/1,5/).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("velocity-average-line")).toBeTruthy();
+    expect(screen.getAllByText(t("insights.velocity.average.chart_label", { value: "1,5" })).length).toBeGreaterThan(0);
     const table = screen.getByRole("table", { name: t("insights.velocity.table.caption") });
-    expect(table.querySelectorAll("tbody tr")).toHaveLength(3);
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(4);
     const zeroRow = within(table).getByRole("row", { name: /Zero sprint/ });
     const futureRow = within(table).getByRole("row", { name: /Upcoming sprint/ });
     const missingRow = within(table).getByRole("row", { name: /Unprojected sprint/ });
@@ -141,6 +152,30 @@ describe("VelocityApp", () => {
     expect(missingRow.textContent).toContain(t("insights.velocity.status.history"));
     expect(missingRow.textContent).toContain("—");
     expect(screen.queryByText(t("insights.sample_data.disclosure"))).toBeNull();
+  });
+
+  it("shows unavailable average and omits the reference line when no sprint has velocity", async () => {
+    api.listWorkspaces.mockResolvedValue({ workspaces: [workspace] });
+    api.getVelocity.mockResolvedValue(report([
+      point({
+        id: "future",
+        name: "Upcoming sprint",
+        referenceDate: "2099-12-31",
+        velocity: null,
+      }),
+      point({
+        id: "missing",
+        name: "Unprojected sprint",
+        referenceDate: "2020-12-31",
+        velocity: null,
+      }),
+    ]));
+
+    renderVelocity({ search: "?workspace=workspace-1" });
+
+    expect(await screen.findByRole("heading", { name: t("insights.velocity.average.label") })).toBeTruthy();
+    expect(screen.getByText(t("insights.velocity.average.basis", { count: "0" }))).toBeTruthy();
+    expect(screen.queryByTestId("velocity-average-line")).toBeNull();
   });
 
   it("shows loading accessibly and then renders an empty sprint state", async () => {
