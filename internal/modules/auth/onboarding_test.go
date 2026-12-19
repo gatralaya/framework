@@ -30,6 +30,9 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 	cfg := framework.Default()
 	cfg.DatabaseURL = filepath.Join(t.TempDir(), "onboarding.db")
 	cfg.SessionSecret = "onboarding-test-secret"
+	cfg.CapacityCPUThresholdPercent = 100
+	cfg.CapacityMemoryThresholdPercent = 100
+	cfg.CapacityDiskThresholdPercent = 100
 	app, err := framework.New(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -43,6 +46,9 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		cfg := framework.Default()
 		cfg.DatabaseURL = filepath.Join(t.TempDir(), "onboarding-integration.db")
 		cfg.SessionSecret = "production-like-onboarding-secret"
+		cfg.CapacityCPUThresholdPercent = 100
+		cfg.CapacityMemoryThresholdPercent = 100
+		cfg.CapacityDiskThresholdPercent = 100
 		app, err := framework.New(cfg)
 		if err != nil {
 			t.Fatal(err)

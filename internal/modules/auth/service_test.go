@@ -289,7 +289,7 @@ func TestDevelopmentOTPEmailFailureFallsBackToDevCode(t *testing.T) {
 
 	previousSender := sendOTPEmail
 	sendOTPEmail = func(string, string, string) error {
-		return errors.New("550 daily sending limit exceeded")
+		return errors.New("mock SMTP daily sending limit exceeded")
 	}
 	t.Cleanup(func() { sendOTPEmail = previousSender })
 
