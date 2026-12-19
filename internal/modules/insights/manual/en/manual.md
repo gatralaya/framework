@@ -100,7 +100,23 @@ number of tasks committed at the start of the sprint.
 
 The chart shows one result per sprint, while the table provides the sprint
 name, period, reference date, completed task count, total scope, percentage,
-and status in text.
+initial scope, commitment reliability, scope additions, scope removals,
+carryover, and status in text.
+
+When both `start_date` and `end_date` are set and projection history covers
+both boundaries without pending updates, the table also shows:
+
+- **Initial scope**: distinct task records in the sprint at the end of `start_date`.
+- **Commitment reliability**: percentage of `initial_scope` completed on or before
+  the end of `end_date` (`null` when `initial_scope` is zero).
+- **Scope additions / removals**: task membership transitions into or out of the
+  sprint during `[start_date, end_date]`.
+- **Carryover**: `initial_scope` tasks still unfinished at the end of `end_date`,
+  even if moved out of the sprint.
+
+If `start_date` or `end_date` is missing, a boundary is in the future, history
+has a gap, or projection updates are delayed, these commitment metrics are
+unavailable (`—`) and an explicit status reason is shown.
 
 - **0%** means history is available, scope is greater than zero, and no tasks
   were completed on the reference date.
@@ -119,3 +135,17 @@ History before the projection became available is not backfilled. If the
 workspace has no sprints, the page shows an empty state; an API load failure
 shows an error instead of a successful zero percentage. All statuses and values
 are available in the text table and are not distinguished by color alone.
+
+## Created vs. Resolved & Weekly Throughput
+
+This section on `/insights` displays weekly counts of created vs. resolved tasks, net backlog change, and average weekly throughput over the selected window.
+
+## Lead Time, On-Time Delivery & Workload
+
+This section on `/insights` displays three task-record metrics (including subtasks) for the selected UTC date range:
+
+- **Lead Time (Median & P85)**: elapsed time from task creation (`created_at`) to completion (`completed_at`). When no valid samples exist in the period, the value is shown as `—`.
+- **On-Time Delivery Rate**: percentage of completed tasks with a `due_date` finished on or before the end of that UTC day. When no eligible tasks exist, the value is shown as `—`, not `0%`.
+- **Workload per Assignee**: table of current active tasks, active overdue tasks, and period-completed tasks per assignee, including an **Unassigned** row.
+
+These metrics read `completed_at` directly from task records (not status-history projections), so reopened and re-completed tasks use their latest completion time.

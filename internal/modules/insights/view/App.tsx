@@ -4,7 +4,7 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
-import { getInsights, getVelocity, listWorkspaces, type InsightsReport, type VelocityReport, type Workspace } from "./api";
+import { getDeliveryWorkload, getFlow, getInsights, getVelocity, listWorkspaces, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type VelocityReport, type Workspace } from "./api";
 import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
 import { VelocityReportView } from "./components/VelocityReport";
 import { SprintCompletionLoadingSkeleton } from "./components/SprintCompletionLoadingSkeleton";
@@ -107,7 +107,7 @@ export function SprintCompletionApp({
   const loading = userLoading || workspacesLoading || reportLoading;
 
   return (
-    <div className="mx-auto w-full max-w-6xl">
+    <div className="w-full">
       <div className="space-y-4">
         <h1 className="text-xl font-semibold">{t("insights.completion.title")}</h1>
         {loading ? (
@@ -457,6 +457,8 @@ export function InsightsApp({
   const [workspacesLoading, setWorkspacesLoading] = useState(true);
   const [workspaceID, setWorkspaceID] = useState(() => readParam("workspace", search));
   const [report, setReport] = useState<InsightsReport | null>(null);
+  const [flowReport, setFlowReport] = useState<FlowReport | null>(null);
+  const [deliveryWorkload, setDeliveryWorkload] = useState<DeliveryWorkloadReport | null>(null);
   const [preset, setPreset] = useState(() => readParam("preset", search) || "7d");
   const [start, setStart] = useState(() => readParam("start", search));
   const [end, setEnd] = useState(() => readParam("end", search));
@@ -502,6 +504,16 @@ export function InsightsApp({
       setError(err instanceof Error ? err.message : t("insights.error_load"));
       setLoading(false);
     });
+    void getFlow(user.email, workspaceID).then((data) => {
+      if (!cancelled) setFlowReport(data);
+    }).catch(() => {
+      if (!cancelled) setFlowReport(null);
+    });
+    void getDeliveryWorkload(user.email, workspaceID, preset === "custom" ? start : "", preset === "custom" ? end : "").then((data) => {
+      if (!cancelled) setDeliveryWorkload(data);
+    }).catch(() => {
+      if (!cancelled) setDeliveryWorkload(null);
+    });
     return () => { cancelled = true; };
   }, [user?.email, userLoading]);
 
@@ -529,6 +541,16 @@ export function InsightsApp({
       setError(err instanceof Error ? err.message : t("insights.error_load"));
     }).finally(() => {
       if (!cancelled) setLoading(false);
+    });
+    void getFlow(user.email, workspaceID).then((data) => {
+      if (!cancelled) setFlowReport(data);
+    }).catch(() => {
+      if (!cancelled) setFlowReport(null);
+    });
+    void getDeliveryWorkload(user.email, workspaceID, preset === "custom" ? start : "", preset === "custom" ? end : "").then((data) => {
+      if (!cancelled) setDeliveryWorkload(data);
+    }).catch(() => {
+      if (!cancelled) setDeliveryWorkload(null);
     });
     return () => { cancelled = true; };
   }, [user?.email, userLoading, workspacesLoading, workspaceID, preset, start, end]);
@@ -686,6 +708,128 @@ export function InsightsApp({
               points={report.throughput_by_day ?? []}
               historyAvailable={report.history_available}
             />
+
+            {flowReport ? (
+              <Card className="p-4" data-testid="flow-metrics-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">Created vs. Resolved &amp; Weekly Throughput</h2>
+                  <span className="text-xs text-slate-500">
+                    Last {flowReport.weeks} weeks
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <p className="text-xs text-slate-500">Created</p>
+                    <p className="text-xl font-semibold">{flowReport.summary.total_created}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Resolved</p>
+                    <p className="text-xl font-semibold">{flowReport.summary.total_resolved}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Net Backlog</p>
+                    <p className="text-xl font-semibold">
+                      {flowReport.summary.net_backlog_change > 0
+                        ? `+${flowReport.summary.net_backlog_change}`
+                        : flowReport.summary.net_backlog_change}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Avg Weekly Throughput</p>
+                    <p className="text-xl font-semibold">
+                      {flowReport.summary.average_weekly_throughput.toFixed(1)}
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-4 space-y-2">
+                  {flowReport.buckets.map((bucket) => (
+                    <div
+                      key={bucket.period_start}
+                      className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300"
+                    >
+                      <span>{bucket.period_start}</span>
+                      <span>
+                        +{bucket.created_count} created / {bucket.resolved_count} resolved
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
+
+            {deliveryWorkload ? (
+              <Card className="p-4" data-testid="delivery-workload-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">Lead Time, On-Time Delivery &amp; Workload</h2>
+                  <span className="text-xs text-slate-500">
+                    {deliveryWorkload.start} – {deliveryWorkload.end} (UTC)
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <p className="text-xs text-slate-500">Lead Time (Median)</p>
+                    <p className="text-xl font-semibold">
+                      {deliveryWorkload.lead_time.median_seconds !== null
+                        ? `${(deliveryWorkload.lead_time.median_seconds / 86400).toFixed(1)}d`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Lead Time (P85)</p>
+                    <p className="text-xl font-semibold">
+                      {deliveryWorkload.lead_time.p85_seconds !== null
+                        ? `${(deliveryWorkload.lead_time.p85_seconds / 86400).toFixed(1)}d`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">On-Time Delivery</p>
+                    <p className="text-xl font-semibold">
+                      {deliveryWorkload.on_time_delivery.on_time_rate_pct !== null
+                        ? `${deliveryWorkload.on_time_delivery.on_time_rate_pct.toFixed(0)}%`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">On-Time / Late</p>
+                    <p className="text-xl font-semibold">
+                      {deliveryWorkload.on_time_delivery.eligible_count > 0
+                        ? `${deliveryWorkload.on_time_delivery.on_time_count} / ${deliveryWorkload.on_time_delivery.late_count}`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+                {deliveryWorkload.workload.length > 0 ? (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-700">
+                          <th className="py-1.5 pr-3 font-medium">Assignee</th>
+                          <th className="py-1.5 pr-3 font-medium">Active</th>
+                          <th className="py-1.5 pr-3 font-medium">Overdue</th>
+                          <th className="py-1.5 font-medium">Completed</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {deliveryWorkload.workload.map((row) => (
+                          <tr
+                            key={row.assignee_id || "__unassigned__"}
+                            className="border-b border-slate-100 last:border-b-0 dark:border-slate-800"
+                          >
+                            <td className="py-1.5 pr-3">{row.assignee_label}</td>
+                            <td className="py-1.5 pr-3">{row.active_count}</td>
+                            <td className="py-1.5 pr-3">{row.overdue_count}</td>
+                            <td className="py-1.5">{row.completed_in_period_count}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs text-slate-500">No active or completed tasks in this period.</p>
+                )}
+              </Card>
+            ) : null}
 
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {t("insights.period.summary", {

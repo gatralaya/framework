@@ -28,6 +28,8 @@ vi.mock("../../app/view/i18n", async () => {
 
 const api = vi.hoisted(() => ({
   getInsights: vi.fn(),
+  getFlow: vi.fn(async () => null),
+  getDeliveryWorkload: vi.fn(async () => null),
   listWorkspaces: vi.fn(),
 }));
 

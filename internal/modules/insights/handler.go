@@ -9,6 +9,7 @@ import (
 	"html/template"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +29,8 @@ type Handler struct {
 	sprintChartService      *SprintChartService
 	velocityService         *VelocityService
 	sprintCompletionService *SprintCompletionService
+	flowService             *FlowService
+	deliveryWorkloadService *DeliveryWorkloadService
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -41,6 +44,8 @@ func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *H
 		sprintChartService:      NewSprintChartService(controlDB, tenants),
 		velocityService:         NewVelocityService(controlDB, tenants),
 		sprintCompletionService: NewSprintCompletionService(controlDB, tenants),
+		flowService:             NewFlowService(controlDB, tenants),
+		deliveryWorkloadService: NewDeliveryWorkloadService(controlDB, tenants),
 	}
 }
 
@@ -58,11 +63,17 @@ func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
 	if h.sprintChartService != nil {
 		h.sprintChartService.WithTenantDB(db)
 	}
+	if h.flowService != nil {
+		h.flowService.WithTenantDB(db)
+	}
 	if h.velocityService != nil {
 		h.velocityService.WithTenantDB(db)
 	}
 	if h.sprintCompletionService != nil {
 		h.sprintCompletionService.WithTenantDB(db)
+	}
+	if h.deliveryWorkloadService != nil {
+		h.deliveryWorkloadService.WithTenantDB(db)
 	}
 	return h
 }
@@ -140,6 +151,43 @@ func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		log.Printf("velocity operation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) flow(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	weeks := defaultFlowWeeks
+	if rawWeeks := strings.TrimSpace(r.URL.Query().Get("weeks")); rawWeeks != "" {
+		parsed, err := strconv.Atoi(rawWeeks)
+		if err != nil || parsed <= 0 {
+			framework.ErrorJSON(w, http.StatusBadRequest, "invalid weeks parameter")
+			return
+		}
+		weeks = parsed
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+	report, err := h.flowService.Report(userID, workspaceID, weeks)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		log.Printf("flow operation: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
 		return
 	}
@@ -274,6 +322,35 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	report.Period.Preset = preset
+	framework.JSON(w, http.StatusOK, report)
+}
+
+func (h *Handler) deliveryWorkload(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.workspace_required"))
+		return
+	}
+	if err := framework.ChargeWorkspaceRequest(r.Context(), userID, workspaceID); err != nil {
+		framework.WriteChargeError(w, r, err)
+		return
+	}
+	start := strings.TrimSpace(r.URL.Query().Get("start"))
+	end := strings.TrimSpace(r.URL.Query().Get("end"))
+	report, err := h.deliveryWorkloadService.Report(userID, workspaceID, start, end)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		framework.ErrorJSON(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	framework.JSON(w, http.StatusOK, report)
 }
 

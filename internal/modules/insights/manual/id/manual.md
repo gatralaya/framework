@@ -103,7 +103,23 @@ tanggal acuan, bukan jumlah task yang dijanjikan pada awal sprint.
 
 Grafik menampilkan satu hasil per sprint, sedangkan tabel menyediakan nama
 sprint, periode, tanggal acuan, jumlah task selesai, total scope,
-persentase, dan status dalam teks.
+persentase, scope awal, reliabilitas komitmen, penambahan scope, pengurangan
+scope, carryover, dan status dalam teks.
+
+Jika `start_date` dan `end_date` tersedia serta riwayat proyeksi mencakup
+kedua batas tanpa pembaruan tertunda, tabel juga menampilkan:
+
+- **Scope awal**: jumlah record task unik di sprint pada akhir `start_date`.
+- **Reliabilitas komitmen**: persentase `initial_scope` yang selesai pada atau
+  sebelum akhir `end_date` (`null` jika `initial_scope` bernilai nol).
+- **Penambahan / pengurangan scope**: transisi keanggotaan task masuk atau
+  keluar sprint selama `[start_date, end_date]`.
+- **Carryover**: task dari `initial_scope` yang masih belum selesai pada akhir
+  `end_date`, termasuk jika dipindahkan keluar sprint.
+
+Jika `start_date` atau `end_date` kosong, batas masih di masa depan, riwayat
+belum lengkap, atau pembaruan proyeksi tertunda, metrik komitmen ini tidak
+tersedia (`—`) dan alasan statusnya ditampilkan secara eksplisit.
 
 - **0%** berarti riwayat tersedia, scope lebih dari nol, dan tidak ada task
   yang selesai pada tanggal acuan.
@@ -123,3 +139,17 @@ Riwayat sebelum proyeksi tersedia tidak dibackfill. Jika workspace tidak
 memiliki sprint, halaman menampilkan state kosong; kegagalan pemuatan API
 menampilkan error, bukan persentase nol. Semua status dan nilai tersedia dalam
 tabel teks serta tidak hanya dibedakan dengan warna.
+
+## Created vs. Resolved & Weekly Throughput
+
+Bagian ini menampilkan ringkasan mingguan jumlah task yang dibuat (*Created*) dibandingkan dengan task yang diselesaikan (*Resolved*), perubahan bersih backlog (*Net Backlog*), serta rata-rata *Weekly Throughput* pada halaman utama `/insights`.
+
+## Lead Time, On-Time Delivery & Workload
+
+Bagian ini pada `/insights` menampilkan tiga metrik berbasis record task (termasuk subtask) dalam rentang tanggal UTC yang dipilih:
+
+- **Lead Time (Median & P85)**: waktu dari task dibuat (`created_at`) hingga selesai (`completed_at`). Jika tidak ada sampel valid dalam periode, nilai ditampilkan sebagai `—`.
+- **On-Time Delivery Rate**: persentase task bertenggat yang selesai pada atau sebelum akhir hari UTC `due_date`. Jika tidak ada task bertenggat yang selesai, nilai ditampilkan sebagai `—`, bukan `0%`.
+- **Workload per Assignee**: tabel jumlah task aktif saat ini, task aktif yang melewati tenggat (*Overdue*), dan task selesai dalam periode per penanggung jawab, termasuk baris **Unassigned** untuk task belum ditugaskan.
+
+Metrik ini membaca `completed_at` langsung dari record task (bukan proyeksi riwayat status), sehingga task yang dibuka kembali dan diselesaikan ulang memakai waktu penyelesaian terbaru.

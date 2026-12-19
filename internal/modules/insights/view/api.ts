@@ -112,10 +112,21 @@ export type SprintCompletionReport = {
     completed: number | null;
     total_scope: number | null;
     completion_rate: number | null;
+    initial_scope?: number | null;
+    commitment_reliability?: number | null;
+    scope_additions?: number | null;
+    scope_removals?: number | null;
+    carryover?: number | null;
     history_available: boolean;
     history_available_from: string | null;
     projection_updated_at: string | null;
     projection_delayed: boolean;
+    metrics_status?: string;
+    initial_scope_status?: string;
+    commitment_reliability_status?: string;
+    scope_additions_status?: string;
+    scope_removals_status?: string;
+    carryover_status?: string;
   }>;
 };
 
@@ -170,6 +181,44 @@ export async function getVelocity(
   );
 }
 
+export type FlowBucket = {
+  period_start: string;
+  period_end: string;
+  created_count: number;
+  resolved_count: number;
+};
+
+export type FlowSummary = {
+  total_created: number;
+  total_resolved: number;
+  net_backlog_change: number;
+  average_weekly_throughput: number;
+};
+
+export type FlowReport = {
+  workspace_id: string;
+  weeks: number;
+  buckets: FlowBucket[];
+  summary: FlowSummary;
+  includes_synthetic_starter_activity: boolean;
+  generated_at: string;
+};
+
+export async function getFlow(
+  username: string,
+  workspaceID: string,
+  weeks = 8,
+): Promise<FlowReport> {
+  const params = new URLSearchParams({
+    workspace_id: workspaceID,
+    weeks: String(weeks),
+  });
+  return request<FlowReport>(
+    `/${username}/api/insights/flow?${params.toString()}`,
+    "insights.error_load",
+  );
+}
+
 export async function getSprintCompletion(
   username: string,
   workspaceID: string,
@@ -178,5 +227,52 @@ export async function getSprintCompletion(
   return request<SprintCompletionReport>(
     `/${username}/api/insights/sprint-completion?${params.toString()}`,
     "insights.completion.error_load",
+  );
+}
+
+export type LeadTimeSummary = {
+  sample_count: number;
+  median_seconds: number | null;
+  p85_seconds: number | null;
+};
+
+export type OnTimeDeliverySummary = {
+  eligible_count: number;
+  on_time_count: number;
+  late_count: number;
+  on_time_rate_pct: number | null;
+};
+
+export type WorkloadRow = {
+  assignee_id: string;
+  assignee_label: string;
+  active_count: number;
+  overdue_count: number;
+  completed_in_period_count: number;
+};
+
+export type DeliveryWorkloadReport = {
+  workspace_id: string;
+  start: string;
+  end: string;
+  lead_time: LeadTimeSummary;
+  on_time_delivery: OnTimeDeliverySummary;
+  workload: WorkloadRow[];
+  includes_synthetic_starter_activity: boolean;
+  generated_at: string;
+};
+
+export async function getDeliveryWorkload(
+  username: string,
+  workspaceID: string,
+  start = "",
+  end = "",
+): Promise<DeliveryWorkloadReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  if (start) params.set("start", start);
+  if (end) params.set("end", end);
+  return request<DeliveryWorkloadReport>(
+    `/${username}/api/insights/delivery-workload?${params.toString()}`,
+    "insights.error_load",
   );
 }
