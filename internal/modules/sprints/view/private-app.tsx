@@ -4,12 +4,12 @@ import type {
 } from "../../../components/private-app/contract";
 import { SprintLoadingSkeleton } from "./components/SprintLoadingSkeleton";
 
-function SprintsRouteLoading(_props: PrivatePageProps) {
+function SprintsRouteLoading({ skeletonKey = "sprints" }: PrivatePageProps & { skeletonKey?: string }) {
   return (
     <div className="space-y-4">
       <div
         aria-hidden="true"
-        data-route-skeleton="sprints"
+        data-route-skeleton={skeletonKey}
         className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3 rounded border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-950 sm:items-end sm:p-4"
         style={{ borderRadius: "4px" }}
       >
@@ -29,7 +29,7 @@ export const privateAppContribution: PrivateAppContribution = {
       path: "/sprints",
       mount: "user",
       menuKey: "sprints-management",
-      loadingFallback: SprintsRouteLoading,
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="sprints-management" />,
       load: async () => {
         const { SprintsApp } = await import("./App");
         return {
@@ -47,7 +47,7 @@ export const privateAppContribution: PrivateAppContribution = {
       path: "/sprints/burndown",
       mount: "user",
       menuKey: "burndown-burnup",
-      loadingFallback: SprintsRouteLoading,
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="burndown-burnup" />,
       load: async () => {
         const { SprintChartApp } = await import("./components/SprintChartApp");
         return {
@@ -65,7 +65,7 @@ export const privateAppContribution: PrivateAppContribution = {
       path: "/sprints/velocity",
       mount: "user",
       menuKey: "sprints-velocity",
-      loadingFallback: SprintsRouteLoading,
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="sprints-velocity" />,
       load: async () => {
         const { SprintVelocityPage } = await import("./components/SprintMetricsPages");
         return {
@@ -83,7 +83,7 @@ export const privateAppContribution: PrivateAppContribution = {
       path: "/sprints/completion",
       mount: "user",
       menuKey: "sprints-completion",
-      loadingFallback: SprintsRouteLoading,
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="sprints-completion" />,
       load: async () => {
         const { SprintCompletionPage } = await import("./components/SprintMetricsPages");
         return {
@@ -91,6 +91,48 @@ export const privateAppContribution: PrivateAppContribution = {
             return <SprintCompletionPage {...props} />;
           },
         };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/insights/sprints/burndown",
+      mount: "user",
+      menuKey: "burndown-burnup",
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="burndown-burnup" />,
+      load: async () => {
+        const { SprintChartApp } = await import("./components/SprintChartApp");
+        return { default: (props: PrivatePageProps) => <SprintChartApp {...props} /> };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/insights/velocity",
+      mount: "user",
+      menuKey: "insights-velocity",
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="insights-velocity" />,
+      load: async () => {
+        const { SprintVelocityPage } = await import("./components/SprintMetricsPages");
+        return { default: (props: PrivatePageProps) => <SprintVelocityPage {...props} /> };
+      },
+      loadPanel: async () => {
+        const { SprintManual } = await import("./components/SprintManual");
+        return { default: SprintManual };
+      },
+    },
+    {
+      path: "/insights/sprint-completion",
+      mount: "user",
+      menuKey: "insights-sprint-completion",
+      loadingFallback: (props) => <SprintsRouteLoading {...props} skeletonKey="insights-sprint-completion" />,
+      load: async () => {
+        const { SprintCompletionPage } = await import("./components/SprintMetricsPages");
+        return { default: (props: PrivatePageProps) => <SprintCompletionPage {...props} /> };
       },
       loadPanel: async () => {
         const { SprintManual } = await import("./components/SprintManual");

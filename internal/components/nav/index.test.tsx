@@ -304,12 +304,14 @@ describe("SiteNav", () => {
     expect(boardSubmenu.getAttribute("aria-current")).toBeNull();
   });
 
-  it("membuka grup tugas secara default dan menampilkan menu terkait di bawahnya", () => {
+  it("melipat grup tugas yang tidak aktif secara default", () => {
     render(<SiteNav items={TASK_ITEMS} path="/app" />);
 
-    const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
+    const parent = screen.getByRole("button", { name: t("tasks.menu.expand") });
+    expect(parent.getAttribute("aria-expanded")).toBe("false");
+    expect(parent.querySelector(".tabler-icon-chevron-right")).toBeTruthy();
+    fireEvent.click(parent);
     expect(parent.getAttribute("aria-expanded")).toBe("true");
-    expect(parent.querySelector(".tabler-icon-chevron-down")).toBeTruthy();
     for (const key of ["sprints", "plan", "insights"]) {
       expect(
         screen.getByRole("link", { name: t(`app.menu.${key}`) }),
@@ -335,11 +337,9 @@ describe("SiteNav", () => {
     const submenu = document.getElementById(insights.getAttribute("aria-controls") ?? "");
     expect(submenu?.hidden).toBe(false);
     const childRows = Array.from(submenu?.children ?? []);
-    const connector = childRows[0]?.querySelector(":scope > span[aria-hidden='true']");
-    expect(connector?.className).toContain("-left-3");
-    expect(connector?.className).toContain("top-[19.5px]");
-    expect(connector?.className).toContain("w-1.5");
-    expect(connector?.className).toContain("border-t");
+    const childDot = childRows[0]?.querySelector("a > span[aria-hidden='true']");
+    expect(childDot?.className).toContain("-left-[15px]");
+    expect(childRows[0]?.querySelector(":scope > span[aria-hidden='true']")).toBeNull();
     const parentConnector = submenu?.querySelector(":scope > span[aria-hidden='true']");
     expect(parentConnector?.className).toContain("-left-1");
     expect(parentConnector?.className).toContain("top-0");
@@ -410,11 +410,9 @@ describe("SiteNav", () => {
   it("mengirim navigasi submenu ke host SPA", () => {
     const onNavigate = vi.fn();
     render(<SiteNav items={TASK_ITEMS} path="/app" onNavigate={onNavigate} />);
-    const parent = screen.getByRole("button", { name: t("tasks.menu.collapse") });
+    const parent = screen.getByRole("button", { name: t("tasks.menu.expand") });
     fireEvent.click(parent);
-    expect(parent.getAttribute("aria-expanded")).toBe("false");
-    expect(parent.querySelector(".tabler-icon-chevron-right")).toBeTruthy();
-    fireEvent.click(parent);
+    expect(parent.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(screen.getByRole("link", { name: t("tasks.view.board") }));
     expect(onNavigate).toHaveBeenCalledWith("/tasks?view=board");
   });

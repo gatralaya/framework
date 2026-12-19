@@ -1,19 +1,19 @@
 import { useEffect, useState } from "react";
-import { getLang, t } from "../../app/view/i18n";
+import { t } from "../../app/view/i18n";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
 
 
-import { getAgingWIP, getDeliveryWorkload, getFlow, getInsights, listWorkspaces, type AgingWIPReport, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type Workspace } from "./api";
+import { getAgingWIP, getDeliveryWorkload, getFlow, getInsights, listWorkspaces, type AgingWIPReport, type DeliveryWorkloadReport, type FlowReport, type InsightsReport } from "./api";
 
 function getCustomRangeIssue(start: string, end: string): string {
   if (!start || !end) return "";
   const s = new Date(`${start}T00:00:00Z`).getTime();
   const e = new Date(`${end}T00:00:00Z`).getTime();
-  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return t("insights.period.invalid");
-  if ((e - s) / 86400000 > 731) return t("insights.period.too_long");
+  if (Number.isNaN(s) || Number.isNaN(e) || e < s) return "invalid";
+  if ((e - s) / 86400000 > 731) return "too_long";
   return "";
 }
 
@@ -27,7 +27,7 @@ function ThroughputChart({
   if (!historyAvailable) {
     return (
       <Card className="p-4 text-sm text-slate-500">
-        {t("insights.history.unavailable")}
+        {t("insights.history.not_available")}
       </Card>
     );
   }

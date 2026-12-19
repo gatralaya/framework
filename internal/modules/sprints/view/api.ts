@@ -1,5 +1,7 @@
-import type { Overview, SprintTask, WorkspaceMember } from "./types";
+import type { Overview, SprintTask, Workspace, WorkspaceMember } from "./types";
 import type { TaskGroup } from "../../tasks/view/types";
+
+export type { Sprint, Workspace } from "./types";
 
 async function request(path: string, opts: RequestInit = {}) {
   const res = await fetch(path, {
@@ -13,7 +15,7 @@ async function request(path: string, opts: RequestInit = {}) {
 }
 
 export async function listWorkspaces(username: string) {
-  return request(`/${username}/api/workspaces`) as Promise<{ workspaces: { id: string; name: string; type: string; role: string }[] }>;
+	return request(`/${username}/api/workspaces`) as Promise<{ workspaces: Workspace[] }>;
 }
 
 export async function listOverview(
@@ -149,15 +151,17 @@ export async function getSprintChart(
   if (start) params.set("start", start);
   if (end) params.set("end", end);
   return request(
-    `/${username}/api/sprints/${encodeURIComponent(sprintID)}/chart?${params.toString()}`,
+    `/${username}/api/insights/sprints/${encodeURIComponent(sprintID)}/chart?${params.toString()}`,
   ) as Promise<SprintChartReport>;
 }
 
 export type VelocityPoint = {
-  id: string;
-  name: string;
-  start_date: string | null;
-  end_date: string | null;
+	sprint: {
+		id: string;
+		name: string;
+		start_date: string | null;
+		end_date: string | null;
+	};
   reference_date: string;
   velocity: number | null;
   history_available: boolean;
@@ -170,6 +174,7 @@ export type VelocityReport = {
   workspace_id: string;
   unit: "tasks";
   generated_at: string;
+	includes_synthetic_starter_activity: boolean;
   points: VelocityPoint[];
 };
 
@@ -179,7 +184,7 @@ export async function getVelocity(
 ): Promise<VelocityReport> {
   const params = new URLSearchParams({ workspace_id: workspaceID });
   return request(
-    `/${username}/api/sprints/velocity?${params.toString()}`,
+    `/${username}/api/insights/velocity?${params.toString()}`,
   ) as Promise<VelocityReport>;
 }
 
@@ -222,6 +227,6 @@ export async function getSprintCompletion(
 ): Promise<SprintCompletionReport> {
   const params = new URLSearchParams({ workspace_id: workspaceID });
   return request(
-    `/${username}/api/sprints/completion?${params.toString()}`,
+    `/${username}/api/insights/sprint-completion?${params.toString()}`,
   ) as Promise<SprintCompletionReport>;
 }

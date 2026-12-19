@@ -362,10 +362,14 @@ export function SiteNav({
       active = false;
     };
   }, [list, username]);
-  const visibleList = filterVisibleItems(list, username, {
-    ...cachedVisibilityChecks(list, username),
-    ...visibilityChecks,
-  });
+  const visibleList = useMemo(
+    () =>
+      filterVisibleItems(list, username, {
+        ...cachedVisibilityChecks(list, username),
+        ...visibilityChecks,
+      }),
+    [list, username, visibilityChecks],
+  );
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -472,11 +476,11 @@ export function SiteNav({
             hidden={!isExpanded}
             className="relative ml-3 flex flex-col pl-2"
           >
+            {renderSubmenuItems(child.children, "nested")}
             <span
               aria-hidden="true"
               className="pointer-events-none absolute -left-1 top-0 bottom-5 z-10 border-l border-slate-200 dark:border-slate-800"
             />
-            {renderSubmenuItems(child.children, "nested")}
           </div>
         </div>
       );
@@ -584,11 +588,11 @@ export function SiteNav({
             hidden={iconOnly || !isExpanded}
             className="relative ml-5 flex flex-col pl-2"
           >
+            {renderSubmenuItems(item.children, "top")}
             <span
               aria-hidden="true"
               className="pointer-events-none absolute -left-px top-0 bottom-5 z-10 border-l border-slate-200 dark:border-slate-800"
             />
-            {renderSubmenuItems(item.children, "top")}
           </div>
         </div>
       );

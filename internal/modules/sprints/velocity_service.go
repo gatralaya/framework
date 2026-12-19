@@ -108,7 +108,7 @@ func (s *VelocityService) Report(userID, workspaceID string) (*VelocityReport, e
 		return nil, err
 	}
 
-	now := time.Now().UTC()
+	now := chartNow().UTC()
 	today := now.Format(time.DateOnly)
 	points := make([]VelocityPoint, 0, len(sprintItems))
 	includesSyntheticStarterActivity := false

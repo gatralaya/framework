@@ -20,12 +20,19 @@ import (
 // Handler menangani permintaan Sprint.
 type Handler struct {
 	service     *Service
+	tenantDB    *sql.DB
 	page        *template.Template
 	baseURL     string
 	tenants     *framework.TenantDatabaseResolver
 	controlDB   *sql.DB
 	lookupUser  func(email string) (string, bool)
 	lookupEmail func(userID string) (string, bool)
+}
+
+// WithTenantDB sets a direct tenant database for focused handler tests.
+func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
+	h.tenantDB = db
+	return h
 }
 
 // NewHandler membuat handler Sprint.
@@ -292,6 +299,8 @@ func (h *Handler) writeError(w http.ResponseWriter, r *http.Request, err error) 
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "sprints.validation_invalid_date"))
 	case errors.Is(err, ErrSprintDateRange):
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "sprints.validation_date_range"))
+	case errors.Is(err, ErrSprintChartPeriodInvalid), errors.Is(err, ErrSprintChartPeriodTooLong):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "sprints.validation_date_range"))
 	case errors.Is(err, ErrSprintTaskArchived):
 		framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "sprints.error_archived_task"))
 	case errors.Is(err, ErrSprintTaskMismatch), errors.Is(err, tasks.ErrTaskNotFound):
@@ -327,7 +336,17 @@ func (h *Handler) sprintChart(w http.ResponseWriter, r *http.Request) {
 	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
 	startStr := strings.TrimSpace(r.URL.Query().Get("start"))
 	endStr := strings.TrimSpace(r.URL.Query().Get("end"))
-	report, err := NewSprintChartService(h.controlDB, h.tenants).SprintBurndownReport(userID, workspaceID, sprintID, startStr, endStr)
+	if startStr == "" {
+		startStr = strings.TrimSpace(r.URL.Query().Get("start_date"))
+	}
+	if endStr == "" {
+		endStr = strings.TrimSpace(r.URL.Query().Get("end_date"))
+	}
+	service := NewSprintChartService(h.controlDB, h.tenants)
+	if h.tenantDB != nil {
+		service.WithTenantDB(h.tenantDB)
+	}
+	report, err := service.SprintBurndownReport(userID, workspaceID, sprintID, startStr, endStr)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -346,7 +365,11 @@ func (h *Handler) velocity(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	report, err := NewVelocityService(h.controlDB, h.tenants).Report(userID, workspaceID)
+	service := NewVelocityService(h.controlDB, h.tenants)
+	if h.tenantDB != nil {
+		service.WithTenantDB(h.tenantDB)
+	}
+	report, err := service.Report(userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return
@@ -365,7 +388,11 @@ func (h *Handler) sprintCompletion(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
 		return
 	}
-	report, err := NewSprintCompletionService(h.controlDB, h.tenants).Report(userID, workspaceID)
+	service := NewSprintCompletionService(h.controlDB, h.tenants)
+	if h.tenantDB != nil {
+		service.WithTenantDB(h.tenantDB)
+	}
+	report, err := service.Report(userID, workspaceID)
 	if err != nil {
 		h.writeError(w, r, err)
 		return

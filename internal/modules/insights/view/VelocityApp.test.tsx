@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../app/view/i18n";
-import { VelocityApp } from "./App";
+import { SprintVelocityPage } from "../../sprints/view/components/SprintMetricsPages";
 
 const testI18n = vi.hoisted(() => ({
   locale: "id" as "id" | "en",
@@ -31,7 +31,7 @@ const api = vi.hoisted(() => ({
   listWorkspaces: vi.fn(),
 }));
 
-vi.mock("./api", () => api);
+vi.mock("../../sprints/view/api", () => api);
 
 const user = { id: "owner-id", email: "owner@example.com" };
 const workspace = { id: "workspace-1", name: "Team", type: "shared" as const, role: "owner" as const };
@@ -74,10 +74,13 @@ function point({
 
 function renderVelocity(props: { search?: string; userLoading?: boolean } = {}) {
   return render(
-    <VelocityApp
-      search={props.search}
+    <SprintVelocityPage
+      search={props.search ?? ""}
       user={user}
       userLoading={props.userLoading ?? false}
+      pathname="/sprints/velocity"
+      hash=""
+      navigate={() => {}}
     />,
   );
 }
@@ -89,7 +92,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/insights/velocity");
 });
 
-describe("VelocityApp", () => {
+describe("SprintVelocityPage", () => {
   it("renders a chart and textual table distinguishing zero, future, missing history, and freshness", async () => {
     api.listWorkspaces.mockResolvedValue({ workspaces: [workspace] });
     api.getVelocity.mockResolvedValue(report([

@@ -279,7 +279,7 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		return nil, err
 	}
 
-	now := time.Now().UTC()
+	now := chartNow().UTC()
 	today := now.Format(time.DateOnly)
 	todayDate := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	referenceDates := make(map[string]string, len(sprintItems))

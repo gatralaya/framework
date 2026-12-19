@@ -18,7 +18,6 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-
 func TestResolveSprintChartPeriodDefaultsOverridesAndUTC(t *testing.T) {
 	oldNow := chartNow
 	chartNow = func() time.Time {
@@ -123,6 +122,17 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	}); err != nil {
 		t.Fatalf("insert member identity: %v", err)
 	}
+	if _, err := controlStore.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
+		ID:          "tenant-owner",
+		Payload:     []byte(`{}`),
+		ContentType: "application/json",
+		Metadata: map[string]any{
+			"email":      "owner@example.test",
+			"email_norm": "owner@example.test",
+		},
+	}); err != nil {
+		t.Fatalf("insert owner identity: %v", err)
+	}
 
 	oldTasksNow := tasks.Now
 	oldSprintsNow := chartNow
@@ -215,10 +225,23 @@ func newSprintChartFixture(t *testing.T) *sprintChartFixture {
 	}
 }
 
+func newSprintChartTestHandler(fixture *sprintChartFixture) *Handler {
+	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control).WithTenantDB(fixture.tenant)
+	store := collectionstore.New(fixture.control)
+	handler.lookupUser = func(email string) (string, bool) {
+		result, err := store.Search(context.Background(), collectionstore.UsersCollection,
+			collectionstore.SearchOptions{Filters: []collectionstore.Filter{{Field: "email_norm", Op: collectionstore.OpEqual, Value: email}}, Limit: 1})
+		if err != nil || len(result.Documents) == 0 {
+			return "", false
+		}
+		return result.Documents[0].ID, true
+	}
+	return handler
+}
 
 func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -303,7 +326,7 @@ func TestSprintChartMemberSuccessAndResponseShape(t *testing.T) {
 
 func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	t.Cleanup(func() { framework.CurrentUser = oldCurrentUser })
@@ -358,7 +381,7 @@ func TestSprintChartAuthorizationAndSprintIsolation(t *testing.T) {
 
 func TestVelocityFutureAndNoHistoryResponseShape(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -406,7 +429,7 @@ func TestVelocityFutureAndNoHistoryResponseShape(t *testing.T) {
 
 func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
@@ -416,7 +439,9 @@ func TestVelocityReferenceDateHistoryAndAuthorization(t *testing.T) {
 
 	oldNow := chartNow
 	chartNow = func() time.Time { return time.Date(2026, 3, 31, 12, 0, 0, 0, time.UTC) }
-	t.Cleanup(func() { chartNow = oldNow })
+	t.Cleanup(func() {
+		chartNow = oldNow
+	})
 
 	request := httptest.NewRequest(
 		http.MethodGet,
@@ -488,7 +513,7 @@ func TestVelocityOpenSprintUsesCurrentUTCDate(t *testing.T) {
 	}
 	t.Cleanup(func() { chartNow = oldNow })
 
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {
 		return fixture.memberID, true
@@ -958,7 +983,7 @@ func TestSprintCompletionPendingOutboxEventMarksProjectionDelayed(t *testing.T) 
 
 func TestSprintCompletionEndpointAuthorizationAndRoute(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) { return fixture.memberID, true }
@@ -1009,10 +1034,9 @@ func TestSprintCompletionEndpointAuthorizationAndRoute(t *testing.T) {
 	}
 }
 
-
 func TestSprintChartUnavailableHistoryAndPeriodValidation(t *testing.T) {
 	fixture := newSprintChartFixture(t)
-	handler := NewHandler(NewService(NewRepository(fixture.tenant)), nil).WithControlDB(fixture.control)
+	handler := newSprintChartTestHandler(fixture)
 
 	oldCurrentUser := framework.CurrentUser
 	framework.CurrentUser = func(*http.Request) (string, bool) {

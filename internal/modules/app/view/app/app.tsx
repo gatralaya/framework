@@ -462,7 +462,8 @@ function PrivateRoute({
   useEffect(() => {
     if (
       route.path !== "/tasks" &&
-      route.path !== "/sprints/burndown"
+      route.path !== "/sprints/burndown" &&
+      route.path !== "/insights/sprints/burndown"
     ) {
       setHeaderActions(null);
     }
@@ -493,6 +494,9 @@ function PrivateRoute({
               route.path === "/sprints/velocity" ||
               route.path === "/sprints/burndown" ||
               route.path === "/sprints/completion"
+              || route.path === "/insights/velocity"
+              || route.path === "/insights/sprints/burndown"
+              || route.path === "/insights/sprint-completion"
             }
             onSelect={(workspaceID) => {
               const params = new URLSearchParams(window.location.search);

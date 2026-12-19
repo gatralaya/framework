@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card } from "../../../../components/card";
 import type { PrivatePageProps } from "../../../../components/private-app/contract";
+import { t } from "../../../app/view/i18n";
 import {
   getSprintCompletion,
   getVelocity,
@@ -25,6 +26,7 @@ function useActiveWorkspace({ user, userLoading, search }: PrivatePageProps) {
   const [workspaceID, setWorkspaceID] = useState(() => readWorkspaceParam(search));
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [noWorkspaces, setNoWorkspaces] = useState(false);
 
   useEffect(() => {
     const param = readWorkspaceParam(search);
@@ -37,19 +39,19 @@ function useActiveWorkspace({ user, userLoading, search }: PrivatePageProps) {
       setLoading(false);
       return;
     }
-    const param = readWorkspaceParam(search);
-    if (param) {
-      setWorkspaceID(param);
-      setLoading(false);
-      return;
-    }
     let cancelled = false;
     setLoading(true);
     void listWorkspaces(user.email)
       .then((data) => {
         if (cancelled) return;
-        const first = data.workspaces?.[0]?.id ?? "";
-        setWorkspaceID(first);
+        const workspaces = data.workspaces ?? [];
+        setNoWorkspaces(workspaces.length === 0);
+        const requested = readWorkspaceParam(search);
+        setWorkspaceID(
+          workspaces.some((workspace) => workspace.id === requested)
+            ? requested
+            : workspaces[0]?.id ?? "",
+        );
       })
       .catch((err) => {
         if (!cancelled) setError(err instanceof Error ? err.message : "Failed to load workspaces");
@@ -62,11 +64,11 @@ function useActiveWorkspace({ user, userLoading, search }: PrivatePageProps) {
     };
   }, [user?.email, userLoading, search]);
 
-  return { username: user?.email ?? "", workspaceID, loading: userLoading || loading, error };
+  return { username: user?.email ?? "", workspaceID, loading: userLoading || loading, error, noWorkspaces };
 }
 
 export function SprintVelocityPage(props: PrivatePageProps) {
-  const { username, workspaceID, loading: wsLoading, error: wsError } = useActiveWorkspace(props);
+  const { username, workspaceID, loading: wsLoading, error: wsError, noWorkspaces } = useActiveWorkspace(props);
   const [report, setReport] = useState<VelocityReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -107,10 +109,13 @@ export function SprintVelocityPage(props: PrivatePageProps) {
       </Card>
     );
   }
+  if (noWorkspaces) {
+    return <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">{t("insights.velocity.no_workspaces")}</Card>;
+  }
   if (!report || report.points.length === 0) {
     return (
       <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-        No sprint velocity data available yet.
+        {t("insights.velocity.no_sprints")}
       </Card>
     );
   }
@@ -118,7 +123,7 @@ export function SprintVelocityPage(props: PrivatePageProps) {
 }
 
 export function SprintCompletionPage(props: PrivatePageProps) {
-  const { username, workspaceID, loading: wsLoading, error: wsError } = useActiveWorkspace(props);
+  const { username, workspaceID, loading: wsLoading, error: wsError, noWorkspaces } = useActiveWorkspace(props);
   const [report, setReport] = useState<SprintCompletionReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -159,10 +164,13 @@ export function SprintCompletionPage(props: PrivatePageProps) {
       </Card>
     );
   }
+  if (noWorkspaces) {
+    return <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">{t("insights.completion.no_workspaces")}</Card>;
+  }
   if (!report || report.points.length === 0) {
     return (
       <Card role="status" className="p-4 text-sm text-slate-500 dark:text-slate-400">
-        No sprint completion data available yet.
+        {t("insights.completion.no_sprints")}
       </Card>
     );
   }

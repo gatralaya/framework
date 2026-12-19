@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../app/view/i18n";
-import { SprintCompletionApp } from "./App";
+import { SprintCompletionPage } from "../../sprints/view/components/SprintMetricsPages";
 
 const testI18n = vi.hoisted(() => ({
   locale: "id" as "id" | "en",
@@ -32,7 +32,7 @@ const api = vi.hoisted(() => ({
   listWorkspaces: vi.fn(),
 }));
 
-vi.mock("./api", () => api);
+vi.mock("../../sprints/view/api", () => api);
 
 const user = { id: "owner-id", email: "owner@example.com" };
 const workspace = { id: "workspace-1", name: "Team", type: "shared" as const, role: "owner" as const };
@@ -66,10 +66,13 @@ function point(overrides: Record<string, unknown>) {
 
 function renderApp() {
   return render(
-    <SprintCompletionApp
+    <SprintCompletionPage
       search="?workspace=workspace-1"
       user={user}
       userLoading={false}
+      pathname="/sprints/completion"
+      hash=""
+      navigate={() => {}}
     />,
   );
 }
@@ -81,7 +84,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/insights/sprint-completion");
 });
 
-describe("SprintCompletionApp", () => {
+describe("SprintCompletionPage", () => {
   it("renders chart and table for zero, empty scope, future, missing history, and delayed data", async () => {
     api.listWorkspaces.mockResolvedValue({ workspaces: [workspace] });
     api.getSprintCompletion.mockResolvedValue(report([
