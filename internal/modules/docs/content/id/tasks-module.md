@@ -8,9 +8,9 @@ order: 1
 ## Ringkasan
 
 `tasks` adalah modul bawaan di `internal/modules/tasks/` yang menyediakan
-pengelolaan tugas. Modul ini memiliki halaman mandiri di `/tasks`, menu **Tugas**
+pengelolaan tugas. Modul ini memiliki halaman privat di `/{username}/tasks`, menu **Tugas**
 di `/app` dengan submenu Kanban, Daftar, dan Arsip, serta API JSON di
-`/api/tasks`.
+`/{username}/api/tasks`.
 
 Setiap tugas berada dalam satu workspace. Modul tasks bergantung pada
 [modul Workspaces](workspaces-module) untuk batas data, peran, dan daftar anggota
@@ -26,6 +26,9 @@ Halaman `/tasks` adalah SPA yang memilih tampilan lewat query string `view`:
   yang sama seperti papan.
 - **Arsip** (`view=archive`): tugas selesai yang sudah diarsipkan. Di sini tugas
   dapat dipulihkan atau dihapus permanen.
+- **Backlog** (`view=backlog`): tugas aktif yang belum masuk sprint. Tugas
+  berpindah kembali ke backlog menjadi `Belum dikerjakan` dan statusnya tidak
+  dapat diubah sampai dimasukkan ke sprint.
 
 Tab tampilan mendukung navigasi panah kiri/kanan serta atribut `role="tab"` dan
 `aria-selected`. Pada tampilan arsip, kontrol retensi ditampilkan sebaris dengan
@@ -106,19 +109,21 @@ selalu memakai keanggotaan workspace.
 
 | Method | Path | Fungsi |
 | --- | --- | --- |
-| `GET` | `/api/tasks` | Daftar tugas pada workspace aktif. |
-| `POST` | `/api/tasks` | Membuat tugas. |
-| `PATCH` | `/api/tasks/{id}` | Memperbarui tugas. |
-| `DELETE` | `/api/tasks/{id}` | Menghapus tugas. |
-| `POST` | `/api/tasks/{id}/archive` | Mengarsipkan tugas `done`. |
-| `POST` | `/api/tasks/{id}/restore` | Memulihkan tugas terarsip. |
-| `GET` | `/api/tasks/archived` | Daftar tugas terarsip. |
-| `GET` | `/api/tasks/settings` | Membaca retensi arsip workspace. |
-| `PATCH` | `/api/tasks/settings` | Mengubah retensi arsip (owner). |
-| `GET` | `/api/tasks/groups` | Daftar grup status. |
-| `POST` | `/api/tasks/groups` | Membuat grup status (owner). |
-| `PATCH` | `/api/tasks/groups/{id}` | Mengganti nama atau urutan grup (owner). |
-| `DELETE` | `/api/tasks/groups/{id}` | Menghapus grup kosong (owner). |
+| `GET` | `/{username}/api/tasks` | Daftar tugas pada workspace aktif. |
+| `POST` | `/{username}/api/tasks` | Membuat tugas. |
+| `PATCH` | `/{username}/api/tasks/{id}` | Memperbarui tugas. |
+| `DELETE` | `/{username}/api/tasks/{id}` | Menghapus tugas. |
+| `POST` | `/{username}/api/tasks/{id}/archive` | Mengarsipkan tugas `done`. |
+| `POST` | `/{username}/api/tasks/{id}/restore` | Memulihkan tugas terarsip. |
+| `GET` | `/{username}/api/tasks/archived` | Daftar tugas terarsip. |
+| `GET` | `/{username}/api/tasks/settings` | Membaca retensi arsip workspace. |
+| `PATCH` | `/{username}/api/tasks/settings` | Mengubah retensi arsip (owner). |
+| `GET` | `/{username}/api/tasks/groups` | Daftar grup status. |
+| `POST` | `/{username}/api/tasks/groups` | Membuat grup status (owner). |
+| `PATCH` | `/{username}/api/tasks/groups/{id}` | Mengganti nama atau urutan grup (owner). |
+| `DELETE` | `/{username}/api/tasks/groups/{id}` | Menghapus grup kosong (owner). |
+| `GET/POST/PATCH/DELETE` | `/{username}/api/tasks/{task_id}/comments` | Membaca atau mengelola komentar dan utas balasan. |
+| `POST/GET` | `/{username}/api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}` | Mengunggah atau mengunduh lampiran workspace. |
 
 Rute halaman `/tasks` memakai `AccessPublic` agar pengunjung tanpa sesi dapat
 dialihkan ke `/login`; seluruh endpoint API memerlukan sesi.

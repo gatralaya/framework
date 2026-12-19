@@ -39,6 +39,24 @@ routes that require a session. Manage entry routes serve the SPA shell; API
 routes return protected JSON. Public view/detail routes may render SSR when
 crawlability or SEO is needed.
 
+Private modules use the user namespace for page and API routes:
+`/{username}/...` and `/{username}/api/...`. The namespace provides stable
+navigation, bookmarks, and account-specific URLs; authorization is still enforced
+by the session and the workspace/tenant boundary, never by the username alone.
+
+## Application shell and frontend composition
+
+The private `/app` page is a shared SPA shell with the sidebar, header,
+workspace picker, and right control panel. Feature modules do not create their
+own application shell; each module contributes private routes that lazily load
+their React bundle, route-specific loading skeleton, and manual panel when
+available. A generated module registry combines those contributions into one
+client-side router, so navigation between modules needs no full-page request.
+
+A page route that does not itself load private data may use `AccessPublic` so
+the page code can perform the session redirect or validation. Data reads and
+mutations must remain `AccessPrivate`.
+
 ## Frontend build discovery
 
 Keep React/TypeScript code and optional public-page templates in the module's
@@ -59,6 +77,18 @@ For modules that show a manual in the UI, load the matching Markdown file for
 the selected language and render it in the module's manual panel. Follow
 `.opencode/skills/module-manual/SKILL.md` for the authoring and synchronization
 workflow.
+
+A module that displays a manual may also include:
+
+```text
+internal/modules/<name>/
+├── view/
+│   ├── private-app.tsx
+│   └── components/<Name>Manual.tsx
+└── manual/
+    ├── id/manual.md
+    └── en/manual.md
+```
 
 ## Background work
 

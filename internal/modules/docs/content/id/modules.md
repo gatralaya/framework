@@ -39,6 +39,24 @@ route yang membutuhkan session. Route masuk manajemen menyajikan shell SPA;
 route API mengembalikan JSON yang dilindungi. Route view/detail publik dapat
 merender SSR saat dibutuhkan crawlability atau SEO.
 
+Modul privat memakai namespace pengguna pada route halaman dan API:
+`/{username}/...` dan `/{username}/api/...`. Namespace memudahkan navigasi,
+bookmark, dan pemisahan URL antar akun; otorisasi tetap divalidasi oleh sesi
+serta batas data workspace/tenant, bukan dari nama username saja.
+
+## Shell aplikasi dan komposisi frontend
+
+Dashboard privat `/app` adalah shell SPA bersama dengan sidebar, header,
+workspace picker, dan panel kontrol kanan. Modul fitur tidak membuat shell
+aplikasi sendiri; setiap modul menyediakan kontribusi route privat yang lazily
+memuat bundle React, skeleton loading, serta panel manual bila tersedia.
+Registry modul hasil build menggabungkan kontribusi tersebut ke router klien
+tunggal, sehingga navigasi di antara modul tidak perlu full-page navigation.
+
+Route halaman yang tidak memuat data privat dapat memakai `AccessPublic` agar
+kode dapat menampilkan redirect atau validasi sesi. Endpoint mutasi dan pembacaan
+data tetap memakai `AccessPrivate`.
+
 ## Pencarian build frontend
 
 Simpan kode React/TypeScript dan template halaman publik opsional pada direktori
@@ -58,6 +76,18 @@ cara menggunakan atau mengoperasikan modul, bukan mengulang detail implementasi.
 Untuk modul yang menampilkan manual di UI, muat file Markdown sesuai bahasa
 yang dipilih dan tampilkan di panel manual modul. Ikuti
 `.opencode/skills/module-manual/SKILL.md` untuk alur penulisan dan sinkronisasi.
+
+Struktur modul yang menyediakan manual UI juga dapat menyertakan:
+
+```text
+internal/modules/<name>/
+├── view/
+│   ├── private-app.tsx
+│   └── components/<Name>Manual.tsx
+└── manual/
+    ├── id/manual.md
+    └── en/manual.md
+```
 
 ## Pekerjaan latar belakang
 

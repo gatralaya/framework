@@ -7,6 +7,8 @@ Dasbor menampilkan modul yang tersedia pada instalasi Gatra Framework.
 - Buka modul dari navigasi kiri atau kartu fitur.
 - Kartu **Backlog** membuka task aktif berstatus **Belum dikerjakan** yang
   belum masuk sprint.
+- Pilih workspace dari pemilih di header untuk mengubah konteks halaman tugas,
+  sprint, plan, atau wawasan yang mendukung pemilihan workspace.
 - Ciutkan navigasi untuk memperluas area kerja.
 
 ## Akun dan preferensi

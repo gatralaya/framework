@@ -6,8 +6,9 @@ di dalamnya.
 ## Daftar workspace
 
 - Masukkan nama lalu pilih **Buat workspace**.
-- Workspace pribadi hanya dapat digunakan oleh Anda. Workspace bersama dapat
-  dikelola melalui **Kelola workspace**.
+- Workspace pribadi hanya dapat digunakan oleh Anda dan tidak mendukung anggota,
+  pengubahan nama, atau penghapusan.
+- Workspace bersama dapat dikelola melalui **Kelola workspace**.
 - Pilih **Buka tugas** untuk melihat task.
 
 ## Data awal akun baru

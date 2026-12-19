@@ -34,7 +34,8 @@ Create a subtask from its parent task's details. Its status, dates, and assignee
 are managed separately.
 
 Comments are plain text, up to 2,000 characters. Authors can edit or delete
-their comments; workspace owners can delete members' comments.
+their comments and reply within the same thread. Workspace owners can delete
+members' comments.
 
 ## Groups and workspaces
 

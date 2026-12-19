@@ -13,7 +13,8 @@ workspaces to scope tasks, status groups, archive settings, and assignable
 members.
 
 - Standalone page: `/workspaces` (SPA) with the **Workspaces** menu in `/app`.
-- JSON API: `/api/workspaces` and `/api/workspace-invitations`.
+- JSON API: `/{username}/api/workspaces` and
+  `/{username}/api/workspace-invitations`.
 - Registration: `framework.RegisterModuleNamed("workspaces", Register)`, followed
   by a blank import in `internal/framework/builtins/modules.go`.
 
@@ -47,11 +48,11 @@ data boundary is still the workspace ID.
 
 ## Members
 
-- `GET /api/workspaces/{id}/members` returns active members, with the owner
+- `GET /{username}/api/workspaces/{id}/members` returns active members, with the owner
   listed first.
-- `POST /api/workspaces/{id}/members/{user_id}/remove` removes a member
+- `POST /{username}/api/workspaces/{id}/members/{user_id}/remove` removes a member
   (owner only).
-- `DELETE /api/workspaces/{id}/members/me` lets a member leave a shared
+- `DELETE /{username}/api/workspaces/{id}/members/me` lets a member leave a shared
   workspace.
 - A removed member loses access immediately. Task assignments to that member are
   cleared atomically, while the tasks themselves remain.
@@ -76,7 +77,7 @@ data boundary is still the workspace ID.
 
 ## Ownership transfer
 
-`POST /api/workspaces/{id}/transfer-ownership` moves the owner role to another
+`POST /{username}/api/workspaces/{id}/transfer-ownership` moves the owner role to another
 member of a shared workspace. The previous owner becomes a member afterwards.
 This action is required before an owner can leave the workspace.
 
@@ -84,21 +85,21 @@ This action is required before an owner can leave the workspace.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/workspaces` | List accessible workspaces. |
-| `POST` | `/api/workspaces` | Create a shared workspace. |
-| `GET` | `/api/workspaces/{id}` | Workspace detail. |
-| `PATCH` | `/api/workspaces/{id}` | Rename a workspace (owner). |
-| `DELETE` | `/api/workspaces/{id}` | Delete a shared workspace and its data (owner). |
-| `GET` | `/api/workspaces/{id}/members` | List workspace members. |
-| `POST` | `/api/workspaces/{id}/members/{user_id}/remove` | Remove a member (owner). |
-| `DELETE` | `/api/workspaces/{id}/members/me` | Leave a shared workspace (member). |
-| `GET` | `/api/workspaces/{id}/invitations` | List pending invitations (owner). |
-| `POST` | `/api/workspaces/{id}/invitations` | Send a new invitation (owner). |
-| `POST` | `/api/workspaces/{id}/invitations/{invitation_id}/resend` | Resend with a new token (owner). |
-| `DELETE` | `/api/workspaces/{id}/invitations/{invitation_id}` | Revoke a pending invitation (owner). |
-| `POST` | `/api/workspaces/{id}/transfer-ownership` | Transfer ownership (owner). |
-| `GET` | `/api/workspace-invitations/{id}?token=...` | Preview an invitation for the recipient. |
-| `POST` | `/api/workspace-invitations/{id}/accept` | Accept an invitation with a token in the body. |
+| `GET` | `/{username}/api/workspaces` | List accessible workspaces. |
+| `POST` | `/{username}/api/workspaces` | Create a shared workspace. |
+| `GET` | `/{username}/api/workspaces/{id}` | Workspace detail. |
+| `PATCH` | `/{username}/api/workspaces/{id}` | Rename a workspace (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}` | Delete a shared workspace and its data (owner). |
+| `GET` | `/{username}/api/workspaces/{id}/members` | List workspace members. |
+| `POST` | `/{username}/api/workspaces/{id}/members/{user_id}/remove` | Remove a member (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}/members/me` | Leave a shared workspace (member). |
+| `GET` | `/{username}/api/workspaces/{id}/invitations` | List pending invitations (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/invitations` | Send a new invitation (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/invitations/{invitation_id}/resend` | Resend with a new token (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}/invitations/{invitation_id}` | Revoke a pending invitation (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/transfer-ownership` | Transfer ownership (owner). |
+| `GET` | `/{username}/api/workspace-invitations/{id}?token=...` | Preview an invitation for the recipient. |
+| `POST` | `/{username}/api/workspace-invitations/{id}/accept` | Accept an invitation with a token in the body. |
 
 Every API endpoint requires a session. Page routes intentionally use
 `AccessPublic` so `/workspaces` can redirect visitors without a session to

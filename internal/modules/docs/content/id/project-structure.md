@@ -41,14 +41,16 @@ internal/modules/<name>/
 ├── routes.go
 ├── service.go
 ├── package.json
-└── view/
-    ├── App.tsx
-    ├── api.ts
-    ├── components/
-    │   └── *.tsx
-    ├── entry.tsx
-    └── pages/
-        └── *.gohtml
+├── view/
+│   ├── App.tsx
+│   ├── api.ts
+│   ├── components/
+│   │   └── *.tsx
+│   ├── private-app.tsx
+│   └── entry.tsx
+└── manual/
+    ├── id/manual.md
+    └── en/manual.md
 ```
 
 Tidak semua modul membutuhkan setiap berkas. Konvensi ini menjaga kode backend,
@@ -57,10 +59,18 @@ diimplementasikan.
 
 ## Alur request
 
-Permintaan API melewati handler modul menuju service dan repository, yang
-menggunakan database SQLite bersama. Permintaan halaman merender template HTML
-Go untuk respons awal; React melakukan hydration pada halaman untuk menambah
-interaksi sisi klien.
+Permintaan halaman privat dimuat melalui shell SPA `/app` dan router registry
+modul. Modul memuat bundle React, skeleton loading, dan panel manual secara lazy
+dengan owner yang tetap modul fitur.
+
+Permintaan API melewati middleware sesi, handler modul, service, dan repository.
+Data akun dan metadata control plane disimpan pada database kontrol. Data tenant
+modul dibuka melalui resolver database SQLite per pengguna/workspace owner,
+bukan memakai satu database shared untuk seluruh tenant.
+
+Halaman publik dapat merender SSR melalui template HTML Go. Untuk halaman privat
+yang membutuhkan dokumen awal, shell SSR hanya menyertakan menu dan data awal
+bukan rekaman workspace atau task privat.
 
 Gunakan `internal/framework/` untuk perilaku runtime bersama dan
 `internal/components/` untuk primitif UI yang dipakai lintas modul. Pertahankan

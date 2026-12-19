@@ -18,6 +18,13 @@ Gunakan primitif UI bersama dari `internal/components/` jika cocok dengan fitur.
 Tampilkan state loading, error, dan kosong yang dapat diakses saat data API
 diambil.
 
+Dalam aplikasi privat, shell header/sidebar/panel dijaga oleh modul `app`.
+Setiap modul fitur mendaftarkan route ke registry `private-app.tsx`, menyertakan
+fallback skeleton per route, dan memuat komponen React saat dibutuhkan.
+Panel manual modul adalah surface UI yang dipakai bila manual tersedia.
+Gunakan query string untuk context yang dapat dibagikan, misalnya workspace dan
+tampilan, serta pertahankan namespace `/{username}/...` saat membangun URL.
+
 ## Halaman publik yang dirender server
 
 Gunakan template HTML Go pada `view/pages/` secara selektif untuk URL

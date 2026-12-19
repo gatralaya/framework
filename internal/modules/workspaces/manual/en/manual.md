@@ -5,8 +5,9 @@ Workspaces keep tasks and members separate. Select a workspace to view its work.
 ## Workspace list
 
 - Enter a name and select **Create workspace**.
-- A personal workspace is for you only. Manage a shared workspace with
-  **Manage workspace**.
+- A personal workspace is for you only and does not support members, renaming,
+  or deletion.
+- Manage a shared workspace with **Manage workspace**.
 - Select **Open tasks** to view its tasks.
 
 ## New-account starter data

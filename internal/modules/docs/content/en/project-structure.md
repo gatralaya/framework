@@ -41,14 +41,16 @@ internal/modules/<name>/
 ├── routes.go
 ├── service.go
 ├── package.json
-└── view/
-    ├── App.tsx
-    ├── api.ts
-    ├── components/
-    │   └── *.tsx
-    ├── entry.tsx
-    └── pages/
-        └── *.gohtml
+├── view/
+│   ├── App.tsx
+│   ├── api.ts
+│   ├── components/
+│   │   └── *.tsx
+│   ├── private-app.tsx
+│   └── entry.tsx
+└── manual/
+    ├── id/manual.md
+    └── en/manual.md
 ```
 
 Not every module needs every file. The convention keeps backend code, SSR page
@@ -56,9 +58,17 @@ wrappers, and interactive UI close to the feature they implement.
 
 ## Request flow
 
-API requests pass through a module handler to its service and repository, which
-uses the shared SQLite database. Page requests render Go HTML templates for the
-initial response; React hydrates the page to add client-side interaction.
+Private page requests are composed by the `/app` SPA shell and the module route
+registry. Modules lazily load their React bundle, route-specific loading skeleton,
+and manual panel while retaining module ownership of those surfaces.
+
+API requests pass through session middleware, the module handler, service, and
+repository. Control-plane account and metadata data is stored in the control
+database. Module tenant data is opened through a per-user/workspace-owner SQLite
+database resolver, rather than sharing one database across every tenant.
+
+Public pages can use Go HTML templates for SSR. Private page shells should only
+include menus and initial shell data, never workspace or task records.
 
 Use `internal/framework/` for shared runtime behavior and
 `internal/components/` for UI primitives used across modules. Keep feature

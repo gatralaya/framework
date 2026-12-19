@@ -35,7 +35,8 @@ Buat subtask dari detail task induk. Status, tanggal, dan penanggung jawabnya
 dikelola terpisah.
 
 Komentar teks maksimal 2.000 karakter. Penulis dapat mengubah atau menghapus
-komentarnya; owner workspace dapat menghapus komentar anggota.
+komentarnya, serta membalas komentar dalam utas yang sama. Owner workspace dapat
+menghapus komentar anggota.
 
 ## Grup dan workspace
 

@@ -8,8 +8,9 @@ order: 1
 ## Overview
 
 `tasks` is a built-in module in `internal/modules/tasks/` that provides task
-management. It has a standalone page at `/tasks`, a **Tasks** menu in `/app` with
-Kanban, List, and Archive submenus, and a JSON API under `/api/tasks`.
+management. It has a private page at `/{username}/tasks`, a **Tasks** menu in `/app` with
+Kanban, List, and Archive submenus, and a JSON API under
+`/{username}/api/tasks`.
 
 Every task belongs to one workspace. The tasks module depends on the
 [Workspaces module](workspaces-module) for the data boundary, roles, and the list
@@ -25,6 +26,9 @@ The `/tasks` page is a SPA that selects its view through the `view` query string
   the board.
 - **Archive** (`view=archive`): completed tasks that have been archived. Tasks
   can be restored or permanently deleted here.
+- **Backlog** (`view=backlog`): active tasks that are not in a sprint. A task
+  moved back to the backlog returns to **To do** and cannot change status until
+  it is added to a sprint.
 
 The view tabs support left/right arrow navigation plus `role="tab"` and
 `aria-selected` attributes. In the archive view, the retention control is
@@ -102,19 +106,21 @@ always uses workspace membership.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/tasks` | List tasks in the active workspace. |
-| `POST` | `/api/tasks` | Create a task. |
-| `PATCH` | `/api/tasks/{id}` | Update a task. |
-| `DELETE` | `/api/tasks/{id}` | Delete a task. |
-| `POST` | `/api/tasks/{id}/archive` | Archive a `done` task. |
-| `POST` | `/api/tasks/{id}/restore` | Restore an archived task. |
-| `GET` | `/api/tasks/archived` | List archived tasks. |
-| `GET` | `/api/tasks/settings` | Read workspace archive retention. |
-| `PATCH` | `/api/tasks/settings` | Change archive retention (owner). |
-| `GET` | `/api/tasks/groups` | List status groups. |
-| `POST` | `/api/tasks/groups` | Create a status group (owner). |
-| `PATCH` | `/api/tasks/groups/{id}` | Rename or reorder a group (owner). |
-| `DELETE` | `/api/tasks/groups/{id}` | Delete an empty group (owner). |
+| `GET` | `/{username}/api/tasks` | List tasks in the active workspace. |
+| `POST` | `/{username}/api/tasks` | Create a task. |
+| `PATCH` | `/{username}/api/tasks/{id}` | Update a task. |
+| `DELETE` | `/{username}/api/tasks/{id}` | Delete a task. |
+| `POST` | `/{username}/api/tasks/{id}/archive` | Archive a `done` task. |
+| `POST` | `/{username}/api/tasks/{id}/restore` | Restore an archived task. |
+| `GET` | `/{username}/api/tasks/archived` | List archived tasks. |
+| `GET` | `/{username}/api/tasks/settings` | Read workspace archive retention. |
+| `PATCH` | `/{username}/api/tasks/settings` | Change archive retention (owner). |
+| `GET` | `/{username}/api/tasks/groups` | List status groups. |
+| `POST` | `/{username}/api/tasks/groups` | Create a status group (owner). |
+| `PATCH` | `/{username}/api/tasks/groups/{id}` | Rename or reorder a group (owner). |
+| `DELETE` | `/{username}/api/tasks/groups/{id}` | Delete an empty group (owner). |
+| `GET/POST/PATCH/DELETE` | `/{username}/api/tasks/{task_id}/comments` | Read or manage comments and reply threads. |
+| `POST/GET` | `/{username}/api/tasks/attachments/{workspace_id}/{attachment_id}/{filename}` | Upload or download a workspace attachment. |
 
 The `/tasks` page route uses `AccessPublic` so visitors without a session can be
 redirected to `/login`; every API endpoint requires a session.

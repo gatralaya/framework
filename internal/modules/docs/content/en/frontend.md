@@ -17,6 +17,13 @@ URL when appropriate.
 Use shared UI primitives from `internal/components/` when they fit the feature.
 Show accessible loading, error, and empty states while API data is fetched.
 
+In the private application, the `app` module owns the shared
+header/sidebar/panel shell. Each feature module registers routes through
+`private-app.tsx`, provides a route-specific loading fallback, and loads its
+React component only when needed. A module manual is an optional right-panel
+surface. Use query parameters for shareable context such as workspace and view,
+and preserve the `/{username}/...` namespace when constructing URLs.
+
 ## Public server-rendered pages
 
 Use Go HTML templates under `view/pages/` selectively for public view/detail

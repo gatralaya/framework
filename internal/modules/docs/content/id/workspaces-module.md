@@ -12,7 +12,8 @@ batas data kolaboratif bagi fitur lain. Modul Tasks memakai workspace untuk
 membatasi tugas, grup status, pengaturan arsip, dan anggota yang dapat ditugaskan.
 
 - Halaman mandiri: `/workspaces` (SPA) dengan menu **Workspace** di `/app`.
-- API JSON: `/api/workspaces` dan `/api/workspace-invitations`.
+- API JSON: `/{username}/api/workspaces` dan
+  `/{username}/api/workspace-invitations`.
 - Registrasi: `framework.RegisterModuleNamed("workspaces", Register)`, diikuti
   blank import di `internal/framework/builtins/modules.go`.
 
@@ -47,11 +48,11 @@ workspace karena batas datanya tetap ID.
 
 ## Anggota
 
-- `GET /api/workspaces/{id}/members` mengembalikan anggota aktif; owner berada
+- `GET /{username}/api/workspaces/{id}/members` mengembalikan anggota aktif; owner berada
   di urutan pertama.
-- `POST /api/workspaces/{id}/members/{user_id}/remove` mengeluarkan anggota
+- `POST /{username}/api/workspaces/{id}/members/{user_id}/remove` mengeluarkan anggota
   (khusus owner).
-- `DELETE /api/workspaces/{id}/members/me` membuat member keluar dari workspace
+- `DELETE /{username}/api/workspaces/{id}/members/me` membuat member keluar dari workspace
   bersama.
 - Anggota yang dikeluarkan langsung kehilangan akses. Assignment tugas kepada
   anggota tersebut dibersihkan secara atomik, sedangkan tugasnya tetap ada.
@@ -75,7 +76,7 @@ workspace karena batas datanya tetap ID.
 
 ## Transfer kepemilikan
 
-`POST /api/workspaces/{id}/transfer-ownership` memindahkan peran owner ke anggota
+`POST /{username}/api/workspaces/{id}/transfer-ownership` memindahkan peran owner ke anggota
 lain dari workspace bersama. Setelah transfer, owner lama menjadi member. Aksi
 ini diperlukan sebelum owner dapat keluar dari workspace.
 
@@ -83,21 +84,21 @@ ini diperlukan sebelum owner dapat keluar dari workspace.
 
 | Method | Path | Fungsi |
 | --- | --- | --- |
-| `GET` | `/api/workspaces` | Daftar workspace yang dapat diakses. |
-| `POST` | `/api/workspaces` | Membuat workspace bersama. |
-| `GET` | `/api/workspaces/{id}` | Detail workspace. |
-| `PATCH` | `/api/workspaces/{id}` | Mengganti nama workspace (owner). |
-| `DELETE` | `/api/workspaces/{id}` | Menghapus workspace bersama beserta datanya (owner). |
-| `GET` | `/api/workspaces/{id}/members` | Daftar anggota workspace. |
-| `POST` | `/api/workspaces/{id}/members/{user_id}/remove` | Mengeluarkan anggota (owner). |
-| `DELETE` | `/api/workspaces/{id}/members/me` | Keluar dari workspace bersama (member). |
-| `GET` | `/api/workspaces/{id}/invitations` | Daftar undangan pending (owner). |
-| `POST` | `/api/workspaces/{id}/invitations` | Mengirim undangan baru (owner). |
-| `POST` | `/api/workspaces/{id}/invitations/{invitation_id}/resend` | Mengirim ulang undangan dengan token baru (owner). |
-| `DELETE` | `/api/workspaces/{id}/invitations/{invitation_id}` | Membatalkan undangan pending (owner). |
-| `POST` | `/api/workspaces/{id}/transfer-ownership` | Memindahkan kepemilikan (owner). |
-| `GET` | `/api/workspace-invitations/{id}?token=...` | Pratinjau undangan untuk penerima. |
-| `POST` | `/api/workspace-invitations/{id}/accept` | Menerima undangan dengan token di body. |
+| `GET` | `/{username}/api/workspaces` | Daftar workspace yang dapat diakses. |
+| `POST` | `/{username}/api/workspaces` | Membuat workspace bersama. |
+| `GET` | `/{username}/api/workspaces/{id}` | Detail workspace. |
+| `PATCH` | `/{username}/api/workspaces/{id}` | Mengganti nama workspace (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}` | Menghapus workspace bersama beserta datanya (owner). |
+| `GET` | `/{username}/api/workspaces/{id}/members` | Daftar anggota workspace. |
+| `POST` | `/{username}/api/workspaces/{id}/members/{user_id}/remove` | Mengeluarkan anggota (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}/members/me` | Keluar dari workspace bersama (member). |
+| `GET` | `/{username}/api/workspaces/{id}/invitations` | Daftar undangan pending (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/invitations` | Mengirim undangan baru (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/invitations/{invitation_id}/resend` | Mengirim ulang undangan dengan token baru (owner). |
+| `DELETE` | `/{username}/api/workspaces/{id}/invitations/{invitation_id}` | Membatalkan undangan pending (owner). |
+| `POST` | `/{username}/api/workspaces/{id}/transfer-ownership` | Memindahkan kepemilikan (owner). |
+| `GET` | `/{username}/api/workspace-invitations/{id}?token=...` | Pratinjau undangan untuk penerima. |
+| `POST` | `/{username}/api/workspace-invitations/{id}/accept` | Menerima undangan dengan token di body. |
 
 Semua endpoint API memerlukan sesi. Route halaman sengaja `AccessPublic` agar
 `/workspaces` dapat mengalihkan pengunjung tanpa sesi ke `/login`.
