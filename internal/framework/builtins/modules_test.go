@@ -105,7 +105,7 @@ func TestTaskMenuContainsInsightsOverviewAndSprintChartHierarchy(t *testing.T) {
 	}
 	if completion.Key != "insights-sprint-completion" ||
 		completion.Href != "/insights/sprint-completion" ||
-		completion.LabelKey != "app.menu.sprint-completion" {
+		completion.LabelKey != "app.menu.insights-sprint-completion" {
 		t.Fatalf("insights sprint completion menu = %#v, want Sprint Completion child after Velocity", completion)
 	}
 	for _, item := range menu {

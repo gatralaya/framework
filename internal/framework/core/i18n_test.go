@@ -52,6 +52,12 @@ func TestLoadAndTranslate(t *testing.T) {
 	if got := T("en", "app.menu.sprint-completion"); got != "Sprint Completion" {
 		t.Errorf("en app.menu.sprint-completion = %q", got)
 	}
+	if got := T("id", "app.menu.insights-sprint-completion"); got != "Penyelesaian Sprint" {
+		t.Errorf("id app.menu.insights-sprint-completion = %q", got)
+	}
+	if got := T("en", "app.menu.insights-sprint-completion"); got != "Sprint Completion" {
+		t.Errorf("en app.menu.insights-sprint-completion = %q", got)
+	}
 	if got := T("id", "landing.cta.title"); got != "Kelola alur bisnis dalam satu ruang kerja" {
 		t.Errorf("id landing.cta.title = %q", got)
 	}

@@ -764,6 +764,7 @@
   "app.menu.burndown-burnup": "Sisa & Capaian Pekerjaan",
   "app.menu.velocity": "Kecepatan Sprint",
   "app.menu.sprint-completion": "Penyelesaian Sprint",
+  "app.menu.insights-sprint-completion": "Penyelesaian Sprint",
   "app.menu.insights-velocity": "Kecepatan Sprint",
   "insights.velocity.title": "Velocity",
   "insights.velocity.loading": "Memuat velocity…",

@@ -764,6 +764,7 @@
   "app.menu.burndown-burnup": "Remaining & Completed Work",
   "app.menu.velocity": "Sprint Velocity",
   "app.menu.sprint-completion": "Sprint Completion",
+  "app.menu.insights-sprint-completion": "Sprint Completion",
   "app.menu.insights-velocity": "Sprint Velocity",
   "insights.velocity.title": "Velocity",
   "insights.velocity.loading": "Loading velocity…",

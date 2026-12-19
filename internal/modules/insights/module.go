@@ -43,7 +43,7 @@ func Register(a *framework.App) {
 	framework.RegisterMenu(framework.MenuItem{
 		Key:       "insights-sprint-completion",
 		Href:      "/insights/sprint-completion",
-		LabelKey:  "app.menu.sprint-completion",
+		LabelKey:  "app.menu.insights-sprint-completion",
 		ParentKey: "insights",
 		AfterKey:  "insights-velocity",
 	})
