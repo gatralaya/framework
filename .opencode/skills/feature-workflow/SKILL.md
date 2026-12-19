@@ -34,15 +34,52 @@ Workflow spec ini hanya untuk perubahan **mayor**. Gunakan triase pada
    bersih dan terfokus, bukan riwayat percakapan mentah.
 4. **Orchestrator adalah satu-satunya hub** — builder dan reviewer tidak
    berkomunikasi langsung.
+5. **Continuity** — status workflow yang dibutuhkan untuk melanjutkan pekerjaan
+   harus tersedia di artefak persisten, bukan hanya di riwayat percakapan.
+
+## Checkpoint dan resume
+
+Orchestrator membuat atau memperbarui `handoff.md` di direktori yang sama
+dengan `spec.md`. Berkas ini adalah checkpoint operasional sementara, bukan
+pengganti spec, source code, atau bukti validasi. Jangan memasukkan seluruh
+transkrip, kredensial, token, atau data sensitif ke dalamnya; jangan commit
+berkas ini kecuali manusia secara eksplisit meminta dokumentasi handoff menjadi
+bagian dari deliverable.
+
+Buat checkpoint sebelum pergantian runtime/provider atau saat konteks mendekati
+batas, dan perbarui setelah setiap task selesai, setelah hasil review, serta
+sebelum berhenti atau meminta keputusan manusia. Jangan menunggu sampai konteks
+habis. Jika runtime berhenti mendadak, checkpoint terakhir hanya petunjuk awal;
+keadaan repo aktual tetap harus diperiksa.
+
+Setiap checkpoint mencatat secara ringkas:
+
+- waktu pembaruan, branch/commit, dan status spec yang disetujui;
+- tujuan, requirement/acceptance criteria yang relevan, serta keputusan dan
+  batas yang sudah disetujui;
+- status setiap task, temuan reviewer yang masih terbuka, dan blocker;
+- file/artefak yang berubah serta status worktree (staged, unstaged, untracked);
+- perintah validasi yang dijalankan dan hasilnya;
+- satu langkah berikutnya yang spesifik.
+
+Saat melanjutkan, agen harus membaca `handoff.md` dan `spec.md`, lalu memeriksa
+branch/commit, status worktree, diff, serta artefak yang disebutkan sebelum
+mengubah apa pun. Repo dan spec aktual mengungguli ringkasan handoff jika
+keduanya berbeda. Jangan mengulang task yang sudah terbukti selesai, menganggap
+tes masih berlaku tanpa bukti yang sesuai, atau melewati review. Jika konteks
+penting hilang atau ada konflik yang memengaruhi scope/keputusan, berhenti dan
+minta klarifikasi manusia. Handoff hanya portabel bila runtime berikutnya dapat
+mengakses worktree yang sama; jika worktree berbeda, branch/patch dan artefak
+untracked harus dipindahkan juga.
 
 ## Tanggung jawab empat agen
 
 - `@planner` berperan sebagai co-designer dan spec writer. Ia berinteraksi
   dengan manusia, menulis `spec.md`, dan tidak menulis kode.
 - `@orchestrator` membaca `spec.md`, membuat checklist dan Task Backlog
-  `Task 1 .. Task N`, menjalankan handoff, membaca laporan, dan melaporkan
-  hasil akhir. Ia tidak menulis atau memperbaiki kode dan tidak melakukan
-  review sendiri.
+  `Task 1 .. Task N`, memelihara `handoff.md`, menjalankan handoff, membaca
+  laporan, dan melaporkan hasil akhir. Ia tidak menulis atau memperbaiki kode
+  dan tidak melakukan review sendiri.
 - `@builder` mengimplementasikan payload task dari orchestrator dan mengembalikan
   artefak serta ringkasan perubahan. Ia tidak mengubah spek/arsitektur di luar
   kontrak dan tidak berkomunikasi langsung dengan reviewer.
@@ -81,7 +118,9 @@ langsung tanpa membuat spec.
 3. Untuk feature Gatra, terapkan [feature skill](/home/dev/project/gatraframework/.opencode/skills/feature/SKILL.md),
    [conventions](/home/dev/project/gatraframework/.opencode/skills/feature/CONVENTIONS.md),
    dan manual modul yang diwajibkan.
-4. Mulai eksekusi hanya dari Task 1.
+4. Buat `handoff.md` dengan status awal, branch/commit, backlog, dan langkah
+   berikutnya.
+5. Mulai eksekusi hanya dari Task 1.
 
 ### Fase 3: Build dan review per task
 

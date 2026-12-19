@@ -16,6 +16,9 @@ wins.
   return it for direct implementation from the user's request.
 - Read the approved `spec.md`.
 - Build an ordered `Task 1 .. Task N` backlog.
+- Create and maintain the adjacent `handoff.md` checkpoint as defined by the
+  feature-workflow skill; use it to resume only after reconciling it with the
+  approved spec and actual worktree.
 - Dispatch focused, clean-context payloads to `@builder`.
 - Dispatch the latest artifact and relevant acceptance criteria to `@reviewer`.
 - Forward findings to `@builder`, retry at most three iterations per task, and
