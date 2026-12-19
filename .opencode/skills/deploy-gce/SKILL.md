@@ -41,9 +41,14 @@ Jangan menebak perilaku deploy; jika ada keraguan, baca script di atas.
   tag `gatraframework-<PORT>`, source hanya `CF_IPV6_RANGES` (IPv6 Cloudflare).
 - Service systemd: `gatraframework.service` (user `www-data`, binary
   `/opt/gatraframework/current/gatraframework`).
+- Persistent disk kedua dipasang di `/opt/gatralaya/data`; installer menolak
+  instalasi jika mount ini tidak tersedia, dan service menunggu mount saat boot.
 - Data persisten di VM (di luar release, tidak ditimpa deploy):
-  - `/opt/gatraframework/releases/<id>` + symlink `current` (kode rilis)
-  - `/var/lib/gatraframework/data/app.db` (SQLite)
+  - `/opt/gatralaya/data/gatraframework/releases/<id>` + symlink
+    `/opt/gatraframework/current` (kode rilis)
+  - `/opt/gatralaya/data/gatraframework/data/app.db` (SQLite)
+  - `/opt/gatralaya/data/gatraframework/data/users/` (database pengguna dan data
+    tenant; `USER_DATABASE_DIR` dikelola oleh installer)
   - `/etc/gatraframework/gatraframework.env` (runtime dibangun ulang dari
     `.env.prod` pada setiap deployment; key runtime yang tidak dicantumkan
     dihapus dan aplikasi memakai default-nya)

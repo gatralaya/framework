@@ -57,7 +57,6 @@ function read_prod_file(path, line) {
 
 BEGIN {
   allowed["SESSION_SECRET"] = 1
-  allowed["USER_DATABASE_DIR"] = 1
   allowed["READ_TIMEOUT"] = 1
   allowed["WRITE_TIMEOUT"] = 1
   allowed["IDLE_TIMEOUT"] = 1
@@ -101,6 +100,7 @@ BEGIN {
   read_prod_file(prod_file)
   if (!has_session_secret) fail("SESSION_SECRET is required in .env.prod.")
   if (failed) exit 2
+  put("USER_DATABASE_DIR", "USER_DATABASE_DIR=" data_dir "/users")
 
   for (i = 1; i <= count; i++) print values[order[i]]
 }

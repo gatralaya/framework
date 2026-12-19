@@ -16,7 +16,7 @@ generated="$(awk \
   -v prod_file="$TMP_DIR/prod.env" \
   -v port=3000 \
   -v base_url=https://app.example.test \
-  -v data_dir=/var/lib/gatraframework/data \
+  -v data_dir=/opt/gatralaya/data/gatraframework/data \
   -v config_file=/opt/gatraframework/site-config.json \
   -f "$ROOT_DIR/scripts/write-gce-env.awk")"
 
@@ -29,7 +29,8 @@ assert_has() {
 
 assert_has "APP_ENV=production"
 assert_has "PORT=3000"
-assert_has "DATABASE_URL=/var/lib/gatraframework/data/app.db"
+assert_has "DATABASE_URL=/opt/gatralaya/data/gatraframework/data/app.db"
+assert_has "USER_DATABASE_DIR=/opt/gatralaya/data/gatraframework/data/users"
 assert_has "BASE_URL=https://app.example.test"
 assert_has "CONFIG_FILE=/opt/gatraframework/site-config.json"
 assert_has "SESSION_SECRET=production-secret"
@@ -42,7 +43,7 @@ rotated="$(awk \
   -v prod_file="$TMP_DIR/secret.env" \
   -v port=3000 \
   -v base_url=https://app.example.test \
-  -v data_dir=/var/lib/gatraframework/data \
+  -v data_dir=/opt/gatralaya/data/gatraframework/data \
   -f "$ROOT_DIR/scripts/write-gce-env.awk")"
 if ! grep -Fxq 'SESSION_SECRET=rotated-secret' <<<"$rotated"; then
   echo "Explicit SESSION_SECRET override was not applied." >&2
@@ -51,7 +52,7 @@ fi
 
 printf '# no overrides\n' >"$TMP_DIR/empty.env"
 
-for invalid_setting in "GCP_PROJECT=wrong-file" "PORT=4000" 'SESSION_SECRET=""'; do
+for invalid_setting in "GCP_PROJECT=wrong-file" "PORT=4000" 'SESSION_SECRET=""' "USER_DATABASE_DIR=/tmp/users"; do
   printf '%s\n' "$invalid_setting" >"$TMP_DIR/invalid.env"
   {
     printf '%s\n' 'SESSION_SECRET=production-secret'

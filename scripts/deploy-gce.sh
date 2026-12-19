@@ -601,6 +601,54 @@ print_deployment_instructions() {
   echo "  Origin protocol must be HTTP (for example, Cloudflare SSL mode Flexible)."
 }
 
+print_server_and_disk_status() {
+  local vm_status remote_command
+  vm_status="$(gcloud compute instances describe "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --format='value(status)')"
+  printf 'Final server and disk status (%s / %s):\n' "$INSTANCE" "$PROJECT"
+  printf '  VM: %s\n' "$vm_status"
+  if [[ "$vm_status" != "RUNNING" ]]; then
+    echo "Expected the deployment VM to be RUNNING." >&2
+    return 1
+  fi
+
+  remote_command="$(cat <<'EOF'
+set -u
+status=0
+service_status="$(systemctl is-active gatraframework.service 2>/dev/null || true)"
+health_code="$(curl --silent --max-time 10 --output /dev/null \
+  --write-out '%{http_code}' "http://127.0.0.1:$GATRA_PORT/health" || true)"
+mount_info="$(findmnt --noheadings --output TARGET,SOURCE,FSTYPE \
+  --mountpoint /opt/gatralaya/data 2>/dev/null || true)"
+
+printf '  Service: %s\n' "${service_status:-unknown}"
+printf '  Health: HTTP %s\n' "${health_code:-unavailable}"
+if [[ -n "$mount_info" ]]; then
+  printf '  Data disk mount: %s\n' "$mount_info"
+  if ! df -h / /opt/gatralaya/data; then
+    status=1
+  fi
+else
+  echo '  Data disk mount: missing at /opt/gatralaya/data'
+  if ! df -h /; then
+    status=1
+  fi
+  status=1
+fi
+
+if [[ "$service_status" != "active" || "$health_code" != "200" ]]; then
+  status=1
+fi
+exit "$status"
+EOF
+)"
+  remote_command="GATRA_PORT='$PORT'
+$remote_command"
+  gcloud compute ssh "$INSTANCE" \
+    --project="$PROJECT" --zone="$ZONE" --tunnel-through-iap \
+    --command="$remote_command"
+}
+
 # Execute deployment stages in order; always remove the local temporary build.
 main() {
   parse_args "$@"
@@ -623,6 +671,7 @@ main() {
   configure_firewall
   purge_cloudflare_cache
   print_deployment_instructions
+  print_server_and_disk_status
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

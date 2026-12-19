@@ -17,6 +17,43 @@ cleanup() {
 }
 trap cleanup EXIT
 
+prune_old_releases() {
+  local active_release active_name name
+  local kept_previous=false
+  local removed=0
+  local -a releases=()
+
+  active_release="$(readlink -f "$APP_ROOT/current")"
+  case "$active_release" in
+    "$RELEASES_DIR"/*) ;;
+    *)
+      echo "Active release is outside the releases directory; refusing cleanup." >&2
+      return 1
+      ;;
+  esac
+  if [[ ! -d "$active_release" ]]; then
+    echo "Active release directory is missing; refusing cleanup." >&2
+    return 1
+  fi
+  active_name="${active_release##*/}"
+
+  mapfile -t releases < <(
+    find "$RELEASES_DIR" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -r
+  )
+  for name in "${releases[@]}"; do
+    [[ "$name" =~ ^[0-9]{14}-[0-9]+$ ]] || continue
+    [[ "$name" == "$active_name" ]] && continue
+    if [[ "$kept_previous" == false ]]; then
+      kept_previous=true
+      continue
+    fi
+    rm -rf -- "$RELEASES_DIR/$name"
+    ((removed += 1))
+  done
+
+  echo "Release cleanup complete; kept the active release and its newest predecessor, removed $removed old releases."
+}
+
 if [[ ! "$PORT" =~ ^[0-9]{1,5}$ ]] || ((PORT < 1024 || PORT > 65535)); then
   echo "Invalid application port: $PORT" >&2
   exit 2
@@ -61,12 +98,19 @@ done
 
 RELEASE_ID="$(date -u +%Y%m%d%H%M%S)-$$"
 APP_ROOT=/opt/gatraframework
-RELEASE_DIR="$APP_ROOT/releases/$RELEASE_ID"
-DATA_DIR=/var/lib/gatraframework/data
+RELEASE_DISK=/opt/gatralaya/data
+RELEASES_DIR="$RELEASE_DISK/gatraframework/releases"
+DATA_DIR="$RELEASE_DISK/gatraframework/data"
 ENV_DIR=/etc/gatraframework
 ENV_FILE="$ENV_DIR/gatraframework.env"
 SITE_CONFIG_FILE="$APP_ROOT/site-config.json"
 
+if ! mountpoint -q "$RELEASE_DISK"; then
+  echo "Release disk is not mounted at $RELEASE_DISK; refusing installation." >&2
+  exit 1
+fi
+
+RELEASE_DIR="$RELEASES_DIR/$RELEASE_ID"
 install -d -o root -g root -m 0755 "$RELEASE_DIR"
 cp -a "$WORK_DIR/." "$RELEASE_DIR/"
 chown -R root:root "$RELEASE_DIR"
@@ -103,6 +147,7 @@ cat >/etc/systemd/system/gatraframework.service <<EOF
 [Unit]
 Description=GatraFramework server
 After=network.target
+RequiresMountsFor=$RELEASE_DISK
 
 [Service]
 Type=simple
@@ -151,6 +196,8 @@ if [[ "$HEALTH_CHECK_PASSED" != true ]]; then
   journalctl -u gatraframework.service -n 30 --no-pager
   exit 1
 fi
+
+prune_old_releases
 
 rm -f "$BUNDLE" "$STAGE_DIR/install-gce-release.sh" "$WRITE_ENV_SCRIPT"
 if [[ "$PROD_ENV_FILE" == "$STAGE_DIR/prod.env" ]]; then
