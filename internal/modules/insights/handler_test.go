@@ -683,6 +683,17 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
+	noEndSprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+		fixture.ownerID,
+		sprints.CreateSprintRequest{
+			WorkspaceID: fixture.workspace.ID,
+			Name:        "Sprint without end",
+			StartDate:   fixture.sprint.StartDate,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
 		t.Fatal(err)
 	}
@@ -697,8 +708,8 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 		report.GeneratedAt != "2026-03-31T12:00:00Z" {
 		t.Fatalf("report metadata = %+v", report)
 	}
-	if len(report.Points) != 5 {
-		t.Fatalf("completion points = %d, want five workspace sprints", len(report.Points))
+	if len(report.Points) != 6 {
+		t.Fatalf("completion points = %d, want six workspace sprints", len(report.Points))
 	}
 
 	points := make(map[string]SprintCompletionPoint, len(report.Points))
@@ -721,6 +732,15 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	}
 	if completed.ProjectionUpdatedAt == nil || completed.ProjectionDelayed {
 		t.Fatalf("fresh projection metadata = %+v", completed)
+	}
+	if completed.InitialScope != nil || completed.CommitmentReliability != nil ||
+		completed.ScopeAdditions != nil || completed.ScopeRemovals != nil ||
+		completed.Carryover != nil || completed.InitialScopeStatus != sprintMetricStatusHistoryGap ||
+		completed.CommitmentReliabilityStatus != sprintMetricStatusHistoryGap ||
+		completed.ScopeAdditionsStatus != sprintMetricStatusHistoryGap ||
+		completed.ScopeRemovalsStatus != sprintMetricStatusHistoryGap ||
+		completed.CarryoverStatus != sprintMetricStatusHistoryGap {
+		t.Fatalf("partial-history sprint commitment metrics = %+v, want history gap", completed)
 	}
 
 	emptyScope := points[fixture.noHistory.ID]
@@ -751,6 +771,238 @@ func TestSprintCompletionReferenceDateAggregatesAndFreshness(t *testing.T) {
 	}
 	if unavailable.ReferenceDate <= report.GeneratedAt[:10] {
 		t.Fatalf("future point date %s is not distinguishable from generated date %s", unavailable.ReferenceDate, report.GeneratedAt)
+	}
+
+	noEnd := points[noEndSprint.ID]
+	if noEnd.InitialScope != nil || noEnd.CommitmentReliability != nil ||
+		noEnd.ScopeAdditions != nil || noEnd.ScopeRemovals != nil ||
+		noEnd.Carryover != nil || noEnd.MetricsStatus != sprintMetricStatusMissingEndDate ||
+		noEnd.InitialScopeStatus != sprintMetricStatusMissingEndDate {
+		t.Fatalf("no-end sprint point = %+v, want all commitment metrics unavailable", noEnd)
+	}
+}
+
+func TestSprintCompletionCommitmentMetricsDeletedMovedAndReopened(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	oldTasksNow := tasks.Now
+	oldNow := Now
+	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
+	Now = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() {
+		tasks.Now = oldTasksNow
+		Now = oldNow
+	})
+
+	start := "2026-03-05"
+	end := "2026-03-10"
+	sprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+		fixture.ownerID,
+		sprints.CreateSprintRequest{
+			WorkspaceID: fixture.workspace.ID,
+			Name:        "Commitment sprint",
+			StartDate:   &start,
+			EndDate:     &end,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	taskRepo := tasks.NewRepository(fixture.tenant).WithUserDB(fixture.control)
+	taskService := tasks.NewService(taskRepo)
+	completed, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Completed initial", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Moved initial", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Deleted initial", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Reopened initial", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, task := range []*tasks.Task{completed, moved, deleted, reopened} {
+		if _, err := taskRepo.SetSprintInWorkspace(
+			task.ID, fixture.workspace.ID, &sprint.ID, "2026-03-05T12:00:00Z",
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	tasks.Now = func() string { return "2026-03-08T12:00:00Z" }
+	done := tasks.TaskStatusDone
+	if _, err := taskService.UpdateTaskByID(
+		fixture.ownerID, completed.ID, tasks.UpdateRequest{Status: &done},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskService.UpdateTaskByID(
+		fixture.ownerID, reopened.ID, tasks.UpdateRequest{Status: &done},
+	); err != nil {
+		t.Fatal(err)
+	}
+	todo := tasks.TaskStatusTodo
+	if _, err := taskService.UpdateTaskByID(
+		fixture.ownerID, reopened.ID, tasks.UpdateRequest{Status: &todo},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskRepo.SetSprintInWorkspace(
+		moved.ID, fixture.workspace.ID, nil, "2026-03-08T12:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if err := taskService.DeleteTaskByID(fixture.ownerID, deleted.ID); err != nil {
+		t.Fatal(err)
+	}
+	added, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Added during sprint", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskRepo.SetSprintInWorkspace(
+		added.ID, fixture.workspace.ID, &sprint.ID, "2026-03-08T12:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := NewSprintCompletionService(fixture.control, nil).
+		WithTenantDB(fixture.tenant).
+		Report(fixture.ownerID, fixture.workspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var point *SprintCompletionPoint
+	for i := range report.Points {
+		if report.Points[i].ID == sprint.ID {
+			point = &report.Points[i]
+			break
+		}
+	}
+	if point == nil {
+		t.Fatal("commitment sprint missing from report")
+	}
+	if point.InitialScope == nil || *point.InitialScope != 4 {
+		t.Fatalf("initial scope = %v, want 4", point.InitialScope)
+	}
+	if point.CommitmentReliability == nil ||
+		point.CommitmentReliabilityStatus != sprintMetricStatusAvailable ||
+		*point.CommitmentReliability != 25 {
+		t.Fatalf("commitment reliability = %+v, want 25", point)
+	}
+	if point.Carryover == nil || *point.Carryover != 2 {
+		t.Fatalf("carryover = %v, want 2 (moved and reopened initial tasks)", point.Carryover)
+	}
+	if point.ScopeAdditions == nil || *point.ScopeAdditions != 5 {
+		t.Fatalf("scope additions = %v, want 5 (four at start plus one during interval)", point.ScopeAdditions)
+	}
+	if point.ScopeRemovals == nil || *point.ScopeRemovals != 2 {
+		t.Fatalf("scope removals = %v, want 2 (deleted and moved)", point.ScopeRemovals)
+	}
+}
+
+func TestSprintCompletionPendingOutboxEventMarksProjectionDelayed(t *testing.T) {
+	fixture := newSprintChartFixture(t)
+	oldTasksNow := tasks.Now
+	oldNow := Now
+	tasks.Now = func() string { return "2026-03-05T12:00:00Z" }
+	Now = func() time.Time { return time.Date(2026, 3, 10, 12, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() {
+		tasks.Now = oldTasksNow
+		Now = oldNow
+	})
+
+	start := "2026-03-05"
+	end := "2026-03-10"
+	sprint, err := sprints.NewService(sprints.NewRepository(fixture.tenant)).Create(
+		fixture.ownerID,
+		sprints.CreateSprintRequest{
+			WorkspaceID: fixture.workspace.ID,
+			Name:        "Pending Outbox Sprint",
+			StartDate:   &start,
+			EndDate:     &end,
+		},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	taskRepo := tasks.NewRepository(fixture.tenant).WithUserDB(fixture.control)
+	taskService := tasks.NewService(taskRepo)
+	initialTask, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Initial Task", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskRepo.SetSprintInWorkspace(
+		initialTask.ID, fixture.workspace.ID, &sprint.ID, "2026-03-05T12:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tasks.ProcessSprintBurndownOutboxBatch(context.Background(), fixture.tenant, 50); err != nil {
+		t.Fatalf("process outbox: %v", err)
+	}
+
+	// Create a new task and assign it to the sprint without processing the outbox batch
+	// so an unprocessed outbox event remains while projection timestamps are still equal/old.
+	tasks.Now = func() string { return "2026-03-07T12:00:00Z" }
+	unprocessedTask, err := taskService.CreateTaskInWorkspace(
+		fixture.ownerID, fixture.workspace.ID, "Unprocessed Task", "", tasks.TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := taskRepo.SetSprintInWorkspace(
+		unprocessedTask.ID, fixture.workspace.ID, &sprint.ID, "2026-03-07T12:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	report, err := NewSprintCompletionService(fixture.control, nil).
+		WithTenantDB(fixture.tenant).
+		Report(fixture.ownerID, fixture.workspace.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var point *SprintCompletionPoint
+	for i := range report.Points {
+		if report.Points[i].ID == sprint.ID {
+			point = &report.Points[i]
+			break
+		}
+	}
+	if point == nil {
+		t.Fatal("pending outbox sprint missing from report")
+	}
+	if !point.ProjectionDelayed {
+		t.Fatalf("expected projection_delayed=true when outbox has unprocessed events")
+	}
+	if point.MetricsStatus != sprintMetricStatusProjectionDelayed {
+		t.Fatalf("metrics_status = %q, want %q", point.MetricsStatus, sprintMetricStatusProjectionDelayed)
+	}
+	if point.InitialScope != nil || point.CommitmentReliability != nil || point.ScopeAdditions != nil || point.ScopeRemovals != nil || point.Carryover != nil {
+		t.Fatalf("expected new metrics to be nil when projection is delayed, got %+v", point)
 	}
 }
 

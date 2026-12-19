@@ -260,6 +260,9 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 			{Key: "synthetic_total_scope", Type: collectionstore.FieldInteger},
 			{Key: "synthetic_completed", Type: collectionstore.FieldInteger},
 			{Key: "synthetic_event_count", Type: collectionstore.FieldInteger},
+			{Key: "task_state_available", Type: collectionstore.FieldBoolean},
+			{Key: "scope_additions", Type: collectionstore.FieldInteger},
+			{Key: "scope_removals", Type: collectionstore.FieldInteger},
 			{Key: "updated_at", Type: collectionstore.FieldText, Required: true},
 		},
 		Indexes: []collectionstore.IndexSpec{
@@ -1799,9 +1802,9 @@ func (r *Repository) DeleteTaskInWorkspace(id, workspaceID string) error {
 			if err != nil {
 				return err
 			}
-			if err := insertSprintBurndownEventWithProvenanceTx(
+			if err := insertSprintBurndownDeletionEventTx(
 				ctx, tx, task.WorkspaceID, task.ID, task.SprintID, beforeIsDone,
-				nil, false, Now(), task.SyntheticStarterActivity,
+				Now(), task.SyntheticStarterActivity,
 			); err != nil {
 				return err
 			}

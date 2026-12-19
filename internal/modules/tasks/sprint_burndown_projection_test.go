@@ -465,6 +465,282 @@ func TestSprintBurndownOutboxOrdersEqualTimestampTransitions(t *testing.T) {
 	assertSprintBurndownPoint(t, points[0], "2026-06-03", int64Pointer(0), int64Pointer(0), int64Pointer(0))
 }
 
+func TestSprintBurndownMetricsProjectionTracksBoundaryScopeAndRepeatedTransitions(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(repo)
+	workspace, err := service.PersonalWorkspace("user-metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sprintID := "sprint-metrics"
+
+	setSprintBurndownNow(t, "2026-09-30T10:00:00Z")
+	taskOne, err := service.CreateTaskInWorkspace(
+		"user-metrics", workspace.ID, "Initial one", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(taskOne.ID, workspace.ID, &sprintID, "2026-09-30T11:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	taskTwo, err := service.CreateTaskInWorkspace(
+		"user-metrics", workspace.ID, "Initial two", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(taskTwo.ID, workspace.ID, &sprintID, "2026-09-30T12:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	setSprintBurndownNow(t, "2026-10-02T10:00:00Z")
+	taskThree, err := service.CreateTaskInWorkspace(
+		"user-metrics", workspace.ID, "Added later", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(taskThree.ID, workspace.ID, &sprintID, "2026-10-02T11:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(taskOne.ID, workspace.ID, nil, "2026-10-03T11:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(taskOne.ID, workspace.ID, &sprintID, "2026-10-04T11:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
+
+	setSprintBurndownNow(t, "2026-10-05T11:00:00Z")
+	done := TaskStatusDone
+	if _, err := service.UpdateTaskByID("user-metrics", taskTwo.ID, UpdateRequest{Status: &done}); err != nil {
+		t.Fatal(err)
+	}
+	setSprintBurndownNow(t, "2026-10-06T11:00:00Z")
+	todo := TaskStatusTodo
+	if _, err := service.UpdateTaskByID("user-metrics", taskTwo.ID, UpdateRequest{Status: &todo}); err != nil {
+		t.Fatal(err)
+	}
+
+	processed, err := ProcessSprintBurndownOutboxBatch(context.Background(), db, 50)
+	if err != nil || processed != 7 {
+		t.Fatalf("processed=%d err=%v; want 7 sprint/status transitions", processed, err)
+	}
+	metrics, err := repo.SprintBurndownMetricsInPeriod(
+		workspace.ID, sprintID, "2026-10-01", "2026-10-06",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !metrics.HistoryAvailable || !metrics.InitialScopeAvailable {
+		t.Fatalf("metrics should have complete boundary history: %+v", metrics)
+	}
+	if got := len(metrics.InitialScopeTaskIDs); got != 2 {
+		t.Fatalf("initial scope IDs=%d, want 2", got)
+	}
+	if metrics.ScopeAdditions == nil || *metrics.ScopeAdditions != 2 {
+		t.Fatalf("scope additions=%v, want 2", metrics.ScopeAdditions)
+	}
+	if metrics.ScopeRemovals == nil || *metrics.ScopeRemovals != 1 {
+		t.Fatalf("scope removals=%v, want 1", metrics.ScopeRemovals)
+	}
+	if state, ok := metrics.EndTaskStates[taskOne.ID]; !ok || state.IsDone || state.Deleted {
+		t.Fatalf("task one end state=%+v present=%v; want unfinished normal state", state, ok)
+	}
+	if state, ok := metrics.EndTaskStates[taskTwo.ID]; !ok || state.IsDone || state.Deleted {
+		t.Fatalf("task two end state=%+v present=%v; want reopened unfinished normal state", state, ok)
+	}
+
+	processedAgain, err := ProcessSprintBurndownOutboxBatch(context.Background(), db, 50)
+	if err != nil || processedAgain != 0 {
+		t.Fatalf("retry processed=%d err=%v; want 0", processedAgain, err)
+	}
+	afterRetry, err := repo.SprintBurndownMetricsInPeriod(
+		workspace.ID, sprintID, "2026-10-01", "2026-10-06",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(metrics, afterRetry) {
+		t.Fatalf("retry changed metrics: before %+v after %+v", metrics, afterRetry)
+	}
+}
+
+func TestSprintBurndownMetricsProjectionRejectsPartialAndFutureHistory(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	workspaceID, sprintID := "workspace-metrics-gap", "sprint-metrics-gap"
+	metrics, err := repo.SprintBurndownMetricsInPeriod(
+		workspaceID, sprintID, "2026-11-01", "2026-11-03",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metrics.HistoryAvailable || metrics.InitialScopeAvailable ||
+		metrics.ScopeAdditions != nil || metrics.ScopeRemovals != nil {
+		t.Fatalf("missing history returned available metric: %+v", metrics)
+	}
+}
+
+func TestSprintBurndownMetricsProjectionRejectsFutureEndWithEarlierSnapshot(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	store := collectionstore.New(db)
+	workspaceID, sprintID := "workspace-metrics-future", "sprint-metrics-future"
+	projectionPayload, err := json.Marshal(SprintBurndownProjection{
+		WorkspaceID:          workspaceID,
+		SprintID:             sprintID,
+		HistoryAvailableFrom: "2026-10-01",
+		LastUpdatedAt:        "2026-12-01T10:00:00Z",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Insert(context.Background(), taskSprintBurndownProjectionCollection, collectionstore.Document{
+		ID:          sprintBurndownProjectionDocumentID(workspaceID, sprintID),
+		Payload:     projectionPayload,
+		ContentType: taskJSONContentType,
+		Metadata: map[string]any{
+			"workspace_id":           workspaceID,
+			"sprint_id":              sprintID,
+			"history_available_from": "2026-10-01",
+			"last_event_changed_at":  "2026-12-01T10:00:00Z",
+			"last_processed_at":      "2026-12-01T10:00:00Z",
+			"last_updated_at":        "2026-12-01T10:00:00Z",
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	dailyPayload, err := json.Marshal(SprintBurndownDailyProjection{
+		WorkspaceID:        workspaceID,
+		SprintID:           sprintID,
+		BucketDate:         "2026-12-01",
+		TotalScope:         1,
+		Completed:          0,
+		ScopeTaskIDs:       []string{"earlier-task"},
+		TaskStateAvailable: true,
+		UpdatedAt:          "2026-12-01T10:00:00Z",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Insert(context.Background(), taskSprintBurndownDailyCollection, collectionstore.Document{
+		ID:          sprintBurndownDailyDocumentID(workspaceID, sprintID, "2026-12-01"),
+		Payload:     dailyPayload,
+		ContentType: taskJSONContentType,
+		Metadata: sprintBurndownDailyMetadata(SprintBurndownDailyProjection{
+			WorkspaceID:        workspaceID,
+			SprintID:           sprintID,
+			BucketDate:         "2026-12-01",
+			TotalScope:         1,
+			TaskStateAvailable: true,
+			UpdatedAt:          "2026-12-01T10:00:00Z",
+		}),
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	metrics, err := repo.SprintBurndownMetricsInPeriod(
+		workspaceID, sprintID, "2099-01-01", "2099-01-02",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if metrics.HistoryAvailable || metrics.InitialScopeAvailable ||
+		metrics.ScopeAdditions != nil || metrics.ScopeRemovals != nil ||
+		len(metrics.InitialScopeTaskIDs) != 0 {
+		t.Fatalf("future boundaries reused earlier snapshot: %+v", metrics)
+	}
+}
+
+func TestSprintBurndownMetricsProjectionDistinguishesDeletionFromBacklogMove(t *testing.T) {
+	db := testDB(t)
+	repo := NewRepository(db)
+	if err := repo.EnsureCollections(); err != nil {
+		t.Fatal(err)
+	}
+	service := NewService(repo)
+	workspace, err := service.PersonalWorkspace("user-deletion-metrics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sprintID := "sprint-deletion-metrics"
+
+	setSprintBurndownNow(t, "2026-10-01T10:00:00Z")
+	deletedTask, err := service.CreateTaskInWorkspace(
+		"user-deletion-metrics", workspace.ID, "Deleted initial task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(
+		deletedTask.ID, workspace.ID, &sprintID, "2026-10-01T11:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	movedTask, err := service.CreateTaskInWorkspace(
+		"user-deletion-metrics", workspace.ID, "Moved initial task", "", TaskStatusTodo, nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(
+		movedTask.ID, workspace.ID, &sprintID, "2026-10-01T12:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProcessSprintBurndownOutboxBatch(context.Background(), db, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	setSprintBurndownNow(t, "2026-10-03T10:00:00Z")
+	if err := service.DeleteTaskByID("user-deletion-metrics", deletedTask.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := repo.SetSprintInWorkspace(
+		movedTask.ID, workspace.ID, nil, "2026-10-03T11:00:00Z",
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ProcessSprintBurndownOutboxBatch(context.Background(), db, 50); err != nil {
+		t.Fatal(err)
+	}
+
+	metrics, err := repo.SprintBurndownMetricsInPeriod(
+		workspace.ID, sprintID, "2026-10-01", "2026-10-03",
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !metrics.HistoryAvailable || !metrics.InitialScopeAvailable {
+		t.Fatalf("deletion/move metrics unavailable: %+v", metrics)
+	}
+	if got := len(metrics.InitialScopeTaskIDs); got != 2 {
+		t.Fatalf("initial scope IDs=%d, want 2", got)
+	}
+	deletedState, ok := metrics.EndTaskStates[deletedTask.ID]
+	if !ok || !deletedState.Deleted || deletedState.IsDone {
+		t.Fatalf("deleted task end state=%+v present=%v, want explicit deleted", deletedState, ok)
+	}
+	movedState, ok := metrics.EndTaskStates[movedTask.ID]
+	if !ok || movedState.Deleted || movedState.IsDone {
+		t.Fatalf("backlog-moved task end state=%+v present=%v, want unfinished and not deleted", movedState, ok)
+	}
+	if metrics.ScopeRemovals == nil || *metrics.ScopeRemovals != 2 {
+		t.Fatalf("scope removals=%v, want 2", metrics.ScopeRemovals)
+	}
+}
+
 func TestSprintBurndownInitializationCapturesExistingScopeWithoutBackfill(t *testing.T) {
 	db := testDB(t)
 	repo := NewRepository(db)

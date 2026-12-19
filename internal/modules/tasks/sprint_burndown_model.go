@@ -19,6 +19,7 @@ type SprintBurndownEvent struct {
 	BeforeIsDone             bool    `json:"before_is_done"`
 	AfterSprintID            *string `json:"after_sprint_id"`
 	AfterIsDone              bool    `json:"after_is_done"`
+	Deleted                  bool    `json:"deleted,omitempty"`
 	SyntheticStarterActivity bool    `json:"synthetic_starter_activity,omitempty"`
 	ChangedAt                string  `json:"changed_at"`
 	ProcessedAt              *string `json:"processed_at,omitempty"`
@@ -36,15 +37,27 @@ type SprintBurndownTaskState struct {
 
 // SprintBurndownDailyProjection stores end-of-day scope and completion counts.
 type SprintBurndownDailyProjection struct {
-	WorkspaceID         string `json:"workspace_id"`
-	SprintID            string `json:"sprint_id"`
-	BucketDate          string `json:"bucket_date"`
-	TotalScope          int64  `json:"total_scope"`
-	Completed           int64  `json:"completed"`
-	SyntheticTotalScope int64  `json:"synthetic_total_scope,omitempty"`
-	SyntheticCompleted  int64  `json:"synthetic_completed,omitempty"`
-	SyntheticEventCount int64  `json:"synthetic_event_count,omitempty"`
-	UpdatedAt           string `json:"updated_at"`
+	WorkspaceID         string                              `json:"workspace_id"`
+	SprintID            string                              `json:"sprint_id"`
+	BucketDate          string                              `json:"bucket_date"`
+	TotalScope          int64                               `json:"total_scope"`
+	Completed           int64                               `json:"completed"`
+	SyntheticTotalScope int64                               `json:"synthetic_total_scope,omitempty"`
+	SyntheticCompleted  int64                               `json:"synthetic_completed,omitempty"`
+	SyntheticEventCount int64                               `json:"synthetic_event_count,omitempty"`
+	ScopeTaskIDs        []string                            `json:"scope_task_ids,omitempty"`
+	TaskStates          []SprintBurndownTaskStateProjection `json:"task_states,omitempty"`
+	TaskStateAvailable  bool                                `json:"task_state_available,omitempty"`
+	ScopeAdditions      int64                               `json:"scope_additions,omitempty"`
+	ScopeRemovals       int64                               `json:"scope_removals,omitempty"`
+	UpdatedAt           string                              `json:"updated_at"`
+}
+
+// SprintBurndownTaskStateProjection records one internal task completion state for metric boundaries.
+type SprintBurndownTaskStateProjection struct {
+	TaskID  string `json:"task_id"`
+	IsDone  bool   `json:"is_done"`
+	Deleted bool   `json:"deleted,omitempty"`
 }
 
 // SprintBurndownProjection records history availability and projection freshness.
@@ -55,6 +68,26 @@ type SprintBurndownProjection struct {
 	LastEventChangedAt   string `json:"last_event_changed_at"`
 	LastProcessedAt      string `json:"last_processed_at"`
 	LastUpdatedAt        string `json:"last_updated_at"`
+	PendingEvents        bool   `json:"-"`
+}
+
+// SprintBurndownMetricsProjection contains indexed boundary and interval data for sprint completion metrics.
+// Task IDs remain internal projection data and are never returned by report API aggregates.
+type SprintBurndownMetricsProjection struct {
+	HistoryAvailable      bool
+	HistoryAvailableFrom  *string
+	ProjectionUpdatedAt   *string
+	InitialScopeAvailable bool
+	InitialScopeTaskIDs   []string
+	EndTaskStates         map[string]SprintBurndownTaskEndState
+	ScopeAdditions        *int64
+	ScopeRemovals         *int64
+}
+
+// SprintBurndownTaskEndState distinguishes deleted tasks from normally unfinished tasks.
+type SprintBurndownTaskEndState struct {
+	IsDone  bool
+	Deleted bool
 }
 
 // SprintBurndownPoint contains daily metrics, or null values before chart history.

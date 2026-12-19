@@ -138,4 +138,54 @@ describe("SprintCompletionApp", () => {
     expect(await screen.findByRole("img", { name: t("insights.completion.chart.label") })).toBeTruthy();
     expect(screen.getByText(t("insights.completion.status.future"))).toBeTruthy();
   });
+
+  it("renders commitment reliability, scope changes, carryover, and metric status labels", async () => {
+    testI18n.locale = "en";
+    api.listWorkspaces.mockResolvedValue({ workspaces: [workspace] });
+    api.getSprintCompletion.mockResolvedValue(report([
+      point({
+        id: "ok",
+        name: "Sprint A",
+        initial_scope: 10,
+        commitment_reliability: 80,
+        scope_additions: 2,
+        scope_removals: 1,
+        carryover: 2,
+        metrics_status: "available",
+        commitment_reliability_status: "available",
+      }),
+      point({
+        id: "empty-init",
+        name: "Sprint B",
+        initial_scope: 0,
+        commitment_reliability: null,
+        scope_additions: 3,
+        scope_removals: 0,
+        carryover: 0,
+        metrics_status: "available",
+        commitment_reliability_status: "empty_initial_scope",
+      }),
+      point({
+        id: "missing-end",
+        name: "Sprint C",
+        end_date: null,
+        initial_scope: null,
+        commitment_reliability: null,
+        scope_additions: null,
+        scope_removals: null,
+        carryover: null,
+        metrics_status: "missing_end_date",
+      }),
+    ]));
+
+    renderApp();
+    expect(await screen.findByText("80%")).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.table.initial_scope"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.table.commitment_reliability"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.table.scope_additions"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.table.scope_removals"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.table.carryover"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.metrics.status.empty_initial_scope"))).toBeTruthy();
+    expect(screen.getByText(t("insights.completion.metrics.status.missing_end_date"))).toBeTruthy();
+  });
 });

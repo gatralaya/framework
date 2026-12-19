@@ -49,8 +49,10 @@ bagian dari deliverable.
 Buat checkpoint sebelum pergantian runtime/provider atau saat konteks mendekati
 batas, dan perbarui setelah setiap task selesai, setelah hasil review, serta
 sebelum berhenti atau meminta keputusan manusia. Jangan menunggu sampai konteks
-habis. Jika runtime berhenti mendadak, checkpoint terakhir hanya petunjuk awal;
-keadaan repo aktual tetap harus diperiksa.
+habis. **Wajib:** agen/provider apa pun (Copilot, Antigravity, Codex, dan
+lainnya) harus memverifikasi dan memperbarui `handoff.md` sebelum menyatakan
+task selesai kepada pengguna. Jika runtime berhenti mendadak, checkpoint
+terakhir hanya petunjuk awal; keadaan repo aktual tetap harus diperiksa.
 
 Setiap checkpoint mencatat secara ringkas:
 

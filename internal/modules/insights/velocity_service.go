@@ -201,6 +201,9 @@ func projectionDelayed(projection *tasks.SprintBurndownProjection) bool {
 	if projection == nil {
 		return true
 	}
+	if projection.PendingEvents {
+		return true
+	}
 	if strings.TrimSpace(projection.LastEventChangedAt) == "" ||
 		strings.TrimSpace(projection.LastProcessedAt) == "" ||
 		strings.TrimSpace(projection.LastUpdatedAt) == "" {

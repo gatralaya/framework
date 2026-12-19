@@ -21,11 +21,21 @@ const sprintBurndownBaselineID = "baseline-v1"
 
 // sprintMetricDelta is the daily change in one sprint's task counts.
 type sprintMetricDelta struct {
-	totalScope          int64
-	completed           int64
-	syntheticTotalScope int64
-	syntheticCompleted  int64
-	syntheticEventCount int64
+	totalScope             int64
+	completed              int64
+	syntheticTotalScope    int64
+	syntheticCompleted     int64
+	syntheticEventCount    int64
+	scopeTaskRemoveID      string
+	scopeTaskRemoveDone    bool
+	scopeTaskDeletedID     string
+	scopeTaskAddID         string
+	scopeTaskAddDone       bool
+	scopeTaskStateID       string
+	scopeTaskStateDone     bool
+	scopeTaskAuthoritative bool
+	scopeAdditions         int64
+	scopeRemovals          int64
 }
 
 // SprintBurndownProjectionForSprint reads history metadata for one workspace sprint.
@@ -39,6 +49,17 @@ func (r *Repository) SprintBurndownProjectionForSprint(
 	)
 	if errors.Is(err, collectionstore.ErrDocumentFound) ||
 		errors.Is(err, collectionstore.ErrCollectionFound) {
+		pending, pendingErr := r.pendingSprintBurndownEvents(workspaceID)
+		if pendingErr != nil {
+			return nil, pendingErr
+		}
+		if pending[sprintID] {
+			return &SprintBurndownProjection{
+				WorkspaceID: workspaceID,
+				SprintID:    sprintID,
+				PendingEvents: true,
+			}, nil
+		}
 		return nil, nil
 	}
 	if err != nil {
@@ -48,7 +69,53 @@ func (r *Repository) SprintBurndownProjectionForSprint(
 	if err := json.Unmarshal(record.Payload, &projection); err != nil {
 		return nil, err
 	}
+	pending, pendingErr := r.pendingSprintBurndownEvents(workspaceID)
+	if pendingErr != nil {
+		return nil, pendingErr
+	}
+	projection.PendingEvents = pending[sprintID]
 	return &projection, nil
+}
+
+// pendingSprintBurndownEvents reads only unprocessed metric outbox events for a workspace.
+func (r *Repository) pendingSprintBurndownEvents(workspaceID string) (map[string]bool, error) {
+	pendingSprints := make(map[string]bool)
+	cursor := ""
+	for {
+		result, err := r.store.Search(context.Background(), taskSprintBurndownOutboxCollection,
+			collectionstore.SearchOptions{
+				Filters: []collectionstore.Filter{
+					{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},
+					{Field: "processed", Op: collectionstore.OpEqual, Value: false},
+				},
+				SortBy: "sort_key",
+				Limit:  collectionstore.MaxSearchLimit,
+				Cursor: cursor,
+			})
+		if errors.Is(err, collectionstore.ErrCollectionFound) {
+			return pendingSprints, nil
+		}
+		if err != nil {
+			return nil, err
+		}
+		for i := range result.Documents {
+			var event SprintBurndownEvent
+			if err := json.Unmarshal(result.Documents[i].Payload, &event); err != nil {
+				return nil, err
+			}
+			if event.BeforeSprintID != nil && strings.TrimSpace(*event.BeforeSprintID) != "" {
+				pendingSprints[*event.BeforeSprintID] = true
+			}
+			if event.AfterSprintID != nil && strings.TrimSpace(*event.AfterSprintID) != "" {
+				pendingSprints[*event.AfterSprintID] = true
+			}
+		}
+		if result.NextCursor == "" {
+			break
+		}
+		cursor = result.NextCursor
+	}
+	return pendingSprints, nil
 }
 
 // SprintBurndownDailyInPeriod reads indexed snapshots and the latest baseline before a period.
@@ -117,6 +184,103 @@ func (r *Repository) SprintBurndownDailyInPeriod(
 	return projection, items, nil
 }
 
+// SprintBurndownMetricsInPeriod reads async boundary snapshots and full-interval membership transitions.
+func (r *Repository) SprintBurndownMetricsInPeriod(
+	workspaceID, sprintID, startDate, endDate string,
+) (*SprintBurndownMetricsProjection, error) {
+	if _, err := time.Parse(time.DateOnly, startDate); err != nil {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	start, err := time.Parse(time.DateOnly, startDate)
+	if err != nil {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	end, err := time.Parse(time.DateOnly, endDate)
+	if err != nil || end.Before(start) {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+
+	projection, err := r.SprintBurndownProjectionForSprint(workspaceID, sprintID)
+	if err != nil {
+		return nil, err
+	}
+	result := &SprintBurndownMetricsProjection{
+		InitialScopeTaskIDs: []string{},
+		EndTaskStates:       map[string]SprintBurndownTaskEndState{},
+	}
+	if projection == nil || projection.HistoryAvailableFrom == "" {
+		return result, nil
+	}
+	today := time.Now().UTC().Format(time.DateOnly)
+	if startDate > today || endDate > today {
+		return result, nil
+	}
+	historyStart, err := time.Parse(time.DateOnly, projection.HistoryAvailableFrom)
+	if err != nil {
+		return nil, ErrInvalidSprintBurndownPeriod
+	}
+	historyText := historyStart.Format(time.RFC3339)
+	result.HistoryAvailableFrom = &historyText
+	updated := projection.LastUpdatedAt
+	if updated != "" {
+		result.ProjectionUpdatedAt = &updated
+	}
+	if start.Before(historyStart) || end.Before(historyStart) {
+		return result, nil
+	}
+
+	_, snapshots, err := r.SprintBurndownDailyInPeriod(workspaceID, sprintID, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	ordered := append([]SprintBurndownDailyProjection(nil), snapshots...)
+	sort.Slice(ordered, func(i, j int) bool {
+		return ordered[i].BucketDate < ordered[j].BucketDate
+	})
+
+	var startSnapshot *SprintBurndownDailyProjection
+	var endSnapshot *SprintBurndownDailyProjection
+	for i := range ordered {
+		daily := &ordered[i]
+		if daily.BucketDate <= startDate {
+			copy := *daily
+			startSnapshot = &copy
+		}
+		if daily.BucketDate <= endDate {
+			copy := *daily
+			endSnapshot = &copy
+		}
+	}
+	if startSnapshot == nil || endSnapshot == nil ||
+		!startSnapshot.TaskStateAvailable || !endSnapshot.TaskStateAvailable {
+		return result, nil
+	}
+
+	result.HistoryAvailable = true
+	result.InitialScopeAvailable = true
+	result.InitialScopeTaskIDs = append([]string(nil), startSnapshot.ScopeTaskIDs...)
+	sort.Strings(result.InitialScopeTaskIDs)
+	for _, state := range endSnapshot.TaskStates {
+		result.EndTaskStates[state.TaskID] = SprintBurndownTaskEndState{
+			IsDone: state.IsDone, Deleted: state.Deleted,
+		}
+	}
+
+	var additions int64
+	var removals int64
+	for i := range ordered {
+		daily := &ordered[i]
+		if daily.BucketDate < startDate || daily.BucketDate > endDate {
+			continue
+		}
+		additions += daily.ScopeAdditions
+		removals += daily.ScopeRemovals
+	}
+	result.ScopeAdditions = &additions
+	result.ScopeRemovals = &removals
+	return result, nil
+}
+
 // SprintBurndownVelocityData reads projection metadata and latest daily snapshots
 // for all requested sprint reference dates in a workspace.
 func (r *Repository) SprintBurndownVelocityData(
@@ -124,6 +288,10 @@ func (r *Repository) SprintBurndownVelocityData(
 	referenceDates map[string]string,
 ) (map[string]*SprintBurndownProjection, map[string]*SprintBurndownDailyProjection, error) {
 	projections := make(map[string]*SprintBurndownProjection)
+	pendingSprints, err := r.pendingSprintBurndownEvents(workspaceID)
+	if err != nil {
+		return nil, nil, err
+	}
 	projectionCursor := ""
 	for {
 		result, err := r.store.Search(context.Background(), taskSprintBurndownProjectionCollection,
@@ -143,6 +311,7 @@ func (r *Repository) SprintBurndownVelocityData(
 			if err := json.Unmarshal(result.Documents[i].Payload, &projection); err != nil {
 				return nil, nil, err
 			}
+			projection.PendingEvents = pendingSprints[projection.SprintID]
 			projectionCopy := projection
 			projections[projection.SprintID] = &projectionCopy
 		}
@@ -150,6 +319,17 @@ func (r *Repository) SprintBurndownVelocityData(
 			break
 		}
 		projectionCursor = result.NextCursor
+	}
+	for sprintID := range pendingSprints {
+		if _, requested := referenceDates[sprintID]; requested {
+			if projections[sprintID] == nil {
+				projections[sprintID] = &SprintBurndownProjection{
+					WorkspaceID:  workspaceID,
+					SprintID:     sprintID,
+					PendingEvents: true,
+				}
+			}
+		}
 	}
 
 	maxReferenceDate := ""
@@ -377,6 +557,45 @@ func processSprintBurndownEvent(
 			}
 		}
 
+		beforeSprint := ""
+		if event.BeforeSprintID != nil {
+			beforeSprint = *event.BeforeSprintID
+		}
+		afterSprint := ""
+		if event.AfterSprintID != nil {
+			afterSprint = *event.AfterSprintID
+		}
+		if beforeSprint != "" && beforeSprint != afterSprint {
+			delta := deltas[beforeSprint]
+			delta.scopeTaskRemoveID = event.TaskID
+			delta.scopeTaskRemoveDone = event.BeforeIsDone
+			if event.Deleted {
+				delta.scopeTaskDeletedID = event.TaskID
+			}
+			delta.scopeTaskStateID = event.TaskID
+			delta.scopeTaskStateDone = event.BeforeIsDone
+			delta.scopeTaskAuthoritative = event.SyntheticStarterActivity
+			delta.scopeRemovals++
+			deltas[beforeSprint] = delta
+		}
+		if afterSprint != "" && afterSprint != beforeSprint {
+			delta := deltas[afterSprint]
+			delta.scopeTaskAddID = event.TaskID
+			delta.scopeTaskAddDone = event.AfterIsDone
+			delta.scopeTaskStateID = event.TaskID
+			delta.scopeTaskStateDone = event.AfterIsDone
+			delta.scopeTaskAuthoritative = event.SyntheticStarterActivity
+			delta.scopeAdditions++
+			deltas[afterSprint] = delta
+		}
+		if beforeSprint != "" && beforeSprint == afterSprint && event.BeforeIsDone != event.AfterIsDone {
+			delta := deltas[beforeSprint]
+			delta.scopeTaskStateID = event.TaskID
+			delta.scopeTaskStateDone = event.AfterIsDone
+			delta.scopeTaskAuthoritative = event.SyntheticStarterActivity
+			deltas[beforeSprint] = delta
+		}
+
 		state = SprintBurndownTaskState{
 			WorkspaceID: event.WorkspaceID,
 			TaskID:      event.TaskID,
@@ -510,8 +729,11 @@ func applySprintBurndownDailyDeltaTx(
 		daily.SyntheticCompleted += delta.syntheticCompleted
 		if daily.BucketDate == bucketDate {
 			daily.SyntheticEventCount += delta.syntheticEventCount
+			daily.ScopeAdditions += delta.scopeAdditions
+			daily.ScopeRemovals += delta.scopeRemovals
 		}
 		daily.UpdatedAt = updatedAt
+		applySprintBurndownTaskStateDelta(daily, delta)
 		if err := validateSprintBurndownDaily(*daily); err != nil {
 			return err
 		}
@@ -531,6 +753,8 @@ func applySprintBurndownDailyDeltaTx(
 		SyntheticTotalScope: delta.syntheticTotalScope,
 		SyntheticCompleted:  delta.syntheticCompleted,
 		SyntheticEventCount: delta.syntheticEventCount,
+		ScopeAdditions:      delta.scopeAdditions,
+		ScopeRemovals:       delta.scopeRemovals,
 		UpdatedAt:           updatedAt,
 	}
 	if baseline != nil {
@@ -538,7 +762,15 @@ func applySprintBurndownDailyDeltaTx(
 		daily.Completed += baseline.Completed
 		daily.SyntheticTotalScope += baseline.SyntheticTotalScope
 		daily.SyntheticCompleted += baseline.SyntheticCompleted
+		daily.ScopeTaskIDs = append([]string(nil), baseline.ScopeTaskIDs...)
+		daily.TaskStates = append([]SprintBurndownTaskStateProjection(nil), baseline.TaskStates...)
+		daily.TaskStateAvailable = baseline.TaskStateAvailable
 	}
+	if baseline == nil &&
+		(delta.scopeTaskAddID != "" || delta.scopeTaskRemoveID != "" || delta.scopeTaskStateID != "") {
+		daily.TaskStateAvailable = true
+	}
+	applySprintBurndownTaskStateDelta(&daily, delta)
 	if err := validateSprintBurndownDaily(daily); err != nil {
 		return err
 	}
@@ -639,8 +871,77 @@ func sprintBurndownDailyMetadata(daily SprintBurndownDailyProjection) map[string
 		"synthetic_total_scope": daily.SyntheticTotalScope,
 		"synthetic_completed":   daily.SyntheticCompleted,
 		"synthetic_event_count": daily.SyntheticEventCount,
+		"task_state_available":  daily.TaskStateAvailable,
+		"scope_additions":       daily.ScopeAdditions,
+		"scope_removals":        daily.ScopeRemovals,
 		"updated_at":            daily.UpdatedAt,
 	}
+}
+
+// applySprintBurndownTaskStateDelta updates internal task IDs and end-state projections.
+func applySprintBurndownTaskStateDelta(daily *SprintBurndownDailyProjection, delta sprintMetricDelta) {
+	if !daily.TaskStateAvailable {
+		return
+	}
+	if delta.scopeTaskRemoveID != "" {
+		daily.ScopeTaskIDs = removeSprintBurndownTaskID(daily.ScopeTaskIDs, delta.scopeTaskRemoveID)
+		upsertSprintBurndownTaskState(daily, delta.scopeTaskRemoveID, delta.scopeTaskRemoveDone)
+	}
+	if delta.scopeTaskDeletedID != "" {
+		for i := range daily.TaskStates {
+			if daily.TaskStates[i].TaskID == delta.scopeTaskDeletedID {
+				daily.TaskStates[i].Deleted = true
+				daily.TaskStates[i].IsDone = false
+				break
+			}
+		}
+	}
+	if delta.scopeTaskAddID != "" {
+		daily.ScopeTaskIDs = addSprintBurndownTaskID(daily.ScopeTaskIDs, delta.scopeTaskAddID)
+		upsertSprintBurndownTaskState(daily, delta.scopeTaskAddID, delta.scopeTaskAddDone)
+	}
+	if delta.scopeTaskStateID != "" {
+		if delta.scopeTaskStateID != delta.scopeTaskDeletedID {
+			upsertSprintBurndownTaskState(daily, delta.scopeTaskStateID, delta.scopeTaskStateDone)
+		}
+	}
+	sort.Strings(daily.ScopeTaskIDs)
+	sort.Slice(daily.TaskStates, func(i, j int) bool {
+		return daily.TaskStates[i].TaskID < daily.TaskStates[j].TaskID
+	})
+}
+
+func addSprintBurndownTaskID(ids []string, taskID string) []string {
+	for _, id := range ids {
+		if id == taskID {
+			return ids
+		}
+	}
+	return append(ids, taskID)
+}
+
+func removeSprintBurndownTaskID(ids []string, taskID string) []string {
+	filtered := ids[:0]
+	for _, id := range ids {
+		if id != taskID {
+			filtered = append(filtered, id)
+		}
+	}
+	return filtered
+}
+
+func upsertSprintBurndownTaskState(daily *SprintBurndownDailyProjection, taskID string, isDone bool) {
+	for i := range daily.TaskStates {
+		if daily.TaskStates[i].TaskID == taskID {
+			daily.TaskStates[i].IsDone = isDone
+			daily.TaskStates[i].Deleted = false
+			return
+		}
+	}
+	daily.TaskStates = append(daily.TaskStates, SprintBurndownTaskStateProjection{
+		TaskID: taskID,
+		IsDone: isDone,
+	})
 }
 
 // validateSprintBurndownDaily checks the daily count invariants.
@@ -809,6 +1110,40 @@ func insertSprintBurndownEventWithProvenanceTx(
 	changedAt string,
 	syntheticStarterActivity bool,
 ) error {
+	return insertSprintBurndownEventWithStateTx(
+		ctx, tx, workspaceID, taskID, beforeSprintID, beforeIsDone, afterSprintID, afterIsDone,
+		changedAt, false, syntheticStarterActivity,
+	)
+}
+
+// insertSprintBurndownDeletionEventTx appends an explicit task-deletion transition.
+func insertSprintBurndownDeletionEventTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, taskID string,
+	beforeSprintID *string,
+	beforeIsDone bool,
+	changedAt string,
+	syntheticStarterActivity bool,
+) error {
+	return insertSprintBurndownEventWithStateTx(
+		ctx, tx, workspaceID, taskID, beforeSprintID, beforeIsDone, nil, false,
+		changedAt, true, syntheticStarterActivity,
+	)
+}
+
+func insertSprintBurndownEventWithStateTx(
+	ctx context.Context,
+	tx *collectionstore.Tx,
+	workspaceID, taskID string,
+	beforeSprintID *string,
+	beforeIsDone bool,
+	afterSprintID *string,
+	afterIsDone bool,
+	changedAt string,
+	deleted bool,
+	syntheticStarterActivity bool,
+) error {
 	eventID, err := appid.NewULID()
 	if err != nil {
 		return err
@@ -821,6 +1156,7 @@ func insertSprintBurndownEventWithProvenanceTx(
 		BeforeIsDone:             beforeIsDone,
 		AfterSprintID:            cloneStringPointer(afterSprintID),
 		AfterIsDone:              afterIsDone,
+		Deleted:                  deleted,
 		SyntheticStarterActivity: syntheticStarterActivity,
 		ChangedAt:                changedAt,
 	}

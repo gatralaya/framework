@@ -31,6 +31,16 @@ function pointStatus(point: SprintCompletionReportData["points"][number]) {
   return t("insights.completion.status.history");
 }
 
+function metricsStatusLabel(point: SprintCompletionReportData["points"][number]) {
+  if (point.metrics_status && point.metrics_status !== "available") {
+    return t(`insights.completion.metrics.status.${point.metrics_status}`);
+  }
+  if (point.commitment_reliability_status === "empty_initial_scope") {
+    return t("insights.completion.metrics.status.empty_initial_scope");
+  }
+  return null;
+}
+
 export function SprintCompletionReportView({ report }: { report: SprintCompletionReportData }) {
   const width = Math.max(720, report.points.length * 120);
   const height = 330;
@@ -121,14 +131,19 @@ export function SprintCompletionReportView({ report }: { report: SprintCompletio
           <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
             <caption className="sr-only">{t("insights.completion.table.caption")}</caption>
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800">
-                <th scope="col" className="px-3 py-2">{t("insights.completion.table.sprint")}</th>
+              <tr className="border-b border-slate-200 whitespace-nowrap dark:border-slate-800">
+                <th scope="col" className="min-w-[12rem] px-3 py-2">{t("insights.completion.table.sprint")}</th>
                 <th scope="col" className="px-3 py-2">{t("insights.completion.table.period")}</th>
                 <th scope="col" className="px-3 py-2">{t("insights.completion.table.reference_date")}</th>
                 <th scope="col" className="px-3 py-2">{t("insights.completion.table.completed")}</th>
                 <th scope="col" className="px-3 py-2">{t("insights.completion.table.scope")}</th>
                 <th scope="col" className="px-3 py-2">{t("insights.completion.table.rate")}</th>
-                <th scope="col" className="px-3 py-2">{t("insights.completion.table.status")}</th>
+                <th scope="col" className="px-3 py-2">{t("insights.completion.table.initial_scope")}</th>
+                <th scope="col" className="px-3 py-2">{t("insights.completion.table.commitment_reliability")}</th>
+                <th scope="col" className="px-3 py-2">{t("insights.completion.table.scope_additions")}</th>
+                <th scope="col" className="px-3 py-2">{t("insights.completion.table.scope_removals")}</th>
+                <th scope="col" className="px-3 py-2">{t("insights.completion.table.carryover")}</th>
+                <th scope="col" className="min-w-[20rem] px-3 py-2">{t("insights.completion.table.status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -146,8 +161,20 @@ export function SprintCompletionReportView({ report }: { report: SprintCompletio
                   <td className="px-3 py-2 font-semibold">
                     {point.completion_rate === null ? "—" : `${formatRate(point.completion_rate)}%`}
                   </td>
+                  <td className="px-3 py-2">{point.initial_scope ?? "—"}</td>
+                  <td className="px-3 py-2">
+                    {point.commitment_reliability == null ? "—" : `${formatRate(point.commitment_reliability)}%`}
+                  </td>
+                  <td className="px-3 py-2">{point.scope_additions ?? "—"}</td>
+                  <td className="px-3 py-2">{point.scope_removals ?? "—"}</td>
+                  <td className="px-3 py-2">{point.carryover ?? "—"}</td>
                   <td className="px-3 py-2">
                     <span>{pointStatus(point)}</span>
+                    {metricsStatusLabel(point) && (
+                      <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                        {metricsStatusLabel(point)}
+                      </p>
+                    )}
                     {point.projection_delayed && (
                       <p role="status" className="mt-1 text-amber-700 dark:text-amber-300">
                         {t("insights.completion.projection_delayed")}
