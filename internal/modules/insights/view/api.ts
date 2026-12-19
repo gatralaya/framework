@@ -99,6 +99,26 @@ export type VelocityReport = {
   generated_at: string;
 };
 
+export type SprintCompletionReport = {
+  workspace_id: string;
+  unit: "tasks";
+  generated_at: string;
+  points: Array<{
+    id: string;
+    name: string;
+    start_date: string | null;
+    end_date: string | null;
+    reference_date: string;
+    completed: number | null;
+    total_scope: number | null;
+    completion_rate: number | null;
+    history_available: boolean;
+    history_available_from: string | null;
+    projection_updated_at: string | null;
+    projection_delayed: boolean;
+  }>;
+};
+
 export async function listWorkspaces(username: string): Promise<{ workspaces: Workspace[] }> {
   return request<{ workspaces: Workspace[] }>(`/${username}/api/workspaces`);
 }
@@ -147,5 +167,16 @@ export async function getVelocity(
   return request<VelocityReport>(
     `/${username}/api/insights/velocity?${params.toString()}`,
     "insights.velocity.error_load",
+  );
+}
+
+export async function getSprintCompletion(
+  username: string,
+  workspaceID: string,
+): Promise<SprintCompletionReport> {
+  const params = new URLSearchParams({ workspace_id: workspaceID });
+  return request<SprintCompletionReport>(
+    `/${username}/api/insights/sprint-completion?${params.toString()}`,
+    "insights.completion.error_load",
   );
 }

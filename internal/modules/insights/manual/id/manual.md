@@ -81,3 +81,45 @@ acuan, velocity, serta status riwayat untuk setiap sprint.
 Data bersumber dari proyeksi chart sprint yang tersedia. Tidak ada backfill
 otomatis untuk riwayat sebelum proyeksi mulai tersedia, sehingga nilai sprint
 lama dapat tetap ditandai **Riwayat belum tersedia**.
+
+## Penyelesaian Sprint
+
+Buka **Tugas > Wawasan > Penyelesaian Sprint** pada rute
+`/insights/sprint-completion`, lalu pilih workspace melalui pemilih
+**Workspace** di header aplikasi. Halaman menampilkan persentase penyelesaian
+untuk setiap sprint dalam workspace yang dipilih, dalam urutan kronologis.
+Tujuannya adalah membandingkan hasil sprint dengan besarnya scope pada tanggal
+acuan, bukan menilai pemenuhan komitmen awal.
+
+Penyelesaian dihitung sebagai:
+
+`completion_rate = completed / total_scope * 100`
+
+`completed` dan `total_scope` menggunakan satuan record task, termasuk subtask.
+Tanggal acuan adalah tanggal akhir sprint jika tersedia. Jika sprint tidak
+memiliki tanggal akhir, tanggal acuan adalah tanggal UTC saat laporan dimuat,
+sehingga nilainya dapat berubah. Penyebut **total_scope** adalah scope pada
+tanggal acuan, bukan jumlah task yang dijanjikan pada awal sprint.
+
+Grafik menampilkan satu hasil per sprint, sedangkan tabel menyediakan nama
+sprint, periode, tanggal acuan, jumlah task selesai, total scope,
+persentase, dan status dalam teks.
+
+- **0%** berarti riwayat tersedia, scope lebih dari nol, dan tidak ada task
+  yang selesai pada tanggal acuan.
+- **Scope sprint kosong** berarti riwayat tersedia tetapi `total_scope`
+  bernilai nol, sehingga persentase adalah `null` dan tidak ditampilkan sebagai
+  0%.
+- **Tanggal acuan belum tiba** berarti tanggal akhir sprint masih di masa
+  depan. Selesai, scope, dan persentase belum tersedia dan tidak boleh dibaca
+  sebagai nol.
+- **Riwayat belum tersedia** berarti tanggal acuan sudah tiba tetapi proyeksi
+  belum mencakup tanggal tersebut. Nilai tersebut bukan nol.
+- **Data mungkin tertunda** berarti pembaruan proyeksi mungkin belum selesai.
+  **Proyeksi terakhir diperbarui** dan awal riwayat ditampilkan jika metadata
+  tersebut tersedia.
+
+Riwayat sebelum proyeksi tersedia tidak dibackfill. Jika workspace tidak
+memiliki sprint, halaman menampilkan state kosong; kegagalan pemuatan API
+menampilkan error, bukan persentase nol. Semua status dan nilai tersedia dalam
+tabel teks serta tidak hanya dibedakan dengan warna.

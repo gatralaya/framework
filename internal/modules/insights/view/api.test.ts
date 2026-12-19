@@ -4,6 +4,7 @@ import {
   getSprintChart,
   listSprints,
   listWorkspaces,
+  getSprintCompletion,
 } from "./api";
 
 afterEach(() => {
@@ -22,6 +23,7 @@ describe("insights sprint chart api", () => {
     await listSprints("owner@example.com", "workspace/1");
     await getSprintChart("owner@example.com", "workspace/1", "sprint/1");
     await getVelocity("owner@example.com", "workspace/1");
+    await getSprintCompletion("owner@example.com", "workspace/1");
 
     expect(fetchMock).toHaveBeenNthCalledWith(
       1,
@@ -41,6 +43,11 @@ describe("insights sprint chart api", () => {
     expect(fetchMock).toHaveBeenNthCalledWith(
       4,
       "/owner@example.com/api/insights/velocity?workspace_id=workspace%2F1",
+      expect.objectContaining({ credentials: "include" }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      5,
+      "/owner@example.com/api/insights/sprint-completion?workspace_id=workspace%2F1",
       expect.objectContaining({ credentials: "include" }),
     );
   });

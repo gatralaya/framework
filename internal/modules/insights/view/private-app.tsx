@@ -5,6 +5,7 @@ import type {
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import { SprintChartLoadingSkeleton } from "./components/SprintChartLoadingSkeleton";
 import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
+import { SprintCompletionLoadingSkeleton } from "./components/SprintCompletionLoadingSkeleton";
 
 function InsightsRouteLoading({ search }: PrivatePageProps) {
   const customPeriod = new URLSearchParams(search).get("preset") === "custom";
@@ -33,6 +34,16 @@ function velocityRouteLoading() {
   };
 }
 
+function sprintCompletionRouteLoading() {
+  return function SprintCompletionRouteLoading() {
+    return (
+      <div data-route-skeleton="insights-sprint-completion">
+        <SprintCompletionLoadingSkeleton />
+      </div>
+    );
+  };
+}
+
 async function loadInsightsManual() {
   const { InsightsManual } = await import("./components/InsightsManual");
   return { default: InsightsManual };
@@ -40,6 +51,21 @@ async function loadInsightsManual() {
 
 export const privateAppContribution: PrivateAppContribution = {
   routes: [
+    {
+      path: "/insights/sprint-completion",
+      mount: "user",
+      menuKey: "insights-sprint-completion",
+      loadingFallback: sprintCompletionRouteLoading(),
+      load: async () => {
+        const { SprintCompletionApp } = await import("./App");
+        return {
+          default: function SprintCompletionPage({ search, user, userLoading }: PrivatePageProps) {
+            return <SprintCompletionApp search={search} user={user} userLoading={userLoading} />;
+          },
+        };
+      },
+      loadPanel: loadInsightsManual,
+    },
     {
       path: "/insights/velocity",
       mount: "user",

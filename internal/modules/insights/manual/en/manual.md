@@ -78,3 +78,44 @@ date, velocity, and history status.
 Data comes from available sprint chart projections. There is no automatic
 backfill for history from before projections became available, so older sprints
 may remain marked **History is not available**.
+
+## Sprint Completion
+
+Open **Tasks > Insights > Sprint Completion** at
+`/insights/sprint-completion`, then choose a workspace with the
+**Workspace** selector in the application header. The page shows the completion
+percentage for every sprint in the selected workspace in chronological order.
+Its purpose is to compare sprint results with the scope at the reference date,
+not to measure fulfillment of an initial commitment.
+
+Completion is calculated as:
+
+`completion_rate = completed / total_scope * 100`
+
+`completed` and `total_scope` use task-record counts, including subtasks as
+separate items. The reference date is the sprint end date when available. If a
+sprint has no end date, it is the current UTC report date, so the value can
+change. The **total_scope** denominator is scope at the reference date, not the
+number of tasks committed at the start of the sprint.
+
+The chart shows one result per sprint, while the table provides the sprint
+name, period, reference date, completed task count, total scope, percentage,
+and status in text.
+
+- **0%** means history is available, scope is greater than zero, and no tasks
+  were completed on the reference date.
+- **Sprint scope is empty** means history is available but `total_scope` is
+  zero, so the percentage is `null` and is not shown as 0%.
+- **Reference date has not arrived** means the sprint end date is in the future.
+  Completed count, scope, and percentage are unavailable and must not be read
+  as zero.
+- **History is not available** means the reference date has arrived but the
+  projection does not cover that date. This is not zero.
+- **Data may be delayed** means projection updates may not be complete.
+  **Projection last updated** and the history start are shown when that
+  metadata is available.
+
+History before the projection became available is not backfilled. If the
+workspace has no sprints, the page shows an empty state; an API load failure
+shows an error instead of a successful zero percentage. All statuses and values
+are available in the text table and are not distinguished by color alone.

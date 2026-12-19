@@ -70,3 +70,34 @@ func TestVelocityHasOneCanonicalPublicRoute(t *testing.T) {
 		t.Fatalf("registered %d velocity page routes, want exactly one", found)
 	}
 }
+
+func TestSprintCompletionHasOneCanonicalPublicRoute(t *testing.T) {
+	handler := NewHandler(nil, nil)
+	routes := routes(handler)
+	found := 0
+	for _, route := range routes {
+		if route.Method != http.MethodGet || route.Path != "/insights/sprint-completion" {
+			continue
+		}
+		found++
+		if route.Access != framework.AccessPublic {
+			t.Errorf("GET %s access = %v, want public", route.Path, route.Access)
+		}
+	}
+	if found != 1 {
+		t.Fatalf("registered %d sprint completion page routes, want exactly one", found)
+	}
+}
+
+func TestSprintCompletionRouteIsPrivate(t *testing.T) {
+	handler := NewHandler(nil, nil)
+	for _, route := range routes(handler) {
+		if route.Method == http.MethodGet && route.Path == "/api/insights/sprint-completion" {
+			if route.Access != framework.AccessPrivate {
+				t.Fatalf("sprint completion route access = %v, want private", route.Access)
+			}
+			return
+		}
+	}
+	t.Fatal("sprint completion API route is not registered")
+}

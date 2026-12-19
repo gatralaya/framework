@@ -7,6 +7,7 @@ func routes(h *Handler) []framework.Route {
 	return []framework.Route{
 		{Method: "GET", Path: "/insights/sprints/burndown", Handler: h.page, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/insights/velocity", Handler: h.page, Access: framework.AccessPublic},
+		{Method: "GET", Path: "/insights/sprint-completion", Handler: h.page, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/insights", Handler: h.page, Access: framework.AccessPublic},
 		{Method: "GET", Path: "/api/insights", Handler: h.report, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/insights/sprints/{sprint_id}/chart", Handler: h.sprintChart, Access: framework.AccessPrivate},
@@ -14,5 +15,6 @@ func routes(h *Handler) []framework.Route {
 		{Method: "GET", Path: "/api/insights/sprints/{sprint_id}", Handler: h.sprintChart, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/insights/sprint-burndown", Handler: h.sprintChart, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/insights/velocity", Handler: h.velocity, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/insights/sprint-completion", Handler: h.sprintCompletion, Access: framework.AccessPrivate},
 	}
 }
