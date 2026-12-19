@@ -72,6 +72,24 @@ minta klarifikasi manusia. Handoff hanya portabel bila runtime berikutnya dapat
 mengakses worktree yang sama; jika worktree berbeda, branch/patch dan artefak
 untracked harus dipindahkan juga.
 
+Alur checkpoint dan kelanjutan workflow:
+
+```mermaid
+flowchart TD
+    Human["Human"] --> Planner["@planner: spec"]
+    Planner -->|spec disetujui| Orchestrator["@orchestrator: backlog"]
+    Orchestrator --> Checkpoint["Tulis/perbarui handoff.md"]
+    Checkpoint -->|task atau revisi| Builder["@builder"]
+    Builder --> Reviewer["@reviewer"]
+    Reviewer -->|FINDINGS| Checkpoint
+    Reviewer -->|APPROVED| Checkpoint
+    Checkpoint -->|task berikutnya| Builder
+    Checkpoint -->|semua task disetujui| Done["Laporan akhir"]
+    Checkpoint -->|runtime baru| Resume["Baca handoff.md dan spec.md"]
+    Resume --> Verify["Verifikasi branch, worktree, dan artefak"]
+    Verify --> Orchestrator
+```
+
 ## Tanggung jawab empat agen
 
 - `@planner` berperan sebagai co-designer dan spec writer. Ia berinteraksi
