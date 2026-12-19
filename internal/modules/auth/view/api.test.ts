@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { logout, me, requestOTP, verifyOTP } from "./api";
+import { t } from "../../app/view/i18n";
 
 const okResponse = (body: unknown = {}) => ({
   ok: true,
@@ -42,6 +43,27 @@ describe("auth api", () => {
   it("me menolak error server agar pemeriksaan sesi dapat dicoba ulang", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 503 }));
     await expect(me()).rejects.toThrow("gagal memverifikasi sesi (503)");
+    vi.unstubAllGlobals();
+  });
+
+  it("maps capacity refusals to the localized capacity message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 503,
+        json: () =>
+          Promise.resolve({
+            code: "CAPACITY_FULL",
+            error: "generic server error",
+            metrics: { pool_handles: 12, threshold: 10 },
+          }),
+      }),
+    );
+
+    await expect(requestOTP("a@b.c")).rejects.toMatchObject({
+      message: t("err.capacity_full"),
+    });
     vi.unstubAllGlobals();
   });
 

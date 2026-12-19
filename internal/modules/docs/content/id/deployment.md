@@ -105,15 +105,55 @@ atau menonaktifkan aturan lain yang sudah ada pada VM.
 
 ## Data runtime dan aset
 
-Database layanan dan `SESSION_SECRET` disimpan di luar release, masing-masing di
-`/var/lib/gatraframework` dan `/etc/gatraframework`. Jika `data/config.json`
-lokal ada, `brand`, `exclude`, dan `seo.image` disalin ke
+Database layanan dan `SESSION_SECRET` disimpan di luar release. Database kontrol
+utama berada di `/opt/gatralaya/data/gatraframework/data/app.db`, sedangkan
+database tenant per identitas pemilik berada di
+`/opt/gatralaya/data/gatraframework/data/users/<tenant-id>/main.db`.
+`SESSION_SECRET` berada di `/etc/gatraframework`.
+
+Cadangkan database kontrol dan seluruh direktori database tenant secara terpisah
+atau sebagai satu snapshot disk data yang konsisten. Jangan mengandalkan
+binary/release sebagai cadangan: database dan semua file tenant harus dipertahankan
+dan dipulihkan secara terpisah dari file aplikasi.
+
+Jika `data/config.json` lokal ada, `brand`, `exclude`, dan `seo.image` disalin ke
 `/opt/gatraframework/site-config.json`; konfigurasi lain dan data runtime tidak
 dimasukkan ke release. Daftar `exclude` mengatur tautan modul mana yang muncul
 pada navigasi `/app`.
 
 Versi aset CSS dan JavaScript diturunkan dari isi build agar browser mengambil
 aset terbaru setelah deployment.
+
+## Health dan metrics
+
+`GET /health` hanya mengembalikan status layanan serta status dan latency ping
+database kontrol. Respons HTTP `200` berarti database kontrol siap; bila
+pemeriksaan gagal, status menjadi `degraded` dengan HTTP `503`. Detail error
+dan path database tidak ditampilkan.
+
+Metrik operasional format Prometheus tersedia di `/internal/metrics`, termasuk
+ukuran file database dan WAL serta metrik resolver tenant dan autentikasi.
+
+`GET /health/capacity` memerlukan sesi login dan mengembalikan snapshot agregat
+runtime: jumlah goroutine, kapasitas paralel Go/CPU, penggunaan heap dan stack,
+statistik serta batas koneksi database kontrol, dan jumlah handle database
+tenant dibanding batas resolver. Jumlah goroutine bukan batas kapasitas;
+`max_procs` menunjukkan jumlah pekerjaan Go yang dapat berjalan paralel.
+Respons tidak memuat ID tenant atau path file.
+
+Ambang kapasitas operasional awal untuk profil 2 vCPU, RAM 1 GB, dan disk data
+20 GB adalah 80% CPU, 80% RAM, dan 80% disk. Nilai ini bukan klaim kapasitas
+produksi; atur ulang melalui `CAPACITY_CPU_THRESHOLD_PERCENT`,
+`CAPACITY_MEMORY_THRESHOLD_PERCENT`, `CAPACITY_DISK_THRESHOLD_PERCENT`,
+`CONTROL_DB_MAX_OPEN_CONNS`, dan `CONTROL_DB_MAX_IDLE_CONNS`. Pengaturan tenant
+yang sudah ada (`TENANT_*`) tetap dipakai ulang dan nilai operator tetap menjadi
+prioritas.
+
+Saat kapasitas penuh, endpoint permintaan dan verifikasi OTP publik
+mengembalikan HTTP `503` JSON dengan kode `CAPACITY_FULL` dan pesan terlokalisasi.
+Halaman login menampilkan pesan khusus kapasitas tersebut. Header `Retry-After`
+hanya disertakan bila estimasi waktu coba ulang tersedia; respons penolakan
+tidak mengungkap pengukuran sumber daya, ambang, atau jumlah pool/handle.
 
 ## Modul latar belakang opsional
 

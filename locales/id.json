@@ -575,6 +575,7 @@
   "err.otp_expired": "Kode kedaluwarsa atau belum diminta. Minta kode baru.",
   "err.otp_invalid": "Kode salah. Periksa kembali dan coba lagi.",
   "err.otp_locked": "Terlalu banyak percobaan. Minta kode baru.",
+  "err.capacity_full": "Layanan sementara mencapai kapasitas penuh. Silakan coba lagi nanti.",
   "err.login_failed": "gagal masuk",
   "err.unauthorized": "unauthorized",
   "err.user_failed": "gagal memuat pengguna",

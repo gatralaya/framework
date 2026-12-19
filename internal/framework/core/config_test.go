@@ -14,13 +14,70 @@ func TestLazyFeatureDefaultsOff(t *testing.T) {
 	} {
 		t.Setenv(key, "")
 	}
-
 	cfg := Default()
 	if cfg.SchedulerEnabled || cfg.JobsEnabled || cfg.MailerEnabled {
 		t.Fatalf("fitur berat harus default OFF: %+v", cfg)
 	}
 	if cfg.SchedulerMaxWorkers != 1 || cfg.JobsMaxWorkers != 1 || cfg.MailerMaxWorkers != 1 {
 		t.Fatalf("worker default harus 1: %+v", cfg)
+	}
+}
+
+func TestCapacityConfigDefaultsAndOverrides(t *testing.T) {
+	for _, key := range []string{
+		"CAPACITY_CPU_THRESHOLD_PERCENT",
+		"CAPACITY_CPU_PERCENT",
+		"CAPACITY_MEMORY_THRESHOLD_PERCENT",
+		"CAPACITY_MEMORY_PERCENT",
+		"CAPACITY_DISK_THRESHOLD_PERCENT",
+		"CAPACITY_DISK_PERCENT",
+		"CONTROL_DB_MAX_OPEN_CONNS",
+		"CONTROL_DB_MAX_IDLE_CONNS",
+	} {
+		t.Setenv(key, "")
+	}
+
+	cfg := Default()
+	if cfg.CapacityCPUThresholdPercent != 80 ||
+		cfg.CapacityMemoryThresholdPercent != 80 ||
+		cfg.CapacityDiskThresholdPercent != 80 {
+		t.Fatalf("capacity defaults = cpu:%d memory:%d disk:%d, want 80/80/80",
+			cfg.CapacityCPUThresholdPercent,
+			cfg.CapacityMemoryThresholdPercent,
+			cfg.CapacityDiskThresholdPercent)
+	}
+	if cfg.ControlDBMaxOpenConns != 8 || cfg.ControlDBMaxIdleConns != 8 {
+		t.Fatalf("control pool defaults = open:%d idle:%d, want 8/8",
+			cfg.ControlDBMaxOpenConns, cfg.ControlDBMaxIdleConns)
+	}
+
+	t.Setenv("CAPACITY_CPU_THRESHOLD_PERCENT", "73")
+	t.Setenv("CAPACITY_MEMORY_PERCENT", "67")
+	t.Setenv("CAPACITY_DISK_THRESHOLD_PERCENT", "61")
+	t.Setenv("CONTROL_DB_MAX_OPEN_CONNS", "19")
+	t.Setenv("CONTROL_DB_MAX_IDLE_CONNS", "7")
+	cfg = Default()
+	if cfg.CapacityCPUThresholdPercent != 73 ||
+		cfg.CapacityMemoryThresholdPercent != 67 ||
+		cfg.CapacityDiskThresholdPercent != 61 {
+		t.Fatalf("capacity operator overrides not preserved: %+v", cfg)
+	}
+	if cfg.ControlDBMaxOpenConns != 19 || cfg.ControlDBMaxIdleConns != 7 {
+		t.Fatalf("control pool operator overrides not preserved: open:%d idle:%d",
+			cfg.ControlDBMaxOpenConns, cfg.ControlDBMaxIdleConns)
+	}
+
+	t.Setenv("CAPACITY_CPU_THRESHOLD_PERCENT", "101")
+	t.Setenv("CAPACITY_MEMORY_THRESHOLD_PERCENT", "0")
+	t.Setenv("CAPACITY_DISK_THRESHOLD_PERCENT", "invalid")
+	cfg = Default()
+	if cfg.CapacityCPUThresholdPercent != 100 ||
+		cfg.CapacityMemoryThresholdPercent != 1 ||
+		cfg.CapacityDiskThresholdPercent != 80 {
+		t.Fatalf("capacity bounds/fallback validation = cpu:%d memory:%d disk:%d, want 100/1/80",
+			cfg.CapacityCPUThresholdPercent,
+			cfg.CapacityMemoryThresholdPercent,
+			cfg.CapacityDiskThresholdPercent)
 	}
 }
 

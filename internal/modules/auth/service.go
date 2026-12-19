@@ -27,10 +27,11 @@ import (
 
 // Service mengkoordinasikan repository dan kebijakan auth.
 type Service struct {
-	repo       *Repository
-	tokenTTL   time.Duration
-	signingKey []byte
-	tenants    *framework.TenantDatabaseResolver
+	repo          *Repository
+	tokenTTL      time.Duration
+	signingKey    []byte
+	tenants       *framework.TenantDatabaseResolver
+	admissionFull func() bool
 }
 
 // NewService membuat service auth dengan kunci JWT dari konfigurasi sesi.
@@ -58,6 +59,16 @@ func (s *Service) SetTenantDatabaseResolver(resolver *framework.TenantDatabaseRe
 	s.tenants = resolver
 }
 
+// SetAdmissionChecker menghubungkan gate penerimaan dengan snapshot kapasitas inti.
+func (s *Service) SetAdmissionChecker(checker func() bool) {
+	s.admissionFull = checker
+}
+
+// AdmissionFull melaporkan apakah penerimaan autentikasi baru harus ditolak.
+func (s *Service) AdmissionFull() bool {
+	return s.admissionFull != nil && s.admissionFull()
+}
+
 var (
 	// ErrInvalidEmail menunjukkan alamat email tidak valid.
 	ErrInvalidEmail = errors.New("email tidak valid")
@@ -71,10 +82,15 @@ var (
 	ErrOTPLocked = errors.New("terlalu banyak percobaan")
 	// ErrOTPSendFailed menunjukkan kode tidak dapat dikirim.
 	ErrOTPSendFailed = errors.New("gagal mengirim kode")
+	// ErrCapacityFull menunjukkan penerimaan autentikasi baru ditolak karena kapasitas penuh.
+	ErrCapacityFull = errors.New("kapasitas penuh")
 )
 
 // RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau log development.
 func (s *Service) RequestOTP(email, lang string) (string, int, error) {
+	if s.admissionFull != nil && s.admissionFull() {
+		return "", 0, ErrCapacityFull
+	}
 	started := time.Now()
 	devCode, retryAfter, err := s.requestOTP(email, lang)
 	result := "success"
@@ -134,6 +150,9 @@ func (s *Service) requestOTP(email, lang string) (devCode string, retryAfter int
 
 // VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
 func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
+	if s.admissionFull != nil && s.admissionFull() {
+		return nil, ErrCapacityFull
+	}
 	started := time.Now()
 	response, err := s.verifyOTPAndLogin(email, code, lang)
 	result := "success"

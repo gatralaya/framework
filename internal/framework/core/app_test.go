@@ -3,6 +3,7 @@ package framework
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -27,6 +28,28 @@ func TestFrameworkHealthAndStaticRoutes(t *testing.T) {
 	if health.Code != http.StatusOK {
 		t.Fatalf("GET /health status = %d, want %d", health.Code, http.StatusOK)
 	}
+	if got := health.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("GET /health Cache-Control = %q, want no-store", got)
+	}
+	var response healthResponse
+	if err := json.Unmarshal(health.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode health response: %v", err)
+	}
+	if response.Status != "ok" {
+		t.Errorf("health status = %q, want ok", response.Status)
+	}
+	if check := response.Checks["control_database"]; check.Status != "ok" || check.LatencyMS < 0 {
+		t.Errorf("control database health = %+v, want successful check with non-negative latency", check)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(health.Body.Bytes(), &fields); err != nil {
+		t.Fatalf("decode health fields: %v", err)
+	}
+	for _, redundant := range []string{"service", "version", "started_at", "uptime_seconds", "metrics_path"} {
+		if _, ok := fields[redundant]; ok {
+			t.Errorf("health response includes capacity metadata %q", redundant)
+		}
+	}
 
 	static := httptest.NewRecorder()
 	staticReq := httptest.NewRequest(http.MethodGet, "/static/unknown.css", nil)
@@ -35,6 +58,213 @@ func TestFrameworkHealthAndStaticRoutes(t *testing.T) {
 		t.Fatalf("static route pattern = %q, want GET /static/", pattern)
 	}
 	app.Mux().ServeHTTP(static, staticReq)
+}
+
+func TestFrameworkHealthReportsDatabaseFailure(t *testing.T) {
+	app, err := New(Config{DatabaseURL: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+	if err := app.DB().Close(); err != nil {
+		t.Fatalf("close control database: %v", err)
+	}
+
+	recorder := httptest.NewRecorder()
+	app.Mux().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health", nil))
+	if recorder.Code != http.StatusServiceUnavailable {
+		t.Fatalf("GET /health status = %d, want %d", recorder.Code, http.StatusServiceUnavailable)
+	}
+	var response healthResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode health response: %v", err)
+	}
+	if response.Status != "degraded" || response.Checks["control_database"].Status != "error" {
+		t.Errorf("health response does not report database failure: %+v", response)
+	}
+}
+
+func TestHybridAdmissionFullForPoolAndTenantHandles(t *testing.T) {
+	app, err := New(Config{
+		DatabaseURL:           ":memory:",
+		ControlDBMaxOpenConns: 1,
+		ControlDBMaxIdleConns: 1,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	tx, err := app.db.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !app.AdmissionFull() {
+		_ = tx.Rollback()
+		t.Fatal("pool exhausted by an active transaction was not classified full")
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestHybridAdmissionFullForExhaustedTenantHandles(t *testing.T) {
+	t.Setenv("TENANT_MAX_HANDLES", "1")
+	app, err := New(Config{DatabaseURL: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	handle, err := app.TenantDatabases().Open("capacity-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer handle.Release()
+	if !app.AdmissionFull() {
+		t.Fatal("exhausted tenant handle limit was not classified full")
+	}
+}
+
+func TestHybridAdmissionAllowsNewTenantWhenHandleCanBeEvicted(t *testing.T) {
+	t.Setenv("TENANT_MAX_HANDLES", "1")
+	app, err := New(Config{
+		DatabaseURL:                    ":memory:",
+		CapacityCPUThresholdPercent:    100,
+		CapacityMemoryThresholdPercent: 100,
+		CapacityDiskThresholdPercent:   100,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	idleHandle, err := app.TenantDatabases().Open("idle-tenant")
+	if err != nil {
+		t.Fatal(err)
+	}
+	idleHandle.Release()
+
+	if got := app.tenants.capacitySnapshot().idleHandles; got != 1 {
+		t.Fatalf("idle tenant handles = %d, want 1", got)
+	}
+	if app.AdmissionFull() {
+		t.Fatal("idle tenant handle caused a false capacity refusal")
+	}
+	newHandle, err := app.TenantDatabases().Open("new-tenant")
+	if err != nil {
+		t.Fatalf("resolver refused a new tenant despite an idle handle: %v", err)
+	}
+	newHandle.Release()
+}
+
+func TestAdmissionCPUUsesInitialAndPeriodicSamples(t *testing.T) {
+	app, err := New(Config{DatabaseURL: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	app.admissionMu.Lock()
+	initialTotal := app.admissionCPUTotal
+	app.admissionMu.Unlock()
+	if initialTotal == 0 {
+		t.Fatal("New did not take an initial CPU sample")
+	}
+
+	sampled := &App{cfg: Config{CapacityCPUThresholdPercent: 75}}
+	sampled.recordCPUSample(100, 1000)
+	if sampled.cpuAtThreshold() {
+		t.Fatal("initial CPU sample was incorrectly treated as a full interval")
+	}
+	sampled.recordCPUSample(120, 1100)
+	if !sampled.cpuAtThreshold() {
+		t.Fatal("high CPU usage in the next sample was not classified full")
+	}
+	sampled.recordCPUSample(150, 1200)
+	if sampled.cpuAtThreshold() {
+		t.Fatal("below-threshold CPU usage remained classified full")
+	}
+}
+
+func TestDiskThresholdUsesCurrentDirectoryForRelativeDatabaseURL(t *testing.T) {
+	var stat syscall.Statfs_t
+	if err := syscall.Statfs(".", &stat); err != nil {
+		t.Fatalf("stat current directory: %v", err)
+	}
+	if stat.Blocks == 0 {
+		t.Skip("filesystem reports no blocks")
+	}
+	usedPercent := int((stat.Blocks - stat.Bfree) * 100 / stat.Blocks)
+	if usedPercent == 0 {
+		t.Skip("current filesystem has no measurable used percentage")
+	}
+
+	app := &App{cfg: Config{
+		DatabaseURL:                  "app.db",
+		CapacityDiskThresholdPercent: usedPercent,
+	}}
+	if !app.diskAtThreshold() {
+		t.Fatalf("relative database path did not classify current filesystem usage at %d%%", usedPercent)
+	}
+}
+
+func TestCapacityEndpointRequiresSessionAndReportsResourceMetrics(t *testing.T) {
+	app, err := New(Config{DatabaseURL: ":memory:"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = app.Shutdown(t.Context()) })
+
+	unauthorized := httptest.NewRecorder()
+	app.Mux().ServeHTTP(unauthorized, httptest.NewRequest(http.MethodGet, "/health/capacity", nil))
+	if unauthorized.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated GET /health/capacity status = %d, want %d", unauthorized.Code, http.StatusUnauthorized)
+	}
+
+	previousResolveCurrentUser := ResolveCurrentUser
+	ResolveCurrentUser = func(*http.Request) (string, bool, error) {
+		return "test-user", true, nil
+	}
+	t.Cleanup(func() { ResolveCurrentUser = previousResolveCurrentUser })
+
+	recorder := httptest.NewRecorder()
+	app.Mux().ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/health/capacity", nil))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("authenticated GET /health/capacity status = %d, want %d", recorder.Code, http.StatusOK)
+	}
+	if got := recorder.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("GET /health/capacity Cache-Control = %q, want no-store", got)
+	}
+
+	var response capacityResponse
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+		t.Fatalf("decode capacity response: %v", err)
+	}
+	if response.Service != "gatraframework" || response.Version == "" || response.CapturedAt == "" {
+		t.Errorf("capacity response lacks service metadata: %+v", response)
+	}
+	if response.Process.Goroutines < 1 || response.Process.MaxProcs < 1 || response.Process.AvailableCPUs < 1 {
+		t.Errorf("invalid process capacity metrics: %+v", response.Process)
+	}
+	if response.DatabasePool.MaxOpenConnections < 1 ||
+		response.DatabasePool.OpenConnections < response.DatabasePool.InUseConnections ||
+		response.DatabasePool.AvailableConnections == nil {
+		t.Errorf("invalid database pool capacity metrics: %+v", response.DatabasePool)
+	}
+	if response.TenantDBHandles.MaxHandles < 1 ||
+		response.TenantDBHandles.AvailableHandles < 0 ||
+		response.TenantDBHandles.AvailableHandles > response.TenantDBHandles.MaxHandles {
+		t.Errorf("invalid tenant handle capacity metrics: %+v", response.TenantDBHandles)
+	}
+	if response.Process.CPUThresholdPct < 1 || response.Process.CPUThresholdPct > 100 ||
+		response.Process.MemoryThresholdPct < 1 || response.Process.MemoryThresholdPct > 100 ||
+		response.DatabasePool.DiskThresholdPct < 1 || response.DatabasePool.DiskThresholdPct > 100 {
+		t.Errorf("capacity thresholds are not active: cpu=%d memory=%d disk=%d",
+			response.Process.CPUThresholdPct,
+			response.Process.MemoryThresholdPct,
+			response.DatabasePool.DiskThresholdPct)
+	}
 }
 
 func TestUserNamespaceDoesNotRedirectSingleSegmentPaths(t *testing.T) {

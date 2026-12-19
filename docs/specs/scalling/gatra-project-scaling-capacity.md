@@ -86,6 +86,23 @@ Label tidak memakai user ID agar kardinalitas tetap rendah.
 Nilai di atas bukan anggaran global dan bukan jumlah koneksi yang langsung
 dialokasikan. Tetapkan nilainya berdasarkan hasil benchmark, bukan perkiraan.
 
+Untuk profil operasional awal 2 vCPU, RAM 1 GB, dan disk data 20 GB, nilai
+default ambang admission adalah:
+
+| Pengaturan | Default operasional awal | Fungsi |
+|---|---:|---|
+| `CAPACITY_CPU_THRESHOLD_PERCENT` | 80% | Batas awal penggunaan CPU |
+| `CAPACITY_MEMORY_THRESHOLD_PERCENT` | 80% | Batas awal penggunaan RAM |
+| `CAPACITY_DISK_THRESHOLD_PERCENT` | 80% | Batas awal penggunaan disk data |
+| `CONTROL_DB_MAX_OPEN_CONNS` | 8 | Batas koneksi terbuka control DB |
+| `CONTROL_DB_MAX_IDLE_CONNS` | 8 | Batas koneksi idle control DB |
+
+Nilai tersebut adalah titik mulai operasi untuk menghindari headroom yang tidak
+memadai pada profil baseline, **bukan klaim kapasitas produksi** dan belum
+memenuhi syarat sebagai kapasitas terverifikasi. Nilai operator pada
+`CAPACITY_*` dan `CONTROL_DB_*` mengganti default. Pengaturan tenant yang sudah
+ada pada tabel di atas tetap dipakai ulang dan tidak diganti.
+
 ## Keputusan lanjutan
 
 - Scale-up CPU/RAM/storage tetap menjadi langkah pertama.

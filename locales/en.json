@@ -575,6 +575,7 @@
   "err.otp_expired": "The code expired or was not requested. Request a new code.",
   "err.otp_invalid": "Incorrect code. Check it and try again.",
   "err.otp_locked": "Too many attempts. Request a new code.",
+  "err.capacity_full": "The service is temporarily at capacity. Please try again later.",
   "err.login_failed": "sign-in failed",
   "err.unauthorized": "unauthorized",
   "err.user_failed": "failed to load user",

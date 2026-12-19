@@ -20,6 +20,12 @@ type Config struct {
 	WriteTimeout    time.Duration
 	IdleTimeout     time.Duration
 
+	CapacityCPUThresholdPercent    int
+	CapacityMemoryThresholdPercent int
+	CapacityDiskThresholdPercent   int
+	ControlDBMaxOpenConns          int
+	ControlDBMaxIdleConns          int
+
 	SchedulerEnabled      bool
 	SchedulerPollInterval time.Duration
 	SchedulerMaxWorkers   int
@@ -57,6 +63,12 @@ func Default() Config {
 		ReadTimeout:     durationEnv("READ_TIMEOUT", "5s"),
 		WriteTimeout:    durationEnv("WRITE_TIMEOUT", "10s"),
 		IdleTimeout:     durationEnv("IDLE_TIMEOUT", "30s"),
+
+		CapacityCPUThresholdPercent:    capacityPercentEnv("CAPACITY_CPU_THRESHOLD_PERCENT", "CAPACITY_CPU_PERCENT", 80),
+		CapacityMemoryThresholdPercent: capacityPercentEnv("CAPACITY_MEMORY_THRESHOLD_PERCENT", "CAPACITY_MEMORY_PERCENT", 80),
+		CapacityDiskThresholdPercent:   capacityPercentEnv("CAPACITY_DISK_THRESHOLD_PERCENT", "CAPACITY_DISK_PERCENT", 80),
+		ControlDBMaxOpenConns:          boundedIntEnv("CONTROL_DB_MAX_OPEN_CONNS", 8, 1, 64),
+		ControlDBMaxIdleConns:          boundedIntEnv("CONTROL_DB_MAX_IDLE_CONNS", 8, 1, 64),
 
 		SchedulerEnabled:      BoolEnv("SCHEDULER_ENABLED", false),
 		SchedulerPollInterval: durationMinEnv("SCHEDULER_POLL_INTERVAL", "30s", 15*time.Second),
@@ -168,6 +180,30 @@ func intEnv(key string, def, min, max int) int {
 
 func boundedIntEnv(key string, def, min, max int) int {
 	return intEnv(key, def, min, max)
+}
+
+func capacityPercentEnv(primary, alias string, def int) int {
+	if v := os.Getenv(primary); v != "" {
+		return boundedIntFromString(v, def)
+	}
+	if v := os.Getenv(alias); v != "" {
+		return boundedIntFromString(v, def)
+	}
+	return def
+}
+
+func boundedIntFromString(v string, def int) int {
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def
+	}
+	if n < 1 {
+		return 1
+	}
+	if n > 100 {
+		return 100
+	}
+	return n
 }
 
 // BoolEnv membaca boolean dari env.

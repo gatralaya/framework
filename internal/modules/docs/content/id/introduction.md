@@ -30,8 +30,9 @@ SQLite juga ringan, sudah matang, dan mendukung transaksi, sehingga cocok untuk
 aplikasi yang berjalan sebagai satu instance dengan kebutuhan tulis yang wajar.
 Pilihan ini bukan berarti data tertanam di binary: database utama dan semua file
 database pengguna tetap perlu dipertahankan dan dicadangkan. Untuk beban tulis
-tinggi, banyak instance aplikasi, atau kebutuhan database terdistribusi, server
-database khusus mungkin lebih sesuai.
+tinggi, gunakan sumber daya instance secara proporsional dan pantau kapasitas
+disk serta antrian transaksi. Pemisahan database per pengguna membatasi pertumbuhan
+data dan beban tulis antar-tenant.
 
 ## Mengapa kolokasi?
 

@@ -55,6 +55,7 @@ func Register(a *framework.App) {
 
 	service := NewService(repo, a.Config().SessionSecret)
 	service.SetTenantDatabaseResolver(a.TenantDatabases())
+	service.SetAdmissionChecker(a.AdmissionFull)
 	handler := NewHandler(service).WithBaseURL(a.Config().BaseURL)
 
 	// Hubungkan resolver sesi ke verifikasi JWT plus keberadaan akun.

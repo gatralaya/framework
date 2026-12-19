@@ -104,15 +104,55 @@ rules on the VM.
 
 ## Runtime data and assets
 
-The service's database and `SESSION_SECRET` are kept outside the release under
-`/var/lib/gatraframework` and `/etc/gatraframework`. If local
-`data/config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
+The service databases and `SESSION_SECRET` are kept outside the release. The main
+control database is at `/opt/gatralaya/data/gatraframework/data/app.db`, while
+tenant databases for each owner identity are at
+`/opt/gatralaya/data/gatraframework/data/users/<tenant-id>/main.db`.
+`SESSION_SECRET` is stored under `/etc/gatraframework`.
+
+Back up the control database and the complete tenant database directory either
+separately or as one consistent data-disk snapshot. Do not rely on the
+binary/release as a backup: databases and all tenant files must be retained and
+restored independently of application files.
+
+If local `data/config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
 `/opt/gatraframework/site-config.json`; other config and runtime data are not
 included in the release. The `exclude` list controls which module links appear
 in the `/app` navigation.
 
 CSS and JavaScript asset versions are derived from build contents so browsers
 fetch updated assets after deployment.
+
+## Health and metrics
+
+`GET /health` returns only the service status and the control database ping
+status and latency. HTTP `200` means the control database is ready; a failed
+check returns `degraded` with HTTP `503`. It does not expose raw errors or
+database paths.
+
+Operational metrics in Prometheus text format are available at
+`/internal/metrics`, including database and WAL file sizes and tenant-resolver
+and authentication metrics.
+
+`GET /health/capacity` requires a signed-in session and returns an aggregate
+runtime snapshot: goroutine count, Go/CPU parallelism, heap and stack usage,
+control database connection-pool statistics and limits, and tenant database
+handle counts against the resolver limit. Goroutine count is not a capacity
+limit; `max_procs` indicates how many Go tasks can run in parallel. The response
+contains no tenant IDs or file paths.
+
+The operational starting thresholds for the 2-vCPU, 1-GB-RAM, 20-GB-data-disk
+profile are 80% CPU, 80% memory, and 80% disk. These are not production
+capacity claims; override them with `CAPACITY_CPU_THRESHOLD_PERCENT`,
+`CAPACITY_MEMORY_THRESHOLD_PERCENT`, `CAPACITY_DISK_THRESHOLD_PERCENT`,
+`CONTROL_DB_MAX_OPEN_CONNS`, and `CONTROL_DB_MAX_IDLE_CONNS`. Existing
+`TENANT_*` settings remain in use, and operator-supplied values take precedence.
+
+When admission is full, public OTP request and verification endpoints return
+HTTP `503` JSON with code `CAPACITY_FULL` and a localized message. The login
+page displays that capacity-specific message. `Retry-After` is included only
+when a retry estimate is available; refusal responses do not disclose resource
+measurements, thresholds, or pool/handle counts.
 
 ## Optional background modules
 

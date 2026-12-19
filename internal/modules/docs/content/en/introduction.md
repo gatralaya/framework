@@ -28,9 +28,10 @@ maintenance, and makes deployment and data migration simpler.
 SQLite is also lightweight, mature, and supports transactions, making it a good
 fit for a single application instance with moderate write requirements. This
 does not mean data is embedded in the binary: the main database and all user
-database files need to be retained and backed up. A dedicated database server
-may be a better fit for heavy write workloads, many application instances, or
-distributed database requirements.
+database files need to be retained and backed up. For heavy write workloads or
+vertical scaling, scale the instance resources and monitor disk capacity and
+transaction queues. Separating databases per user limits data growth and write
+contention between tenants.
 
 ## Why colocation?
 

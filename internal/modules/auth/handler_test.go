@@ -69,6 +69,101 @@ func TestLoginPageRendersCenteredCardWithoutSiteShell(t *testing.T) {
 	}
 }
 
+func TestOTPHandlersReturnCapacityFullBeforeSideEffects(t *testing.T) {
+	if err := framework.Load("../../../locales"); err != nil {
+		t.Fatal(err)
+	}
+	db := testDB(t)
+	service := NewService(NewRepository(db), "handler-secret")
+	service.SetAdmissionChecker(func() bool { return true })
+	handler := NewHandler(service)
+
+	assertCapacityFull := func(recorder *httptest.ResponseRecorder, lang string) {
+		t.Helper()
+		if recorder.Code != http.StatusServiceUnavailable {
+			t.Fatalf("status = %d, want 503; body=%s", recorder.Code, recorder.Body.String())
+		}
+		if got := recorder.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("Content-Type = %q, want application/json", got)
+		}
+		if got := recorder.Header().Get("Retry-After"); got != "" {
+			t.Fatalf("Retry-After = %q, want omitted when no estimate is available", got)
+		}
+		var response map[string]json.RawMessage
+		if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if len(response) != 2 {
+			t.Fatalf("response contains unexpected fields: %s", recorder.Body.String())
+		}
+		var code, message string
+		if err := json.Unmarshal(response["code"], &code); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(response["error"], &message); err != nil {
+			t.Fatal(err)
+		}
+		if code != "CAPACITY_FULL" {
+			t.Fatalf("capacity code = %q, want CAPACITY_FULL", code)
+		}
+		if want := framework.T(lang, "err.capacity_full"); message != want {
+			t.Fatalf("capacity message = %q, want localized %q", message, want)
+		}
+		body := recorder.Body.String()
+		for _, privateTerm := range []string{"threshold", "pool", "handle", "goroutine", "heap", "disk"} {
+			if strings.Contains(strings.ToLower(body), privateTerm) {
+				t.Fatalf("capacity response exposes internal detail %q: %s", privateTerm, body)
+			}
+		}
+	}
+
+	for _, test := range []struct {
+		name string
+		lang string
+		body string
+		run  func(http.ResponseWriter, *http.Request)
+	}{
+		{
+			name: "request in Indonesian",
+			lang: "id",
+			body: `{"email":"blocked@example.com"}`,
+			run:  handler.requestOTP,
+		},
+		{
+			name: "request in English",
+			lang: "en",
+			body: `{"email":"blocked@example.com"}`,
+			run:  handler.requestOTP,
+		},
+		{
+			name: "verify in Indonesian",
+			lang: "id",
+			body: `{"email":"blocked@example.com","code":"123456"}`,
+			run:  handler.verifyOTP,
+		},
+		{
+			name: "verify in English",
+			lang: "en",
+			body: `{"email":"blocked@example.com","code":"123456"}`,
+			run:  handler.verifyOTP,
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/api/auth/otp", strings.NewReader(test.body))
+			request.AddCookie(&http.Cookie{Name: framework.CookieName, Value: test.lang})
+			recorder := httptest.NewRecorder()
+			test.run(recorder, request)
+			assertCapacityFull(recorder, test.lang)
+			if len(recorder.Result().Cookies()) != 0 {
+				t.Fatal("capacity refusal set a session cookie")
+			}
+		})
+	}
+	if user, err := NewRepository(db).GetUserByEmail("blocked@example.com"); err != nil || user != nil {
+		t.Fatalf("capacity refusal created account: user=%+v err=%v", user, err)
+	}
+}
+
 func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	t.Setenv("GATRA_DEV", "1")
@@ -107,6 +202,112 @@ func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
 	}
 	if user, err := NewRepository(db).GetUserByEmail("new@example.com"); err != nil || user == nil {
 		t.Fatalf("akun baru tidak dibuat: user=%+v err=%v", user, err)
+	}
+}
+
+func TestAuthenticatedSessionAndOTPLoginWithCapacityGate(t *testing.T) {
+	stubOTPSender(t, false)
+	t.Setenv("GATRA_DEV", "1")
+	if err := framework.Load("../../../locales"); err != nil {
+		t.Fatal(err)
+	}
+
+	service := NewService(NewRepository(testDB(t)), "handler-secret")
+	full := false
+	service.SetAdmissionChecker(func() bool { return full })
+
+	previousCurrentUser := framework.CurrentUser
+	previousResolveCurrentUser := framework.ResolveCurrentUser
+	resolveSession := func(r *http.Request) (string, bool, error) {
+		user, err := service.CurrentUserByToken(cookieToken(r))
+		if err != nil {
+			return "", false, err
+		}
+		if user == nil {
+			return "", false, nil
+		}
+		return user.ID, true, nil
+	}
+	framework.ResolveCurrentUser = resolveSession
+	framework.CurrentUser = func(r *http.Request) (string, bool) {
+		userID, ok, err := resolveSession(r)
+		return userID, ok && err == nil
+	}
+	t.Cleanup(func() {
+		framework.CurrentUser = previousCurrentUser
+		framework.ResolveCurrentUser = previousResolveCurrentUser
+	})
+
+	mux := http.NewServeMux()
+	framework.Group{Routes: routes(NewHandler(service))}.Mount(mux)
+	serve := func(method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		t.Helper()
+		request := httptest.NewRequest(method, path, strings.NewReader(body))
+		if body != "" {
+			request.Header.Set("Content-Type", "application/json")
+		}
+		if cookie != nil {
+			request.AddCookie(cookie)
+		}
+		recorder := httptest.NewRecorder()
+		mux.ServeHTTP(recorder, request)
+		return recorder
+	}
+
+	requestOTP := serve(http.MethodPost, "/api/auth/otp/request", `{"email":"admitted@example.com"}`, nil)
+	if requestOTP.Code != http.StatusOK {
+		t.Fatalf("OTP request while capacity available status = %d, body = %s", requestOTP.Code, requestOTP.Body.String())
+	}
+	var requested struct {
+		DevCode string `json:"dev_code"`
+	}
+	if err := json.Unmarshal(requestOTP.Body.Bytes(), &requested); err != nil {
+		t.Fatal(err)
+	}
+	if requested.DevCode == "" {
+		t.Fatal("OTP request while capacity available did not return the development code")
+	}
+
+	verifyOTP := serve(http.MethodPost, "/api/auth/otp/verify",
+		`{"email":"admitted@example.com","code":"`+requested.DevCode+`"}`, nil)
+	if verifyOTP.Code != http.StatusOK {
+		t.Fatalf("OTP verification while capacity available status = %d, body = %s", verifyOTP.Code, verifyOTP.Body.String())
+	}
+	cookies := verifyOTP.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != "gatra_session" || cookies[0].Value == "" {
+		t.Fatalf("successful OTP login did not establish a session cookie: %v", cookies)
+	}
+	sessionCookie := cookies[0]
+
+	full = true
+	if !service.AdmissionFull() {
+		t.Fatal("test setup did not enter the full-capacity state")
+	}
+	refusedOTP := serve(http.MethodPost, "/api/auth/otp/request", `{"email":"new@example.com"}`, nil)
+	if refusedOTP.Code != http.StatusServiceUnavailable {
+		t.Fatalf("OTP request while full status = %d, want 503; body = %s", refusedOTP.Code, refusedOTP.Body.String())
+	}
+
+	for attempt := 0; attempt < 2; attempt++ {
+		me := serve(http.MethodGet, "/api/auth/me", "", sessionCookie)
+		if me.Code != http.StatusOK {
+			t.Fatalf("authenticated /api/auth/me while full (attempt %d) status = %d, body = %s", attempt+1, me.Code, me.Body.String())
+		}
+		var response struct {
+			User struct {
+				ID    string `json:"id"`
+				Email string `json:"email"`
+			} `json:"user"`
+		}
+		if err := json.Unmarshal(me.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if response.User.ID == "" || response.User.Email != "admitted@example.com" {
+			t.Fatalf("authenticated /api/auth/me returned unexpected user: %+v", response.User)
+		}
+		if changed := me.Result().Cookies(); len(changed) != 0 {
+			t.Fatalf("authenticated request while full changed session cookies: %v", changed)
+		}
 	}
 }
 

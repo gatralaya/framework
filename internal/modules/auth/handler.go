@@ -91,6 +91,10 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
+	if h.service != nil && h.service.AdmissionFull() {
+		writeCapacityFull(w, lang)
+		return
+	}
 	var req OTPRequest
 	if err := decodeBody(w, r, &req); err != nil {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
@@ -99,6 +103,10 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 
 	devCode, retryAfter, err := h.service.RequestOTP(req.Email, lang)
 	if err != nil {
+		if errors.Is(err, ErrCapacityFull) {
+			writeCapacityFull(w, lang)
+			return
+		}
 		if errors.Is(err, ErrInvalidEmail) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
 			return
@@ -126,6 +134,10 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
+	if h.service != nil && h.service.AdmissionFull() {
+		writeCapacityFull(w, lang)
+		return
+	}
 	var req OTPVerifyRequest
 	if err := decodeBody(w, r, &req); err != nil {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
@@ -139,6 +151,8 @@ func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 	res, err := h.service.VerifyOTPAndLogin(req.Email, req.Code, lang)
 	if err != nil {
 		switch {
+		case errors.Is(err, ErrCapacityFull):
+			writeCapacityFull(w, lang)
 		case errors.Is(err, ErrInvalidEmail):
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
 		case errors.Is(err, ErrOTPExpired):
@@ -226,5 +240,12 @@ func clearSessionCookie(w http.ResponseWriter) {
 		Secure:   os.Getenv("APP_ENV") == "production",
 		MaxAge:   -1,
 		Expires:  time.Now().Add(-time.Hour),
+	})
+}
+
+func writeCapacityFull(w http.ResponseWriter, lang string) {
+	framework.JSON(w, http.StatusServiceUnavailable, map[string]string{
+		"code":  "CAPACITY_FULL",
+		"error": framework.T(lang, "err.capacity_full"),
 	})
 }

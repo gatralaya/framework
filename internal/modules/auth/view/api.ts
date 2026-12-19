@@ -1,3 +1,5 @@
+import { t } from "../../app/view/i18n";
+
 async function request(path: string, body?: unknown) {
   const res = await fetch(path, {
     method: "POST",
@@ -6,7 +8,18 @@ async function request(path: string, body?: unknown) {
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || "permintaan gagal");
+  if (!res.ok) {
+    const payload =
+      typeof data === "object" && data !== null
+        ? (data as Record<string, unknown>)
+        : {};
+    if (payload.code === "CAPACITY_FULL") {
+      throw new Error(t("err.capacity_full"));
+    }
+    throw new Error(
+      typeof payload.error === "string" ? payload.error : "permintaan gagal",
+    );
+  }
   return data;
 }
 

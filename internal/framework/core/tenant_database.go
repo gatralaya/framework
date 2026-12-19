@@ -336,6 +336,31 @@ func (r *TenantDatabaseResolver) updateHandleGauges() {
 	r.updateHandleGaugesLocked()
 }
 
+type tenantCapacitySnapshot struct {
+	openHandles    int
+	idleHandles    int
+	openingHandles int
+	maxHandles     int
+}
+
+func (r *TenantDatabaseResolver) capacitySnapshot() tenantCapacitySnapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	idle := 0
+	for _, entry := range r.entries {
+		if entry.refs == 0 {
+			idle++
+		}
+	}
+	return tenantCapacitySnapshot{
+		openHandles:    len(r.entries),
+		idleHandles:    idle,
+		openingHandles: len(r.opening),
+		maxHandles:     r.maxHandles,
+	}
+}
+
 func (r *TenantDatabaseResolver) updateHandleGaugesLocked() {
 	idle := 0
 	for _, entry := range r.entries {

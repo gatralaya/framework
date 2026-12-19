@@ -50,6 +50,31 @@ func stubOTPSender(t *testing.T, fail bool) map[string]string {
 	return sent
 }
 
+func TestCapacityRefusalHasNoOTPAccountOrSessionSideEffects(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	service := NewService(NewRepository(db), "test-secret")
+	service.SetAdmissionChecker(func() bool { return true })
+
+	if _, _, err := service.RequestOTP("blocked@example.com", "id"); !errors.Is(err, ErrCapacityFull) {
+		t.Fatalf("RequestOTP capacity err = %v, want ErrCapacityFull", err)
+	}
+	if sent["blocked@example.com"] != "" {
+		t.Fatal("capacity refusal still sent an OTP")
+	}
+
+	if _, err := service.VerifyOTPAndLogin("blocked@example.com", "123456", "id"); !errors.Is(err, ErrCapacityFull) {
+		t.Fatalf("VerifyOTPAndLogin capacity err = %v, want ErrCapacityFull", err)
+	}
+	user, err := NewRepository(db).GetUserByEmail("blocked@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if user != nil {
+		t.Fatal("capacity refusal created or changed an account")
+	}
+}
+
 func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
