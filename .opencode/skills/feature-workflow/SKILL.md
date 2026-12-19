@@ -72,22 +72,31 @@ minta klarifikasi manusia. Handoff hanya portabel bila runtime berikutnya dapat
 mengakses worktree yang sama; jika worktree berbeda, branch/patch dan artefak
 untracked harus dipindahkan juga.
 
-Alur checkpoint dan kelanjutan workflow:
+Alur eksekusi task dan review:
 
 ```mermaid
 flowchart TD
-    Human["Human"] --> Planner["@planner: spec"]
-    Planner -->|spec disetujui| Orchestrator["@orchestrator: backlog"]
-    Orchestrator --> Checkpoint["Tulis/perbarui handoff.md"]
-    Checkpoint -->|task atau revisi| Builder["@builder"]
-    Builder --> Reviewer["@reviewer"]
-    Reviewer -->|FINDINGS| Checkpoint
-    Reviewer -->|APPROVED| Checkpoint
-    Checkpoint -->|task berikutnya| Builder
-    Checkpoint -->|semua task disetujui| Done["Laporan akhir"]
-    Checkpoint -->|runtime baru| Resume["Baca handoff.md dan spec.md"]
-    Resume --> Verify["Verifikasi branch, worktree, dan artefak"]
-    Verify --> Orchestrator
+    Human["Human"] -->|1| Planner["@planner: spec"]
+    Planner -->|2: spec disetujui| Orchestrator["@orchestrator: backlog"]
+    Orchestrator -->|3| Checkpoint
+    subgraph TaskLoop["Loop per task"]
+        direction TD
+        Checkpoint["Buat/perbarui handoff.md"] -->|4| Continue{"Masih ada revisi atau task?"}
+        Continue -->|5: ya| Builder["@builder"]
+        Builder -->|6| Reviewer["@reviewer"]
+        Reviewer -->|7: simpan hasil review| Checkpoint
+    end
+    Continue -->|8: tidak, semua task APPROVED| Done(["Selesai: laporan akhir"])
+```
+
+Alur resume saat melanjutkan di runtime lain:
+
+```mermaid
+flowchart TD
+    Runtime["Runtime baru"] -->|9| Handoff["Baca handoff.md"]
+    Handoff -->|10| Spec["Baca spec.md"]
+    Spec -->|11| Verify["Verifikasi branch, worktree, dan artefak"]
+    Verify -->|12| Orchestrator["Lanjutkan melalui orchestrator"]
 ```
 
 ## Tanggung jawab empat agen
