@@ -19,10 +19,10 @@ const targetPaths = {
   sprints: "/sprints",
   plan: "/plan",
   insights: "/insights",
-  "insights-burndown": "/insights/sprints/burndown",
-  "insights-burnup": "/insights/sprints/burndown",
-  "insights-velocity": "/insights/velocity",
-  "insights-sprint-completion": "/insights/sprint-completion",
+  "insights-burndown": "/sprints/burndown",
+  "insights-burnup": "/sprints/burndown",
+  "insights-velocity": "/sprints/velocity",
+  "insights-sprint-completion": "/sprints/completion",
   usage: "/usage",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
