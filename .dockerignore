@@ -1,0 +1,12 @@
+.git
+.opencode
+.vscode
+.env
+.env.*
+.gce-sim/
+data/
+node_modules/
+**/node_modules/
+coverage/
+dist/
+release.tar.gz

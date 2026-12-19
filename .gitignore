@@ -10,6 +10,7 @@ node_modules/
 *.ovpn
 /tmp/
 /data/users/
+/.gce-sim/
 gatra
 /internal/framework/builtins/private_modules_gen.go
 /static/js/chunks/

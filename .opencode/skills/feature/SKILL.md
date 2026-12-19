@@ -515,12 +515,21 @@ integrasi panel manual, dan validasinya. Perubahan internal yang tidak mengubah
 apa yang dapat dilakukan pengguna/operator tidak memerlukan perubahan teks
 manual.
 
+## Shell perintah
+
+- Jalankan semua perintah terminal melalui `zsh`, mengikuti shell lingkungan
+  pengguna. Jika tool hanya menyediakan Bash dan `zsh` tersedia, jalankan
+  perintah sebagai `zsh -lc '<perintah>'`.
+- Pastikan perintah yang dijalankan di dalam wrapper tersebut tetap di-quote
+  dengan benar. Jika `zsh` tidak tersedia, jelaskan keterbatasannya dan minta
+  persetujuan sebelum beralih ke shell lain.
+
 ## Langkah 7 — Tes (wajib)
 
 Setiap fitur wajib punya tes regresi.
 
 - **Go (service/handler):** `service_test.go` di modul. Jalankan:
-  ```bash
+  ```zsh
   go test ./internal/modules/<nama>/... -count=1
   ```
 - **Frontend:** tes client API di `view/api.test.ts` bila ada perilaku API client;
@@ -529,11 +538,11 @@ Setiap fitur wajib punya tes regresi.
   serta state loading/error/empty yang relevan. Untuk skeleton, uji varian
   route/view dan struktur utama yang terlihat (mis. grup/kartu representatif
   serta toolbar yang sesuai), bukan hanya keberadaan placeholder. Jalankan:
-  ```bash
+  ```zsh
   bun run vitest run internal/modules/<nama>
   ```
 - Setiap perubahan `.ts/.tsx` wajib lewat type-check:
-  ```bash
+  ```zsh
   bun run tsc --noEmit
   ```
 - Untuk bug layout shift skeleton, validasi transisi loading → loaded pada route,
@@ -550,7 +559,7 @@ Setiap fitur wajib punya tes regresi.
 
 ## Langkah 8 — Quality gate (sebelum selesai)
 
-```bash
+```zsh
 make lint   # gofmt, go vet, golangci-lint, tsc, eslint
 make test   # go test ./... + vitest run
 bun run e2e # wajib untuk change mayor; harus exit 0
