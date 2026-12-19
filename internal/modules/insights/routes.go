@@ -18,5 +18,6 @@ func routes(h *Handler) []framework.Route {
 		{Method: "GET", Path: "/api/insights/sprint-completion", Handler: h.sprintCompletion, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/insights/flow", Handler: h.flow, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/insights/delivery-workload", Handler: h.deliveryWorkload, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/insights/aging-wip", Handler: h.agingWIP, Access: framework.AccessPrivate},
 	}
 }

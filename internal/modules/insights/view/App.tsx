@@ -4,7 +4,7 @@ import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { InsightsLoadingSkeleton } from "./components/InsightsLoadingSkeleton";
 import type { SessionUser } from "../../../components/user-menu";
-import { getDeliveryWorkload, getFlow, getInsights, getVelocity, listWorkspaces, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type VelocityReport, type Workspace } from "./api";
+import { getAgingWIP, getDeliveryWorkload, getFlow, getInsights, getVelocity, listWorkspaces, type AgingWIPReport, type DeliveryWorkloadReport, type FlowReport, type InsightsReport, type VelocityReport, type Workspace } from "./api";
 import { VelocityLoadingSkeleton } from "./components/VelocityLoadingSkeleton";
 import { VelocityReportView } from "./components/VelocityReport";
 import { SprintCompletionLoadingSkeleton } from "./components/SprintCompletionLoadingSkeleton";
@@ -459,6 +459,7 @@ export function InsightsApp({
   const [report, setReport] = useState<InsightsReport | null>(null);
   const [flowReport, setFlowReport] = useState<FlowReport | null>(null);
   const [deliveryWorkload, setDeliveryWorkload] = useState<DeliveryWorkloadReport | null>(null);
+  const [agingWIP, setAgingWIP] = useState<AgingWIPReport | null>(null);
   const [preset, setPreset] = useState(() => readParam("preset", search) || "7d");
   const [start, setStart] = useState(() => readParam("start", search));
   const [end, setEnd] = useState(() => readParam("end", search));
@@ -514,6 +515,11 @@ export function InsightsApp({
     }).catch(() => {
       if (!cancelled) setDeliveryWorkload(null);
     });
+    void getAgingWIP(user.email, workspaceID).then((data) => {
+      if (!cancelled) setAgingWIP(data);
+    }).catch(() => {
+      if (!cancelled) setAgingWIP(null);
+    });
     return () => { cancelled = true; };
   }, [user?.email, userLoading]);
 
@@ -551,6 +557,11 @@ export function InsightsApp({
       if (!cancelled) setDeliveryWorkload(data);
     }).catch(() => {
       if (!cancelled) setDeliveryWorkload(null);
+    });
+    void getAgingWIP(user.email, workspaceID).then((data) => {
+      if (!cancelled) setAgingWIP(data);
+    }).catch(() => {
+      if (!cancelled) setAgingWIP(null);
     });
     return () => { cancelled = true; };
   }, [user?.email, userLoading, workspacesLoading, workspaceID, preset, start, end]);
@@ -827,6 +838,73 @@ export function InsightsApp({
                   </div>
                 ) : (
                   <p className="mt-4 text-xs text-slate-500">No active or completed tasks in this period.</p>
+                )}
+              </Card>
+            ) : null}
+
+            {agingWIP ? (
+              <Card className="p-4" data-testid="aging-wip-card">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold">Aging WIP &amp; Stale Tasks</h2>
+                  <span className="text-xs text-slate-500">
+                    Threshold: {agingWIP.stale_days}d without update
+                  </span>
+                </div>
+                <div className="mt-3 grid gap-3 sm:grid-cols-4">
+                  <div>
+                    <p className="text-xs text-slate-500">Active WIP</p>
+                    <p className="text-xl font-semibold">{agingWIP.active_wip_count}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Median Age</p>
+                    <p className="text-xl font-semibold">
+                      {agingWIP.median_age_seconds !== null
+                        ? `${(agingWIP.median_age_seconds / 86400).toFixed(1)}d`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Max Age</p>
+                    <p className="text-xl font-semibold">
+                      {agingWIP.max_age_seconds !== null
+                        ? `${(agingWIP.max_age_seconds / 86400).toFixed(1)}d`
+                        : "—"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-slate-500">Stale Tasks</p>
+                    <p className="text-xl font-semibold">
+                      {agingWIP.stale_rate_pct !== null
+                        ? `${agingWIP.stale_count} (${agingWIP.stale_rate_pct.toFixed(0)}%)`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+                {agingWIP.stale_tasks.length > 0 ? (
+                  <div className="mt-4 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-500">
+                          <th className="py-1.5 pr-3">Task</th>
+                          <th className="py-1.5 pr-3">Status</th>
+                          <th className="py-1.5 pr-3">Assignee</th>
+                          <th className="py-1.5 text-right">Age</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {agingWIP.stale_tasks.map((item) => (
+                          <tr key={item.task_id} className="border-b border-slate-100 dark:border-slate-800/60">
+                            <td className="py-1.5 pr-3 font-medium">{item.title}</td>
+                            <td className="py-1.5 pr-3">{item.status}</td>
+                            <td className="py-1.5 pr-3">{item.assignee_label}</td>
+                            <td className="py-1.5 text-right">{(item.age_seconds / 86400).toFixed(1)}d</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-xs text-slate-500">No stale tasks above threshold.</p>
                 )}
               </Card>
             ) : null}

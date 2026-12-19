@@ -276,3 +276,39 @@ export async function getDeliveryWorkload(
     "insights.error_load",
   );
 }
+
+export type StaleTaskItem = {
+  task_id: string;
+  title: string;
+  status: string;
+  assignee_label: string;
+  age_seconds: number;
+  updated_at: string;
+};
+
+export type AgingWIPReport = {
+  workspace_id: string;
+  stale_days: number;
+  active_wip_count: number;
+  median_age_seconds: number | null;
+  max_age_seconds: number | null;
+  stale_count: number;
+  stale_rate_pct: number | null;
+  includes_synthetic_starter_activity: boolean;
+  stale_tasks: StaleTaskItem[];
+};
+
+export async function getAgingWIP(
+  username: string,
+  workspaceID: string,
+  staleDays = 7,
+): Promise<AgingWIPReport> {
+  const params = new URLSearchParams({
+    workspace_id: workspaceID,
+    stale_days: String(staleDays),
+  });
+  return request<AgingWIPReport>(
+    `/${username}/api/insights/aging-wip?${params.toString()}`,
+    "insights.error_load",
+  );
+}

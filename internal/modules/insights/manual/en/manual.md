@@ -149,3 +149,11 @@ This section on `/insights` displays three task-record metrics (including subtas
 - **Workload per Assignee**: table of current active tasks, active overdue tasks, and period-completed tasks per assignee, including an **Unassigned** row.
 
 These metrics read `completed_at` directly from task records (not status-history projections), so reopened and re-completed tasks use their latest completion time.
+
+## Aging WIP & Stale Tasks
+
+The **Aging WIP & Stale Tasks** section on the **Insights** (`/insights`) page shows:
+
+- **Active WIP**: number of active, non-archived tasks that are not `done`.
+- **Median Age & Max Age**: median and oldest duration since `updated_at` (falling back to `created_at`).
+- **Stale Tasks**: count and percentage of active tasks without updates for at least `7` days (default `stale_days=7`), along with up to 10 oldest stale tasks.

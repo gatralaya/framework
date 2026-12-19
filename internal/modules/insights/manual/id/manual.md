@@ -153,3 +153,11 @@ Bagian ini pada `/insights` menampilkan tiga metrik berbasis record task (termas
 - **Workload per Assignee**: tabel jumlah task aktif saat ini, task aktif yang melewati tenggat (*Overdue*), dan task selesai dalam periode per penanggung jawab, termasuk baris **Unassigned** untuk task belum ditugaskan.
 
 Metrik ini membaca `completed_at` langsung dari record task (bukan proyeksi riwayat status), sehingga task yang dibuka kembali dan diselesaikan ulang memakai waktu penyelesaian terbaru.
+
+## Aging WIP & Stale Tasks
+
+Bagian **Aging WIP & Stale Tasks** di halaman **Wawasan** (`/insights`) menampilkan:
+
+- **Active WIP**: jumlah task aktif yang belum selesai (`done`) dan belum diarsipkan.
+- **Median Age & Max Age**: umur median dan terlama sejak `updated_at` terakhir (fallback ke `created_at`).
+- **Stale Tasks**: jumlah dan persentase task aktif yang tidak diperbarui minimal `7` hari (default `stale_days=7`), beserta daftar maksimal 10 task terlama.

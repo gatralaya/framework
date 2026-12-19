@@ -31,6 +31,7 @@ type Handler struct {
 	sprintCompletionService *SprintCompletionService
 	flowService             *FlowService
 	deliveryWorkloadService *DeliveryWorkloadService
+	agingWIPService         *AgingWIPService
 }
 
 var errInsightsPeriodTooLong = errors.New("rentang insight melebihi dua tahun")
@@ -46,6 +47,7 @@ func NewHandler(controlDB *sql.DB, tenants *framework.TenantDatabaseResolver) *H
 		sprintCompletionService: NewSprintCompletionService(controlDB, tenants),
 		flowService:             NewFlowService(controlDB, tenants),
 		deliveryWorkloadService: NewDeliveryWorkloadService(controlDB, tenants),
+		agingWIPService:         NewAgingWIPService(controlDB, tenants),
 	}
 }
 
@@ -389,4 +391,36 @@ func parsePeriod(r *http.Request) (string, string, string, error) {
 	}
 	start := now.AddDate(0, 0, -days)
 	return start.Format(time.RFC3339), now.Format(time.RFC3339), preset, nil
+}
+
+func (h *Handler) agingWIP(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(framework.Resolve(r), "err.unauthorized"))
+		return
+	}
+	workspaceID := strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if workspaceID == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+		return
+	}
+	staleDays := defaultStaleDays
+	if raw := strings.TrimSpace(r.URL.Query().Get("stale_days")); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed <= 0 {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(framework.Resolve(r), "err.invalid_body"))
+			return
+		}
+		staleDays = parsed
+	}
+	report, err := h.agingWIPService.Report(userID, workspaceID, staleDays)
+	if err != nil {
+		if errors.Is(err, workspaces.ErrWorkspaceNotFound) || errors.Is(err, tasks.ErrTaskNotFound) {
+			framework.ErrorJSON(w, http.StatusNotFound, framework.T(framework.Resolve(r), "err.workspace_not_found"))
+			return
+		}
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(framework.Resolve(r), "err.insights_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, report)
 }
