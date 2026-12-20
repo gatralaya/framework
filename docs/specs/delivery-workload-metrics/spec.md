@@ -3,7 +3,7 @@
 **Status:** Approved
 **Owner/approver:** Product owner (approved 2026-12-19)
 **Updated:** 2026-12-19
-**Related:** `internal/modules/insights/overview_service.go`, `internal/modules/insights/flow_service.go`, `docs/specs/flow-metrics/`, `docs/specs/private-app-ui/spec.md`
+**Related:** `internal/modules/insights/overview_service.go`, `internal/modules/insights/flow_service.go`, `docs/specs/flow-metrics/`, `docs/requirements/private-app-ui/spec.md`
 
 ## 1. Problem and context
 
@@ -16,7 +16,7 @@ Halaman **Wawasan** (`/insights`) saat ini menampilkan snapshot aktif, throughpu
 Bukti repo:
 - `internal/modules/insights/flow_service.go` sudah memuat seluruh task aktif dan terarsip per workspace via `taskRepo.ListWorkspaceTasks` dan `taskRepo.ListWorkspaceArchivedTasks` serta memiliki `CreatedAt`, `CompletedAt`, dan `SyntheticStarterActivity`.
 - `internal/modules/insights/overview_service.go` sudah mendelegasikan laporan periode UTC ke `tasks.Service.InsightsReport(userID, workspaceID, start, end)`.
-- Batas arsitektur UI manage di `docs/specs/private-app-ui/spec.md`: halaman React dan client API dimiliki modul `insights` dan dirender dalam satu SPA melalui `view/private-app.tsx`.
+- Batas arsitektur UI manage di `docs/requirements/private-app-ui/spec.md`: halaman React dan client API dimiliki modul `insights` dan dirender dalam satu SPA melalui `view/private-app.tsx`.
 
 ## 2. Goals and success measures
 

@@ -21,6 +21,9 @@ this prompt conflicts with that skill, the skill wins.
 - Produce a self-contained `spec.md` with traceable requirements, testable
   acceptance criteria, a dependency-aware backlog, and proportionate quality,
   risk, and rollout considerations.
+- Place open-source feature specs under `docs/specs/<slug>/` and commercial
+  feature specs under `docs/requirements/<slug>/`, following the specification
+  skill's edition classification and any explicit human direction.
 - Keep the spec explicit enough for independent implementation and review
   without relying on raw conversation history.
 - Treat human approval as required before the specification is executable.

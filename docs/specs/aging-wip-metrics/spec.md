@@ -3,7 +3,7 @@
 **Status:** Approved
 **Owner/approver:** Product owner (approved 2026-12-19)
 **Updated:** 2026-12-19
-**Related:** `internal/modules/insights/flow_service.go`, `internal/modules/insights/delivery_workload_service.go`, `docs/specs/delivery-workload-metrics/spec.md`, `docs/specs/private-app-ui/spec.md`
+**Related:** `internal/modules/insights/flow_service.go`, `internal/modules/insights/delivery_workload_service.go`, `docs/specs/delivery-workload-metrics/spec.md`, `docs/requirements/private-app-ui/spec.md`
 
 ## 1. Problem and context
 
@@ -13,7 +13,7 @@ Akibatnya, tim sulit mendeteksi task yang sedang dikerjakan (*in-progress*) namu
 
 Bukti repo:
 - `internal/modules/insights/flow_service.go` dan `delivery_workload_service.go` sudah memuat task aktif per workspace via `taskRepo.ListWorkspaceTasks` dengan field `Status`, `CreatedAt`, `UpdatedAt`, `AssigneeID`, dan `SyntheticStarterActivity`.
-- Halaman React dan client API dimiliki oleh modul `insights` dan dirender dalam satu SPA melalui `view/private-app.tsx` (`docs/specs/private-app-ui/spec.md`).
+- Halaman React dan client API dimiliki oleh modul `insights` dan dirender dalam satu SPA melalui `view/private-app.tsx` (`docs/requirements/private-app-ui/spec.md`).
 
 ## 2. Goals and success measures
 

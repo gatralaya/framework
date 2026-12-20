@@ -1,3 +1,6 @@
 [submodule "private"]
 	path = internal/private
 	url = https://github.com/gatralaya/private
+[submodule "docs/requirements"]
+	path = docs/requirements
+	url = https://github.com/gatralaya/requirements

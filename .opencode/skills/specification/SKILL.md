@@ -98,7 +98,7 @@ ikuti konvensi kode dan validasi terfokus yang relevan.
 ## Batas arsitektur UI manage Gatra
 
 Untuk CRUD/manage UI yang memerlukan login, gunakan keputusan arsitektur yang
-sudah disetujui di `docs/specs/private-app-ui/spec.md`: App memiliki satu SPA,
+sudah disetujui di `docs/requirements/private-app-ui/spec.md`: App memiliki satu SPA,
 shell, router, dan registry; halaman React serta client API tetap dimiliki
 modul domain dan berkontribusi melalui `view/private-app.tsx`. URL halaman lama
 dan API backend modul tetap dipertahankan. Spec fitur baru harus memperlakukan
@@ -208,8 +208,15 @@ Jangan mengisi placeholder dengan asumsi yang belum disetujui.
 
 ## Lokasi dan handoff
 
-- Ikuti lokasi yang ditentukan manusia atau konvensi spec yang sudah ada. Jika
-  tidak ditentukan, gunakan `docs/specs/<slug>/spec.md`.
+- Simpan spec dan artefak workflow pada direktori edisi yang sesuai. `docs/specs/`
+  adalah source of truth untuk fitur open-source; `docs/requirements/` adalah
+  source of truth untuk fitur komersial. Jika pengguna menentukan edisi, ikuti
+  itu. Jika tidak, gunakan lokasi fitur sejenis dan kepemilikan modul yang
+  terverifikasi (`internal/modules/` untuk open-source, `internal/private/`
+  untuk komersial); klarifikasi bila edisinya tetap ambigu.
+- Untuk spec baru, gunakan `docs/specs/<slug>/spec.md` bagi fitur open-source
+  dan `docs/requirements/<slug>/spec.md` bagi fitur komersial. Ikuti lokasi yang
+  ditentukan manusia bila ada.
 - Handoff ke `@orchestrator` cukup memuat path, status, scope, requirement IDs,
   keputusan/pertanyaan terbuka, dependency utama, dan hasil checklist.
 - Untuk spec mayor, jangan mulai implementasi sebelum approval eksplisit.

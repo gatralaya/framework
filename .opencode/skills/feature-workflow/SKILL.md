@@ -40,7 +40,10 @@ Workflow spec ini hanya untuk perubahan **mayor**. Gunakan triase pada
 ## Checkpoint dan resume
 
 Orchestrator membuat atau memperbarui `handoff.md` di direktori yang sama
-dengan `spec.md`. Berkas ini adalah checkpoint operasional sementara, bukan
+dengan `spec.md`, sehingga checkpoint tetap berada di edisi produk yang sama:
+`docs/specs/<slug>/handoff.md` untuk spec open-source atau
+`docs/requirements/<slug>/handoff.md` untuk spec komersial. Jangan memindahkan
+spec atau checkpoint ke direktori edisi lain saat workflow berjalan. Berkas ini adalah checkpoint operasional sementara, bukan
 pengganti spec, source code, atau bukti validasi. Jangan memasukkan seluruh
 transkrip, kredensial, token, atau data sensitif ke dalamnya; jangan commit
 berkas ini kecuali manusia secara eksplisit meminta dokumentasi handoff menjadi

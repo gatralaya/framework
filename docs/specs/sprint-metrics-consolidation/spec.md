@@ -3,7 +3,7 @@
 **Status:** Approved
 **Owner/approver:** Product owner (approved 2026-12-19)
 **Updated:** 2026-12-19
-**Related:** `internal/modules/sprints/`, `internal/modules/insights/`, `docs/specs/private-app-ui/spec.md`
+**Related:** `internal/modules/sprints/`, `internal/modules/insights/`, `docs/requirements/private-app-ui/spec.md`
 
 ## 1. Problem and context
 
