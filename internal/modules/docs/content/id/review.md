@@ -345,7 +345,8 @@ Versi aset diturunkan dari isi CSS dan JavaScript lalu ditambahkan ke URL
 sebagai cache-busting version; ini bukan berarti nama setiap berkas memakai
 hash.
 
-Modul `jobs`, `scheduler`, dan `mailer` nonaktif secara default. Deployment
+Modul `scheduler` dan `mailer` nonaktif secara default; `jobs` aktif secara
+default untuk mendukung antrean feed global. Deployment
 standar karena itu tidak menambah worker, polling, atau koneksi jaringan.
 Mengaktifkan modul tersebut mengubah profil runtime di proses yang sama, bukan
 topologi deployment; untuk SMTP, `jobs` juga harus aktif.

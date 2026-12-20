@@ -223,6 +223,53 @@ async function run() {
   const me = await call("GET", "/api/auth/me", { cookie: owner.cookie, expected: 200 });
   assert(me.json.user.id === owner.userID, "id user pada /api/auth/me tidak sesuai");
 
+  step("home feed memilih landing publik atau feed privat dan memakai queue global");
+  const publicHome = await call("GET", "/", { expected: 200 });
+  assert(publicHome.text.includes("landing.hero.title_1") === false && publicHome.text.includes("Gatra"), "landing publik tidak tampil untuk anonim");
+  const privateHome = await call("GET", "/", { cookie: owner.cookie, expected: 200 });
+  assert(privateHome.text.includes("/api/feed") && privateHome.text.includes("feed-form"), "feed privat tidak tampil di / untuk pengguna login");
+  await call("GET", "/api/feed", { expected: 401 });
+  await call("POST", "/api/feed", {
+    cookie: owner.cookie,
+    body: { text: "   \n  " },
+    expected: 400,
+  });
+  const createdPost = await call("POST", "/api/feed", {
+    cookie: owner.cookie,
+    body: { text: `Need a business partner ${stamp}` },
+    expected: 201,
+  });
+  assert(createdPost.json.id && createdPost.json.author_id === owner.userID, `post tidak diterima: ${createdPost.text}`);
+  const globalFeed = await waitForJSON("GET", "/api/feed", member.cookie,
+    (data) => data && data.posts && data.posts.some((post) => post.id === createdPost.json.id),
+    "post feed global");
+  assert(globalFeed.json.posts.some((post) => post.author === owner.email), "identitas penulis tidak tampil pada feed global");
+  await call("PATCH", `/api/feed/${encodeURIComponent(createdPost.json.id)}`, {
+    cookie: member.cookie,
+    body: { text: "unauthorized edit" },
+    expected: 403,
+  });
+  await call("PATCH", `/api/feed/${encodeURIComponent(createdPost.json.id)}`, {
+    cookie: owner.cookie,
+    body: { text: `Updated business need ${stamp}` },
+    expected: 200,
+  });
+  await waitForJSON("GET", "/api/feed", member.cookie,
+    (data) => data && data.posts && data.posts.some((post) => post.id === createdPost.json.id && post.text === `Updated business need ${stamp}`),
+    "perubahan post feed");
+  await call("DELETE", `/api/feed/${encodeURIComponent(createdPost.json.id)}`, {
+    cookie: member.cookie,
+    expected: 403,
+  });
+  await call("DELETE", `/api/feed/${encodeURIComponent(createdPost.json.id)}`, {
+    cookie: owner.cookie,
+    expected: 200,
+  });
+  const deletedFeed = await waitForJSON("GET", "/api/feed", member.cookie,
+    (data) => data && data.posts && !data.posts.some((post) => post.id === createdPost.json.id),
+    "penghapusan post feed");
+  assert(deletedFeed.json.posts.every((post) => post.id !== createdPost.json.id), "post terhapus masih tampil");
+
   step("signup seed: optional billing modules and private-page access");
   if (hasUsageModule) {
     const ownerUsage = await call("GET", `${ownerScope}/api/usage`, {

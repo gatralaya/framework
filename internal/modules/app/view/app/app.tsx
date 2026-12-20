@@ -631,7 +631,7 @@ export function App({ initial }: { initial: Initial }) {
     );
   }
 
-  const path = initial?.path ?? "/app";
+  const path = pathname ? `${pathname}${search}` : (initial?.path ?? "/app");
   const menu = menuWithUsername(initial?.menu, user?.email);
   const usageEnabled = menu?.some((item) => item.key === "usage") ?? false;
   // Kartu pintasan = fitur selain dashboard/beranda yang sedang dibuka.

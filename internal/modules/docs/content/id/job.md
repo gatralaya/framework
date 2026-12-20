@@ -8,7 +8,8 @@ order: 3
 ## Ringkasan
 
 Modul `jobs` menyediakan antrean job persisten di SQLite dan worker in-process.
-Modul ini opsional dan **nonaktif secara default**: selama `JOBS_ENABLED=false`,
+Modul ini opsional dan **aktif secara default** (`JOBS_ENABLED=true`):
+atur `JOBS_ENABLED=false` untuk menonaktifkannya. Selama nonaktif,
 Gatra Framework tidak menjalankan worker, tidak melakukan polling, dan tidak membuka
 koneksi tambahan.
 
@@ -69,7 +70,7 @@ restart tidak mengirim job yang sama dalam jendela waktu yang sama.
 
 | Variabel | Default | Keterangan |
 |---|---|---|
-| `JOBS_ENABLED` | `false` | Menyalakan worker |
+| `JOBS_ENABLED` | `true` | Menyalakan worker |
 | `JOBS_MAX_WORKERS` | `1` | Jumlah worker (1–2) |
 | `JOBS_POLL_INTERVAL` | `5s` | Jeda antar putaran polling (minimum 2s) |
 | `JOBS_DEFAULT_TIMEOUT` | `30s` | Batas waktu eksekusi satu job |

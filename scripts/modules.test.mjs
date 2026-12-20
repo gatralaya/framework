@@ -170,12 +170,12 @@ test("discovers optional private contributions without build scripts", async (t)
   ]);
 });
 
-test("only auth and docs keep independent frontend entry builds", async () => {
+test("auth, docs, and feed keep independent frontend entry builds", async () => {
   const modules = await discoverModules();
 
   assert.deepEqual(
     standaloneEntryModules(modules).map(({ name }) => name),
-    ["auth", "docs"],
+    ["auth", "docs", "feed"],
   );
 });
 

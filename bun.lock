@@ -40,9 +40,6 @@
     "internal/modules/insights": {
       "name": "@gatra/insights",
     },
-    "internal/modules/plan": {
-      "name": "@gatra/plan",
-    },
     "internal/modules/sprints": {
       "name": "@gatra/sprints",
     },
@@ -54,6 +51,9 @@
     },
     "internal/private/admin": {
       "name": "@gatra/admin",
+    },
+    "internal/private/feed": {
+      "name": "@gatra/feed",
     },
     "internal/private/usage": {
       "name": "@gatra/usage",
@@ -184,9 +184,9 @@
 
     "@gatra/docs": ["@gatra/docs@workspace:internal/modules/docs"],
 
-    "@gatra/insights": ["@gatra/insights@workspace:internal/modules/insights"],
+    "@gatra/feed": ["@gatra/feed@workspace:internal/private/feed"],
 
-    "@gatra/plan": ["@gatra/plan@workspace:internal/modules/plan"],
+    "@gatra/insights": ["@gatra/insights@workspace:internal/modules/insights"],
 
     "@gatra/sprints": ["@gatra/sprints@workspace:internal/modules/sprints"],
 

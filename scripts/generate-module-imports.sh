@@ -11,7 +11,7 @@ MODULES_DIR="$ROOT_DIR/internal/private"
 OUTPUT="$ROOT_DIR/internal/framework/builtins/private_modules_gen.go"
 
 modules=()
-for module in index billing admin usage; do
+for module in index billing admin usage feed; do
 	if [[ -f "$MODULES_DIR/$module/module.go" ]]; then
 		modules+=("$module")
 	fi

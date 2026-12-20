@@ -673,6 +673,22 @@ html.dark {
   outline: none;
   box-shadow: 0 0 0 2px var(--field-focus-ring), var(--tw-shadow, 0 0 #0000);
 }
+/* Search inline (role=searchbox) memakai focus-within pada kontainernya,
+   bukan ring pada input, agar tidak muncul border biru dobel di header. */
+:where(input[role="searchbox"]):not(:disabled):focus {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+/* Modal follow-up feed: judul dan identitasnya direndahkan. */
+#feed-modal-root dialog h2 {
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: rgb(107 114 128);
+}
+.dark #feed-modal-root dialog h2 {
+  color: rgb(148 163 184);
+}
 .markdown-composer-control:focus {
   border-color: transparent;
   outline: none;

@@ -343,7 +343,8 @@ cache purge. Asset versions are derived from CSS and JavaScript contents and
 added to URLs as cache-busting versions; this does not mean every file name
 uses a hash.
 
-The `jobs`, `scheduler`, and `mailer` modules are disabled by default.
+The `scheduler` and `mailer` modules are disabled by default. `jobs` is enabled
+by default to support the global feed queue.
 Consequently, standard deployment does not add workers, polling, or network
 connections. Enabling those modules changes the runtime profile within the same
 process, not the deployment topology; for SMTP, `jobs` must also be active.

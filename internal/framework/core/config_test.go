@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestLazyFeatureDefaultsOff(t *testing.T) {
+func TestLazyFeatureDefaults(t *testing.T) {
 	for _, key := range []string{
 		"SCHEDULER_ENABLED",
 		"JOBS_ENABLED",
@@ -15,8 +15,8 @@ func TestLazyFeatureDefaultsOff(t *testing.T) {
 		t.Setenv(key, "")
 	}
 	cfg := Default()
-	if cfg.SchedulerEnabled || cfg.JobsEnabled || cfg.MailerEnabled {
-		t.Fatalf("fitur berat harus default OFF: %+v", cfg)
+	if cfg.SchedulerEnabled || !cfg.JobsEnabled || cfg.MailerEnabled {
+		t.Fatalf("scheduler/mailer harus OFF dan jobs ON untuk feed global: %+v", cfg)
 	}
 	if cfg.SchedulerMaxWorkers != 1 || cfg.JobsMaxWorkers != 1 || cfg.MailerMaxWorkers != 1 {
 		t.Fatalf("worker default harus 1: %+v", cfg)

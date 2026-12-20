@@ -51,6 +51,7 @@ const MENU_ICONS: Record<
   ComponentType<{ className?: string; "aria-hidden"?: boolean | "true" | "false" }>
 > = {
   dashboard: IconLayoutDashboard,
+  feed: IconInbox,
   admin: IconShieldCheck,
   usage: IconCreditCard,
   auth: IconLock,
@@ -261,6 +262,7 @@ async function checkMenuVisibility(
 ): Promise<boolean> {
   if (!item.visibilityEndpoint) return true;
   const cached = readCachedVisibility(username, item.visibilityEndpoint);
+  if (cached !== undefined) return cached;
   try {
     const response = await fetch(`/${username}${item.visibilityEndpoint}`, {
       method: "GET",

@@ -5,10 +5,10 @@ import { Card } from "../../../components/card";
 import { LogoIcon } from "../../../components/icons";
 import { LoginForm } from "./components/LoginForm";
 
-function loginDestination(email: string) {
+function loginDestination() {
   if (typeof window === "undefined") return "/app";
   const next = new URLSearchParams(window.location.search).get("next") ?? "";
-  if (!next.startsWith("/") || next.startsWith("//")) return `/${email}/app`;
+  if (!next.startsWith("/") || next.startsWith("//")) return "/app";
   return next;
 }
 
@@ -27,7 +27,7 @@ export function LoginPage() {
         </div>
         <Card>
           <LoginForm
-            onSuccess={(email) => window.location.replace(loginDestination(email))}
+            onSuccess={() => window.location.replace(loginDestination())}
           />
         </Card>
         <a

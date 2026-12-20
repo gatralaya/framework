@@ -74,7 +74,7 @@ func Default() Config {
 		SchedulerPollInterval: durationMinEnv("SCHEDULER_POLL_INTERVAL", "30s", 15*time.Second),
 		SchedulerMaxWorkers:   boundedIntEnv("SCHEDULER_MAX_WORKERS", 1, 1, 2),
 
-		JobsEnabled:        BoolEnv("JOBS_ENABLED", false),
+		JobsEnabled:        BoolEnv("JOBS_ENABLED", true),
 		JobsMaxWorkers:     boundedIntEnv("JOBS_MAX_WORKERS", 1, 1, 2),
 		JobsPollInterval:   durationMinEnv("JOBS_POLL_INTERVAL", "5s", 2*time.Second),
 		JobsDefaultTimeout: durationRangeEnv("JOBS_DEFAULT_TIMEOUT", "30s", time.Second, 60*time.Second),
