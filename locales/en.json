@@ -641,7 +641,7 @@
   "docs.search.results": "Search results",
   "docs.search.loading": "Searching...",
   "err.docs_not_found": "documentation page not found",
-  "landing.footer.docs": "Docs",
+  "landing.footer.docs": "Framework",
   "landing.features.f6_title": "Planning and timeline",
   "landing.features.f6_desc": "Set start dates and deadlines in a visual timeline, then monitor schedules and changes to work duration at a glance.",
   "landing.footer.pricing": "Pricing",
