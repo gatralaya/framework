@@ -1,5 +1,18 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { IconDotsVertical, IconTrash } from "@tabler/icons-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  IconDotsVertical,
+  IconEye,
+  IconRestore,
+  IconTrash,
+} from "@tabler/icons-react";
 import { t, getLang } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
 import { Modal } from "../../../../components/modal";
@@ -41,20 +54,53 @@ function ArchiveActionsMenu({
   onDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [menuPosition, setMenuPosition] = useState<{
+    top: number;
+    right: number;
+  } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Render the menu in a portal so the archive list's overflow/stacking
+  // context cannot clip it (most visible on the last archived item).
+  const positionMenu = useCallback(() => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    // Three compact menu rows fit in ~106px; estimate until measured on mount.
+    const menuHeight = menuRef.current?.offsetHeight ?? 106;
+    const hasRoomBelow = window.innerHeight - rect.bottom - 8 >= menuHeight;
+    setMenuPosition({
+      top: hasRoomBelow ? rect.bottom + 4 : Math.max(8, rect.top - menuHeight - 4),
+      right: window.innerWidth - rect.right,
+    });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (open) positionMenu();
+  }, [open, positionMenu]);
 
   useEffect(() => {
     if (!open) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!containerRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        !containerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
+      ) {
         setOpen(false);
       }
     };
+    const reposition = () => positionMenu();
     document.addEventListener("pointerdown", closeOnOutsideClick);
+    window.addEventListener("scroll", reposition, true);
+    window.addEventListener("resize", reposition);
     menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
-    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
-  }, [open]);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      window.removeEventListener("scroll", reposition, true);
+      window.removeEventListener("resize", reposition);
+    };
+  }, [open, positionMenu]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
@@ -108,50 +154,60 @@ function ArchiveActionsMenu({
             setOpen(true);
           }
         }}
-        className="h-8 w-8 p-0 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+        className="inline-flex h-8 w-8 items-center justify-center p-0 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
       >
         <IconDotsVertical aria-hidden="true" className="h-4 w-4" />
       </Button>
-      {open && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={t("tasks.archive.more_actions", { title: item.title })}
-          className="absolute right-0 top-full z-[70] mt-1 min-w-32 overflow-hidden rounded border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
-          style={{ borderRadius: "4px" }}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => runAction(onDetails)}
-            aria-label={t("tasks.archive.view_task", { title: item.title })}
-            className="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:text-slate-200 dark:hover:bg-slate-800"
+      {open &&
+        menuPosition &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={t("tasks.archive.more_actions", { title: item.title })}
+            onKeyDown={handleKeyDown}
+            className="fixed z-[70] min-w-32 overflow-hidden rounded border border-slate-200 bg-white py-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+            style={{
+              borderRadius: "4px",
+              top: menuPosition.top,
+              right: menuPosition.right,
+            }}
           >
-            {t("tasks.archive.details")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={busy}
-            onClick={() => runAction(onRestore)}
-            aria-label={t("tasks.archive.restore_task", { title: item.title })}
-            className="block w-full px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
-          >
-            {t("tasks.archive.restore")}
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={busy}
-            onClick={() => runAction(onDelete)}
-            aria-label={t("tasks.delete_aria", { title: item.title })}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
-          >
-            <IconTrash aria-hidden="true" className="h-3.5 w-3.5" />
-            {t("tasks.archive.delete")}
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => runAction(onDetails)}
+              aria-label={t("tasks.archive.view_task", { title: item.title })}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <IconEye aria-hidden="true" className="h-3.5 w-3.5" />
+              {t("tasks.archive.details")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={busy}
+              onClick={() => runAction(onRestore)}
+              aria-label={t("tasks.archive.restore_task", { title: item.title })}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-slate-200 dark:hover:bg-slate-800"
+            >
+              <IconRestore aria-hidden="true" className="h-3.5 w-3.5" />
+              {t("tasks.archive.restore")}
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              disabled={busy}
+              onClick={() => runAction(onDelete)}
+              aria-label={t("tasks.delete_aria", { title: item.title })}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-red-600 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950/40"
+            >
+              <IconTrash aria-hidden="true" className="h-3.5 w-3.5" />
+              {t("tasks.archive.delete")}
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -190,7 +246,7 @@ export function TaskArchive({
       {items.map((item, index) => (
         <article
           key={item.id}
-          className={`grid min-h-20 gap-3 px-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4 sm:py-4 ${
+          className={`relative grid min-h-20 gap-3 py-3 pl-3 pr-12 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:py-4 sm:pl-4 sm:pr-4 ${
             index < items.length - 1
               ? "border-b border-slate-100 dark:border-slate-800/70"
               : ""
@@ -236,7 +292,7 @@ export function TaskArchive({
               </div>
             )}
           </div>
-          <div className="flex items-center justify-end">
+          <div className="absolute right-3 top-3 flex items-center justify-end sm:static">
             <ArchiveActionsMenu
               item={item}
               busy={busy}

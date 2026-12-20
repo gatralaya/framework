@@ -42,16 +42,18 @@ func (h *PlanHandler) planResolveUserID(r *http.Request) (string, bool) {
 }
 
 func (h *PlanHandler) planPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.planResolveUserID(r); !ok {
+	userID, ok := h.planResolveUserID(r)
+	if !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	lang := framework.Resolve(r)
+	menu := framework.MenuForUser(userID)
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,
-		"menu":  framework.Menu(),
+		"menu":  menu,
 		"brand": framework.Brand(),
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

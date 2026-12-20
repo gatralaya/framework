@@ -128,12 +128,26 @@ describe("TaskArchive", () => {
     expect(row.className).toContain("min-h-20");
     expect(row.className).toContain("sm:grid-cols-[minmax(0,1fr)_auto]");
     expect(row.className).toContain("sm:py-4");
+    expect(row.className).toContain("relative");
+    expect(row.className).toContain("pr-12");
     expect(row.querySelector("h3")?.className).toContain("sm:text-base");
-    fireEvent.click(
-      within(row).getByRole("button", {
-        name: t("tasks.archive.more_actions", { title: "Archived task" }),
-      }),
-    );
+    const moreActionsButton = within(row).getByRole("button", {
+      name: t("tasks.archive.more_actions", { title: "Archived task" }),
+    });
+    expect(moreActionsButton.className).toContain("inline-flex");
+    expect(moreActionsButton.className).toContain("items-center");
+    expect(moreActionsButton.className).toContain("justify-center");
+    const actionsWrapper = moreActionsButton.parentElement
+      ?.parentElement as HTMLElement;
+    expect(actionsWrapper.className).toContain("absolute");
+    expect(actionsWrapper.className).toContain("right-3");
+    expect(actionsWrapper.className).toContain("top-3");
+    expect(actionsWrapper.className).toContain("sm:static");
+    fireEvent.click(moreActionsButton);
+    const menu = screen.getByRole("menu");
+    expect(menu.parentElement).toBe(document.body);
+    expect(menu.className).toContain("fixed");
+    expect(menu.className).toContain("z-[70]");
     expect(screen.getAllByRole("menuitem")).toHaveLength(3);
     fireEvent.click(
       screen.getByRole("menuitem", {

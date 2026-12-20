@@ -169,7 +169,8 @@ func (h *Handler) serviceForInvitation(invitationID string) (*Service, error) {
 
 // workspacesPage menampilkan bootstrap App untuk halaman workspace.
 func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.resolveUserID(r); !ok {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
 		framework.ExpireSessionCookie(w)
 		loginURL := "/login"
 		if next := r.URL.RequestURI(); next != "" && next != "/workspaces" {
@@ -182,7 +183,7 @@ func (h *Handler) workspacesPage(w http.ResponseWriter, r *http.Request) {
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,
-		"menu":  framework.Menu(),
+		"menu":  framework.MenuForUser(userID),
 		"brand": framework.Brand(),
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

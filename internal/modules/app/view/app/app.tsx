@@ -3,6 +3,7 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useState,
   type ComponentType,
   type ReactNode,
@@ -415,7 +416,10 @@ function PrivateRoute({
   userLoading: boolean;
   search: string;
 }) {
-  const menu = menuWithUsername(initial?.menu, user?.email);
+  const menu = useMemo(
+    () => menuWithUsername(initial?.menu, user?.email),
+    [initial?.menu, user?.email],
+  );
   const usageEnabled = menu?.some((item) => item.key === "usage") ?? false;
   const username = userFromPrivatePath(pathname) ?? user?.email;
   const navigate = (href: string) => {
@@ -609,6 +613,10 @@ export function App({ initial }: { initial: Initial }) {
     }
   }, [user]);
 
+  const menu = useMemo(
+    () => menuWithUsername(initial?.menu, user?.email),
+    [initial?.menu, user?.email],
+  );
   const route = resolvePrivateRoute(pathname);
   const isDashboardRoute =
     route?.path === "/app" &&
@@ -632,7 +640,6 @@ export function App({ initial }: { initial: Initial }) {
   }
 
   const path = pathname ? `${pathname}${search}` : (initial?.path ?? "/app");
-  const menu = menuWithUsername(initial?.menu, user?.email);
   const usageEnabled = menu?.some((item) => item.key === "usage") ?? false;
   // Kartu pintasan = fitur selain dashboard/beranda yang sedang dibuka.
   const features = (menu ?? []).filter(

@@ -65,7 +65,8 @@ func (h *Handler) WithTenantDB(db *sql.DB) *Handler {
 }
 
 func (h *Handler) page(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.resolveUserID(r); !ok {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -74,7 +75,7 @@ func (h *Handler) page(w http.ResponseWriter, r *http.Request) {
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,
-		"menu":  framework.Menu(),
+		"menu":  framework.MenuForUser(userID),
 		"brand": framework.Brand(),
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

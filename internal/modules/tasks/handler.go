@@ -119,14 +119,14 @@ func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID strin
 
 // tasksPage menampilkan bootstrap App untuk halaman tugas.
 func (h *Handler) tasksPage(w http.ResponseWriter, r *http.Request) {
-	_, ok := h.resolveUserID(r)
+	userID, ok := h.resolveUserID(r)
 	if !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	lang := framework.Resolve(r)
-	menu := framework.Menu()
+	menu := framework.MenuForUser(userID)
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,

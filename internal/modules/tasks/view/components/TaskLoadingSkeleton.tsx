@@ -152,7 +152,7 @@ function ArchiveSkeleton() {
       {[0, 1, 2].map((item) => (
         <article
           key={item}
-          className="grid min-h-20 gap-3 border-b border-slate-100 px-3 py-3 last:border-b-0 dark:border-slate-800/70 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-4 sm:py-4"
+          className="relative grid min-h-20 gap-3 border-b border-slate-100 py-3 pl-3 pr-12 last:border-b-0 dark:border-slate-800/70 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:py-4 sm:pl-4 sm:pr-4"
         >
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-baseline gap-2">
@@ -165,9 +165,7 @@ function ArchiveSkeleton() {
               <SkeletonBlock className="h-2.5 w-16" />
             </div>
           </div>
-          <div className="flex items-center gap-1.5 sm:justify-end">
-            <SkeletonBlock className="h-8 w-14" />
-            <SkeletonBlock className="h-8 w-16" />
+          <div className="absolute right-3 top-3 flex items-center justify-end sm:static">
             <SkeletonBlock className="h-8 w-8" />
           </div>
         </article>

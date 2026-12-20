@@ -108,6 +108,33 @@ func nestMenuItems(items []MenuItem) []MenuItem {
 	return roots
 }
 
+// IsPlatformAdmin reports whether userID is a platform admin. It is implemented by
+// the admin module when registered; the default denies everyone.
+var IsPlatformAdmin = func(userID string) bool { return false }
+
+// MenuForUser returns the application menu filtered for userID. Non-admin users
+// do not receive the admin entry, so the client never needs to probe its
+// visibility endpoint for them.
+func MenuForUser(userID string) []MenuItem {
+	base := Menu()
+	if IsPlatformAdmin(userID) {
+		return base
+	}
+	return filterMenuItemsByKey(base, "admin")
+}
+
+func filterMenuItemsByKey(items []MenuItem, key string) []MenuItem {
+	filtered := make([]MenuItem, 0, len(items))
+	for _, item := range items {
+		if item.Key == key {
+			continue
+		}
+		item.Children = filterMenuItemsByKey(item.Children, key)
+		filtered = append(filtered, item)
+	}
+	return filtered
+}
+
 func filterExcludedMenuItems(items []MenuItem) []MenuItem {
 	filtered := make([]MenuItem, 0, len(items))
 	for _, item := range items {

@@ -106,16 +106,18 @@ func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID strin
 }
 
 func (h *Handler) sprintsPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.resolveUserID(r); !ok {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	lang := framework.Resolve(r)
+	menu := framework.MenuForUser(userID)
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,
-		"menu":  framework.Menu(),
+		"menu":  menu,
 		"brand": framework.Brand(),
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

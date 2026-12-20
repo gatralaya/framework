@@ -35,7 +35,7 @@ func (h *Handler) WithBaseURL(baseURL string) *Handler {
 
 // authPage menampilkan halaman auth (view/pages/auth.gohtml) untuk pengguna yang sudah login.
 func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
-	_, ok, err := framework.ResolveCurrentUser(r)
+	userID, ok, err := framework.ResolveCurrentUser(r)
 	if err != nil {
 		log.Printf("auth page session validation: %v", err)
 		http.Error(w, framework.T(framework.Resolve(r), "err.user_failed"), http.StatusInternalServerError)
@@ -49,7 +49,7 @@ func (h *Handler) authPage(w http.ResponseWriter, r *http.Request) {
 	data, _ := json.Marshal(map[string]any{
 		"path":  r.URL.RequestURI(),
 		"lang":  lang,
-		"menu":  framework.Menu(),
+		"menu":  framework.MenuForUser(userID),
 		"brand": framework.Brand(),
 	})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

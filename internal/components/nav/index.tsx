@@ -207,9 +207,19 @@ function readCachedVisibility(
       typeof entry.visible !== "boolean" ||
       !("checkedAt" in entry) ||
       typeof entry.checkedAt !== "number" ||
-      Date.now() - entry.checkedAt > VISIBILITY_CACHE_TTL ||
       entry.checkedAt > Date.now()
     ) {
+      window.sessionStorage.removeItem(key);
+      return undefined;
+    }
+    // A negative visibility result is intentionally kept for the rest of the
+    // session: once the server has said "not visible", a non-admin/non-owner
+    // does not need to probe the endpoint again. The server stays authoritative
+    // for the actual page/API access.
+    if (entry.visible === false) {
+      return false;
+    }
+    if (Date.now() - entry.checkedAt > VISIBILITY_CACHE_TTL) {
       window.sessionStorage.removeItem(key);
       return undefined;
     }
@@ -256,26 +266,46 @@ function cachedVisibilityChecks(
   return checks;
 }
 
+const VISIBILITY_IN_FLIGHT = new Map<string, Promise<boolean>>();
+
 async function checkMenuVisibility(
   item: MenuItem,
   username: string,
 ): Promise<boolean> {
   if (!item.visibilityEndpoint) return true;
+  const endpoint = item.visibilityEndpoint;
+  // A cached "not visible" result means the server already denied this user;
+  // do not probe the endpoint again (avoids repeated 403s for non-admins).
+  const cached = readCachedVisibility(username, endpoint);
+  if (cached === false) return false;
+  const key = visibilityKey(username, endpoint);
+  const inFlight = VISIBILITY_IN_FLIGHT.get(key);
+  if (inFlight) return inFlight;
   // A cached result is used for the first render (see cachedVisibilityChecks),
-  // but it must not skip the network refresh: the endpoint remains the source
-  // of truth and a stale/expired grant has to be revoked promptly.
-  const cached = readCachedVisibility(username, item.visibilityEndpoint);
-  try {
-    const response = await fetch(`/${username}${item.visibilityEndpoint}`, {
-      method: "GET",
-      credentials: "include",
-    });
-    const visible = response.ok;
-    writeCachedVisibility(username, item.visibilityEndpoint, visible);
-    return visible;
-  } catch {
-    return cached ?? false;
-  }
+  // but a cached "visible" result must not skip the network refresh: the
+  // endpoint remains the source of truth and a stale/expired grant has to be
+  // revoked promptly.
+  const request = (async () => {
+    try {
+      const response = await fetch(`/${username}${endpoint}`, {
+        method: "GET",
+        credentials: "include",
+      });
+      const visible = response.ok;
+      // Only persist definitive authorization results; transient server errors
+      // keep the previous cached state (if any) and allow a retry.
+      if (visible || response.status === 401 || response.status === 403 || response.status === 404) {
+        writeCachedVisibility(username, endpoint, visible);
+      }
+      return visible;
+    } catch {
+      return cached ?? false;
+    } finally {
+      VISIBILITY_IN_FLIGHT.delete(key);
+    }
+  })();
+  VISIBILITY_IN_FLIGHT.set(key, request);
+  return request;
 }
 
 function filterVisibleItems(

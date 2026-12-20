@@ -69,6 +69,7 @@ func (h *Handler) docsPage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string, doc DocPage) {
+	userID, _ := framework.CurrentUser(r)
 	http.SetCookie(w, &http.Cookie{
 		Name:     "gatra_lang",
 		Value:    language,
@@ -80,7 +81,7 @@ func (h *Handler) render(w http.ResponseWriter, r *http.Request, language string
 	initial := map[string]any{
 		"path":     docsPath(language, doc.Slug),
 		"lang":     language,
-		"menu":     framework.Menu(),
+		"menu":     framework.MenuForUser(userID),
 		"brand":    framework.Brand(),
 		"sections": Catalog(language),
 		"current":  view,

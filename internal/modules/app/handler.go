@@ -21,7 +21,7 @@ func NewHandler(tmpl *template.Template, cfg framework.Config) *Handler {
 // App merender dashboard /app (SSR shell yang di-hidrate React).
 func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
-	_, ok, err := framework.ResolveCurrentUser(r)
+	userID, ok, err := framework.ResolveCurrentUser(r)
 	if err != nil {
 		log.Printf("app session validation: %v", err)
 		http.Error(w, framework.T(lang, "err.user_failed"), http.StatusInternalServerError)
@@ -32,16 +32,17 @@ func (h *Handler) App(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
+	menu := framework.MenuForUser(userID)
 	page := framework.Page{
 		Title:    framework.T(lang, "app.title"),
 		OGImage:  framework.OGImageURL(h.cfg.BaseURL),
 		PageData: framework.PageData{Lang: lang},
-		Body:     template.HTML(dashboardSkeleton(navSkeleton(appSkeleton), framework.Menu())),
+		Body:     template.HTML(dashboardSkeleton(navSkeleton(appSkeleton), menu)),
 		InitialData: framework.InitialData{
 			"env":   h.cfg.Env,
 			"lang":  lang,
 			"path":  r.URL.RequestURI(),
-			"menu":  framework.Menu(),
+			"menu":  menu,
 			"brand": framework.Brand(),
 		},
 	}
