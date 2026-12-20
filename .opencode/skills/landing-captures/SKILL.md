@@ -32,6 +32,7 @@ bun run captures -- --target=tasks-backlog --target=tasks-list --viewport=deskto
 `bun run captures` mengambil semua target desktop dan mobile dalam urutan navigasi:
 
 - Dashboard
+- Feed
 - Workspaces
 - Tasks: backlog, board, list, archive
 - Sprints
@@ -48,7 +49,7 @@ task-task dalam sprint terlihat.
 Argument:
 
 - `--viewport=desktop|mobile|all`
-- `--target=dashboard|workspaces|tasks-backlog|tasks-board|tasks-list|tasks-archive|sprints|plan|insights|insights-burndown|insights-burnup|insights-velocity|insights-sprint-completion|usage`
+- `--target=dashboard|feed|workspaces|tasks-backlog|tasks-board|tasks-list|tasks-archive|sprints|plan|insights|insights-burndown|insights-burnup|insights-velocity|insights-sprint-completion|usage`
 - `CAPTURE_BASE_URL` untuk override URL aplikasi
 - `CAPTURE_EMAIL` untuk override akun capture
 
@@ -59,7 +60,8 @@ menghapus PNG. Setelah capture:
 
 1. Pastikan setiap target menghasilkan versi desktop dan mobile `.webp`.
 2. Jalankan `file static/images/captures/*.webp` untuk memverifikasi format.
-3. Jalankan `go test ./internal/modules/app -count=1`.
+3. Jalankan `go test ./internal/modules/app -count=1` dan
+   `go test ./internal/private/index -count=1` (tes urutan carousel).
 4. Periksa git diff aset sebelum melaporkan hasil.
 
 ## Target referensi

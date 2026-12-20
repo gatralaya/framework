@@ -11,6 +11,7 @@ const out = resolve(root, "static/images/captures");
 
 const targetPaths = {
   dashboard: "/app",
+  feed: "/feed",
   workspaces: "/workspaces",
   "tasks-backlog": "/tasks?view=backlog",
   "tasks-board": "/tasks?view=board",
