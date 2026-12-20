@@ -1,7 +1,7 @@
 import { getLang, t } from "../../../app/view/i18n";
 import { MarkdownPreview } from "../../../../components/markdown-composer/MarkdownPreview";
-import manualID from "../../manual/id/manual.md?raw";
-import manualEN from "../../manual/en/manual.md?raw";
+import manualID from "../../manual/id/plan-manual.md?raw";
+import manualEN from "../../manual/en/plan-manual.md?raw";
 
 export function PlanManual() {
   return (

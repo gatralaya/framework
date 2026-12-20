@@ -17,7 +17,7 @@ describe("public module contributions", () => {
     ["/tasks", "tasks"],
     ["/workspaces", "workspaces"],
     ["/sprints", "sprints"],
-    ["/plan", "plan"],
+    ["/sprints/plan", "plan"],
     ["/insights", "insights"],
   ] as const)("renders %s inside the shared App shell", async (path, menuKey) => {
     const route = privateRoutes.find((item) => item.path === path);
@@ -66,7 +66,7 @@ describe("public module contributions", () => {
       expect((await screen.findAllByRole("heading", { name: t("workspaces.list") })).length).toBeGreaterThan(0);
     } else if (path === "/sprints") {
       expect(await screen.findByRole("button", { name: t("sprints.create") })).toBeTruthy();
-    } else if (path === "/plan") {
+    } else if (path === "/sprints/plan") {
       expect(await screen.findByText(t("plan.empty"))).toBeTruthy();
     } else {
       expect(await screen.findByRole("group", { name: t("insights.period.label") })).toBeTruthy();

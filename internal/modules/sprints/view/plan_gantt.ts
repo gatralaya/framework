@@ -1,4 +1,4 @@
-import type { Sprint, SprintTask } from "./types";
+import type { Sprint, SprintTask } from "./plan_types";
 
 export type TimelineUnit =
   | "day"

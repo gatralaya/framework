@@ -37,6 +37,8 @@ func Register(a *framework.App) {
 		email, _ := record.Metadata["email"].(string)
 		return email, email != ""
 	}
+	planHandler := NewPlanHandler(a.Config().BaseURL)
+	planHandler.lookupUser = handler.lookupUser
 
 	framework.RegisterMenu(framework.MenuItem{
 		Key:       "sprints",
@@ -51,6 +53,14 @@ func Register(a *framework.App) {
 		Href:      "/sprints",
 		LabelKey:  "app.menu.sprints-management",
 		ParentKey: "sprints",
+	})
+	framework.RegisterMenu(framework.MenuItem{
+		Key:       "plan",
+		Href:      "/sprints/plan",
+		LabelKey:  "app.menu.plan",
+		DescKey:   "app.dashboard.plan_desc",
+		ParentKey: "sprints",
+		AfterKey:  "sprints-management",
 	})
 	framework.RegisterMenu(framework.MenuItem{
 		Key:       "burndown-burnup",
@@ -76,6 +86,6 @@ func Register(a *framework.App) {
 
 	a.RegisterUserMount(framework.Group{
 		Prefix: "/{username}",
-		Routes: routes(handler),
+		Routes: append(routes(handler), planRoutes(planHandler)...),
 	})
 }

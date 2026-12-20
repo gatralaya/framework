@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateTimeline } from "./gantt";
+import { calculateTimeline } from "./plan_gantt";
 
 describe("calculateTimeline", () => {
   it("uses a visible two-week fallback when no schedule exists", () => {

@@ -489,7 +489,7 @@ function PrivateRoute({
             interactive={
               route.path === "/tasks" ||
               route.path === "/sprints" ||
-              route.path === "/plan" ||
+              route.path === "/sprints/plan" ||
               route.path === "/insights" ||
               route.path === "/sprints/velocity" ||
               route.path === "/sprints/burndown" ||

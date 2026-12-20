@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../app/view/i18n";
-import * as api from "./api";
-import { PlanApp } from "./App";
-import type { Sprint, SprintTask, Workspace } from "./types";
+import * as api from "./plan_api";
+import { PlanApp } from "./plan_App";
+import type { Sprint, SprintTask, Workspace } from "./plan_types";
 
 vi.mock("../../../components/user-menu", () => ({
   useCurrentUser: () => [
@@ -14,7 +14,7 @@ vi.mock("../../../components/user-menu", () => ({
   UserMenu: () => null,
 }));
 
-vi.mock("./api", () => ({
+vi.mock("./plan_api", () => ({
   listWorkspaces: vi.fn(),
   listOverview: vi.fn(),
   assignTask: vi.fn(),
@@ -60,7 +60,7 @@ beforeEach(() => {
   window.history.replaceState(
     null,
     "",
-    "/owner@example.com/plan?workspace=workspace-1",
+    "/owner@example.com/sprints/plan?workspace=workspace-1",
   );
 });
 
@@ -68,7 +68,7 @@ afterEach(cleanup);
 
 describe("PlanApp schedule rollback", () => {
   it("shows a timeline skeleton until the default workspace overview loads", async () => {
-    window.history.replaceState(null, "", "/root@gatralaya.com/plan");
+    window.history.replaceState(null, "", "/root@gatralaya.com/sprints/plan");
     let resolveWorkspaces!: (value: { workspaces: Workspace[] }) => void;
     let resolveOverview!: (value: {
       sprints: Sprint[];

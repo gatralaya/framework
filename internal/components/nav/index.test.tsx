@@ -19,7 +19,7 @@ const ITEMS = [
   { key: "tasks", href: "/tasks", labelKey: "app.menu.tasks" },
   { key: "workspaces", href: "/workspaces", labelKey: "app.menu.workspaces" },
   { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
-  { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
+  { key: "plan", href: "/sprints/plan", labelKey: "app.menu.plan" },
   { key: "insights", href: "/insights", labelKey: "app.menu.insights" },
   { key: "docs", href: "/docs", labelKey: "app.menu.docs" },
 ];
@@ -36,7 +36,7 @@ const TASK_ITEMS = [
       { key: "tasks-board", href: "/tasks?view=board", labelKey: "tasks.view.board" },
       { key: "tasks-archive", href: "/tasks?view=archive", labelKey: "tasks.view.archive" },
       { key: "sprints", href: "/sprints", labelKey: "app.menu.sprints" },
-      { key: "plan", href: "/plan", labelKey: "app.menu.plan" },
+      { key: "plan", href: "/sprints/plan", labelKey: "app.menu.plan" },
       { key: "insights", href: "/insights", labelKey: "app.menu.insights" },
     ],
   },

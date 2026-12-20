@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t } from "../../../app/view/i18n";
-import type { Sprint, SprintTask } from "../types";
-import { GanttChart } from "./GanttChart";
+import type { Sprint, SprintTask } from "../plan_types";
+import { GanttChart } from "./plan_GanttChart";
 
 const sprint: Sprint = {
   id: "sprint-1",

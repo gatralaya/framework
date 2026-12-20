@@ -308,7 +308,7 @@ async function run() {
     "/tasks?view=list",
     "/tasks?view=archive",
     "/sprints",
-    "/plan",
+    "/sprints/plan",
     "/insights",
     "/insights/velocity",
     "/insights/sprints/burndown",
@@ -593,11 +593,19 @@ async function run() {
     expected: 200,
   });
   assert(sprintsShell.text.includes('id="app"'), "shell halaman sprints tidak ditemukan");
-  const planShell = await call("GET", `${ownerScope}/plan`, {
+  const planShell = await call("GET", `${ownerScope}/sprints/plan`, {
     cookie: owner.cookie,
     expected: 200,
   });
   assert(planShell.text.includes('id="app"'), "shell halaman plan tidak ditemukan");
+  const legacyPlan = await call("GET", `${ownerScope}/plan`, {
+    cookie: owner.cookie,
+    expected: 301,
+  });
+  assert(
+    legacyPlan.text.includes(`${ownerScope}/sprints/plan`),
+    "route lama Plan tidak mengalihkan ke halaman Plan di Sprints",
+  );
   const insightsShell = await call("GET", `${ownerScope}/insights`, {
     cookie: owner.cookie,
     expected: 200,

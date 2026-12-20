@@ -96,7 +96,7 @@ func TestMenuAttachesModuleSubmenusToTheirParent(t *testing.T) {
 	})
 	RegisterMenu(MenuItem{
 		Key:       "z_plan",
-		Href:      "/plan",
+		Href:      "/sprints/plan",
 		LabelKey:  "app.menu.plan",
 		ParentKey: "z_parent",
 		AfterKey:  "z_sprints",

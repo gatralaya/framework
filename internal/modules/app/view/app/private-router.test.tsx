@@ -31,7 +31,7 @@ describe("private app router", () => {
     [`/${username}/tasks?view=backlog#task-1`, "/tasks", "user"],
     [`/${username}/workspaces`, "/workspaces", "user"],
     [`/${username}/sprints`, "/sprints", "user"],
-    [`/${username}/plan`, "/plan", "user"],
+    [`/${username}/sprints/plan`, "/sprints/plan", "user"],
     [`/${username}/insights/velocity`, "/insights/velocity", "user"],
     [`/${username}/insights/sprints/burndown`, "/insights/sprints/burndown", "user"],
     [`/${username}/insights`, "/insights", "user"],

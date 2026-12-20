@@ -13,7 +13,6 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/insights"
-	"github.com/gatralaya/framework/internal/modules/plan"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
@@ -75,7 +74,6 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 		tasks.Register(app)
 		workspaces.Register(app)
 		sprints.Register(app)
-		plan.Register(app)
 		insights.Register(app)
 
 		server := httptest.NewServer(app.Mux())
@@ -351,7 +349,7 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 			for _, lang := range []string{"id", "en"} {
 				for _, page := range []string{
 					"/workspaces", "/tasks?view=board", "/tasks?view=list", "/tasks?view=archive",
-					"/sprints", "/plan", "/insights", "/insights/velocity", "/insights/sprints/burndown",
+					"/sprints", "/sprints/plan", "/insights", "/insights/velocity", "/insights/sprints/burndown",
 				} {
 					response, pageBody := call(http.MethodGet, scope+page, user.cookie, lang)
 					if response.StatusCode != http.StatusOK || !strings.Contains(pageBody, `"lang":"`+lang+`"`) {
@@ -359,6 +357,10 @@ func TestSignupAPISeedsTasksVisibleThroughTasksAPI(t *testing.T) {
 							user.id, page, lang, response.StatusCode, pageBody)
 					}
 				}
+			}
+			legacyPlan, _ := call(http.MethodGet, scope+"/plan", user.cookie, "id")
+			if legacyPlan.StatusCode != http.StatusOK || legacyPlan.Request.URL.Path != scope+"/sprints/plan" {
+				t.Fatalf("legacy Plan route did not resolve to canonical page: %d %q", legacyPlan.StatusCode, legacyPlan.Request.URL.Path)
 			}
 		}
 

@@ -11,7 +11,7 @@ import { IconChevronDown, IconChevronUp, IconPlus } from "@tabler/icons-react";
 import { t, getLang } from "../../../app/view/i18n";
 import { Dropdown } from "../../../../components/dropdown";
 import { TASK_STATUS_DOT } from "../../../tasks/view/types";
-import type { Sprint, SprintTask } from "../types";
+import type { Sprint, SprintTask } from "../plan_types";
 import {
   barStyle,
   calculateTimeline,
@@ -21,7 +21,7 @@ import {
   validInterval,
   type TimelineScale,
   type Timeline,
-} from "../gantt";
+} from "../plan_gantt";
 
 const ROW_HEIGHT = 48;
 const LABEL_WIDTH = 240;

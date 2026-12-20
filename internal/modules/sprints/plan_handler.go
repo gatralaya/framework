@@ -1,5 +1,5 @@
 // Package plan — handler halaman Plan.
-package plan
+package sprints
 
 import (
 	"encoding/json"
@@ -12,18 +12,18 @@ import (
 )
 
 // Handler menangani halaman Plan.
-type Handler struct {
+type PlanHandler struct {
 	page       *template.Template
 	baseURL    string
 	lookupUser func(email string) (string, bool)
 }
 
 // NewHandler membuat handler halaman Plan.
-func NewHandler(baseURL string) *Handler {
-	return &Handler{page: parsePage(), baseURL: baseURL}
+func NewPlanHandler(baseURL string) *PlanHandler {
+	return &PlanHandler{page: parsePlanPage(), baseURL: baseURL}
 }
 
-func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
+func (h *PlanHandler) planResolveUserID(r *http.Request) (string, bool) {
 	userID, ok := framework.CurrentUser(r)
 	if !ok {
 		return "", false
@@ -41,8 +41,8 @@ func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
 	return "", false
 }
 
-func (h *Handler) planPage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.resolveUserID(r); !ok {
+func (h *PlanHandler) planPage(w http.ResponseWriter, r *http.Request) {
+	if _, ok := h.planResolveUserID(r); !ok {
 		framework.ExpireSessionCookie(w)
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
@@ -64,7 +64,15 @@ func (h *Handler) planPage(w http.ResponseWriter, r *http.Request) {
 		OGImage:     framework.OGImageURL(h.baseURL),
 		PageData:    framework.PageData{Lang: lang},
 	}
-	if err := h.page.ExecuteTemplate(w, "index.gohtml", page); err != nil {
+	if err := h.page.ExecuteTemplate(w, "plan_index.gohtml", page); err != nil {
 		log.Printf("render plan page: %v", err)
 	}
+}
+
+func (h *PlanHandler) planRedirect(w http.ResponseWriter, r *http.Request) {
+	target := "/" + r.PathValue("username") + "/sprints/plan"
+	if r.URL.RawQuery != "" {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusMovedPermanently)
 }

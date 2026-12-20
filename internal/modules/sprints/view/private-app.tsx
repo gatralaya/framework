@@ -3,6 +3,7 @@ import type {
   PrivatePageProps,
 } from "../../../components/private-app/contract";
 import { SprintLoadingSkeleton } from "./components/SprintLoadingSkeleton";
+import { PlanLoadingSkeleton } from "./components/plan_PlanLoadingSkeleton";
 
 function SprintsRouteLoading({ skeletonKey = "sprints" }: PrivatePageProps & { skeletonKey?: string }) {
   return (
@@ -25,6 +26,24 @@ function SprintsRouteLoading({ skeletonKey = "sprints" }: PrivatePageProps & { s
 
 export const privateAppContribution: PrivateAppContribution = {
   routes: [
+    {
+      path: "/sprints/plan",
+      mount: "user",
+      menuKey: "plan",
+      loadingFallback: () => <PlanLoadingSkeleton announce={false} />,
+      load: async () => {
+        const { PlanApp } = await import("./plan_App");
+        return {
+          default: function PlanPage({ search }: PrivatePageProps) {
+            return <PlanApp search={search} />;
+          },
+        };
+      },
+      loadPanel: async () => {
+        const { PlanManual } = await import("./components/plan_PlanManual");
+        return { default: PlanManual };
+      },
+    },
     {
       path: "/sprints",
       mount: "user",

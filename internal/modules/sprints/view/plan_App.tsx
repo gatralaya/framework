@@ -7,14 +7,14 @@ import {
   assignTask,
   updateSprintSchedule,
   updateTaskSchedule,
-} from "./api";
-import { GanttChart } from "./components/GanttChart";
-import { PlanLoadingSkeleton } from "./components/PlanLoadingSkeleton";
+} from "./plan_api";
+import { GanttChart } from "./components/plan_GanttChart";
+import { PlanLoadingSkeleton } from "./components/plan_PlanLoadingSkeleton";
 import { TaskCreateModal } from "../../tasks/view/components/TaskCreateModal";
 import { createTask } from "../../tasks/view/api";
 import type { TaskStatus } from "../../tasks/view/types";
-import type { TimelineUnit } from "./gantt";
-import type { Sprint, SprintTask } from "./types";
+import type { TimelineUnit } from "./plan_gantt";
+import type { Sprint, SprintTask } from "./plan_types";
 
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
@@ -73,11 +73,11 @@ export function PlanApp({
   }, [search]);
 
   useEffect(() => {
-    if (user && window.location.pathname === "/plan") {
+    if (user && window.location.pathname === "/sprints/plan") {
       window.history.replaceState(
         null,
         "",
-        `/${user.email}/plan${window.location.search}`,
+        `/${user.email}/sprints/plan${window.location.search}`,
       );
     }
   }, [user]);

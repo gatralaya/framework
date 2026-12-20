@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { updateSprintSchedule, updateTaskSchedule } from "./api";
+import { updateSprintSchedule, updateTaskSchedule } from "./plan_api";
 
 describe("plan api", () => {
   it("sends task and sprint schedule updates without changing other fields", async () => {

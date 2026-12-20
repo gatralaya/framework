@@ -1,4 +1,4 @@
-import type { Overview, Sprint, SprintTask, Workspace } from "./types";
+import type { Overview, Sprint, SprintTask, Workspace } from "./plan_types";
 import { t } from "../../app/view/i18n";
 
 async function request(path: string, opts: RequestInit = {}) {
