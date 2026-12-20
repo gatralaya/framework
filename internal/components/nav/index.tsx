@@ -261,8 +261,10 @@ async function checkMenuVisibility(
   username: string,
 ): Promise<boolean> {
   if (!item.visibilityEndpoint) return true;
+  // A cached result is used for the first render (see cachedVisibilityChecks),
+  // but it must not skip the network refresh: the endpoint remains the source
+  // of truth and a stale/expired grant has to be revoked promptly.
   const cached = readCachedVisibility(username, item.visibilityEndpoint);
-  if (cached !== undefined) return cached;
   try {
     const response = await fetch(`/${username}${item.visibilityEndpoint}`, {
       method: "GET",
