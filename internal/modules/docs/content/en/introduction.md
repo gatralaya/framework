@@ -17,6 +17,19 @@ control data, while each user's tenant data is stored in a separate SQLite
 database file. Modules provide logical boundaries in the codebase; they are not
 separately deployed services.
 
+## The problem it solves
+
+In traditional MVC, code is split by global technical layers such as `controllers/`, `models/`, `views/`, `routes/`, and `services/`. Adding one feature like *invoices* means opening and changing many folders at once. When there are only a few features, this pattern is still manageable. When the codebase grows to dozens or hundreds of features, the context for one feature is scattered, changes are harder to trace, and related parts are easier to miss.
+
+Gatra Framework solves this with module-based colocation: routes, handlers, data access, UI, and assets for the same feature live in one module directory.
+
+| When adding a feature | Traditional MVC | Gatra (module colocation) |
+| --- | --- | --- |
+| Code location | Scattered across many technical-layer folders | Grouped in `internal/modules/<feature>/` |
+| 1 feature | Still easy to follow | Easy to follow |
+| Hundreds of features | Feature context is hard to find and change | Feature boundaries stay clear per module |
+| Change impact | Requires jumping across global layers | Changes stay focused in the related module |
+
 ## Why SQLite?
 
 SQLite makes the application easier to install and operate: there is no separate
@@ -35,13 +48,26 @@ contention between tenants.
 
 ## Why colocation?
 
-A feature module owns its routes, handlers, data access, React UI, and optional
-SSR templates for public pages. Authenticated CRUD/manage screens are SPAs
-backed by JSON APIs; public view/detail pages may use SSR when crawlability or
-SEO is needed. Keeping these pieces together makes a feature easier to locate
-and change without scattering its implementation across global technical layers.
-Cross-cutting runtime code belongs in `internal/framework/`, while reusable UI
-primitives belong in `internal/components/`.
+Colocation means code that changes for the same reason lives close together. In Gatra Framework, a feature module is the primary unit of work, not a global technical layer.
+
+A typical feature module lives in `internal/modules/<feature>/` and contains:
+
+- `routes.go` — registers the feature's HTTP/JSON endpoints.
+- `handler.go` / `service.go` — handles requests and feature business rules.
+- `repository.go` / `model.go` — data access and feature data shapes.
+- `pages.go` and optional SSR templates — public/view-detail pages that need crawlability or SEO.
+- `view/` — React/TypeScript UI for management screens (SPA).
+- `*_test.go` — tests for feature behavior next to the implementation.
+
+A concrete example: the `internal/modules/tasks/` module contains routes, handlers, service, repository, models, attachments/comments, status/burndown projections, React views, and its tests in one module directory. When tasks behavior changes, a developer starts from this module instead of jumping across global `controllers/`, `services/`, or `views/` folders.
+
+Colocation does **not** mean every piece of application code goes into a feature module. The boundaries remain:
+
+- `internal/framework/` for runtime/cross-cutting concerns (router, auth, config, database, rendering, registry).
+- `internal/components/` for reusable UI primitives shared across modules.
+- `cmd/gatra` for application composition and importing registered modules.
+
+Authenticated CRUD/manage screens remain SPAs backed by JSON APIs. Public pages that need crawlability/SEO can use `.gohtml` SSR in the same module. This keeps feature boundaries clear while still choosing the right delivery mode (SPA or SSR) for each page.
 
 ## Architecture at a glance
 

@@ -17,6 +17,19 @@ sedangkan data tenant tiap pengguna disimpan dalam file database SQLite
 tersendiri. Modul memberi batas logis pada codebase; modul bukan layanan yang
 dideploy terpisah.
 
+## Masalah yang diselesaikan
+
+Pada MVC tradisional, kode dipisah berdasarkan lapisan teknis global seperti `controllers/`, `models/`, `views/`, `routes/`, dan `services/`. Menambah satu fitur seperti *invoices* berarti membuka dan mengubah banyak folder sekaligus. Saat fitur masih sedikit, pola ini masih bisa diikuti. Saat fitur bertambah menjadi puluhan atau ratusan, konteks satu fitur tersebar, perubahan sulit dilacak, dan risiko melewatkan bagian terkait ikut meningkat.
+
+Gatra Framework menyelesaikan masalah ini dengan kolokasi berbasis modul: route, handler, akses data, UI, dan aset fitur yang sama ditempatkan dalam satu direktori modul.
+
+| Saat menambah fitur | MVC tradisional | Gatra (kolokasi modul) |
+| --- | --- | --- |
+| Lokasi kode | Tersebar di banyak folder lapisan teknis | Terkumpul di `internal/modules/<fitur>/` |
+| 1 fitur | Masih mudah diikuti | Mudah diikuti |
+| Ratusan fitur | Konteks fitur sulit ditemukan dan diubah | Batas fitur tetap jelas per modul |
+| Dampak perubahan | Perlu melompat antar lapisan global | Perubahan terfokus di modul terkait |
+
 ## Mengapa SQLite?
 
 SQLite dipilih agar aplikasi mudah dipasang dan dioperasikan: tidak perlu
@@ -36,14 +49,26 @@ data dan beban tulis antar-tenant.
 
 ## Mengapa kolokasi?
 
-Satu modul fitur memiliki route, handler, akses data, UI React, dan template SSR
-opsional untuk halaman publik. Layar CRUD/manajemen yang memerlukan autentikasi
-adalah SPA yang didukung JSON API; halaman view/detail publik dapat memakai SSR
-saat dibutuhkan crawlability atau SEO. Menyatukan bagian-bagian ini membuat fitur
-lebih mudah ditemukan dan diubah tanpa menyebarkan implementasinya ke lapisan
-teknis global. Kode runtime lintas-layanan ditempatkan di `internal/framework/`,
-sedangkan primitif UI yang dapat dipakai ulang ditempatkan di
-`internal/components/`.
+Kolokasi berarti kode yang berubah karena alasan yang sama diletakkan berdekatan. Dalam Gatra Framework, satu modul fitur menjadi unit kerja utama, bukan lapisan teknis global.
+
+Isi tipikal satu modul fitur ada di `internal/modules/<fitur>/`:
+
+- `routes.go` — mendaftarkan endpoint HTTP/JSON fitur.
+- `handler.go` / `service.go` — menangani request dan aturan bisnis fitur.
+- `repository.go` / `model.go` — akses data dan bentuk data fitur.
+- `pages.go` dan template SSR (opsional) — halaman publik/view detail yang butuh crawlability atau SEO.
+- `view/` — UI React/TypeScript untuk layar manajemen (SPA).
+- `*_test.go` — pengujian perilaku fitur di dekat implementasinya.
+
+Contoh nyata: modul `internal/modules/tasks/` berisi route, handler, service, repository, model, attachment/comment, proyeksi status/burndown, view React, dan tesnya dalam satu direktori modul. Saat perilaku tasks berubah, developer mencari konteksnya dari modul ini, bukan berpindah ke folder `controllers/`, `services/`, atau `views/` global.
+
+Kolokasi ini **bukan** berarti semua kode aplikasi masuk ke modul fitur. Batasnya tetap ada:
+
+- `internal/framework/` untuk runtime/lintas-modul (router, auth, config, database, rendering, registry).
+- `internal/components/` untuk primitif UI yang dapat dipakai ulang lintas modul.
+- `cmd/gatra` untuk komposisi aplikasi dan import modul yang diregistrasikan.
+
+Layar CRUD/manajemen yang memerlukan autentikasi tetap berupa SPA yang didukung JSON API. Halaman publik yang perlu crawlability/SEO dapat memakai SSR `.gohtml` di modul yang sama. Dengan begitu, batas fitur jelas, tetapi pilihan delivery (SPA atau SSR) tetap sesuai kebutuhan halaman.
 
 ## Gambaran arsitektur
 
