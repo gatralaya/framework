@@ -58,10 +58,10 @@ func TestLoadAndTranslate(t *testing.T) {
 	if got := T("en", "app.menu.insights-sprint-completion"); got != "Sprint Completion" {
 		t.Errorf("en app.menu.insights-sprint-completion = %q", got)
 	}
-	if got := T("id", "landing.cta.title"); got != "Kelola alur bisnis dalam satu ruang kerja" {
+	if got := T("id", "landing.cta.title"); got != "Kelola Proyek dan Bisnis dalam Satu Platform" {
 		t.Errorf("id landing.cta.title = %q", got)
 	}
-	if got := T("en", "landing.cta.title"); got != "Manage your business in one workspace" {
+	if got := T("en", "landing.cta.title"); got != "Manage your business in one platform" {
 		t.Errorf("en landing.cta.title = %q", got)
 	}
 	// Key yang belum ada → key itu sendiri (bukan kosong).
@@ -69,7 +69,7 @@ func TestLoadAndTranslate(t *testing.T) {
 		t.Errorf("missing key = %q", got)
 	}
 	// Bahasa tak dikenal → jatuh ke default.
-	if got := T("xx", "landing.cta.title"); got != "Kelola alur bisnis dalam satu ruang kerja" {
+	if got := T("xx", "landing.cta.title"); got != "Kelola Proyek dan Bisnis dalam Satu Platform" {
 		t.Errorf("unknown lang = %q", got)
 	}
 }
