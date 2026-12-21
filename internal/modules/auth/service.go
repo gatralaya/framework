@@ -130,10 +130,6 @@ func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	return devCode, retryAfter, err
 }
 
-func (s *Service) requestOTP(email, lang string) (devCode string, retryAfter int, err error) {
-	return s.requestOTPEmail(email, lang)
-}
-
 func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfter int, err error) {
 	email, err = normalizeEmail(email)
 	if err != nil {
@@ -245,10 +241,6 @@ func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (*AuthRespons
 	otpVerifyTotal.With(result).Inc()
 	recordDuration(otpVerifyDuration, result, started)
 	return response, err
-}
-
-func (s *Service) verifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
-	return s.verifyOTPEmailAndLogin(email, code, lang)
 }
 
 func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (*AuthResponse, error) {

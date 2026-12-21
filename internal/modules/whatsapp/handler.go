@@ -38,7 +38,7 @@ func (h *Handler) statusStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	if data, err := json.Marshal(h.service.Status()); err == nil {
-		fmt.Fprintf(w, "data: %s\n\n", data)
+		_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 	}
 	if rc := http.NewResponseController(w); rc != nil {
 		_ = rc.Flush()
@@ -59,7 +59,7 @@ func (h *Handler) statusStream(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				continue
 			}
-			fmt.Fprintf(w, "data: %s\n\n", data)
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", data)
 			flush()
 		}
 	}
