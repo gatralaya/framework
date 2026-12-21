@@ -98,6 +98,12 @@ var ResolveCurrentUser = func(r *http.Request) (string, bool, error) {
 	return userID, ok, nil
 }
 
+// CurrentUserDisplayName mengembalikan nama tampilan pengguna dari sesi
+// (diimplementasikan oleh modul auth).
+var CurrentUserDisplayName = func(r *http.Request) string {
+	return ""
+}
+
 // JSON menulisi respons JSON.
 func JSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")

@@ -1,5 +1,6 @@
 import { logout, me, type AuthUser } from "./api";
 import { t } from "../../../modules/app/view/i18n";
+import { Avatar } from "../../../components/avatar";
 import { Button } from "../../../components/button";
 import { Card } from "../../../components/card";
 import { LogoIcon } from "../../../components/icons";
@@ -81,16 +82,14 @@ export function AuthPage({ user, loading, onUserChange, showLogout = true }: Pro
         <Card>
           {user ? (
             <div className="text-center">
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-indigo-500/25">
-                {user.email.charAt(0).toUpperCase()}
-              </span>
+              <Avatar email={user.email} name={user.display_name?.trim() || user.email} size={48} className="mx-auto h-12 w-12 flex items-center justify-center text-lg font-bold text-white shadow-lg shadow-indigo-500/25" />
               <h2 className="mt-4 text-xl font-semibold tracking-tight">
                 {t("auth.card.account_title")}
               </h2>
               <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                 {t("auth.card.account_as")}{" "}
                 <strong className="font-medium text-slate-900 dark:text-slate-100">
-                  {user.email}
+                  {user.display_name?.trim() || user.email}
                 </strong>
               </p>
               {showLogout && (

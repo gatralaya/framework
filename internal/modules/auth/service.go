@@ -23,6 +23,7 @@ import (
 	"github.com/gatralaya/framework/internal/modules/messages"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
+	"github.com/gatralaya/framework/internal/modules/whatsapp"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 	"github.com/golang-jwt/jwt/v5"
 )
@@ -74,6 +75,10 @@ func (s *Service) AdmissionFull() bool {
 var (
 	// ErrInvalidEmail menunjukkan alamat email tidak valid.
 	ErrInvalidEmail = errors.New("email tidak valid")
+	// ErrInvalidPhone menunjukkan nomor WhatsApp tidak valid.
+	ErrInvalidPhone = errors.New("nomor WhatsApp tidak valid")
+	// ErrInvalidDisplayName menunjukkan nama tampilan tidak valid.
+	ErrInvalidDisplayName = errors.New("nama tampilan tidak valid")
 	// ErrOTPTooFrequent menunjukkan permintaan kode masih dalam cooldown.
 	ErrOTPTooFrequent = errors.New("kode baru saja dikirim")
 	// ErrOTPExpired menunjukkan kode tidak ada atau sudah kedaluwarsa.
@@ -88,13 +93,20 @@ var (
 	ErrCapacityFull = errors.New("kapasitas penuh")
 )
 
-// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau log development.
-func (s *Service) RequestOTP(email, lang string) (string, int, error) {
+// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau WhatsApp.
+func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	if s.admissionFull != nil && s.admissionFull() {
 		return "", 0, ErrCapacityFull
 	}
 	started := time.Now()
-	devCode, retryAfter, err := s.requestOTP(email, lang)
+	var devCode string
+	var retryAfter int
+	var err error
+	if strings.Contains(identifier, "@") {
+		devCode, retryAfter, err = s.requestOTPEmail(identifier, lang)
+	} else {
+		devCode, retryAfter, err = s.requestOTPPhone(identifier, lang)
+	}
 	result := "success"
 	if errors.Is(err, ErrOTPTooFrequent) {
 		result = "cooldown"
@@ -107,6 +119,10 @@ func (s *Service) RequestOTP(email, lang string) (string, int, error) {
 }
 
 func (s *Service) requestOTP(email, lang string) (devCode string, retryAfter int, err error) {
+	return s.requestOTPEmail(email, lang)
+}
+
+func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfter int, err error) {
 	email, err = normalizeEmail(email)
 	if err != nil {
 		return "", 0, err
@@ -151,12 +167,18 @@ func (s *Service) requestOTP(email, lang string) (devCode string, retryAfter int
 }
 
 // VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
-func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
+func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (*AuthResponse, error) {
 	if s.admissionFull != nil && s.admissionFull() {
 		return nil, ErrCapacityFull
 	}
 	started := time.Now()
-	response, err := s.verifyOTPAndLogin(email, code, lang)
+	var response *AuthResponse
+	var err error
+	if strings.Contains(identifier, "@") {
+		response, err = s.verifyOTPEmailAndLogin(identifier, code, lang)
+	} else {
+		response, err = s.verifyOTPPhoneAndLogin(identifier, code, lang)
+	}
 	result := "success"
 	if err != nil {
 		switch {
@@ -176,6 +198,10 @@ func (s *Service) VerifyOTPAndLogin(email, code, lang string) (*AuthResponse, er
 }
 
 func (s *Service) verifyOTPAndLogin(email, code, lang string) (*AuthResponse, error) {
+	return s.verifyOTPEmailAndLogin(email, code, lang)
+}
+
+func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (*AuthResponse, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
 		return nil, err
@@ -233,6 +259,28 @@ func (s *Service) verifyOTPAndLogin(email, code, lang string) (*AuthResponse, er
 	user, err := s.ensureUserAndProvision(email, lang)
 	if err != nil {
 		return nil, err
+	}
+	// Pengguna yang masuk lewat email tidak perlu modal nama tampilan:
+	// nama tampilan diambil dari bagian sebelum '@' pada email.
+	if strings.TrimSpace(user.DisplayName) == "" {
+		current, _ := s.repo.GetDisplayName(user.ID)
+		if strings.TrimSpace(current) != "" {
+			user.DisplayName = current
+		} else {
+			local := email
+			if i := strings.IndexByte(local, '@'); i >= 0 {
+				local = local[:i]
+			}
+			local = strings.TrimSpace(local)
+			if len(local) > 50 {
+				local = local[:50]
+			}
+			if local != "" {
+				if err := s.repo.SetDisplayName(user.ID, local); err == nil {
+					user.DisplayName = local
+				}
+			}
+		}
 	}
 	return s.createSession(user)
 }
@@ -427,6 +475,18 @@ func (s *Service) getUserByID(id string) (*User, error) {
 	return user, err
 }
 
+// UpdateDisplayName menyimpan display name untuk user yang sedang login.
+func (s *Service) UpdateDisplayName(userID, displayName string) error {
+	displayName = strings.TrimSpace(displayName)
+	if displayName == "" {
+		return ErrInvalidDisplayName
+	}
+	if len(displayName) > 50 {
+		return ErrInvalidDisplayName
+	}
+	return s.repo.SetDisplayName(userID, displayName)
+}
+
 func (s *Service) hashOTP(code string) string {
 	mac := hmac.New(sha256.New, s.signingKey)
 	_, _ = io.WriteString(mac, code)
@@ -500,4 +560,58 @@ func captureSeedEnabled() bool {
 		return true
 	}
 	return os.Getenv("APP_ENV") == "development"
+}
+
+// requestOTPPhone mengirim kode OTP lewat WhatsApp.
+func (s *Service) requestOTPPhone(phone, lang string) (string, int, error) {
+	phone = whatsapp.NormalizePhone(phone)
+	if phone == "" || !digitsOnly(phone) {
+		return "", 0, ErrInvalidPhone
+	}
+	if whatsapp.DefaultService == nil {
+		return "", 0, errors.New("whatsapp belum tersedia")
+	}
+	if !whatsapp.DefaultService.AllowRateLimit(phone, "") {
+		return "", 0, ErrOTPTooFrequent
+	}
+	code, err := whatsapp.DefaultService.CreateOTP(phone)
+	if err != nil {
+		return "", 0, err
+	}
+	go func() {
+		if err := whatsapp.DefaultService.SendOTP(context.Background(), phone, code); err != nil {
+			log.Printf("auth: gagal kirim OTP WhatsApp ke %s: %v", phone, err)
+			return
+		}
+		if developmentOTPEnabled() {
+			log.Printf("auth: OTP WhatsApp untuk %s terkirim: %s", phone, code)
+		}
+	}()
+	if developmentOTPEnabled() {
+		return code, 0, nil
+	}
+	return "", 0, nil
+}
+
+// verifyOTPPhoneAndLogin memverifikasi kode WhatsApp lalu membuat sesi.
+func (s *Service) verifyOTPPhoneAndLogin(phone, code, lang string) (*AuthResponse, error) {
+	phone = whatsapp.NormalizePhone(phone)
+	if phone == "" || !digitsOnly(phone) {
+		return nil, ErrInvalidPhone
+	}
+	code = strings.TrimSpace(code)
+	if len(code) != 6 || !digitsOnly(code) {
+		return nil, ErrOTPInvalid
+	}
+	if whatsapp.DefaultService == nil {
+		return nil, errors.New("whatsapp belum tersedia")
+	}
+	if !whatsapp.DefaultService.VerifyOTP(phone, code) {
+		return nil, ErrOTPInvalid
+	}
+	user, err := s.ensureUserAndProvision(phone, lang)
+	if err != nil {
+		return nil, err
+	}
+	return s.createSession(user)
 }

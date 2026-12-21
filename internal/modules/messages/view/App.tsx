@@ -15,6 +15,8 @@ function formatTime(value?: string) {
 }
 
 export function MessagesApp({ user }: Props) {
+  // Namespace API memakai email pengguna, bukan display name. Display name
+  // hanya untuk label yang tampil di antarmuka.
   const username = user ? `@${user.email}` : "";
   const [recipient, setRecipient] = useState("");
   const [suggestions, setSuggestions] = useState<api.UserSearchResult[]>([]);
@@ -204,7 +206,7 @@ export function MessagesApp({ user }: Props) {
                         setSuggestions([]);
                       }}
                     >
-                      {user.email}
+                      {user.display_name?.trim() || user.email}
                     </button>
                   </li>
                 ))}

@@ -8,7 +8,7 @@ type Props = {
 };
 
 export function LoginForm({ onSuccess }: Props) {
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
   const [step, setStep] = useState<"email" | "code">("email");
   const [devCode, setDevCode] = useState("");
@@ -19,7 +19,7 @@ export function LoginForm({ onSuccess }: Props) {
     setError("");
     setLoading(true);
     try {
-      const response = await requestOTP(email);
+      const response = await requestOTP(identifier);
       setDevCode(response.dev_code ?? "");
       setCode("");
       setStep("code");
@@ -40,8 +40,8 @@ export function LoginForm({ onSuccess }: Props) {
     setError("");
     setLoading(true);
     try {
-      await verifyOTP(email, code);
-      onSuccess(email);
+      await verifyOTP(identifier, code);
+      onSuccess(identifier);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("auth.form.error"));
     } finally {
@@ -60,7 +60,7 @@ export function LoginForm({ onSuccess }: Props) {
     return (
       <div className="space-y-4">
         <p className="text-center text-sm text-slate-600 dark:text-slate-400">
-          {t("auth.form.code_sent")} <strong>{email}</strong>
+          {t("auth.form.code_sent")} <strong>{identifier}</strong>
         </p>
         <p className="text-center text-xs text-slate-500 dark:text-slate-400">
           {t("auth.form.code_expiry")}
@@ -121,17 +121,17 @@ export function LoginForm({ onSuccess }: Props) {
           htmlFor="email"
           className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300"
         >
-          {t("auth.form.email")}
+                        {t("auth.form.identifier")}
         </label>
         <input
           id="email"
           className="input"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          type="email"
-          autoComplete="email"
+          value={identifier}
+          onChange={(e) => setIdentifier(e.target.value)}
+          type="text"
+          autoComplete="username"
           required
-          placeholder={t("auth.form.email_ph")}
+                        placeholder={t("auth.form.identifier_ph")}
         />
       </div>
       {error && (

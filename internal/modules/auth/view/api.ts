@@ -28,6 +28,7 @@ const BASE = "/api/auth";
 export type AuthUser = {
   id: string;
   email: string;
+  display_name?: string;
 };
 
 function isAuthUser(value: unknown): value is AuthUser {
@@ -60,6 +61,10 @@ export async function verifyOTP(email: string, code: string) {
 
 export async function logout() {
   await request(`${BASE}/logout`);
+}
+
+export async function updateDisplayName(displayName: string) {
+  return request(`${BASE}/display-name`, { display_name: displayName });
 }
 
 export async function me(): Promise<{ user: AuthUser } | null> {

@@ -107,7 +107,7 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 			writeCapacityFull(w, lang)
 			return
 		}
-		if errors.Is(err, ErrInvalidEmail) {
+		if errors.Is(err, ErrInvalidEmail) || errors.Is(err, ErrInvalidPhone) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
 			return
 		}
@@ -153,7 +153,7 @@ func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, ErrCapacityFull):
 			writeCapacityFull(w, lang)
-		case errors.Is(err, ErrInvalidEmail):
+		case errors.Is(err, ErrInvalidEmail), errors.Is(err, ErrInvalidPhone):
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
 		case errors.Is(err, ErrOTPExpired):
 			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_expired"))
@@ -201,7 +201,43 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.invalid_session"))
 		return
 	}
-	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email}})
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "display_name": user.DisplayName}})
+}
+
+func (h *Handler) updateDisplayName(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	userID, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("update display name session validation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.unauthorized"))
+		return
+	}
+	var req struct {
+		DisplayName string `json:"display_name"`
+	}
+	if err := decodeBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
+		return
+	}
+	if err := h.service.UpdateDisplayName(userID, req.DisplayName); err != nil {
+		if errors.Is(err, ErrInvalidDisplayName) {
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_display_name"))
+			return
+		}
+		log.Printf("update display name: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	user, err := h.service.CurrentUserByToken(sessionToken(r))
+	if err != nil || user == nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "display_name": user.DisplayName}})
 }
 
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {

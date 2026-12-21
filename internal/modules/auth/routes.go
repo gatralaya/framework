@@ -12,5 +12,6 @@ func routes(h *Handler) []framework.Route {
 		{Method: "POST", Path: "/api/auth/otp/verify", Handler: h.verifyOTP, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/logout", Handler: h.logout, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/auth/me", Handler: h.me, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/auth/display-name", Handler: h.updateDisplayName, Access: framework.AccessPrivate},
 	}
 }

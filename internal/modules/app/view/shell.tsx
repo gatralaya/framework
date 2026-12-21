@@ -9,8 +9,10 @@ import { getLang, setLang, t, type Lang } from "./i18n";
 import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
 import { Modal } from "../../../components/modal";
+import { Card } from "../../../components/card";
 import { Avatar } from "../../../components/avatar";
 import { logoutAndRedirect } from "../../../components/user-menu";
+import { updateDisplayName } from "../../auth/view/api";
 import {
   SiteNav,
   type MenuItem,
@@ -177,6 +179,8 @@ type SiteShellProps = {
   onNavigate?: (href: string) => void;
   /** Email pengguna untuk ruang nama link navigasi. */
   username?: string;
+  /** Nama tampilan pengguna untuk inisial avatar. */
+  displayName?: string;
   /** Item menu yang dinonaktifkan untuk pengguna saat ini. */
   navDisabled?: (item: MenuItem) => boolean;
   /** Lebar konten utama; default cocok untuk formulir. */
@@ -204,6 +208,7 @@ export function SiteShell({
   navHeader,
   onNavigate,
   username,
+  displayName,
   navDisabled,
   contentClassName = "max-w-xl",
   mainClassName,
@@ -223,6 +228,7 @@ export function SiteShell({
           disabled={navDisabled}
           onNavigate={onNavigate}
           username={username}
+          displayName={displayName}
         />
       }
       navHeader={navHeader}
@@ -256,20 +262,34 @@ export function AppShell({
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountPanelOpen, setAccountPanelOpen] = useState(false);
+  const [displayNameSaving, setDisplayNameSaving] = useState(false);
+  const [showNameModal, setShowNameModal] = useState(false);
   const sidebarToggleLabel = t(
     sidebarCollapsed ? "app.nav.expand_sidebar" : "app.nav.collapse_sidebar",
   );
   const siteNav =
     isValidElement<SiteNavProps>(nav) && nav.type === SiteNav ? nav : null;
   const accountEmail = siteNav?.props.username;
+  // Nama tampilan sudah dibawa oleh SiteNav dari sesi yang terverifikasi;
+  // jangan memeriksa sesi untuk kedua kalinya di sini.
+  const navDisplayName = siteNav?.props.displayName ?? "";
+  const [accountDisplayName, setAccountDisplayName] = useState(navDisplayName);
+  const [displayNameDraft, setDisplayNameDraft] = useState(navDisplayName);
+  useEffect(() => {
+    setAccountDisplayName(navDisplayName);
+    setDisplayNameDraft(navDisplayName);
+    if (accountEmail && !navDisplayName) setShowNameModal(true);
+  }, [accountEmail, navDisplayName]);
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
         iconOnly: sidebarCollapsed,
+        displayName: navDisplayName,
         onUserMenuClick: () => setAccountPanelOpen(true),
       })
     : nav;
   const mobileNav = siteNav
     ? cloneElement(siteNav, {
+        displayName: navDisplayName,
         onUserMenuClick: () => {
           setMobileNavOpen(false);
           setAccountPanelOpen(true);
@@ -435,20 +455,48 @@ export function AppShell({
               {t("app.settings.account")}
             </h3>
             {accountEmail && (
-              <div className="flex min-w-0 items-center gap-3 border border-slate-200 p-4 dark:border-slate-800">
+              <>
+              <Card className="flex min-w-0 items-center gap-3">
                 <Avatar
                   email={accountEmail}
+                  name={accountDisplayName}
                   size={40}
                   disabled
                   className="cursor-default shadow-none hover:brightness-100"
                 />
-                <div className="min-w-0">
+                <div className="min-w-0 space-y-1">
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {t("auth.card.account_as")}
                   </p>
                   <p className="truncate text-sm font-medium">{accountEmail}</p>
                 </div>
+              </Card>
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1 border-slate-200 dark:border-slate-800"
+                  value={displayNameDraft}
+                  onChange={(e) => setDisplayNameDraft(e.target.value)}
+                  maxLength={50}
+                  placeholder={t("auth.onboarding.name_sub")}
+                />
+                <Button
+                  variant="secondary"
+                  className="border-slate-200 dark:border-slate-800"
+                  disabled={displayNameSaving || !displayNameDraft.trim()}
+                  onClick={async () => {
+                    setDisplayNameSaving(true);
+                    try {
+                      await updateDisplayName(displayNameDraft);
+                      setAccountDisplayName(displayNameDraft.trim());
+                    } finally {
+                      setDisplayNameSaving(false);
+                    }
+                  }}
+                >
+                  {displayNameSaving ? t("auth.form.loading") : t("auth.onboarding.name_save")}
+                </Button>
               </div>
+              </>
             )}
           </section>
 
@@ -456,7 +504,7 @@ export function AppShell({
             <h3 className="text-sm font-semibold">
               {t("app.settings.preferences")}
             </h3>
-            <div className="divide-y divide-slate-200 border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
+            <Card className="divide-y divide-slate-200 p-0 dark:divide-slate-800">
               <div className="flex items-center justify-between gap-4 p-4">
                 <div>
                   <h4 className="text-sm font-medium">
@@ -479,18 +527,53 @@ export function AppShell({
                 </div>
                 <ThemeSwitch />
               </div>
-            </div>
+            </Card>
           </section>
 
           <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
             <Button
               variant="secondary"
               onClick={() => void logoutAndRedirect()}
-              className="w-full justify-center"
+              className="w-full justify-center border-slate-200 dark:border-slate-800"
             >
               {t("auth.card.logout")}
             </Button>
           </div>
+        </div>
+      </Modal>
+      <Modal
+        open={showNameModal}
+        title={t("auth.onboarding.name_title")}
+        closeLabel={t("app.nav.close")}
+        onClose={() => {}}
+      >
+        <div className="space-y-3 p-4 sm:p-6">
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {t("auth.onboarding.name_sub")}
+          </p>
+          <input
+            className="input w-full"
+            value={displayNameDraft}
+            onChange={(e) => setDisplayNameDraft(e.target.value)}
+            maxLength={50}
+            autoFocus
+          />
+          <Button
+            disabled={displayNameSaving || !displayNameDraft.trim()}
+            onClick={async () => {
+              setDisplayNameSaving(true);
+              try {
+                await updateDisplayName(displayNameDraft);
+                setAccountDisplayName(displayNameDraft.trim());
+                setShowNameModal(false);
+              } finally {
+                setDisplayNameSaving(false);
+              }
+            }}
+            className="w-full justify-center"
+          >
+            {displayNameSaving ? t("auth.form.loading") : t("auth.onboarding.name_save")}
+          </Button>
         </div>
       </Modal>
     </div>

@@ -15,7 +15,7 @@ describe("AuthPage", () => {
     expect(screen.queryByLabelText(t("auth.form.email"))).toBeNull();
 
     rerender(<AuthPage user={null} loading={false} />);
-    expect(screen.getByLabelText(t("auth.form.email"))).toBeTruthy();
+    expect(screen.getByLabelText(t("auth.form.identifier"))).toBeTruthy();
   });
 });
 

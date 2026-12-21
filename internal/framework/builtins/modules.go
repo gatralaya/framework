@@ -14,6 +14,7 @@ import (
 	_ "github.com/gatralaya/framework/internal/modules/scheduler"
 	_ "github.com/gatralaya/framework/internal/modules/sprints"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
+	_ "github.com/gatralaya/framework/internal/modules/whatsapp"
 	_ "github.com/gatralaya/framework/internal/modules/workspaces"
 )
 

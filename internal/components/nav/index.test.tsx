@@ -238,6 +238,50 @@ describe("SiteNav", () => {
     expect(userPlaceholder.nextElementSibling?.textContent).toBe(username);
   });
 
+  it("menampilkan display name pada baris akun, bukan username", () => {
+    const username = "owner@example.test";
+    const displayName = "Owner Gatra";
+    render(
+      <SiteNav
+        items={[]}
+        username={username}
+        displayName={displayName}
+        onUserMenuClick={vi.fn()}
+      />,
+    );
+
+    const accountButton = screen.getByRole("button", {
+      name: `${displayName} (${t("app.nav.settings")})`,
+    });
+    expect(accountButton.textContent).toContain(displayName);
+    expect(accountButton.textContent).not.toContain(username);
+    expect(accountButton.querySelector('[aria-hidden="true"]')?.textContent).toBe(
+      "O",
+    );
+    expect(
+      screen.queryByRole("button", {
+        name: `${username} (${t("app.nav.settings")})`,
+      }),
+    ).toBeNull();
+  });
+
+  it("memakai display name pada placeholder akun yang dinonaktifkan", () => {
+    const username = "owner@example.test";
+    const displayName = "Owner Gatra";
+    render(<SiteNav items={[]} username={username} displayName={displayName} />);
+
+    const account = screen.getByRole("group", {
+      name: `${displayName} (${t("app.nav.settings_coming_soon")})`,
+    });
+    expect(account.textContent).toContain(displayName);
+    expect(account.textContent).not.toContain(username);
+    expect(
+      screen.queryByRole("group", {
+        name: `${username} (${t("app.nav.settings_coming_soon")})`,
+      }),
+    ).toBeNull();
+  });
+
   it("shows a settings SVG at the end of the account row", () => {
     const onUserMenuClick = vi.fn();
     render(

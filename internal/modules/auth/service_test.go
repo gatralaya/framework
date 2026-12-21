@@ -215,7 +215,7 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 
 func TestOTPRejectsInvalidEmail(t *testing.T) {
 	service := NewService(NewRepository(testDB(t)), "test-secret")
-	if _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrInvalidEmail) {
+	if _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrInvalidPhone) {
 		t.Fatalf("request email invalid = %v", err)
 	}
 }

@@ -91,7 +91,7 @@ func Inject(next http.Handler) http.Handler {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/_dev/") || strings.HasPrefix(r.URL.Path, "/static/") {
+		if strings.HasPrefix(r.URL.Path, "/_dev/") || strings.HasPrefix(r.URL.Path, "/static/") || r.URL.Path == "/api/whatsapp/status/stream" {
 			next.ServeHTTP(w, r)
 			return
 		}

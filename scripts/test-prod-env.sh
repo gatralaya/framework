@@ -10,6 +10,7 @@ SESSION_SECRET=production-secret
 JOBS_ENABLED=false
 MAILER_FROM="Gatra Support <support@example.test>"
 OTP_TTL=10m
+WHATSAPP_DB_PATH=/opt/gatralaya/data/gatraframework/data/whatsapp.db
 EOF
 
 generated="$(awk \
@@ -37,6 +38,7 @@ assert_has "SESSION_SECRET=production-secret"
 assert_has "JOBS_ENABLED=false"
 assert_has 'MAILER_FROM="Gatra Support <support@example.test>"'
 assert_has "OTP_TTL=10m"
+assert_has "WHATSAPP_DB_PATH=/opt/gatralaya/data/gatraframework/data/whatsapp.db"
 
 printf '%s\n' 'SESSION_SECRET=rotated-secret' >"$TMP_DIR/secret.env"
 rotated="$(awk \

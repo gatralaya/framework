@@ -149,6 +149,51 @@ describe("App dashboard", () => {
     expect(appLink?.getAttribute("aria-current")).toBe("page");
   });
 
+  it("navigasi kiri menampilkan display name, bukan email", async () => {
+    const email = "owner@example.test";
+    const displayName = "Owner Gatra";
+    const user = { id: "u1", email, display_name: displayName };
+    const response = (body: unknown) => ({
+      ok: true,
+      status: 200,
+      json: async () => body,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = String(input);
+        if (path === "/api/auth/me") return response({ user });
+        if (path.endsWith("/api/workspaces")) return response({ workspaces: [] });
+        if (path.includes("/api/sprints")) return response({ sprints: [] });
+        if (path.includes("/api/tasks")) return response({ tasks: [], groups: [] });
+        return response({});
+      }),
+    );
+    window.history.replaceState(null, "", `/${email}/tasks`);
+
+    render(
+      <App
+        initial={{
+          env: "test",
+          path: `/${email}/app`,
+          menu: MENU,
+          user,
+        }}
+      />,
+    );
+
+    const accountButton = await within(nav()).findByRole("button", {
+      name: `${displayName} (${t("app.nav.settings")})`,
+    });
+    expect(accountButton.textContent).toContain(displayName);
+    expect(accountButton.textContent).not.toContain(email);
+    expect(
+      within(nav()).queryByRole("button", {
+        name: `${email} (${t("app.nav.settings")})`,
+      }),
+    ).toBeNull();
+  });
+
   it("modul baru dari server otomatis muncul di navigasi", async () => {
     mockMe(401, { error: "unauthorized" });
     const custom = [...MENU, { key: "reports", href: "/reports", labelKey: "app.menu.reports" }];

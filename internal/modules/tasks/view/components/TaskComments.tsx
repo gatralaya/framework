@@ -310,9 +310,11 @@ export function TaskComments({
           <span
             role="img"
             aria-label={authorName(comment)}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-xs font-bold text-white"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-xs font-bold leading-none text-white"
           >
-            {authorName(comment).charAt(0).toUpperCase()}
+            <span style={{ display: "inline-block", transform: "translateY(0.05em)", lineHeight: 1 }}>
+              {authorName(comment).charAt(0).toUpperCase()}
+            </span>
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-baseline gap-x-2">

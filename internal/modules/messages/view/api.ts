@@ -15,7 +15,7 @@ function base(username: string) {
   return `/${username}/api/messages`;
 }
 
-export type UserSearchResult = { id: string; email: string };
+export type UserSearchResult = { id: string; email: string; display_name?: string };
 
 export async function searchUsers(username: string, query: string): Promise<{ users: UserSearchResult[] }> {
   return request(`${base(username)}/users?q=${encodeURIComponent(query)}`, { method: "GET" }) as Promise<{ users: UserSearchResult[] }>;

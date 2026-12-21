@@ -240,6 +240,30 @@ describe("AppShell account settings", () => {
 
     expect(dialog.className).toContain("sm:h-[calc(100dvh-3rem)]");
     expect(within(dialog).getByText(email)).toBeTruthy();
+
+    const accountCard = within(dialog).getByText(email).closest(".card");
+    const preferenceCard = within(dialog)
+      .getByRole("group", { name: "Bahasa / Language" })
+      .closest(".card");
+    expect(accountCard).toBeTruthy();
+    expect(preferenceCard).toBeTruthy();
+    expect((accountCard as HTMLElement).style.borderRadius).toBe("4px");
+    expect((preferenceCard as HTMLElement).style.borderRadius).toBe("4px");
+
+    const nameField = within(dialog).getByPlaceholderText(
+      t("auth.onboarding.name_sub"),
+    );
+    const saveButton = within(dialog).getByRole("button", {
+      name: t("auth.onboarding.name_save"),
+    });
+    const logoutButton = within(dialog).getByRole("button", {
+      name: t("auth.card.logout"),
+    });
+    for (const element of [nameField, saveButton, logoutButton]) {
+      expect(element.className).toContain("border-slate-200");
+      expect(element.className).toContain("dark:border-slate-800");
+    }
+
     expect(
       within(dialog).getByRole("group", { name: "Bahasa / Language" }),
     ).toBeTruthy();

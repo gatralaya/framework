@@ -116,6 +116,15 @@ atau sebagai satu snapshot disk data yang konsisten. Jangan mengandalkan
 binary/release sebagai cadangan: database dan semua file tenant harus dipertahankan
 dan dipulihkan secara terpisah dari file aplikasi.
 
+Modul WhatsApp (POC) menyimpan sesi pairing dan log OTP dalam satu file SQLite.
+Set `WHATSAPP_DB_PATH` di `.env.prod` ke
+`/opt/gatralaya/data/gatraframework/data/whatsapp.db` agar file itu berada di data
+dir persisten dan tidak ikut terhapus saat release diganti. Bila key tidak
+dicantumkan, modul memakai `USER_DATABASE_DIR` yang di-set installer (normalnya
+`/opt/gatralaya/data/gatraframework/data/users`), lalu jatuh kembali ke
+`data/whatsapp.db` hanya untuk development. Sertakan file ini dalam cadangan
+data dir; validator runtime deployment menerima key tersebut.
+
 Jika `data/config.json` lokal ada, `brand`, `exclude`, dan `seo.image` disalin ke
 `/opt/gatraframework/site-config.json`; konfigurasi lain dan data runtime tidak
 dimasukkan ke release. Daftar `exclude` mengatur tautan modul mana yang muncul

@@ -159,6 +159,8 @@ export type SiteNavProps = {
   ariaLabel?: string;
   /** Email pengguna untuk ruang nama /{username}. */
   username?: string;
+  /** Nama tampilan pengguna untuk inisial avatar. */
+  displayName?: string;
   /** Membuka panel pengaturan akun untuk pengguna aktif. */
   onUserMenuClick?: () => void;
   /** Tampilkan ikon saja untuk rail navigasi yang dipersempit. */
@@ -376,6 +378,7 @@ export function SiteNav({
   ariaLabel = "Navigasi aplikasi",
   className,
   username,
+  displayName,
   onUserMenuClick,
   iconOnly = false,
 }: SiteNavProps) {
@@ -577,6 +580,9 @@ export function SiteNav({
   const bottomItems = visibleList.filter((item) => item.atEnd);
   const settingsComingSoonLabel = t("app.nav.settings_coming_soon");
   const settingsLabel = t("app.nav.settings");
+  // Nama yang tampil di sidebar selalu nama tampilan; username/email hanya
+  // dipakai sebagai cadangan bila nama tampilan belum diisi.
+  const accountLabel = displayName?.trim() || username || "";
   const renderMenuItem = (item: MenuItem) => {
     const active = isActive(item, path);
     const off = disabled?.(item) ?? false;
@@ -704,7 +710,7 @@ export function SiteNav({
               <button
                 type="button"
                 aria-haspopup="dialog"
-                aria-label={`${username} (${settingsLabel})`}
+                aria-label={`${accountLabel} (${settingsLabel})`}
                 title={settingsLabel}
                 onClick={onUserMenuClick}
                 className={`flex h-10 w-full shrink-0 items-center gap-2.5 px-2 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white ${
@@ -713,12 +719,14 @@ export function SiteNav({
               >
                 <span
                   aria-hidden="true"
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[7px] font-bold text-white"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-[7px] font-bold leading-none text-white"
                 >
-                  {username.charAt(0).toUpperCase()}
+                  <span style={{ display: "inline-block", transform: "translateY(0.05em)", lineHeight: 1 }}>
+                    {accountLabel.charAt(0).toUpperCase()}
+                  </span>
                 </span>
                 <span className={iconOnly ? "sr-only" : undefined}>
-                  {username}
+                  {accountLabel}
                 </span>
                 {!iconOnly && (
                   <IconSettings
@@ -730,22 +738,23 @@ export function SiteNav({
             ) : (
               <div
                 role="group"
-                aria-label={`${username} (${settingsComingSoonLabel})`}
+                aria-label={`${accountLabel} (${settingsComingSoonLabel})`}
                 title={settingsComingSoonLabel}
                 className={`flex h-10 shrink-0 items-center gap-2.5 px-2 text-sm font-medium text-slate-400 opacity-50 dark:text-slate-600 ${
                   iconOnly ? "justify-center" : ""
                 }`}
               >
                 <Avatar
-                  email={username}
+                  email={username ?? ""}
+                  name={displayName}
                   size={16}
                   disabled
-                  aria-label={`${username} (${settingsComingSoonLabel})`}
+                  aria-label={`${accountLabel} (${settingsComingSoonLabel})`}
                   title={settingsComingSoonLabel}
                   className="cursor-not-allowed shadow-none hover:brightness-100"
                 />
                 <span className={iconOnly ? "sr-only" : undefined}>
-                  {username}
+                  {accountLabel}
                 </span>
               </div>
             )

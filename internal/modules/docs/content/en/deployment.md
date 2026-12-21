@@ -115,6 +115,15 @@ separately or as one consistent data-disk snapshot. Do not rely on the
 binary/release as a backup: databases and all tenant files must be retained and
 restored independently of application files.
 
+The WhatsApp (POC) module keeps its pairing session and OTP log in a single
+SQLite file. Set `WHATSAPP_DB_PATH` in `.env.prod` to
+`/opt/gatralaya/data/gatraframework/data/whatsapp.db` so the file lives in the
+persistent data directory and survives release replacements. If the key is
+omitted, the module uses the installer-provided `USER_DATABASE_DIR` (normally
+`/opt/gatralaya/data/gatraframework/data/users`) and falls back to
+`data/whatsapp.db` for development only. Include this file in data-dir backups;
+the deployment runtime validator accepts the key.
+
 If local `data/config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
 `/opt/gatraframework/site-config.json`; other config and runtime data are not
 included in the release. The `exclude` list controls which module links appear

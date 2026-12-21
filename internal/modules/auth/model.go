@@ -3,9 +3,10 @@ package auth
 
 // User merekam akun pengguna.
 type User struct {
-	ID        string `json:"id"`
-	Email     string `json:"email"`
-	CreatedAt string `json:"created_at"`
+	ID          string `json:"id"`
+	Email       string `json:"email"`
+	DisplayName string `json:"display_name"`
+	CreatedAt   string `json:"created_at"`
 }
 
 // OTPRequest adalah body permintaan kode masuk.

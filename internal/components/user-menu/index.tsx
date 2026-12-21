@@ -4,7 +4,7 @@ import { logout, me } from "../../modules/auth/view/api";
 import { Avatar } from "../avatar";
 
 // SessionUser adalah bentuk minimal sesi yang dibutuhkan header.
-export type SessionUser = { id: string; email: string };
+export type SessionUser = { id: string; email: string; display_name?: string };
 
 export async function logoutAndRedirect() {
   await logout();
@@ -74,6 +74,7 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
     <div className="relative flex items-center">
       <Avatar
         email={user.email}
+        name={user.display_name}
         size={32}
         className="max-md:!h-7 max-md:!w-7 max-md:!text-[12.6px]"
         aria-haspopup="menu"
@@ -91,7 +92,7 @@ export function UserMenu({ user, loading = false }: UserMenuProps) {
             className="absolute right-0 top-full z-[70] mt-2 w-48 overflow-hidden rounded-none border border-slate-200 bg-white/95 shadow-lg backdrop-blur max-md:!fixed max-md:!right-3 max-md:!top-14 max-md:!mt-0 dark:border-slate-700 dark:bg-slate-900/95"
           >
             <p className="truncate border-b border-slate-100 px-3 py-2 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-              {user.email}
+              {user.display_name?.trim() || user.email}
             </p>
             <button
               type="button"

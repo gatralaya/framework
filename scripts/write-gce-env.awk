@@ -83,6 +83,7 @@ BEGIN {
   allowed["MAILER_SMTP_TLS_REQUIRED"] = 1
   allowed["MAILER_MAX_WORKERS"] = 1
   allowed["MAILER_RATE_PER_MIN"] = 1
+  allowed["WHATSAPP_DB_PATH"] = 1
 
   if (validate_only) {
     read_prod_file(prod_file)

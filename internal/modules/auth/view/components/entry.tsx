@@ -28,6 +28,7 @@ function AuthRoot() {
     <SiteShell
       title={<PageTitle>{t("app.menu.auth")}</PageTitle>}
       username={user?.email}
+      displayName={user?.display_name}
       headerTrailing={<UserMenu user={user} loading={loading} />}
       showHeaderPreferencesControls={!user}
       showControlPanelPreferencesControls={!user}

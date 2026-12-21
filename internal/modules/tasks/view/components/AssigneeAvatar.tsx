@@ -14,7 +14,7 @@ export function AssigneeAvatar({ email, size = 20 }: Props) {
       aria-label={label}
       title={label}
       style={{ width: size, height: size, fontSize: Math.round(size * 0.45) }}
-      className={`flex shrink-0 items-center justify-center rounded-full font-bold ${
+      className={`flex shrink-0 items-center justify-center rounded-full font-bold leading-none ${
         email
           ? "bg-gradient-to-br from-sky-500 to-indigo-600 text-white"
           : "bg-slate-200 text-slate-500 dark:bg-slate-700 dark:text-slate-300"

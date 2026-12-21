@@ -52,6 +52,13 @@ func (r *Repository) RunMigrations() error {
 			}
 		}
 	}
+	if _, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS user_display_names (
+		user_id TEXT PRIMARY KEY,
+		display_name TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -158,7 +165,8 @@ func (r *Repository) GetUserByEmail(email string) (*User, error) {
 	}
 	record := result.Documents[0]
 	createdAt := record.CreatedAt.Format(time.RFC3339)
-	return &User{ID: record.ID, Email: record.Metadata["email"].(string), CreatedAt: createdAt}, nil
+	displayName := r.ensureEmailDisplayName(record.ID, record.Metadata["email"].(string))
+	return &User{ID: record.ID, Email: record.Metadata["email"].(string), DisplayName: displayName, CreatedAt: createdAt}, nil
 }
 
 // GetUserByID mengambil pengguna dari koleksi users.
@@ -171,7 +179,48 @@ func (r *Repository) GetUserByID(id string) (*User, error) {
 		return nil, err
 	}
 	email, _ := record.Metadata["email"].(string)
-	return &User{ID: record.ID, Email: email, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
+	displayName := r.ensureEmailDisplayName(record.ID, email)
+	return &User{ID: record.ID, Email: email, DisplayName: displayName, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
+}
+
+// ensureEmailDisplayName mengembalikan display name yang tersimpan; bila kosong dan email
+// berisi '@', nama tampilan diturunkan dari bagian sebelum '@' lalu disimpan.
+// Untuk pengguna WhatsApp (tanpa '@') tidak dilakukan apa-apa.
+func (r *Repository) ensureEmailDisplayName(userID, email string) string {
+	name, _ := r.GetDisplayName(userID)
+	if strings.TrimSpace(name) != "" {
+		return name
+	}
+	if !strings.Contains(email, "@") {
+		return ""
+	}
+	local := strings.TrimSpace(strings.SplitN(email, "@", 2)[0])
+	if local == "" {
+		return ""
+	}
+	if len(local) > 50 {
+		local = local[:50]
+	}
+	_ = r.SetDisplayName(userID, local)
+	return local
+}
+
+// GetDisplayName mengambil display name user, kosong jika belum diisi.
+func (r *Repository) GetDisplayName(userID string) (string, error) {
+	var name string
+	err := r.db.QueryRowContext(context.Background(), `SELECT display_name FROM user_display_names WHERE user_id = ?`, userID).Scan(&name)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return name, err
+}
+
+// SetDisplayName menyimpan atau memperbarui display name user.
+func (r *Repository) SetDisplayName(userID, displayName string) error {
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := r.db.ExecContext(context.Background(), `INSERT INTO user_display_names (user_id, display_name, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT(user_id) DO UPDATE SET display_name = excluded.display_name, updated_at = excluded.updated_at`, userID, displayName, now)
+	return err
 }
 
 // DeleteUser menghapus akun (dipakai pengelolaan akun, bukan rollback provisioning).

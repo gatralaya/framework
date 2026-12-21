@@ -14,14 +14,17 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       APP_ENV: production
+      GATRA_DEV: "1"
       PORT: "3000"
       BASE_URL: http://localhost:3000
       DATABASE_URL: /opt/gatralaya/data/gatraframework/data/app.db
+      WHATSAPP_DB_PATH: /opt/gatralaya/data/gatraframework/data/whatsapp.db
       USER_DATABASE_DIR: /opt/gatralaya/data/gatraframework/data/users
       SESSION_SECRET: "${SIM_SESSION_SECRET:-local-docker-simulation-only}"
       MAILER_ENABLED: "false"
       SCHEDULER_ENABLED: "false"
-      JOBS_ENABLED: "false"
+      PLATFORM_ADMIN_EMAILS: "root@gatralaya.com"
+      JOBS_ENABLED: "true"
       CAPACITY_CPU_THRESHOLD_PERCENT: "80"
       CAPACITY_MEMORY_THRESHOLD_PERCENT: "80"
       CAPACITY_DISK_THRESHOLD_PERCENT: "80"

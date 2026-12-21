@@ -483,6 +483,7 @@ function PrivateRoute({
           items={menu}
           path={`${pathname}${search}`}
           username={username}
+          displayName={user?.display_name}
           onNavigate={navigate}
         />
       }
@@ -689,7 +690,7 @@ export function App({ initial }: { initial: Initial }) {
       title={
         <PageTitle>{t("app.menu.dashboard")}</PageTitle>
       }
-      nav={<SiteNav items={menu} path={path} username={user?.email} />}
+      nav={<SiteNav items={menu} path={path} username={user?.email} displayName={user?.display_name} />}
       rightPanel={<DashboardManual />}
       mainClassName="px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10 xl:py-10"
       rightHeader={
@@ -731,7 +732,9 @@ export function App({ initial }: { initial: Initial }) {
               </p>
               <h2 className="mt-2 text-xl font-semibold tracking-tight sm:mt-3 sm:text-3xl md:text-4xl">
                 {user
-                  ? t("app.dashboard.user", { email: user.email })
+                  ? t("app.dashboard.user", {
+                      email: user.display_name || user.email,
+                    })
                   : t("app.dashboard.guest")}
               </h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-500 sm:mt-3 sm:text-base dark:text-slate-400">
