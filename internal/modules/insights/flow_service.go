@@ -25,10 +25,10 @@ type FlowBucket struct {
 
 // FlowSummary summarizes Created vs. Resolved and Throughput over the window.
 type FlowSummary struct {
-	TotalCreated              int64   `json:"total_created"`
-	TotalResolved             int64   `json:"total_resolved"`
-	NetBacklogChange          int64   `json:"net_backlog_change"`
-	AverageWeeklyThroughput   float64 `json:"average_weekly_throughput"`
+	TotalCreated            int64   `json:"total_created"`
+	TotalResolved           int64   `json:"total_resolved"`
+	NetBacklogChange        int64   `json:"net_backlog_change"`
+	AverageWeeklyThroughput float64 `json:"average_weekly_throughput"`
 }
 
 // FlowReport is the workspace flow metrics response.

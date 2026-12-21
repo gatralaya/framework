@@ -30,15 +30,15 @@ type StaleTaskItem struct {
 
 // AgingWIPReport is the workspace Aging WIP & Stale Tasks response.
 type AgingWIPReport struct {
-	WorkspaceID                     string          `json:"workspace_id"`
-	StaleDays                       int             `json:"stale_days"`
-	ActiveWIPCount                  int             `json:"active_wip_count"`
-	MedianAgeSeconds                *int64          `json:"median_age_seconds"`
-	MaxAgeSeconds                   *int64          `json:"max_age_seconds"`
-	StaleCount                      int             `json:"stale_count"`
-	StaleRatePct                    *float64        `json:"stale_rate_pct"`
-	IncludesSyntheticStarterActivity bool           `json:"includes_synthetic_starter_activity"`
-	StaleTasks                      []StaleTaskItem `json:"stale_tasks"`
+	WorkspaceID                      string          `json:"workspace_id"`
+	StaleDays                        int             `json:"stale_days"`
+	ActiveWIPCount                   int             `json:"active_wip_count"`
+	MedianAgeSeconds                 *int64          `json:"median_age_seconds"`
+	MaxAgeSeconds                    *int64          `json:"max_age_seconds"`
+	StaleCount                       int             `json:"stale_count"`
+	StaleRatePct                     *float64        `json:"stale_rate_pct"`
+	IncludesSyntheticStarterActivity bool            `json:"includes_synthetic_starter_activity"`
+	StaleTasks                       []StaleTaskItem `json:"stale_tasks"`
 }
 
 // AgingWIPService builds Aging WIP and Stale Tasks reports for a workspace.
@@ -193,14 +193,14 @@ func buildAgingWIPReport(workspaceID string, staleDays int, activeTasks []tasks.
 	}
 
 	return &AgingWIPReport{
-		WorkspaceID:                     workspaceID,
-		StaleDays:                       staleDays,
-		ActiveWIPCount:                  activeWIPCount,
-		MedianAgeSeconds:                medianAge,
-		MaxAgeSeconds:                   maxAge,
-		StaleCount:                      staleCount,
-		StaleRatePct:                    staleRatePct,
+		WorkspaceID:                      workspaceID,
+		StaleDays:                        staleDays,
+		ActiveWIPCount:                   activeWIPCount,
+		MedianAgeSeconds:                 medianAge,
+		MaxAgeSeconds:                    maxAge,
+		StaleCount:                       staleCount,
+		StaleRatePct:                     staleRatePct,
 		IncludesSyntheticStarterActivity: includesSynthetic,
-		StaleTasks:                      staleTasks,
+		StaleTasks:                       staleTasks,
 	}
 }

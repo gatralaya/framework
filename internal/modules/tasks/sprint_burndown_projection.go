@@ -55,8 +55,8 @@ func (r *Repository) SprintBurndownProjectionForSprint(
 		}
 		if pending[sprintID] {
 			return &SprintBurndownProjection{
-				WorkspaceID: workspaceID,
-				SprintID:    sprintID,
+				WorkspaceID:   workspaceID,
+				SprintID:      sprintID,
 				PendingEvents: true,
 			}, nil
 		}
@@ -324,8 +324,8 @@ func (r *Repository) SprintBurndownVelocityData(
 		if _, requested := referenceDates[sprintID]; requested {
 			if projections[sprintID] == nil {
 				projections[sprintID] = &SprintBurndownProjection{
-					WorkspaceID:  workspaceID,
-					SprintID:     sprintID,
+					WorkspaceID:   workspaceID,
+					SprintID:      sprintID,
 					PendingEvents: true,
 				}
 			}

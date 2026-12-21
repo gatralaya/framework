@@ -78,9 +78,6 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 		return nil, err
 	}
 	service := NewService(repo).WithTenants(h.tenants).WithControlStore(collectionStore(h.controlDB))
-	if h.controlDB != nil {
-		// control store already set
-	}
 	service.release = handle.Release
 	return service, nil
 }

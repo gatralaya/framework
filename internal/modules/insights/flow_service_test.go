@@ -23,7 +23,7 @@ func TestBuildFlowReport(t *testing.T) {
 		},
 		{
 			ID:                       "t3",
-			CreatedAt:                "2026-11-01T00:00:00Z", // outside 4-week window
+			CreatedAt:                "2026-11-01T00:00:00Z",         // outside 4-week window
 			CompletedAt:              strPtr("2026-12-09T11:00:00Z"), // index 2
 			SyntheticStarterActivity: true,
 		},

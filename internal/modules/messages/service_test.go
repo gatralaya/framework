@@ -17,7 +17,7 @@ func TestSendMessageAndReadReceiptAcrossTenants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer control.Close()
+	defer func() { _ = control.Close() }()
 
 	store := collectionstore.New(control.DB)
 	for _, spec := range collectionstore.GlobalCollectionSpecs() {
@@ -41,7 +41,7 @@ func TestSendMessageAndReadReceiptAcrossTenants(t *testing.T) {
 	}
 
 	resolver := framework.NewTenantDatabaseResolver(controlPath, filepath.Join(root, "tenants"))
-	defer resolver.Close(ctx)
+	defer func() { _ = resolver.Close(ctx) }()
 
 	senderHandle, err := resolver.Open("sender")
 	if err != nil {
