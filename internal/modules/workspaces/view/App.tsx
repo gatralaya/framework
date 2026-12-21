@@ -261,7 +261,7 @@ export function WorkspacesPage({
               return (
                 <li
                   key={workspace.id}
-                  className={`flex items-center justify-between gap-4 px-5 py-4 ${
+                  className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 ${
                     active ? "bg-indigo-50/60 dark:bg-indigo-950/20" : ""
                   }`}
                 >
@@ -280,13 +280,13 @@ export function WorkspacesPage({
                       )}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
                     {workspace.type === "shared" && (
                       <Button
                         variant="bare"
                         disabled={busy}
                         onClick={() => onManage(workspace.id)}
-                        className="px-3 py-1.5 text-sm"
+                        className="w-full rounded border border-slate-300 px-3 py-1.5 text-center text-sm sm:w-auto dark:border-slate-700"
                       >
                         {t("workspaces.manage")}
                       </Button>
@@ -297,7 +297,7 @@ export function WorkspacesPage({
                           ? `/${username}/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
                           : `/tasks?${WORKSPACE_PARAM}=${encodeURIComponent(workspace.id)}&view=board`
                       }
-                      className="border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900"
+                      className="block w-full border border-slate-300 px-3 py-1.5 text-center text-sm text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-900 sm:w-auto"
                     >
                       {t("workspaces.open_tasks")}
                     </a>

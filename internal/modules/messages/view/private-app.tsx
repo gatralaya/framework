@@ -19,6 +19,10 @@ export const privateAppContribution: PrivateAppContribution = {
           },
         };
       },
+      loadPanel: async () => {
+        const { MessagesManual } = await import("./components/MessagesManual");
+        return { default: MessagesManual };
+      },
     },
   ],
 };

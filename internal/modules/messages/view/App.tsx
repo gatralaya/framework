@@ -146,7 +146,7 @@ export function MessagesApp({ user }: Props) {
           role="tab"
           aria-selected={tab === "send"}
           onClick={() => setTab("send")}
-          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "send" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "send" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
         >
           {t("messages.send")}
         </button>
@@ -155,7 +155,7 @@ export function MessagesApp({ user }: Props) {
           role="tab"
           aria-selected={tab === "sent"}
           onClick={() => setTab("sent")}
-          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "sent" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "sent" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
         >
           {t("messages.sent")} ({sent.length})
         </button>
@@ -164,7 +164,7 @@ export function MessagesApp({ user }: Props) {
           role="tab"
           aria-selected={tab === "received"}
           onClick={() => setTab("received")}
-          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "received" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "received" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
         >
           {t("messages.received")} ({received.length})
         </button>
@@ -217,17 +217,17 @@ export function MessagesApp({ user }: Props) {
               value={body}
               onChange={(e) => setBody(e.target.value)}
             />
-            <div className="flex gap-2">
+            <div className="flex flex-col gap-2 sm:flex-row">
               <button
                 type="submit"
-                className="px-3 py-1 rounded bg-blue-600 text-white disabled:opacity-50"
+                className="w-full rounded border border-blue-700 bg-blue-600 px-3 py-1 text-xs text-white disabled:opacity-50 sm:w-auto sm:text-sm dark:border-blue-500"
                 disabled={busy || !recipient || !body}
               >
                 {t("messages.send")}
               </button>
               <button
                 type="button"
-                className="px-3 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="w-full px-3 py-1 rounded border border-slate-300 text-xs text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 sm:w-auto sm:text-sm"
                 onClick={() => {
                   setRecipient("");
                   setBody("");
@@ -270,7 +270,7 @@ export function MessagesApp({ user }: Props) {
               </div>
               <button
                 type="button"
-                className="mt-1 text-sm text-blue-600"
+                className="mt-1 block w-full rounded border border-blue-700 bg-blue-600 px-3 py-1 text-xs text-white sm:inline-block sm:w-auto sm:text-sm dark:border-blue-500"
                 disabled={false}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -312,7 +312,7 @@ export function MessagesApp({ user }: Props) {
                 </div>
                 <button
                   type="button"
-                  className="text-sm text-blue-600"
+                  className="block w-full rounded border border-blue-700 bg-blue-600 px-3 py-1 text-xs text-white sm:inline-block sm:w-auto sm:text-sm dark:border-blue-500"
 
                   onClick={() => void handleConvertToBacklog(selected.message as MessageReceived)}
                 >
