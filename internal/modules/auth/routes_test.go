@@ -9,12 +9,12 @@ import (
 func TestRoutes(t *testing.T) {
 	handler := &Handler{}
 	want := map[string]framework.AccessLevel{
-		"GET /auth":                  framework.AccessPublic,
-		"GET /login":                 framework.AccessPublic,
-		"POST /api/auth/otp/request": framework.AccessPublic,
-		"POST /api/auth/otp/verify":  framework.AccessPublic,
-		"POST /api/auth/logout":      framework.AccessPrivate,
-		"GET /api/auth/me":           framework.AccessPrivate,
+		"GET /auth":                   framework.AccessPublic,
+		"GET /login":                  framework.AccessPublic,
+		"POST /api/auth/otp/request":  framework.AccessPublic,
+		"POST /api/auth/otp/verify":   framework.AccessPublic,
+		"POST /api/auth/logout":       framework.AccessPrivate,
+		"GET /api/auth/me":            framework.AccessPrivate,
 		"POST /api/auth/display-name": framework.AccessPrivate,
 	}
 

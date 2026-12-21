@@ -19,8 +19,12 @@ build: generate-module-imports
 
 test: generate-module-imports
 	bash scripts/test-module-imports.sh
+	gofmt -l .
+	go vet ./...
 	go test -race ./... -count=1
+	golangci-lint run ./...
 	bun run tsc --noEmit
+	bun run eslint 'internal/modules/**/*.{ts,tsx}'
 	bun run vitest run
 	bash scripts/test-prod-env.sh
 	bash scripts/test-version-bump.sh
