@@ -20,6 +20,45 @@ import (
 // ErrRetryLater menandai kegagalan sementara yang tidak boleh menambah attempt.
 var ErrRetryLater = errors.New("retry later")
 
+// ErrSkipped menandai job yang dilewati worker tanpa pengiriman.
+var ErrSkipped = errors.New("skipped")
+
+var (
+	enqueueOutcomeCallback func(string, string)
+	workerOutcomeCallback  func(string, string)
+)
+
+// SetEnqueueOutcomeCallback mendaftarkan callback hasil enqueue.
+func SetEnqueueOutcomeCallback(fn func(string, string)) {
+	enqueueOutcomeCallback = fn
+}
+
+// SetWorkerOutcomeCallback mendaftarkan callback hasil worker.
+func SetWorkerOutcomeCallback(fn func(string, string)) {
+	workerOutcomeCallback = fn
+}
+
+func payloadChannel(payload []byte) string {
+	var value struct {
+		Channel string `json:"channel"`
+	}
+	_ = json.Unmarshal(payload, &value)
+	return value.Channel
+}
+
+func redactPayload(payload []byte) []byte {
+	var value map[string]any
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return []byte("{}")
+	}
+	delete(value, "code")
+	result, err := json.Marshal(value)
+	if err != nil {
+		return []byte("{}")
+	}
+	return result
+}
+
 // Job adalah data job SQLite.
 type Job struct {
 	ID          string `json:"id"`
@@ -103,9 +142,15 @@ func (q *Queue) Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 			Limit:   1,
 		})
 		if err != nil {
+			if enqueueOutcomeCallback != nil {
+				enqueueOutcomeCallback(payloadChannel(req.Payload), "failure")
+			}
 			return Job{}, err
 		}
 		if len(result.Documents) > 0 {
+			if enqueueOutcomeCallback != nil {
+				enqueueOutcomeCallback(payloadChannel(req.Payload), "deduped")
+			}
 			return jobFromRecord(result.Documents[0]), nil
 		}
 	}
@@ -128,10 +173,19 @@ func (q *Queue) Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 				Limit:   1,
 			})
 			if searchErr == nil && len(result.Documents) > 0 {
+				if enqueueOutcomeCallback != nil {
+					enqueueOutcomeCallback(payloadChannel(req.Payload), "deduped")
+				}
 				return jobFromRecord(result.Documents[0]), nil
 			}
 		}
+		if enqueueOutcomeCallback != nil {
+			enqueueOutcomeCallback(payloadChannel(req.Payload), "failure")
+		}
 		return Job{}, err
+	}
+	if enqueueOutcomeCallback != nil {
+		enqueueOutcomeCallback(payloadChannel(req.Payload), "success")
 	}
 	return Job{
 		ID: id, Name: name, Status: "pending", RunAt: runAt,
@@ -205,6 +259,26 @@ func (q *Queue) processDue(ctx context.Context, workerID string) bool {
 	handlerCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), q.cfg.JobsDefaultTimeout)
 	defer cancel()
 
+	// Lewati pengiriman bila OTP sudah kedaluwarsa agar kode kedaluwarsa
+	// tidak dikirim. Dicatat sebagai "skipped" dan job ditutup tanpa retry.
+	if expiresAt, ok := payloadExpiresAt([]byte(job.Payload)); ok && time.Now().UTC().After(expiresAt) {
+		updateCtx, updateCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer updateCancel()
+		redacted := redactPayload([]byte(job.Payload))
+		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Payload: &redacted,
+			Metadata: map[string]any{
+				"status": "done", "last_error": "skipped", "locked_by": nil, "locked_at": nil,
+				"dedupe_key": nil, "updated_at": time.Now().UTC(),
+			},
+		})
+		if workerOutcomeCallback != nil {
+			workerOutcomeCallback(payloadChannel([]byte(job.Payload)), "skipped")
+		}
+		log.Printf("job.skipped job_id=%s name=%s", job.ID, job.Name)
+		return true
+	}
+
 	handlersMu.RLock()
 	handler := handlers[job.Name]
 	handlersMu.RUnlock()
@@ -216,17 +290,40 @@ func (q *Queue) processDue(ctx context.Context, workerID string) bool {
 	err = invokeHandler(handlerCtx, handler, []byte(job.Payload))
 	updateCtx, updateCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer updateCancel()
-	if err == nil {
+	if err == nil || errors.Is(err, ErrSkipped) {
+		redacted := redactPayload([]byte(job.Payload))
 		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Payload: &redacted,
 			Metadata: map[string]any{
 				"status": "done", "last_error": nil, "locked_by": nil, "locked_at": nil,
 				"dedupe_key": nil, "updated_at": time.Now().UTC(),
 			},
 		})
+		if errors.Is(err, ErrSkipped) {
+			_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+				Metadata: map[string]any{"last_error": "skipped", "updated_at": time.Now().UTC()},
+			})
+		}
+		if workerOutcomeCallback != nil {
+			if errors.Is(err, ErrSkipped) {
+				workerOutcomeCallback(payloadChannel([]byte(job.Payload)), "skipped")
+			} else {
+				workerOutcomeCallback(payloadChannel([]byte(job.Payload)), "success")
+			}
+		}
 		log.Printf("job.done job_id=%s name=%s attempts=%d", job.ID, job.Name, job.Attempts)
 		return true
 	}
+	// tentukan retry vs dead sebelum retry()
+	willRetry := job.Attempts < job.MaxAttempts
 	q.retry(ctx, job, err, true)
+	if workerOutcomeCallback != nil {
+		if willRetry {
+			workerOutcomeCallback(payloadChannel([]byte(job.Payload)), "retry")
+		} else {
+			workerOutcomeCallback(payloadChannel([]byte(job.Payload)), "dead")
+		}
+	}
 	log.Printf("job.failed job_id=%s name=%s attempts=%d error=%q", job.ID, job.Name, job.Attempts, truncateError(err.Error()))
 	return true
 }
@@ -244,6 +341,20 @@ func (q *Queue) logClaimError(err error) {
 	q.lastClaimLogAt = now
 	q.claimLogMu.Unlock()
 	log.Printf("job.claim error=%q", truncateError(err.Error()))
+}
+
+func payloadExpiresAt(payload []byte) (time.Time, bool) {
+	var value struct {
+		ExpiresAt string `json:"expires_at"`
+	}
+	if err := json.Unmarshal(payload, &value); err != nil || value.ExpiresAt == "" {
+		return time.Time{}, false
+	}
+	parsed, err := time.Parse(time.RFC3339, value.ExpiresAt)
+	if err != nil {
+		return time.Time{}, false
+	}
+	return parsed.UTC(), true
 }
 
 func truncateError(value string) string {
@@ -321,12 +432,15 @@ func (q *Queue) retry(ctx context.Context, job Job, jobErr error, canRetry bool)
 		return
 	}
 	status := "dead"
+	redacted := redactPayload([]byte(job.Payload))
 	if strings.HasPrefix(job.DedupeKey, "schedule:") {
 		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Payload:  &redacted,
 			Metadata: map[string]any{"status": status, "last_error": lastError, "locked_by": nil, "locked_at": nil, "updated_at": time.Now().UTC()},
 		})
 	} else {
 		_ = q.store.Update(updateCtx, collectionstore.JobsCollection, job.ID, collectionstore.DocumentPatch{
+			Payload:  &redacted,
 			Metadata: map[string]any{"status": status, "last_error": lastError, "locked_by": nil, "locked_at": nil, "dedupe_key": nil, "updated_at": time.Now().UTC()},
 		})
 	}

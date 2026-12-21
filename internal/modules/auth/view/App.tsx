@@ -33,7 +33,7 @@ export function LoginPage() {
         </Card>
         <a
           href="/"
-          className="btn mt-3 flex h-10 w-full items-center justify-center gap-2 rounded"
+          className="btn mt-3 flex h-10 w-full items-center justify-center gap-2 rounded !border-slate-200 !bg-white/85 dark:!border-slate-800 dark:!bg-slate-900/80"
         >
           <span aria-hidden="true">←</span>
           <span>{t("auth.login.back")}</span>

@@ -29,6 +29,12 @@ var (
 		[]float64{0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10}, "result")
 	otpCleanupTotal = metrics.Default().Counter(
 		"gatra_auth_otp_cleanup_total", "jumlah pekerjaan pembersihan OTP", "result")
+	otpDeliveryEnqueueTotal = metrics.Default().Counter(
+		"gatra_auth_otp_delivery_enqueue_total", "jumlah enqueue pengiriman OTP", "channel", "result")
+	otpDeliveryFallbackTotal = metrics.Default().Counter(
+		"gatra_auth_otp_delivery_fallback_total", "jumlah fallback sinkron pengiriman OTP", "channel", "result")
+	otpDeliveryWorkerTotal = metrics.Default().Counter(
+		"gatra_auth_otp_delivery_worker_total", "jumlah hasil worker pengiriman OTP", "channel", "result")
 )
 
 func recordDuration(histogram *metrics.HistogramVec, result string, started time.Time) {

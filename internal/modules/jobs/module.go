@@ -41,6 +41,9 @@ func ConfigureRetentionQueue(db *sql.DB, cfg framework.Config) *Queue {
 // Enqueue memasukkan job memakai queue yang telah dipasang oleh modul jobs.
 func Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 	if queue == nil {
+		if enqueueOutcomeCallback != nil {
+			enqueueOutcomeCallback(payloadChannel(req.Payload), "failure")
+		}
 		return Job{}, errors.New("queue jobs belum dipasang")
 	}
 	return queue.Enqueue(ctx, req)

@@ -13,6 +13,7 @@ import (
 )
 
 const otpCleanupJob = "auth.otp.cleanup"
+const otpDeliveryJob = "auth.otp.send"
 
 var cleanupRepository *Repository
 
@@ -22,6 +23,22 @@ func init() {
 	// Pembersihan OTP kedaluwarsa berada di luar jalur request. Job dijalankan
 	// scheduler dengan batch terbatas; kegagalan hanya dilaporkan, tidak
 	// menggagalkan penerbitan kode baru.
+	jobs.RegisterHandler(otpDeliveryJob, func(ctx context.Context, payload []byte) error {
+		return handleOTPDelivery(ctx, payload)
+	})
+	jobs.SetEnqueueOutcomeCallback(func(channel, result string) {
+		if channel == "" {
+			return
+		}
+		otpDeliveryEnqueueTotal.With(channel, result).Inc()
+	})
+	jobs.SetWorkerOutcomeCallback(func(channel, result string) {
+		if channel == "" {
+			return
+		}
+		otpDeliveryWorkerTotal.With(channel, result).Inc()
+	})
+
 	jobs.RegisterHandler(otpCleanupJob, func(ctx context.Context, _ []byte) error {
 		if cleanupRepository == nil {
 			return nil

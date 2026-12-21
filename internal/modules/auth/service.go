@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -20,6 +21,7 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/core"
 	appid "github.com/gatralaya/framework/internal/framework/id"
+	"github.com/gatralaya/framework/internal/modules/jobs"
 	"github.com/gatralaya/framework/internal/modules/messages"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
@@ -27,6 +29,16 @@ import (
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 	"github.com/golang-jwt/jwt/v5"
 )
+
+// otpDeliveryPayload adalah payload job pengiriman OTP.
+type otpDeliveryPayload struct {
+	RequestID string `json:"request_id"`
+	Channel   string `json:"channel"`
+	To        string `json:"to"`
+	Code      string `json:"code"`
+	ExpiresAt string `json:"expires_at"`
+	Lang      string `json:"lang"`
+}
 
 // Service mengkoordinasikan repository dan kebijakan auth.
 type Service struct {
@@ -142,18 +154,54 @@ func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfte
 		return "", 0, err
 	}
 
-	if developmentOTPEnabled() {
+	devMode := developmentOTPEnabled()
+
+	// Enqueue bila jobs aktif.
+	if !jobsEnabled() {
+		otpDeliveryEnqueueTotal.With("email", "disabled").Inc()
+	} else {
+		requestID, idErr := mustID()
+		if idErr != nil {
+			requestID = email
+		}
+		payload := otpDeliveryPayload{
+			RequestID: requestID,
+			Channel:   "email",
+			To:        email,
+			Code:      code,
+			ExpiresAt: now.Add(otpTTL()).Format(time.RFC3339),
+			Lang:      lang,
+		}
+		data, merr := jobs.MarshalPayload(payload)
+		if merr == nil {
+			dedupeKey := "otp:email:" + requestID
+			if _, enqErr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+				Name:      otpDeliveryJob,
+				Payload:   data,
+				DedupeKey: dedupeKey,
+			}); enqErr == nil {
+				if devMode {
+					return code, 0, nil
+				}
+				return "", 0, nil
+			}
+			// enqueue gagal -> fallback sinkron
+		}
+	}
+
+	// Fallback sinkron (jobs nonaktif atau enqueue gagal).
+	if devMode {
 		if !smtpConfigured() {
-			log.Printf("auth: development OTP for %s: %s", email, code)
+			log.Printf("auth: development OTP untuk %s dikirim via fallback", email)
 			return code, 0, nil
 		}
 		if err := sendOTPEmail(email, code, lang); err != nil {
-			// Di development, kegagalan SMTP (mis. kuota Gmail habis) tidak
-			// boleh mengunci pengguna: kode tetap bisa dipakai dari respons.
-			log.Printf("auth: development OTP for %s gagal dikirim (%v); memakai dev code", email, err)
+			log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
+			otpDeliveryFallbackTotal.With("email", "failure").Inc()
 			return code, 0, nil
 		}
-		log.Printf("auth: development OTP for %s sent: %s", email, code)
+		log.Printf("auth: development OTP untuk %s terkirim", email)
+		otpDeliveryFallbackTotal.With("email", "success").Inc()
 		return code, 0, nil
 	}
 
@@ -161,8 +209,10 @@ func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfte
 		if deleteErr := s.repo.DeleteOTP(email, codeHash); deleteErr != nil {
 			log.Printf("auth: remove undelivered OTP: %v", deleteErr)
 		}
+		otpDeliveryFallbackTotal.With("email", "failure").Inc()
 		return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 	}
+	otpDeliveryFallbackTotal.With("email", "success").Inc()
 	return "", 0, nil
 }
 
@@ -522,6 +572,36 @@ func digitsOnly(value string) bool {
 	return true
 }
 
+func jobsEnabled() bool {
+	v := os.Getenv("JOBS_ENABLED")
+	if v == "" {
+		return true
+	}
+	b, err := strconv.ParseBool(v)
+	if err != nil {
+		return true
+	}
+	return b
+}
+
+func handleOTPDelivery(ctx context.Context, payload []byte) error {
+	var p otpDeliveryPayload
+	if err := json.Unmarshal(payload, &p); err != nil {
+		return err
+	}
+	switch p.Channel {
+	case "email":
+		return sendOTPEmail(p.To, p.Code, p.Lang)
+	case "whatsapp":
+		if whatsapp.DefaultService == nil {
+			return errors.New("whatsapp belum tersedia")
+		}
+		return whatsapp.DefaultService.SendOTP(ctx, p.To, p.Code)
+	default:
+		return fmt.Errorf("channel tidak dikenal: %s", p.Channel)
+	}
+}
+
 func otpTTL() time.Duration {
 	return durationEnv("OTP_TTL", 5*time.Minute)
 }
@@ -578,16 +658,51 @@ func (s *Service) requestOTPPhone(phone, lang string) (string, int, error) {
 	if err != nil {
 		return "", 0, err
 	}
-	go func() {
-		if err := whatsapp.DefaultService.SendOTP(context.Background(), phone, code); err != nil {
-			log.Printf("auth: gagal kirim OTP WhatsApp ke %s: %v", phone, err)
-			return
+
+	devMode := developmentOTPEnabled()
+	now := time.Now().UTC()
+
+	// Enqueue bila jobs aktif.
+	if !jobsEnabled() {
+		otpDeliveryEnqueueTotal.With("whatsapp", "disabled").Inc()
+	} else {
+		requestID, idErr := mustID()
+		if idErr != nil {
+			requestID = phone
 		}
-		if developmentOTPEnabled() {
-			log.Printf("auth: OTP WhatsApp untuk %s terkirim: %s", phone, code)
+		payload := otpDeliveryPayload{
+			RequestID: requestID,
+			Channel:   "whatsapp",
+			To:        phone,
+			Code:      code,
+			ExpiresAt: now.Add(5 * time.Minute).Format(time.RFC3339),
+			Lang:      lang,
 		}
-	}()
-	if developmentOTPEnabled() {
+		data, merr := jobs.MarshalPayload(payload)
+		if merr == nil {
+			dedupeKey := "otp:whatsapp:" + requestID
+			if _, enqErr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+				Name:      otpDeliveryJob,
+				Payload:   data,
+				DedupeKey: dedupeKey,
+			}); enqErr == nil {
+				if devMode {
+					return code, 0, nil
+				}
+				return "", 0, nil
+			}
+			// enqueue gagal -> fallback sinkron
+		}
+	}
+
+	// Fallback sinkron.
+	if err := whatsapp.DefaultService.SendOTP(context.Background(), phone, code); err != nil {
+		log.Printf("auth: gagal kirim OTP WhatsApp ke %s: %v", phone, err)
+		otpDeliveryFallbackTotal.With("whatsapp", "failure").Inc()
+	} else {
+		otpDeliveryFallbackTotal.With("whatsapp", "success").Inc()
+	}
+	if devMode {
 		return code, 0, nil
 	}
 	return "", 0, nil
