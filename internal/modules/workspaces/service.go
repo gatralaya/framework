@@ -2,13 +2,16 @@
 package workspaces
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"log"
 	"net/mail"
+	"os"
 	"strings"
 	"time"
 )
@@ -44,12 +47,23 @@ func (s *Service) ListWorkspaces(userID string) ([]Workspace, error) {
 	if _, err := s.repo.EnsurePersonalWorkspace(userID, Now()); err != nil {
 		return nil, err
 	}
+	if captureSeedEnabled() {
+		if err := s.repo.EnsureStarterWorkspaces(context.Background(), userID, Now()); err != nil {
+			return nil, err
+		}
+	}
 	return s.repo.ListWorkspacesForUser(userID)
 }
 
 // PersonalWorkspace memastikan dan mengembalikan workspace personal pengguna.
 func (s *Service) PersonalWorkspace(userID string) (*Workspace, error) {
 	return s.repo.EnsurePersonalWorkspace(userID, Now())
+}
+
+// SeedStarterWorkspaces membuat beberapa workspace bersama secara idempoten
+// untuk keperluan capture/demo. Aman dipanggil berulang.
+func SeedStarterWorkspaces(db *sql.DB, ownerID, now string) error {
+	return NewRepository(db).EnsureStarterWorkspaces(context.Background(), ownerID, now)
 }
 
 // CreateWorkspace membuat workspace bersama dengan pemanggil sebagai owner.
@@ -422,3 +436,15 @@ var (
 	// ErrAlreadyMember dikembalikan saat email sudah menjadi anggota workspace.
 	ErrAlreadyMember = errors.New("pengguna sudah menjadi anggota workspace")
 )
+
+// captureSeedEnabled menentukan apakah seed workspace tambahan untuk capture/demo
+// diaktifkan. Aktif pada mode development atau bila diminta eksplisit.
+func captureSeedEnabled() bool {
+	if os.Getenv("GATRA_SEED_WORKSPACES") == "1" {
+		return true
+	}
+	if os.Getenv("GATRA_DEV") == "1" {
+		return true
+	}
+	return os.Getenv("APP_ENV") == "development"
+}

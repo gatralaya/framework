@@ -289,7 +289,7 @@ async function run() {
       );
       assert(
         Array.isArray(usage.json.workspaces) &&
-          usage.json.workspaces.length === 1 &&
+          usage.json.workspaces.length === 4 &&
           usage.json.workspaces[0].total_requests === 0 &&
           usage.json.workspaces[0].total_tokens === 0 &&
           !Object.hasOwn(usage.json, "sample"),

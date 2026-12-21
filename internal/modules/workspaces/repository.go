@@ -195,6 +195,49 @@ func (r *Repository) EnsurePersonalWorkspace(userID, now string) (*Workspace, er
 	return workspace, nil
 }
 
+// EnsureStarterWorkspaces membuat beberapa workspace bersama secara idempoten
+// untuk keperluan capture/demo. Fungsi ini tidak membuat task atau sprint.
+func (r *Repository) EnsureStarterWorkspaces(ctx context.Context, ownerID, now string) error {
+	if err := r.EnsureCollections(); err != nil {
+		return err
+	}
+	names := []string{"Tim Produk", "Proyek Alpha", "Riset Pengguna"}
+	return r.store.WithTransaction(ctx, func(tx *collectionstore.Tx) error {
+		for i, name := range names {
+			seedKey := fmt.Sprintf("capture_workspace_v%d", i+1)
+			id, err := starterWorkspaceID(ownerID, seedKey)
+			if err != nil {
+				return err
+			}
+			if existing, err := r.getWorkspaceTx(ctx, tx, id); err == nil && existing != nil {
+				continue
+			} else if err != nil {
+				return err
+			}
+			workspace := &Workspace{
+				ID:          id,
+				Name:        name,
+				Type:        WorkspaceTypeShared,
+				Role:        RoleOwner,
+				CreatedByID: ownerID,
+				CreatedAt:   now,
+				UpdatedAt:   now,
+			}
+			if err := insertWorkspace(ctx, tx, workspace, ownerID); err != nil {
+				return err
+			}
+			if err := insertMembershipIfMissing(ctx, tx, id, ownerID, RoleOwner, now); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func starterWorkspaceID(ownerID, seedKey string) (string, error) {
+	return ownerScopedID(workspaceIDVersion, ownerID, seedKey)
+}
+
 // GetPersonalWorkspace mencari workspace personal milik pengguna.
 func (r *Repository) GetPersonalWorkspace(userID string) (*Workspace, error) {
 	records, err := r.search(ctxBackground(), workspacesCollection, []collectionstore.Filter{

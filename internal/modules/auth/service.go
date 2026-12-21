@@ -23,6 +23,7 @@ import (
 	"github.com/gatralaya/framework/internal/modules/messages"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
+	"github.com/gatralaya/framework/internal/modules/workspaces"
 	"github.com/golang-jwt/jwt/v5"
 )
 
@@ -322,6 +323,15 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		}
 		return nil, fmt.Errorf("isi pesan awal: %w", err)
 	}
+	if captureSeedEnabled() {
+		if err := workspaces.SeedStarterWorkspaces(seedDB, user.ID, user.CreatedAt); err != nil {
+			log.Printf("auth: capture seed error: %v", err)
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan seed workspace tenant %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("isi workspace awal: %w", err)
+		}
+	}
 	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan proyeksi status seed %s: %v", user.ID, markErr)
@@ -478,4 +488,16 @@ func durationEnv(key string, fallback time.Duration) time.Duration {
 
 func mustID() (string, error) {
 	return appid.NewULID()
+}
+
+// captureSeedEnabled menentukan apakah seed workspace tambahan untuk capture/demo
+// diaktifkan. Aktif pada mode development atau bila diminta eksplisit.
+func captureSeedEnabled() bool {
+	if os.Getenv("GATRA_SEED_WORKSPACES") == "1" {
+		return true
+	}
+	if os.Getenv("GATRA_DEV") == "1" {
+		return true
+	}
+	return os.Getenv("APP_ENV") == "development"
 }
