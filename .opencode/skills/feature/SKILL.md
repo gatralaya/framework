@@ -43,7 +43,10 @@ sebelum memilih jalurnya.
    komponen, dan tesnya; daftarkan halaman lewat `view/private-app.tsx`.
    Pertahankan URL halaman dan API backend milik modul. Jangan membuat shell,
    router, atau entry SPA privat terpisah per modul.
-6. **Tasks adalah acuan UI, bukan cetakan wajib.** Gunakan pola layout,
+6. **Konsistensi visual FE wajib.** Gunakan pola layout, warna, border, spacing,
+   dan komponen yang sudah ada (lihat CONVENTIONS.md "Konsistensi visual FE").
+   Jangan memakai standar visual provider lain.
+7. **Tasks adalah acuan UI, bukan cetakan wajib.** Gunakan pola layout,
    state/API domain, dan komponen bersama dari `internal/modules/tasks/view/`;
    gunakan kontribusi `private-app.tsx` untuk memasang UI ke App. Sesuaikan
    bentuk Board/List/Archive dengan kebutuhan domain, jangan menyalin fitur

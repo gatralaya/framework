@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { t } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
@@ -101,6 +101,23 @@ export function TaskList({
     ),
   );
   const [creatingStatus, setCreatingStatus] = useState<TaskStatus | null>(null);
+  const [draftTitle, setDraftTitle] = useState("");
+  const [draftDetails, setDraftDetails] = useState("");
+
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("tasks:draft");
+      if (raw) {
+        const parsed = JSON.parse(raw) as { title?: string; details?: string };
+        setDraftTitle(parsed.title ?? "");
+        setDraftDetails(parsed.details ?? "");
+        setCreatingStatus("todo");
+        sessionStorage.removeItem("tasks:draft");
+      }
+    } catch {
+      // Abaikan jika storage tidak tersedia.
+    }
+  }, []);
   const [dropTargetGroup, setDropTargetGroup] = useState<string | null>(null);
   const containerRef = useTaskReorderAnimation(items, groups);
   const ownerNamespace =
@@ -324,6 +341,8 @@ export function TaskList({
                 loading={busy}
                 workspaceID={workspaceID}
                 ownerNamespace={ownerNamespace}
+                initialTitle={draftTitle}
+                initialDetails={draftDetails}
                 onAdd={onAddTask}
                 onCancel={() => setCreatingStatus(null)}
               />

@@ -10,6 +10,7 @@ import (
 	_ "github.com/gatralaya/framework/internal/modules/insights"
 	_ "github.com/gatralaya/framework/internal/modules/jobs"
 	_ "github.com/gatralaya/framework/internal/modules/mailer"
+	_ "github.com/gatralaya/framework/internal/modules/messages"
 	_ "github.com/gatralaya/framework/internal/modules/scheduler"
 	_ "github.com/gatralaya/framework/internal/modules/sprints"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"

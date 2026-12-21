@@ -1,0 +1,328 @@
+import { useEffect, useState, type FormEvent } from "react";
+import type { SessionUser } from "../../../components/user-menu";
+import { t } from "../../../modules/app/view/i18n";
+import { Modal } from "../../../components/modal";
+import * as api from "./api";
+import type { MessageSent, MessageReceived } from "./types";
+
+type Props = { user: SessionUser | null };
+
+function formatTime(value?: string) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
+
+export function MessagesApp({ user }: Props) {
+  const username = user ? `@${user.email}` : "";
+  const [recipient, setRecipient] = useState("");
+  const [suggestions, setSuggestions] = useState<api.UserSearchResult[]>([]);
+  const [body, setBody] = useState("");
+  const [sent, setSent] = useState<MessageSent[]>([]);
+  const [received, setReceived] = useState<MessageReceived[]>([]);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState<"send" | "sent" | "received">("send");
+  const [selected, setSelected] = useState<
+    | { kind: "sent"; message: MessageSent }
+    | { kind: "received"; message: MessageReceived }
+    | null
+  >(null);
+
+  async function load() {
+    if (!username) return;
+    try {
+      const [s, r] = await Promise.all([api.listSent(username), api.listReceived(username)]);
+      setSent(s.messages ?? []);
+      const receivedMessages = r.messages ?? [];
+      setReceived(receivedMessages);
+      const now = new Date().toISOString();
+      const unread = receivedMessages.filter((m) => !m.read_at);
+      if (unread.length > 0) {
+        setReceived(receivedMessages.map((m) => (m.read_at ? m : { ...m, read_at: now })));
+        for (const m of unread) {
+          void api.markRead(username, m.id).catch(() => {});
+        }
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  useEffect(() => {
+    void load();
+  }, [username]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const to = params.get("to") ?? params.get("recipient");
+    const body =
+      params.get("body") ??
+      params.get("text") ??
+      params.get("quote") ??
+      params.get("message");
+    let draft: { recipient?: string; body?: string } | null = null;
+    try {
+      const raw = sessionStorage.getItem("messages:draft");
+      if (raw) draft = JSON.parse(raw);
+    } catch {
+      draft = null;
+    }
+    const recipient = to ?? draft?.recipient;
+    const messageBody = body ?? draft?.body;
+    if (recipient) {
+      setRecipient(recipient);
+      setTab("send");
+    }
+    if (messageBody) {
+      setBody(messageBody);
+      setTab("send");
+    }
+    try {
+      sessionStorage.removeItem("messages:draft");
+    } catch {
+      // Abaikan jika storage tidak tersedia.
+    }
+  }, []);
+
+  async function handleSend(e: FormEvent) {
+    e.preventDefault();
+    if (!username) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api.sendMessage(username, recipient, body);
+      setRecipient("");
+      setBody("");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRetry(id: string) {
+    if (!username) return;
+    try {
+      await api.retryMessage(username, id);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  function handleConvertToBacklog(m: MessageReceived) {
+    if (!username) return;
+    const firstLine = m.body.trim().split("\n")[0] ?? "";
+    const title = firstLine.slice(0, 120) || t("messages.convert_backlog_title");
+    const details = `Dari pesan ${m.sender_email || m.sender_user_id}:\n\n> ${m.body}`;
+    try {
+      sessionStorage.setItem(
+        "tasks:draft",
+        JSON.stringify({ title, details }),
+      );
+    } catch {
+      // Abaikan jika storage tidak tersedia.
+    }
+    window.location.href = window.location.pathname.replace(
+      /\/messages$/,
+      "/tasks?view=backlog",
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {error ? <div role="alert" className="text-red-600">{error}</div> : null}
+
+      <div
+        role="tablist"
+        aria-label={t("messages.tabs")}
+        className="grid grid-cols-3 gap-1 rounded border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "send"}
+          onClick={() => setTab("send")}
+          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "send" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+        >
+          {t("messages.send")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "sent"}
+          onClick={() => setTab("sent")}
+          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "sent" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+        >
+          {t("messages.sent")} ({sent.length})
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === "received"}
+          onClick={() => setTab("received")}
+          className={`rounded px-3 py-1.5 text-sm font-medium ${tab === "received" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+        >
+          {t("messages.received")} ({received.length})
+        </button>
+      </div>
+
+      <div role="tabpanel">
+        {tab === "send" ? (
+          <form onSubmit={handleSend} className="space-y-2">
+            <input
+              className="rounded border border-slate-300 bg-white px-2 py-1 w-full text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400"
+              placeholder={t("messages.recipient")}
+              value={recipient}
+              onChange={async (e) => {
+                const value = e.target.value;
+                setRecipient(value);
+                if (value.trim().length >= 2 && username) {
+                  try {
+                    const result = await api.searchUsers(username, value.trim());
+                    setSuggestions(result.users ?? []);
+                  } catch {
+                    setSuggestions([]);
+                  }
+                } else {
+                  setSuggestions([]);
+                }
+              }}
+            />
+            {suggestions.length > 0 ? (
+              <ul className="rounded border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                {suggestions.map((user) => (
+                  <li key={user.id}>
+                    <button
+                      type="button"
+                      className="w-full text-left px-2 py-1 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
+                      onClick={() => {
+                        setRecipient(user.email);
+                        setSuggestions([]);
+                      }}
+                    >
+                      {user.email}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <textarea
+              rows={6}
+              className="min-h-[9rem] rounded border border-slate-300 bg-white px-2 py-1 w-full text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400"
+              placeholder={t("messages.body")}
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="px-3 py-1 rounded bg-blue-600 text-white disabled:opacity-50"
+                disabled={busy || !recipient || !body}
+              >
+                {t("messages.send")}
+              </button>
+              <button
+                type="button"
+                className="px-3 py-1 rounded border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                onClick={() => {
+                  setRecipient("");
+                  setBody("");
+                  try {
+                    sessionStorage.removeItem("messages:draft");
+                  } catch {
+                    // Abaikan jika storage tidak tersedia.
+                  }
+                }}
+              >
+                {t("messages.cancel")}
+              </button>
+            </div>
+          </form>
+        ) : tab === "sent" ? (
+          <ul className="space-y-2">
+            {sent.map((m) => (
+            <li key={m.id} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "sent", message: m })}>
+              <div className="text-sm text-slate-500">{m.recipient_email || m.recipient_user_id}</div>
+              <div>{m.body}</div>
+              <div className="text-sm text-slate-500">
+                {formatTime(m.sent_at)} · {m.delivery_status} {m.read_at ? `· dibaca ${formatTime(m.read_at)}` : ""}
+              </div>
+              {m.delivery_status === "failed" ? (
+                <button onClick={() => handleRetry(m.id)} className="text-sm text-blue-600">
+                  {t("messages.retry")}
+                </button>
+              ) : null}
+            </li>
+          ))}
+          </ul>
+        ) : (
+          <ul className="space-y-2">
+            {received.map((m) => (
+            <li key={m.id} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "received", message: m })}>
+              <div className="text-sm text-slate-500">{m.sender_email || m.sender_user_id}</div>
+              <div>{m.body}</div>
+              <div className="text-sm text-slate-500">
+                {formatTime(m.received_at)} {m.read_at ? `· dibaca ${formatTime(m.read_at)}` : ""}
+              </div>
+              <button
+                type="button"
+                className="mt-1 text-sm text-blue-600"
+                disabled={false}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleConvertToBacklog(m);
+                }}
+              >
+                {t("messages.convert_backlog")}
+              </button>
+            </li>
+          ))}
+          </ul>
+        )}
+      </div>
+
+      <Modal
+        open={!!selected}
+        title={t("messages.header")}
+        closeLabel={t("app.nav.close")}
+        onClose={() => setSelected(null)}
+      >
+        {selected ? (
+          <div className="space-y-2 p-4">
+            {selected.kind === "sent" ? (
+              <>
+                <div className="text-sm text-slate-500">{selected.message.recipient_email || selected.message.recipient_user_id}</div>
+                <div>{selected.message.body}</div>
+                <div className="text-sm text-slate-500">
+                  {formatTime(selected.message.sent_at)} · {selected.message.delivery_status}
+                  {selected.message.read_at ? ` · dibaca ${formatTime(selected.message.read_at)}` : ""}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="text-sm text-slate-500">{selected.message.sender_email || selected.message.sender_user_id}</div>
+                <div>{selected.message.body}</div>
+                <div className="text-sm text-slate-500">
+                  {formatTime(selected.message.received_at)}
+                  {selected.message.read_at ? ` · dibaca ${formatTime(selected.message.read_at)}` : ""}
+                </div>
+                <button
+                  type="button"
+                  className="text-sm text-blue-600"
+
+                  onClick={() => void handleConvertToBacklog(selected.message as MessageReceived)}
+                >
+                  {t("messages.convert_backlog")}
+                </button>
+              </>
+            )}
+          </div>
+        ) : null}
+      </Modal>
+    </div>
+  );
+}

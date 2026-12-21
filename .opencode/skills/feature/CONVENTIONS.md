@@ -67,6 +67,31 @@ perilaku CRUD yang sama di semua tampilan.
 - Pakai `t("<prefix>.key")` dari `../../../modules/app/view/i18n` (sesuaikan kedalaman path)
   — tidak ada string hardcode yang tampak ke pengguna.
 
+## Konsistensi visual FE
+
+- Ikuti pola visual yang sudah ada di modul terdekat, terutama Tasks, Messages,
+  dan App. Salin kelas Tailwind, spacing, ukuran kontrol, border, surface, dan
+  status yang sudah dipakai sebelum membuat gaya baru.
+- Gunakan token warna yang ada (slate, sky, indigo, emerald, rose, amber) dan
+  varian dark mode yang sudah berpasangan. Jangan menambah warna hex/rgb acak
+  atau tema baru untuk fitur biasa.
+- Gunakan border lembut yang sudah dipakai (`border-slate-200`,
+  `dark:border-slate-800`, `border-slate-300`, `dark:border-slate-700`) dan
+  radius yang sama (`rounded`, `rounded-lg`, `rounded-full`). Jangan membuat
+  border/shadow custom baru.
+- Gunakan font aplikasi yang sudah ada (Inter melalui kelas global). Jangan
+  menambah `font-family` custom atau ukuran font yang tidak konsisten.
+- Reuse komponen bersama (`Card`, `Button`, `Dropdown`, `Modal`, `TextField`,
+  `Avatar`, composer) sebelum membuat komponen baru. Jika butuh variasi,
+  tambahkan variant ke komponen bersama, bukan duplikasi markup.
+- Hindari CSS baru, file CSS tambahan, atau kelas arbitrary Tailwind untuk UI
+  rutin. Jika perlu style kompleks, gunakan utility classes yang sudah dipakai
+  di modul terdekat.
+- Responsif mengikuti pola yang ada: `sm:`, `md:`, `lg:` dengan breakpoint yang
+  sama. Jangan membuat layout desktop-only tanpa varian mobile.
+- Sebelum mengubah UI, baca 2-3 komponen terdekat dan tiru struktur, kelas,
+  dan state-nya. Jangan memakai standar visual provider/agent lain.
+
 ## Layout dan UX modul
 
 - **Gunakan shell yang sudah ada.** Semua UI manage terautentikasi memakai

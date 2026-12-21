@@ -14,6 +14,8 @@ type Props = {
   loading: boolean;
   workspaceID?: string;
   ownerNamespace?: string;
+  initialTitle?: string;
+  initialDetails?: string;
   onAdd: (
     title: string,
     status: TaskStatus,
@@ -29,11 +31,13 @@ export function TaskCreateModal({
   loading,
   workspaceID = "",
   ownerNamespace = "",
+  initialTitle = "",
+  initialDetails = "",
   onAdd,
   onCancel,
 }: Props) {
-  const [title, setTitle] = useState("");
-  const [details, setDetails] = useState("");
+  const [title, setTitle] = useState(initialTitle);
+  const [details, setDetails] = useState(initialDetails);
   const [startedAt, setStartedAt] = useState("");
   const [dueDate, setDueDate] = useState("");
 

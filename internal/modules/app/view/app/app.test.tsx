@@ -372,7 +372,7 @@ describe("App dashboard", () => {
     expect(await within(controls).findByRole("button", { name: "a@b.c" })).toBeTruthy();
   });
 
-  it("menampilkan workspace aktif dan menyembunyikannya pada mobile", async () => {
+  it("menampilkan workspace aktif dan switcher di mobile", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -398,9 +398,11 @@ describe("App dashboard", () => {
     );
     window.history.replaceState(null, "", "/a@b.c/app?workspace=ws-team");
     render(<App initial={{ user: { id: "u1", email: "a@b.c" } }} />);
-    const workspace = await screen.findByText("Team Alpha");
-    expect(workspace.parentElement?.className).toContain("hidden");
-    expect(workspace.parentElement?.className).toContain("md:inline-flex");
+    const workspace = await screen.findByRole("button", {
+      name: t("tasks.workspace.label"),
+    });
+    expect(workspace.className).not.toContain("hidden");
+    expect(workspace.parentElement?.className).toContain("min-w-0");
   });
 
   it("kartu fitur = menu selain dashboard & halaman aktif", async () => {

@@ -20,6 +20,7 @@ import (
 
 	"github.com/gatralaya/framework/internal/framework/core"
 	appid "github.com/gatralaya/framework/internal/framework/id"
+	"github.com/gatralaya/framework/internal/modules/messages"
 	"github.com/gatralaya/framework/internal/modules/sprints"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/golang-jwt/jwt/v5"
@@ -315,7 +316,13 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		}
 		return nil, fmt.Errorf("isi data awal tenant: %w", err)
 	}
-	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
+			if err := messages.SeedStarterMessages(seedDB, user.ID, lang, user.CreatedAt); err != nil {
+			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+				log.Printf("auth: catat kegagalan seed pesan tenant %s: %v", user.ID, markErr)
+			}
+			return nil, fmt.Errorf("isi pesan awal: %w", err)
+		}
+		if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
 		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan proyeksi status seed %s: %v", user.ID, markErr)
 		}

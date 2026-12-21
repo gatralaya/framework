@@ -192,21 +192,23 @@ export function InsightsApp({
       setError(err instanceof Error ? err.message : t("insights.error_load"));
       setLoading(false);
     });
-    void getFlow(user.email, workspaceID).then((data) => {
-      if (!cancelled) setFlowReport(data);
-    }).catch(() => {
-      if (!cancelled) setFlowReport(null);
-    });
-    void getDeliveryWorkload(user.email, workspaceID, preset === "custom" ? start : "", preset === "custom" ? end : "").then((data) => {
-      if (!cancelled) setDeliveryWorkload(data);
-    }).catch(() => {
-      if (!cancelled) setDeliveryWorkload(null);
-    });
-    void getAgingWIP(user.email, workspaceID).then((data) => {
-      if (!cancelled) setAgingWIP(data);
-    }).catch(() => {
-      if (!cancelled) setAgingWIP(null);
-    });
+    if (workspaceID) {
+      void getFlow(user.email, workspaceID).then((data) => {
+        if (!cancelled) setFlowReport(data);
+      }).catch(() => {
+        if (!cancelled) setFlowReport(null);
+      });
+      void getDeliveryWorkload(user.email, workspaceID, preset === "custom" ? start : "", preset === "custom" ? end : "").then((data) => {
+        if (!cancelled) setDeliveryWorkload(data);
+      }).catch(() => {
+        if (!cancelled) setDeliveryWorkload(null);
+      });
+      void getAgingWIP(user.email, workspaceID).then((data) => {
+        if (!cancelled) setAgingWIP(data);
+      }).catch(() => {
+        if (!cancelled) setAgingWIP(null);
+      });
+    }
     return () => { cancelled = true; };
   }, [user?.email, userLoading]);
 

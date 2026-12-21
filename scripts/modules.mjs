@@ -1,6 +1,7 @@
 // Discovery modul frontend: source kontribusi App dan package frontend
 // ber-entry mandiri ditemukan dari internal/modules/ serta internal/private/.
 import { access, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 
 export const modulesDir = resolve(process.cwd(), "internal/modules");
@@ -59,7 +60,14 @@ export async function discoverModules({
 }
 
 export function standaloneEntryModules(modules) {
-  return modules.filter((mod) => !mod.hasPrivateAppContribution);
+  return modules.filter((mod) => {
+    if (!mod.hasPrivateAppContribution) return true;
+    if (!mod.dir) return false;
+    return (
+      existsSync(resolve(mod.dir, "view/components/entry.tsx")) ||
+      existsSync(resolve(mod.dir, "view/entry.tsx"))
+    );
+  });
 }
 
 export async function writeFileIfChanged(path, content) {
@@ -126,7 +134,13 @@ export async function pruneObsoletePrivateAppBundles({
   const removed = [];
   const obsoleteNames = new Set(["admin.js", "usage.js"]); // Optional private modules may be absent.
   for (const mod of modules) {
-    if (mod.hasPrivateAppContribution) obsoleteNames.add(`${mod.name}.js`);
+    const hasStandaloneEntry =
+      !!mod.dir &&
+      (existsSync(resolve(mod.dir, "view/components/entry.tsx")) ||
+        existsSync(resolve(mod.dir, "view/entry.tsx")));
+    if (mod.hasPrivateAppContribution && !hasStandaloneEntry) {
+      obsoleteNames.add(`${mod.name}.js`);
+    }
   }
 
   for (const entry of entries) {

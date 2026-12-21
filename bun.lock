@@ -40,6 +40,9 @@
     "internal/modules/insights": {
       "name": "@gatra/insights",
     },
+    "internal/modules/messages": {
+      "name": "@gatra/messages",
+    },
     "internal/modules/sprints": {
       "name": "@gatra/sprints",
     },
@@ -187,6 +190,8 @@
     "@gatra/feed": ["@gatra/feed@workspace:internal/private/feed"],
 
     "@gatra/insights": ["@gatra/insights@workspace:internal/modules/insights"],
+
+    "@gatra/messages": ["@gatra/messages@workspace:internal/modules/messages"],
 
     "@gatra/sprints": ["@gatra/sprints@workspace:internal/modules/sprints"],
 

@@ -18,6 +18,7 @@ import {
   IconLayoutDashboard,
   IconLayoutKanban,
   IconInbox,
+  IconMessages,
   IconLock,
   IconRunSprint,
   IconShieldCheck,
@@ -52,6 +53,7 @@ const MENU_ICONS: Record<
 > = {
   dashboard: IconLayoutDashboard,
   feed: IconInbox,
+  messages: IconMessages,
   admin: IconShieldCheck,
   usage: IconCreditCard,
   auth: IconLock,
@@ -406,6 +408,28 @@ export function SiteNav({
   );
   const navID = useId();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [unreadMessages, setUnreadMessages] = useState(0);
+  useEffect(() => {
+    if (!username || typeof fetch !== "function") return;
+    const hasMessages = list.some((item) => item.key === "messages" || item.children?.some((child) => child.key === "messages"));
+    if (!hasMessages) return;
+    let active = true;
+    const load = async () => {
+      try {
+        const res = await fetch(`/@${username}/api/messages/unread-count`, { credentials: "include" });
+        const data = await res.json().catch(() => ({}));
+        if (active && typeof data.count === "number") setUnreadMessages(data.count);
+      } catch {
+        // ignore
+      }
+    };
+    void load();
+    const timer = setInterval(load, 30000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [username, list]);
   useEffect(() => {
     const activeParents = new Set<string>();
     const collectActiveParents = (items: MenuItem[]) => {
@@ -464,7 +488,7 @@ export function SiteNav({
             aria-hidden="true"
             className={`absolute ${nestedDot ? "-left-[15px]" : "-left-3"} top-1/2 z-10 h-1.5 w-1.5 -translate-y-1/2 rounded-full bg-slate-300 dark:bg-slate-700`}
           />
-          {t(child.labelKey)}
+          {child.key === "messages" && unreadMessages > 0 ? `${t(child.labelKey)} (${unreadMessages})` : t(child.labelKey)}
         </span>
       );
     }
@@ -498,7 +522,7 @@ export function SiteNav({
                   : "bg-slate-300 dark:bg-slate-700"
               }`}
             />
-            {t(child.labelKey)}
+            {child.key === "messages" && unreadMessages > 0 ? `${t(child.labelKey)} (${unreadMessages})` : t(child.labelKey)}
             {isExpanded ? (
               <IconChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0" />
             ) : (
@@ -536,7 +560,7 @@ export function SiteNav({
               : "bg-slate-300 dark:bg-slate-700"
           }`}
         />
-        {t(child.labelKey)}
+        {child.key === "messages" && unreadMessages > 0 ? `${t(child.labelKey)} (${unreadMessages})` : t(child.labelKey)}
       </a>
     );
   };
@@ -569,7 +593,7 @@ export function SiteNav({
           >
             <Icon className={iconClassName} aria-hidden="true" />
             <span className={iconOnly ? "sr-only" : undefined}>
-              {t(item.labelKey)}
+              {item.key === "messages" && unreadMessages > 0 ? `${t(item.labelKey)} (${unreadMessages})` : t(item.labelKey)}
             </span>
           </span>
         );
@@ -601,7 +625,7 @@ export function SiteNav({
           >
             <Icon className={iconClassName} aria-hidden="true" />
             <span className={iconOnly ? "sr-only" : undefined}>
-              {t(item.labelKey)}
+              {item.key === "messages" && unreadMessages > 0 ? `${t(item.labelKey)} (${unreadMessages})` : t(item.labelKey)}
             </span>
             {!iconOnly && (
               isExpanded ? (
@@ -642,7 +666,7 @@ export function SiteNav({
         >
           <Icon className={iconClassName} aria-hidden="true" />
           <span className={iconOnly ? "sr-only" : undefined}>
-            {t(item.labelKey)}
+            {item.key === "messages" && unreadMessages > 0 ? `${t(item.labelKey)} (${unreadMessages})` : t(item.labelKey)}
           </span>
         </span>
       );
@@ -660,7 +684,7 @@ export function SiteNav({
       >
         <Icon className={iconClassName} aria-hidden="true" />
         <span className={iconOnly ? "sr-only" : undefined}>
-          {t(item.labelKey)}
+          {item.key === "messages" && unreadMessages > 0 ? `${t(item.labelKey)} (${unreadMessages})` : t(item.labelKey)}
         </span>
       </a>
     );

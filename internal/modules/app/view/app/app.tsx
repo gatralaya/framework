@@ -164,11 +164,13 @@ function WorkspaceHeaderPill({
   user,
   search,
   interactive = false,
+  showOnMobile = false,
   onSelect,
 }: {
   user: SessionUser | null;
   search: string;
   interactive?: boolean;
+  showOnMobile?: boolean;
   onSelect?: (workspaceID: string) => void;
 }) {
   const [workspaces, setWorkspaces] = useState<WorkspaceHeaderItem[]>([]);
@@ -218,7 +220,7 @@ function WorkspaceHeaderPill({
     }));
 
     return (
-      <div className="hidden min-w-0 md:block">
+      <div className={showOnMobile ? "min-w-0" : "hidden min-w-0 md:block"}>
         <Dropdown
           id="app-active-workspace"
           ariaLabel={t("tasks.workspace.label")}
@@ -490,6 +492,7 @@ function PrivateRoute({
           <WorkspaceHeaderPill
             user={user}
             search={search}
+            showOnMobile={route.path === "/tasks" || route.path.startsWith("/sprints") || route.path.startsWith("/insights") || route.path === "/messages" || route.path === "/feed" || route.path === "/app" || route.path === "/workspaces"}
             interactive={
               route.path === "/tasks" ||
               route.path === "/sprints" ||
@@ -500,7 +503,11 @@ function PrivateRoute({
               route.path === "/sprints/completion"
               || route.path === "/insights/velocity"
               || route.path === "/insights/sprints/burndown"
-              || route.path === "/insights/sprint-completion"
+              ||               route.path === "/insights/sprint-completion"
+              || route.path === "/messages"
+              || route.path === "/feed"
+              || route.path === "/app"
+              || route.path === "/workspaces"
             }
             onSelect={(workspaceID) => {
               const params = new URLSearchParams(window.location.search);
@@ -686,7 +693,19 @@ export function App({ initial }: { initial: Initial }) {
       rightPanel={<DashboardManual />}
       mainClassName="px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10 xl:py-10"
       rightHeader={
-        <WorkspaceHeaderPill user={user} search={search} />
+        <WorkspaceHeaderPill
+          user={user}
+          search={search}
+          interactive
+          showOnMobile
+          onSelect={(workspaceID) => {
+            const params = new URLSearchParams(window.location.search);
+            params.set("workspace", workspaceID);
+            const href = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+            window.history.pushState(null, "", href);
+            window.dispatchEvent(new PopStateEvent("popstate"));
+          }}
+        />
       }
       mobileActions={
         <div className="flex items-center gap-2">

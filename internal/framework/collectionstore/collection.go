@@ -291,7 +291,11 @@ func (s *Store) EnsureCollection(ctx context.Context, spec CollectionSpec) (*Col
 	if exists {
 		return s.validateExisting(ctx, spec)
 	}
-	return s.CreateCollection(ctx, spec)
+	collection, err := s.CreateCollection(ctx, spec)
+	if errors.Is(err, ErrCollectionExists) {
+		return s.validateExisting(ctx, spec)
+	}
+	return collection, err
 }
 
 // CreateCollection membuat tabel koleksi beserta indeksnya secara atomik.
@@ -581,12 +585,35 @@ func (s *Store) RenameField(ctx context.Context, collectionName, oldKey, newKey 
 	if !found {
 		return fmt.Errorf("%w: %s", ErrFieldUnknown, oldKey)
 	}
-	_, err = s.db.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s",
-		quoteIdentifier(collectionName), quoteIdentifier("meta_"+oldKey), quoteIdentifier("meta_"+newKey)))
-	if err == nil {
-		delete(cache.schemas, collectionName)
+	oldIndexName := columnIndexName(collectionName, oldKey)
+	var oldIndexExists int
+	if err := s.db.QueryRowContext(ctx,
+		"SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?)",
+		oldIndexName).Scan(&oldIndexExists); err != nil {
+		return err
 	}
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if _, err := tx.ExecContext(ctx, fmt.Sprintf("ALTER TABLE %s RENAME COLUMN %s TO %s",
+		quoteIdentifier(collectionName), quoteIdentifier("meta_"+oldKey), quoteIdentifier("meta_"+newKey))); err != nil {
+		return err
+	}
+	if oldIndexExists == 1 {
+		if _, err := tx.ExecContext(ctx, "DROP INDEX IF EXISTS "+quoteIdentifier(oldIndexName)); err != nil {
+			return err
+		}
+		if err := createColumnIndex(ctx, tx, collectionName, []string{newKey}, false); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	delete(cache.schemas, collectionName)
+	return nil
 }
 
 // DropField menghapus kolom metadata beserta nilainya.
@@ -710,13 +737,26 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 
 // Insert membuat dokumen baru dan menghasilkan ID bila ID kosong.
 func (s *Store) Insert(ctx context.Context, collectionName string, doc Document) (string, error) {
+	if doc.ID == "" {
+		id, err := newDocumentID()
+		if err != nil {
+			return "", err
+		}
+		doc.ID = id
+	}
 	var id string
 	err := retryOnBusy(ctx, func() error {
 		var insertErr error
 		id, insertErr = s.insertOnce(ctx, collectionName, doc)
 		return insertErr
 	})
-	return id, err
+	if err != nil {
+		return "", err
+	}
+	if id == "" {
+		id = doc.ID
+	}
+	return id, nil
 }
 
 func (s *Store) insertOnce(ctx context.Context, collectionName string, doc Document) (string, error) {
@@ -768,6 +808,9 @@ func (s *Store) Get(ctx context.Context, collectionName, documentID string) (*Re
 	}
 	defer func() { _ = row.Close() }()
 	if !row.Next() {
+		if err := row.Err(); err != nil {
+			return nil, err
+		}
 		return nil, fmt.Errorf("%w: %s", ErrDocumentFound, documentID)
 	}
 	record, err := scanRecord(row, schema)
@@ -863,6 +906,9 @@ func (s *Store) updateOnce(ctx context.Context, collectionName, documentID strin
 		}
 		parts = append(parts, quoteIdentifier("meta_"+key)+" = ?")
 		args = append(args, normalized)
+	}
+	if patch.Payload == nil && patch.ContentType == nil && len(patch.Metadata) == 0 {
+		return ErrInvalidSpec
 	}
 	parts = append(parts, "updated_at = ?")
 	args = append(args, time.Now().UTC().Format(time.RFC3339Nano))

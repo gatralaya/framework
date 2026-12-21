@@ -24,6 +24,9 @@ const targetPaths = {
   "insights-burnup": "/sprints/burndown",
   "insights-velocity": "/sprints/velocity",
   "insights-sprint-completion": "/sprints/completion",
+  "messages": "/messages",
+  "messages-sent": "/messages",
+  "messages-received": "/messages",
   usage: "/usage",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
@@ -134,6 +137,16 @@ for (const [viewportName, viewport] of viewports) {
             name: /Grafik persentase penyelesaian untuk setiap sprint|Completion percentage chart for each sprint/i,
           })
           .waitFor({ state: "visible" });
+        await page.waitForTimeout(500);
+      }
+      if (target === "messages-sent" || target === "messages-received") {
+        const tabName =
+          target === "messages-sent" ? /Terkirim|Sent/i : /Diterima|Received/i;
+        const tab = page.getByRole("tab", { name: tabName });
+        await tab.waitFor({ state: "visible" });
+        if ((await tab.getAttribute("aria-selected")) !== "true") {
+          await tab.click();
+        }
         await page.waitForTimeout(500);
       }
       await capture(page, `${target}-${viewportName}`);
