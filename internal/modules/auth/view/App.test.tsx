@@ -22,7 +22,7 @@ describe("AuthPage", () => {
 describe("LoginPage", () => {
   it("places the sign-in heading directly below the logo and above the form card", () => {
     const { container } = render(<LoginPage />);
-    const logo = container.querySelector("main > div > svg");
+    const logo = container.querySelector('main > div > a[aria-label="Gatra Framework"]');
     const heading = screen.getByRole("heading", { level: 1 });
     const card = container.querySelector(".card");
 

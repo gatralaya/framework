@@ -665,7 +665,7 @@
   "err.required_otp_fields": "identifier dan kode wajib diisi",
   "err.invalid_email": "format email tidak valid",
   "err.invalid_contact": "format email, nomor WhatsApp, atau username tidak valid",
-  "err.identifier_taken": "username, nomor WhatsApp, atau email sudah terdaftar",
+  "err.identifier_taken": "Username, nomor WhatsApp, atau email sudah terdaftar",
   "err.whatsapp_unavailable": "layanan WhatsApp belum tersedia",
   "err.user_not_registered": "user belum terdaftar. Silakan daftar terlebih dahulu.",
   "err.invalid_display_name": "nama tampilan wajib diisi (maks. 50 karakter)",

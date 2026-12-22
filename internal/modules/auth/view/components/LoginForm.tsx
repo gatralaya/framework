@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { requestOTP, setup, verifyOTP } from "../api";
 import { t } from "../../../../modules/app/view/i18n";
 import { Button } from "../../../../components/button";
@@ -13,9 +13,11 @@ type Props = {
   onSuccess: (identifier: string) => void;
   tab?: Tab;
   onTabChange?: (tab: Tab) => void;
+  /** Memberi tahu induk saat langkah berubah (identifier/setup/code). */
+  onStepChange?: (step: LoginStep) => void;
 };
 
-export { type Tab };
+export { type Tab, type LoginStep };
 
 function contactFromIdentifier(identifier: string): Contact {
   const trimmed = identifier.trim();
@@ -24,20 +26,21 @@ function contactFromIdentifier(identifier: string): Contact {
   return { username: trimmed };
 }
 
-export function LoginForm({ onSuccess, tab, onTabChange }: Props) {
-  const [internalTab, setInternalTab] = useState<Tab>(tab ?? "login");
-  const activeTab = onTabChange ? (tab ?? internalTab) : internalTab;
-  const switchTab = (next: Tab) => {
-    if (onTabChange) onTabChange(next);
-    else setInternalTab(next);
-    setStep(next === "setup" ? "setup" : "identifier");
+export function LoginForm({ onSuccess, tab, onTabChange: _onTabChange, onStepChange }: Props) {
+  const activeTab = tab ?? "login";
+  const setStepState = (next: LoginStep) => {
+    setStep(next);
+    onStepChange?.(next);
+  };
+  const [step, setStep] = useState<LoginStep>(activeTab === "setup" ? "setup" : "identifier");
+  useEffect(() => {
+    setStepState(activeTab === "setup" ? "setup" : "identifier");
     setPendingSetup(null);
     setCodeTarget("");
     setCode("");
     setDevCode("");
     setError("");
-  };
-  const [step, setStep] = useState<LoginStep>(activeTab === "setup" ? "setup" : "identifier");
+  }, [activeTab]);
   const [identifier, setIdentifier] = useState("");
   const [codeTarget, setCodeTarget] = useState("");
   const [code, setCode] = useState("");
@@ -60,7 +63,7 @@ export function LoginForm({ onSuccess, tab, onTabChange }: Props) {
       setCodeTarget(target);
       setDevCode(response.dev_code ?? "");
       setCode("");
-      setStep("code");
+      setStepState("code");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : t("auth.form.error"));
     } finally {
@@ -104,7 +107,7 @@ export function LoginForm({ onSuccess, tab, onTabChange }: Props) {
   };
 
   const changeIdentifier = () => {
-    setStep(pendingSetup ? "setup" : "identifier");
+    setStepState(pendingSetup ? "setup" : "identifier");
     setPendingSetup(null);
     setCodeTarget("");
     setCode("");
@@ -185,12 +188,6 @@ export function LoginForm({ onSuccess, tab, onTabChange }: Props) {
         <Button type="submit" className="w-full py-2.5" disabled={loading}>
           {loading ? t("auth.form.loading") : t("auth.form.setup_button")}
         </Button>
-        <p className="text-center text-xs text-slate-500 dark:text-slate-400">
-          {t("auth.form.have_account")}{" "}
-          <Button type="button" variant="bare" onClick={() => switchTab("login")} className="!p-0 !text-xs underline underline-offset-4">
-            {t("auth.tabs.login")}
-          </Button>
-        </p>
       </form>
     );
   }
@@ -283,11 +280,6 @@ export function LoginForm({ onSuccess, tab, onTabChange }: Props) {
       <Button type="submit" className="w-full py-2.5" disabled={loading}>
         {loading ? t("auth.form.loading") : t("auth.form.send_code")}
       </Button>
-      <div className="flex items-center justify-center text-xs">
-        <Button type="button" variant="bare" onClick={() => switchTab("setup")} className="!p-0 underline underline-offset-4">
-          {t("auth.tabs.setup")}
-        </Button>
-      </div>
     </form>
   );
 }

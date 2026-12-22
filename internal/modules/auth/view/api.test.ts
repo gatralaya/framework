@@ -37,8 +37,11 @@ describe("auth api", () => {
 
     const res = await setup({ username: "budi", phone: "6281234567890" });
     expect(res).toEqual({ ok: true, dev_code: "123456" });
-    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/setup");
-    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+    const call = fetchMock.mock.calls[0];
+    expect(call).toBeDefined();
+    if (!call) throw new Error("expected fetch call");
+    expect(call[0]).toBe("/api/auth/setup");
+    expect(JSON.parse(((call[1] as RequestInit).body as string))).toEqual({
       username: "budi",
       phone: "6281234567890",
     });

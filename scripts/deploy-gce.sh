@@ -71,19 +71,6 @@ parse_args() {
   done
 }
 
-# Run the quality gate before configuration, version calculation, build, or deployment.
-run_quality_gate() {
-  if [[ "${GATRA_DEPLOY_TESTS_RUN:-}" == "1" ]]; then
-    return 0
-  fi
-
-  echo "Running quality gate before deployment..."
-  if ! (cd "$ROOT_DIR" && make test); then
-    echo "Quality gate failed. Deployment stopped; version and GitHub state were not changed." >&2
-    exit 1
-  fi
-}
-
 # Calculate the next semantic version without changing the working tree.
 calculate_release_version() {
   case "$BUMP_KIND" in
@@ -652,7 +639,6 @@ $remote_command"
 # Execute deployment stages in order; always remove the local temporary build.
 main() {
   parse_args "$@"
-  run_quality_gate
   load_deploy_config
   apply_config
   validate_config

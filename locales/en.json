@@ -665,7 +665,7 @@
   "err.required_otp_fields": "identifier and code are required",
   "err.invalid_email": "invalid email address",
   "err.invalid_contact": "invalid email, WhatsApp number, or username",
-  "err.identifier_taken": "username, WhatsApp number, or email is already registered",
+  "err.identifier_taken": "Username, WhatsApp number, or email is already registered",
   "err.whatsapp_unavailable": "WhatsApp service is not available",
   "err.user_not_registered": "user is not registered. Please sign up first.",
   "err.invalid_display_name": "display name is required (max 50 characters)",

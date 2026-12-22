@@ -291,10 +291,8 @@ func (s *Service) requestOTPMultiChannel(identifier, lang string) (string, int, 
 
 	// Kirim OTP ke WhatsApp baik pada mode dev maupun produksi.
 	// Bila dev tanpa pairing, deliverWhatsAppOTP memakai mock dan dev_code.
-	delivered := true
 	if phone != "" {
-		delivered = deliverWhatsAppOTP(phone, code, expiresAt, lang)
-		if !delivered && !devMode {
+		if delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang); !delivered && !devMode {
 			if deleteErr := s.repo.DeleteOTP(identifier, codeHash); deleteErr != nil {
 				log.Printf("auth: remove undelivered OTP: %v", deleteErr)
 			}
