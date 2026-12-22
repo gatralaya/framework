@@ -265,6 +265,9 @@ func (s *Service) SendOTP(ctx context.Context, phone, code string) error {
 	if phone == "" {
 		return fmt.Errorf("invalid phone")
 	}
+	if s.client == nil {
+		return fmt.Errorf("whatsapp belum terhubung")
+	}
 	msg := "Kode OTP Anda: " + code + ". Berlaku 5 menit."
 	s.sendMu.Lock()
 	jid := types.NewJID(phone, types.DefaultUserServer)

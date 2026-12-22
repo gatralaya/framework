@@ -11,6 +11,25 @@ import (
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
 )
 
+const (
+	// UserIdentifiersCollection menyimpan kontak terhubung ke user (username, phone, email).
+	UserIdentifiersCollection = "user_identifiers"
+)
+
+// userIdentifiersSpec mendefinisikan skema koleksi identitas pengguna.
+var userIdentifiersSpec = collectionstore.CollectionSpec{
+	Name: UserIdentifiersCollection,
+	Fields: []collectionstore.Field{
+		{Key: "user_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "type", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "identifier", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		{Key: "email_norm", Type: collectionstore.FieldText, Required: false, Indexed: true},
+	},
+	Indexes: []collectionstore.IndexSpec{
+		{Fields: []string{"identifier", "type"}, Unique: true},
+	},
+}
+
 // Migrations membuat tabel pengguna dan kode OTP. Sesi tetap berupa JWT stateless.
 const Migrations = `SELECT 1;`
 
@@ -52,10 +71,21 @@ func (r *Repository) RunMigrations() error {
 			}
 		}
 	}
+	if _, err := r.store.EnsureCollection(ctx, userIdentifiersSpec); err != nil {
+		return err
+	}
 	if _, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS user_display_names (
 		user_id TEXT PRIMARY KEY,
 		display_name TEXT NOT NULL,
 		updated_at TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
+	if _, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS auth_setup_otps (
+		identifier TEXT PRIMARY KEY,
+		code_hash TEXT NOT NULL,
+		phone TEXT NOT NULL,
+		email TEXT NOT NULL
 	)`); err != nil {
 		return err
 	}
@@ -165,8 +195,183 @@ func (r *Repository) GetUserByEmail(email string) (*User, error) {
 	}
 	record := result.Documents[0]
 	createdAt := record.CreatedAt.Format(time.RFC3339)
-	displayName := r.ensureEmailDisplayName(record.ID, record.Metadata["email"].(string))
+	displayName, _ := r.GetDisplayName(record.ID)
 	return &User{ID: record.ID, Email: record.Metadata["email"].(string), DisplayName: displayName, CreatedAt: createdAt}, nil
+}
+
+// GetUserByIdentifier mencari pengguna berdasarkan username, nomor WhatsApp, atau email.
+func (r *Repository) GetUserByIdentifier(identifier string) (*User, error) {
+	identifier = strings.TrimSpace(identifier)
+	if identifier == "" {
+		return nil, nil
+	}
+
+	// Coba email.
+	if strings.Contains(identifier, "@") {
+		return r.GetUserByEmail(identifier)
+	}
+
+	// Coba phone.
+	phone := normalizePhone(identifier)
+	if phone != "" {
+		result, err := r.store.Search(context.Background(), UserIdentifiersCollection, collectionstore.SearchOptions{
+			Filters: []collectionstore.Filter{
+				{Field: "type", Op: collectionstore.OpEqual, Value: "phone"},
+				{Field: "identifier", Op: collectionstore.OpEqual, Value: phone},
+			},
+			Limit: 1,
+		})
+		if err != nil {
+			return nil, err
+		}
+		if len(result.Documents) > 0 {
+			userID := result.Documents[0].Metadata["user_id"].(string)
+			return r.GetUserByID(userID)
+		}
+	}
+
+	// Coba username.
+	result, err := r.store.Search(context.Background(), UserIdentifiersCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{
+			{Field: "type", Op: collectionstore.OpEqual, Value: "username"},
+			{Field: "identifier", Op: collectionstore.OpEqual, Value: strings.ToLower(identifier)},
+		},
+		Limit: 1,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if len(result.Documents) > 0 {
+		userID := result.Documents[0].Metadata["user_id"].(string)
+		return r.GetUserByID(userID)
+	}
+
+	return nil, nil
+}
+
+// StoreUserIdentifiers menyimpan kontak user terkait user_id.
+func (r *Repository) StoreUserIdentifiers(userID, username, phone, email string) error {
+	ctx := context.Background()
+	_, err := r.store.DeleteMany(ctx, UserIdentifiersCollection, []collectionstore.Filter{{
+		Field: "user_id", Op: collectionstore.OpEqual, Value: userID,
+	}})
+	if err != nil {
+		return err
+	}
+
+	if username != "" {
+		if _, err := r.store.Insert(ctx, UserIdentifiersCollection, collectionstore.Document{
+			ID:          userID + ":username:" + strings.ToLower(strings.TrimSpace(username)),
+			Payload:     []byte(userID),
+			ContentType: "text/plain",
+			Metadata: map[string]any{
+				"user_id":     userID,
+				"type":        "username",
+				"identifier":  strings.ToLower(strings.TrimSpace(username)),
+				"email_norm":  "",
+			},
+		}); err != nil {
+			return err
+		}
+	}
+	if phone != "" {
+		p := normalizePhone(phone)
+		if p != "" {
+			if _, err := r.store.Insert(ctx, UserIdentifiersCollection, collectionstore.Document{
+				ID:          userID + ":phone:" + p,
+				Payload:     []byte(userID),
+				ContentType: "text/plain",
+				Metadata: map[string]any{
+					"user_id":     userID,
+					"type":        "phone",
+					"identifier":  p,
+					"email_norm":  "",
+				},
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	if email != "" {
+		e := strings.ToLower(strings.TrimSpace(email))
+		if e != "" {
+			if _, err := r.store.Insert(ctx, UserIdentifiersCollection, collectionstore.Document{
+				ID:          userID + ":email:" + e,
+				Payload:     []byte(userID),
+				ContentType: "text/plain",
+				Metadata: map[string]any{
+					"user_id":     userID,
+					"type":        "email",
+					"identifier":  e,
+					"email_norm":  e,
+				},
+			}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// InsertUserIdentifier menautkan satu identifier ke user bila belum dipakai.
+// Dipakai seed operator platform agar idempoten tanpa menimpa kontak lain.
+func (r *Repository) InsertUserIdentifier(userID, kind, identifier string) error {
+	identifier = strings.ToLower(strings.TrimSpace(identifier))
+	emailNorm := ""
+	if kind == "email" {
+		emailNorm = identifier
+	}
+	_, err := r.store.Insert(context.Background(), UserIdentifiersCollection, collectionstore.Document{
+		ID:          userID + ":" + kind + ":" + identifier,
+		Payload:     []byte(userID),
+		ContentType: "text/plain",
+		Metadata: map[string]any{
+			"user_id":     userID,
+			"type":        kind,
+			"identifier":  identifier,
+			"email_norm":  emailNorm,
+		},
+	})
+	if isUniqueViolation(err) {
+		return nil
+	}
+	return err
+}
+
+// GetUserIdentifiers mengembalikan kontak user berdasarkan tipe.
+func (r *Repository) GetUserIdentifiers(userID string) (map[string]string, error) {
+	result, err := r.store.Search(context.Background(), UserIdentifiersCollection, collectionstore.SearchOptions{
+		Filters: []collectionstore.Filter{{
+			Field: "user_id", Op: collectionstore.OpEqual, Value: userID,
+		}},
+		Limit: 50,
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, doc := range result.Documents {
+		typ, _ := doc.Metadata["type"].(string)
+		identifier, _ := doc.Metadata["identifier"].(string)
+		if typ != "" && identifier != "" {
+			out[typ] = identifier
+		}
+	}
+	return out, nil
+}
+
+// normalizePhone menormalisasi nomor telepon Indonesia.
+func normalizePhone(phone string) string {
+	phone = strings.TrimSpace(phone)
+	phone = strings.ReplaceAll(phone, "+", "")
+	phone = strings.ReplaceAll(phone, " ", "")
+	phone = strings.ReplaceAll(phone, "-", "")
+	phone = strings.ReplaceAll(phone, "(", "")
+	phone = strings.ReplaceAll(phone, ")", "")
+	if strings.HasPrefix(phone, "0") {
+		phone = "62" + phone[1:]
+	}
+	return phone
 }
 
 // GetUserByID mengambil pengguna dari koleksi users.
@@ -179,30 +384,8 @@ func (r *Repository) GetUserByID(id string) (*User, error) {
 		return nil, err
 	}
 	email, _ := record.Metadata["email"].(string)
-	displayName := r.ensureEmailDisplayName(record.ID, email)
+	displayName, _ := r.GetDisplayName(record.ID)
 	return &User{ID: record.ID, Email: email, DisplayName: displayName, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
-}
-
-// ensureEmailDisplayName mengembalikan display name yang tersimpan; bila kosong dan email
-// berisi '@', nama tampilan diturunkan dari bagian sebelum '@' lalu disimpan.
-// Untuk pengguna WhatsApp (tanpa '@') tidak dilakukan apa-apa.
-func (r *Repository) ensureEmailDisplayName(userID, email string) string {
-	name, _ := r.GetDisplayName(userID)
-	if strings.TrimSpace(name) != "" {
-		return name
-	}
-	if !strings.Contains(email, "@") {
-		return ""
-	}
-	local := strings.TrimSpace(strings.SplitN(email, "@", 2)[0])
-	if local == "" {
-		return ""
-	}
-	if len(local) > 50 {
-		local = local[:50]
-	}
-	_ = r.SetDisplayName(userID, local)
-	return local
 }
 
 // GetDisplayName mengambil display name user, kosong jika belum diisi.
@@ -462,6 +645,35 @@ func otpMetadata(codeHash string, requestedAt, expiresAt int64) map[string]any {
 		"requested_at": requestedAt,
 		"attempts":     int64(0),
 	}
+}
+
+// StoreSetupOTP menautkan kontak pendaftaran ke hash kode OTP yang aktif.
+// Tabel terpisah menjaga skema auth_otps tetap kompatibel dengan database lama.
+func (r *Repository) StoreSetupOTP(identifier, codeHash, phone, email string) error {
+	_, err := r.db.ExecContext(context.Background(),
+		`INSERT INTO auth_setup_otps (identifier, code_hash, phone, email) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(identifier) DO UPDATE SET code_hash=excluded.code_hash, phone=excluded.phone, email=excluded.email`,
+		identifier, codeHash, phone, email,
+	)
+	return err
+}
+
+// GetSetupOTP mengambil kontak pendaftaran bila hash kode masih cocok dengan OTP aktif.
+func (r *Repository) GetSetupOTP(identifier, codeHash string) (phone, email string, err error) {
+	err = r.db.QueryRowContext(context.Background(),
+		`SELECT phone, email FROM auth_setup_otps WHERE identifier = ? AND code_hash = ?`,
+		identifier, codeHash,
+	).Scan(&phone, &email)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", "", nil
+	}
+	return phone, email, err
+}
+
+// DeleteSetupOTP menghapus kontak pendaftaran setelah OTP dikonsumsi.
+func (r *Repository) DeleteSetupOTP(identifier string) error {
+	_, err := r.db.ExecContext(context.Background(), `DELETE FROM auth_setup_otps WHERE identifier = ?`, identifier)
+	return err
 }
 
 func cooldownSeconds(requestedAt, nowUnix int64, cooldown time.Duration) int {

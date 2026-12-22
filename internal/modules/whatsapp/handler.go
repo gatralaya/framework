@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -135,6 +136,16 @@ func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, h.service.Status())
 }
 
+// platformAdminEmails membaca allowlist operator platform; bila kosong,
+// tetap mengakui root@gatralaya.com untuk kompatibilitas instalasi lama.
+func platformAdminEmails() []string {
+	raw := os.Getenv("PLATFORM_ADMIN_EMAILS")
+	if strings.TrimSpace(raw) == "" {
+		raw = "root@gatralaya.com"
+	}
+	return strings.Split(raw, ",")
+}
+
 func (h *Handler) isRoot(r *http.Request, userID string) bool {
 	if strings.EqualFold(userID, "root") {
 		return true
@@ -148,7 +159,16 @@ func (h *Handler) isRoot(r *http.Request, userID string) bool {
 		return false
 	}
 	email, _ := record.Metadata["email"].(string)
-	return strings.EqualFold(strings.TrimSpace(email), "root@gatralaya.com")
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return false
+	}
+	for _, admin := range platformAdminEmails() {
+		if strings.EqualFold(strings.TrimSpace(admin), email) {
+			return true
+		}
+	}
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

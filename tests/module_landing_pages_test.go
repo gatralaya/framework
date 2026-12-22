@@ -11,6 +11,7 @@ import (
 	_ "github.com/gatralaya/framework/internal/framework/builtins"
 	"github.com/gatralaya/framework/internal/framework/core"
 	_ "github.com/gatralaya/framework/internal/modules/app"
+	"github.com/gatralaya/framework/internal/modules/auth"
 	_ "github.com/gatralaya/framework/internal/modules/auth"
 	_ "github.com/gatralaya/framework/internal/modules/tasks"
 )
@@ -101,6 +102,9 @@ func TestModuleLandingPages(t *testing.T) {
 	}
 
 	t.Run("halaman terlindungi dapat dibuka saat sudah login", func(t *testing.T) {
+		if err := auth.NewRepository(a.DB().DB).CreateUserFromStore("uji-id", "uji@example.com"); err != nil {
+			t.Fatalf("daftar user: %v", err)
+		}
 		requestOTP := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"uji@example.com"}`))
 		requestOTP.Header.Set("Content-Type", "application/json")
 		requestRecorder := httptest.NewRecorder()

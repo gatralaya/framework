@@ -7,7 +7,13 @@
   "small_model": "kilo/kilo-auto/free",
   // Instruction files loaded into the system prompt
   "instructions": [
-    "AGENTS.md"
+    "./AGENTS.md",
+    "./opencode/agents/deploy-gce.md",
+    "./opencode/agents/feature-builder.md",
+    "./opencode/agents/orchestrator.md",
+    "./opencode/agents/planner.md",
+    "./opencode/agents/reviewer.md",
+    "./opencode/skills"
   ],
   // MCP (Model Context Protocol) servers
   "mcp": {

@@ -89,6 +89,55 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func otpIdentifier(req OTPRequest) string {
+	for _, candidate := range []string{req.Email, req.Phone, req.Username} {
+		if value := strings.TrimSpace(candidate); value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func writeOTPError(w http.ResponseWriter, lang string, err error, retryAfter int) {
+	switch {
+	case errors.Is(err, ErrCapacityFull):
+		writeCapacityFull(w, lang)
+	case errors.Is(err, ErrInvalidEmail), errors.Is(err, ErrInvalidPhone), errors.Is(err, ErrInvalidUsername):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_contact"))
+	case errors.Is(err, ErrIdentifierTaken):
+		framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.identifier_taken"))
+	case errors.Is(err, ErrUserNotRegistered), errors.Is(err, ErrSetupRequired):
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.user_not_registered"))
+	case errors.Is(err, ErrWhatsAppUnavailable):
+		framework.ErrorJSON(w, http.StatusServiceUnavailable, framework.T(lang, "err.whatsapp_unavailable"))
+	case errors.Is(err, ErrOTPTooFrequent):
+		if retryAfter > 0 {
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+		}
+		framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_too_frequent"))
+	case errors.Is(err, ErrOTPExpired):
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_expired"))
+	case errors.Is(err, ErrOTPLocked):
+		framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_locked"))
+	case errors.Is(err, ErrOTPInvalid):
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_invalid"))
+	case errors.Is(err, ErrOTPSendFailed):
+		log.Printf("auth OTP: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.otp_send_failed"))
+	default:
+		log.Printf("auth OTP: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.login_failed"))
+	}
+}
+
+func writeOTPResponse(w http.ResponseWriter, devCode string) {
+	response := map[string]any{"ok": true}
+	if devCode != "" {
+		response["dev_code"] = devCode
+	}
+	framework.JSON(w, http.StatusOK, response)
+}
+
 func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 	lang := framework.Resolve(r)
 	if h.service != nil && h.service.AdmissionFull() {
@@ -100,36 +149,38 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
-
-	devCode, retryAfter, err := h.service.RequestOTP(req.Email, lang)
-	if err != nil {
-		if errors.Is(err, ErrCapacityFull) {
-			writeCapacityFull(w, lang)
-			return
-		}
-		if errors.Is(err, ErrInvalidEmail) || errors.Is(err, ErrInvalidPhone) {
-			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
-			return
-		}
-		if errors.Is(err, ErrOTPTooFrequent) {
-			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
-			framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_too_frequent"))
-			return
-		}
-		if errors.Is(err, ErrOTPSendFailed) {
-			log.Printf("auth request OTP: %v", err)
-			framework.ErrorJSON(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		log.Printf("auth request OTP: %v", err)
-		framework.ErrorJSON(w, http.StatusInternalServerError, err.Error())
+	identifier := otpIdentifier(req)
+	if identifier == "" {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.required_otp_fields"))
 		return
 	}
-	response := map[string]any{"ok": true}
-	if devCode != "" {
-		response["dev_code"] = devCode
+
+	devCode, retryAfter, err := h.service.RequestOTP(identifier, lang)
+	if err != nil {
+		writeOTPError(w, lang, err, retryAfter)
+		return
 	}
-	framework.JSON(w, http.StatusOK, response)
+	writeOTPResponse(w, devCode)
+}
+
+func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	if h.service != nil && h.service.AdmissionFull() {
+		writeCapacityFull(w, lang)
+		return
+	}
+	var req SetupRequest
+	if err := decodeBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
+		return
+	}
+	devCode, retryAfter, err := h.service.Setup(req, lang)
+	if err != nil {
+		writeOTPError(w, lang, err, retryAfter)
+		return
+	}
+	// Sesi dibuat hanya setelah kode OTP diverifikasi.
+	writeOTPResponse(w, devCode)
 }
 
 func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
@@ -143,28 +194,17 @@ func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
-	if strings.TrimSpace(req.Email) == "" || strings.TrimSpace(req.Code) == "" {
+	identifier := otpIdentifier(OTPRequest{
+		Email: req.Email, Phone: req.Phone, Username: req.Username,
+	})
+	if identifier == "" || strings.TrimSpace(req.Code) == "" {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.required_otp_fields"))
 		return
 	}
 
-	res, err := h.service.VerifyOTPAndLogin(req.Email, req.Code, lang)
+	res, err := h.service.VerifyOTPAndLogin(identifier, req.Code, lang)
 	if err != nil {
-		switch {
-		case errors.Is(err, ErrCapacityFull):
-			writeCapacityFull(w, lang)
-		case errors.Is(err, ErrInvalidEmail), errors.Is(err, ErrInvalidPhone):
-			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_email"))
-		case errors.Is(err, ErrOTPExpired):
-			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_expired"))
-		case errors.Is(err, ErrOTPLocked):
-			framework.ErrorJSON(w, http.StatusTooManyRequests, framework.T(lang, "err.otp_locked"))
-		case errors.Is(err, ErrOTPInvalid):
-			framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.otp_invalid"))
-		default:
-			log.Printf("auth verify OTP: %v", err)
-			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.login_failed"))
-		}
+		writeOTPError(w, lang, err, 0)
 		return
 	}
 

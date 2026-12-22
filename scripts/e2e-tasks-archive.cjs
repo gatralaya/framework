@@ -33,20 +33,22 @@ function cookieFrom(setCookie) {
     await waitUp();
 
     const email = `new-${Date.now()}@example.com`;
-    // 1) request OTP
-    let res = await fetch(`${BASE}/api/auth/otp/request`, {
+    const username = email.split("@")[0];
+    const phone = `62${String(Date.now()).slice(-10)}`;
+    // 1) daftar (setup) -> kirim OTP WhatsApp (mock di mode dev)
+    let res = await fetch(`${BASE}/api/auth/setup`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ username, phone, email }),
     });
     const otp = await res.json();
-    if (!res.ok || !otp.dev_code) throw new Error("otp request gagal: " + JSON.stringify(otp));
+    if (!res.ok || !otp.dev_code) throw new Error("setup gagal: " + JSON.stringify(otp));
 
     // 2) verify OTP (buat user baru + session)
     res = await fetch(`${BASE}/api/auth/otp/verify`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, code: otp.dev_code }),
+      body: JSON.stringify({ username, code: otp.dev_code }),
     });
     const verified = await res.json();
     const cookie = cookieFrom(res.headers.get("set-cookie"));

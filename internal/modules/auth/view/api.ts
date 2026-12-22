@@ -51,12 +51,33 @@ function isMeResponse(value: unknown): value is { user: AuthUser } {
   );
 }
 
-export async function requestOTP(email: string): Promise<{ ok: boolean; dev_code?: string }> {
-  return request(`${BASE}/otp/request`, { email });
+export type OTPRequest = {
+  email?: string;
+  phone?: string;
+  username?: string;
+};
+
+export type OTPVerifyRequest = {
+  email?: string;
+  phone?: string;
+  username?: string;
+  code: string;
+};
+
+export async function requestOTP(req: OTPRequest): Promise<{ ok: boolean; dev_code?: string }> {
+  return request(`${BASE}/otp/request`, req);
 }
 
-export async function verifyOTP(email: string, code: string) {
-  return request(`${BASE}/otp/verify`, { email, code });
+export async function verifyOTP(req: OTPVerifyRequest) {
+  return request(`${BASE}/otp/verify`, req);
+}
+
+export async function setup(req: {
+  username: string;
+  phone: string;
+  email?: string;
+}): Promise<{ ok: boolean; dev_code?: string }> {
+  return request(`${BASE}/setup`, req);
 }
 
 export async function logout() {

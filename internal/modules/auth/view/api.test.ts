@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { logout, me, requestOTP, verifyOTP } from "./api";
+import { logout, me, requestOTP, setup, verifyOTP } from "./api";
 import { t } from "../../app/view/i18n";
 
 const okResponse = (body: unknown = {}) => ({
@@ -14,8 +14,8 @@ describe("auth api", () => {
       .mockResolvedValue(okResponse({ user: { id: "u1", email: "a@b.c" } }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await requestOTP("a@b.c");
-    await verifyOTP("a@b.c", "123456");
+    await requestOTP({ email: "a@b.c" });
+    await verifyOTP({ email: "a@b.c", code: "123456" });
     await logout();
     expect(await me()).toEqual({ user: { id: "u1", email: "a@b.c" } });
 
@@ -28,6 +28,20 @@ describe("auth api", () => {
     ]);
     expect(fetchMock.mock.calls.slice(0, 3).map((call) => (call as [string, RequestInit])[1].credentials))
       .toEqual(["include", "include", "include"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("setup mengirim username dan phone ke /api/auth/setup", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(okResponse({ ok: true, dev_code: "123456" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const res = await setup({ username: "budi", phone: "6281234567890" });
+    expect(res).toEqual({ ok: true, dev_code: "123456" });
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/auth/setup");
+    expect(JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string)).toEqual({
+      username: "budi",
+      phone: "6281234567890",
+    });
     vi.unstubAllGlobals();
   });
 
@@ -61,7 +75,7 @@ describe("auth api", () => {
       }),
     );
 
-    await expect(requestOTP("a@b.c")).rejects.toMatchObject({
+    await expect(requestOTP({ email: "a@b.c" })).rejects.toMatchObject({
       message: t("err.capacity_full"),
     });
     vi.unstubAllGlobals();

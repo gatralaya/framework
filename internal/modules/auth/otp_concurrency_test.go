@@ -82,6 +82,9 @@ func TestConcurrentVerifyConsumesOTPExactlyOnce(t *testing.T) {
 	service := NewService(NewRepository(db.DB), "test-secret")
 
 	email := "race-verify@example.com"
+	if err := NewRepository(db.DB).CreateUserFromStore("race-verify-id", email); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	if _, _, err := service.RequestOTP(email, "en"); err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}
@@ -124,6 +127,9 @@ func TestConcurrentOTPRequestsRespectCooldown(t *testing.T) {
 	service := NewService(NewRepository(db.DB), "test-secret")
 
 	email := "race-request@example.com"
+	if err := NewRepository(db.DB).CreateUserFromStore("race-request-id", email); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	const workers = 8
 	var accepted, rejected atomic.Int64
 	start := make(chan struct{})
@@ -166,6 +172,9 @@ func TestConcurrentWrongAttemptsDoNotLoseIncrements(t *testing.T) {
 	service := NewService(repo, "test-secret")
 
 	email := "race-attempts@example.com"
+	if err := NewRepository(db.DB).CreateUserFromStore("race-attempts-id", email); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	if _, _, err := service.RequestOTP(email, "en"); err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}

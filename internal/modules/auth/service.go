@@ -40,6 +40,37 @@ type otpDeliveryPayload struct {
 	Lang      string `json:"lang"`
 }
 
+// Pengiriman WhatsApp dapat di-stub dalam tes tanpa koneksi WhatsApp sungguhan.
+var (
+	// mockWhatsAppDelivery mensimulasikan pengiriman OTP WhatsApp saat mode dev
+	// berjalan tanpa perangkat WhatsApp yang terpasang.
+	mockWhatsAppDelivery = func(phone, code string) {
+		log.Printf("auth: [mock WhatsApp] OTP untuk %s: %s", phone, code)
+	}
+	whatsappOTPAvailable = func() bool { return whatsapp.DefaultService != nil }
+	whatsappOTPPaired    = func() bool {
+		if whatsapp.DefaultService == nil {
+			return false
+		}
+		paired, _ := whatsapp.DefaultService.Status()["paired"].(bool)
+		return paired
+	}
+	allowWhatsAppOTPSend = func(phone string) bool {
+		return whatsapp.DefaultService != nil && whatsapp.DefaultService.AllowRateLimit(phone, "")
+	}
+	sendWhatsAppOTP = func(ctx context.Context, phone, code string) error {
+		if whatsapp.DefaultService == nil {
+			return errors.New("whatsapp belum tersedia")
+		}
+		return whatsapp.DefaultService.SendOTP(ctx, phone, code)
+	}
+	linkWhatsAppPhone = func(phone, userID string) {
+		if whatsapp.DefaultService != nil {
+			whatsapp.DefaultService.LinkPhone(phone, userID)
+		}
+	}
+)
+
 // Service mengkoordinasikan repository dan kebijakan auth.
 type Service struct {
 	repo          *Repository
@@ -103,9 +134,22 @@ var (
 	ErrOTPSendFailed = errors.New("gagal mengirim kode")
 	// ErrCapacityFull menunjukkan penerimaan autentikasi baru ditolak karena kapasitas penuh.
 	ErrCapacityFull = errors.New("kapasitas penuh")
+	// ErrSetupRequired menunjukkan user belum melakukan setup kontak.
+	ErrSetupRequired = errors.New("setup kontak diperlukan sebelum login")
+	// ErrInvalidIdentifier menunjukkan identifier tidak dikenali.
+	ErrInvalidIdentifier = errors.New("identifier tidak dikenali")
+	// ErrUserNotRegistered menunjukkan user belum terdaftar dan tidak dapat login.
+	ErrUserNotRegistered = errors.New("user belum terdaftar")
+	// ErrInvalidUsername menunjukkan username tidak valid.
+	ErrInvalidUsername = errors.New("username tidak valid")
+	// ErrIdentifierTaken menunjukkan username, nomor WhatsApp, atau email sudah dipakai.
+	ErrIdentifierTaken = errors.New("kontak atau username sudah terdaftar")
+	// ErrWhatsAppUnavailable menunjukkan layanan WhatsApp belum tersedia.
+	ErrWhatsAppUnavailable = errors.New("layanan WhatsApp belum tersedia")
 )
 
-// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email atau WhatsApp.
+// RequestOTP membuat kode sekali pakai dan mengirimkannya ke email, WhatsApp,
+// atau seluruh kontak terdaftar bila identifier berupa username.
 func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	if s.admissionFull != nil && s.admissionFull() {
 		return "", 0, ErrCapacityFull
@@ -116,8 +160,18 @@ func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	var err error
 	if strings.Contains(identifier, "@") {
 		devCode, retryAfter, err = s.requestOTPEmail(identifier, lang)
-	} else {
+	} else if isPhone(identifier) {
 		devCode, retryAfter, err = s.requestOTPPhone(identifier, lang)
+	} else {
+		username := normalizeUsername(identifier)
+		user, uerr := s.repo.GetUserByIdentifier(username)
+		if uerr != nil {
+			return "", 0, uerr
+		}
+		if user == nil {
+			return "", 0, ErrUserNotRegistered
+		}
+		devCode, retryAfter, err = s.requestOTPMultiChannel(username, lang)
 	}
 	result := "success"
 	if errors.Is(err, ErrOTPTooFrequent) {
@@ -130,10 +184,92 @@ func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	return devCode, retryAfter, err
 }
 
-func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfter int, err error) {
-	email, err = normalizeEmail(email)
+// whatsappMockActive melaporkan apakah pengiriman WhatsApp harus dimock
+// (mode dev tanpa pairing WhatsApp).
+func whatsappMockActive() bool {
+	return developmentOTPEnabled() && !whatsappOTPPaired()
+}
+
+// deliverWhatsAppOTP mengirim kode lewat mock dev, worker jobs, atau fallback sinkron.
+func deliverWhatsAppOTP(phone, code string, expiresAt time.Time, lang string) bool {
+	if whatsappMockActive() {
+		mockWhatsAppDelivery(phone, code)
+		return true
+	}
+	if enqueueOTPDelivery("whatsapp", phone, code, expiresAt, lang) {
+		return true
+	}
+	if err := sendWhatsAppOTP(context.Background(), phone, code); err != nil {
+		log.Printf("auth: gagal kirim OTP WhatsApp ke %s: %v", phone, err)
+		otpDeliveryFallbackTotal.With("whatsapp", "failure").Inc()
+		return false
+	}
+	otpDeliveryFallbackTotal.With("whatsapp", "success").Inc()
+	return true
+}
+
+// enqueueOTPDelivery menyerahkan pengiriman ke worker bila jobs aktif.
+// Mengembalikan false bila jobs nonaktif atau enqueue gagal.
+func enqueueOTPDelivery(channel, to, code string, expiresAt time.Time, lang string) bool {
+	if !jobsEnabled() {
+		otpDeliveryEnqueueTotal.With(channel, "disabled").Inc()
+		return false
+	}
+	requestID, err := mustID()
+	if err != nil {
+		requestID = to
+	}
+	payload := otpDeliveryPayload{
+		RequestID: requestID,
+		Channel:   channel,
+		To:        to,
+		Code:      code,
+		ExpiresAt: expiresAt.Format(time.RFC3339),
+		Lang:      lang,
+	}
+	data, err := jobs.MarshalPayload(payload)
+	if err != nil {
+		return false
+	}
+	_, err = jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      otpDeliveryJob,
+		Payload:   data,
+		DedupeKey: "otp:" + channel + ":" + requestID,
+	})
+	return err == nil
+}
+
+// requestOTPMultiChannel mengirim OTP ke semua kontak user (WhatsApp + email)
+// berdasarkan username pengguna yang sudah terdaftar.
+func (s *Service) requestOTPMultiChannel(identifier, lang string) (string, int, error) {
+	user, err := s.repo.GetUserByIdentifier(identifier)
 	if err != nil {
 		return "", 0, err
+	}
+	if user == nil {
+		return "", 0, ErrSetupRequired
+	}
+
+	contacts, err := s.repo.GetUserIdentifiers(user.ID)
+	if err != nil {
+		return "", 0, err
+	}
+	phone := contacts["phone"]
+	email := contacts["email"]
+	if email == "" && strings.Contains(user.Email, "@") {
+		email = strings.TrimSpace(user.Email)
+	}
+	if phone == "" && email == "" {
+		return "", 0, ErrSetupRequired
+	}
+
+	if phone != "" {
+		if !whatsappOTPAvailable() {
+			return "", 0, ErrWhatsAppUnavailable
+		}
+		if !allowWhatsAppOTPSend(phone) {
+			return "", 0, ErrOTPTooFrequent
+		}
 	}
 
 	code, err := newOTPCode()
@@ -141,8 +277,9 @@ func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfte
 		return "", 0, err
 	}
 	now := time.Now().UTC()
+	expiresAt := now.Add(otpTTL())
 	codeHash := s.hashOTP(code)
-	retryAfter, err = s.repo.CreateOTP(email, codeHash, now, now.Add(otpTTL()), otpResendCooldown())
+	retryAfter, err := s.repo.CreateOTP(identifier, codeHash, now, expiresAt, otpResendCooldown())
 	if retryAfter > 0 {
 		return "", retryAfter, ErrOTPTooFrequent
 	}
@@ -152,40 +289,228 @@ func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfte
 
 	devMode := developmentOTPEnabled()
 
-	// Enqueue bila jobs aktif.
-	if !jobsEnabled() {
-		otpDeliveryEnqueueTotal.With("email", "disabled").Inc()
-	} else {
-		requestID, idErr := mustID()
-		if idErr != nil {
-			requestID = email
-		}
-		payload := otpDeliveryPayload{
-			RequestID: requestID,
-			Channel:   "email",
-			To:        email,
-			Code:      code,
-			ExpiresAt: now.Add(otpTTL()).Format(time.RFC3339),
-			Lang:      lang,
-		}
-		data, merr := jobs.MarshalPayload(payload)
-		if merr == nil {
-			dedupeKey := "otp:email:" + requestID
-			if _, enqErr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
-				Name:      otpDeliveryJob,
-				Payload:   data,
-				DedupeKey: dedupeKey,
-			}); enqErr == nil {
-				if devMode {
-					return code, 0, nil
-				}
-				return "", 0, nil
+	// Kirim OTP ke WhatsApp baik pada mode dev maupun produksi.
+	// Bila dev tanpa pairing, deliverWhatsAppOTP memakai mock dan dev_code.
+	delivered := true
+	if phone != "" {
+		delivered = deliverWhatsAppOTP(phone, code, expiresAt, lang)
+		if !delivered && !devMode {
+			if deleteErr := s.repo.DeleteOTP(identifier, codeHash); deleteErr != nil {
+				log.Printf("auth: remove undelivered OTP: %v", deleteErr)
 			}
-			// enqueue gagal -> fallback sinkron
+			return "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
 		}
 	}
 
-	// Fallback sinkron (jobs nonaktif atau enqueue gagal).
+	if email != "" {
+		if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+			if devMode {
+				if !smtpConfigured() {
+					log.Printf("auth: development OTP untuk %s dikirim via fallback", email)
+				} else if err := sendOTPEmail(email, code, lang); err != nil {
+					log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
+					otpDeliveryFallbackTotal.With("email", "failure").Inc()
+				} else {
+					otpDeliveryFallbackTotal.With("email", "success").Inc()
+				}
+			} else if err := sendOTPEmail(email, code, lang); err != nil {
+				if deleteErr := s.repo.DeleteOTP(identifier, codeHash); deleteErr != nil {
+					log.Printf("auth: remove undelivered OTP: %v", deleteErr)
+				}
+				otpDeliveryFallbackTotal.With("email", "failure").Inc()
+				return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
+			} else {
+				otpDeliveryFallbackTotal.With("email", "success").Inc()
+			}
+		}
+	}
+
+	if devMode {
+		return code, 0, nil
+	}
+	return "", 0, nil
+}
+
+// isPhone menentukan apakah identifier terlihat seperti nomor telepon.
+func isPhone(identifier string) bool {
+	phone := normalizePhone(identifier)
+	return len(phone) >= 9 && digitsOnly(phone)
+}
+
+func normalizeUsername(username string) string {
+	return strings.ToLower(strings.TrimSpace(username))
+}
+
+func validUsername(username string) bool {
+	if len(username) < 3 || len(username) > 32 || digitsOnly(username) {
+		return false
+	}
+	for _, r := range username {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_' || r == '-' || r == '.' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func validPhone(phone string) (string, error) {
+	phone = normalizePhone(phone)
+	if len(phone) < 9 || len(phone) > 15 || !digitsOnly(phone) {
+		return "", ErrInvalidPhone
+	}
+	return phone, nil
+}
+
+// Setup memulai pendaftaran dengan mengirim kode OTP ke WhatsApp.
+// Akun dan sesi baru dibuat setelah kode tersebut diverifikasi.
+func (s *Service) Setup(req SetupRequest, lang string) (devCode string, retryAfter int, err error) {
+	if s.admissionFull != nil && s.admissionFull() {
+		return "", 0, ErrCapacityFull
+	}
+	username := normalizeUsername(req.Username)
+	if !validUsername(username) {
+		return "", 0, ErrInvalidUsername
+	}
+	phone, err := validPhone(req.Phone)
+	if err != nil {
+		return "", 0, err
+	}
+	email := ""
+	if strings.TrimSpace(req.Email) != "" {
+		email, err = normalizeEmail(req.Email)
+		if err != nil {
+			return "", 0, ErrInvalidEmail
+		}
+	}
+	if !developmentOTPEnabled() && (!whatsappOTPAvailable() || !whatsappOTPPaired()) {
+		return "", 0, ErrWhatsAppUnavailable
+	}
+	if err := s.checkIdentifiersAvailable(username, phone, email); err != nil {
+		return "", 0, err
+	}
+	if !allowWhatsAppOTPSend(phone) {
+		return "", 0, ErrOTPTooFrequent
+	}
+
+	code, err := newOTPCode()
+	if err != nil {
+		return "", 0, err
+	}
+	now := time.Now().UTC()
+	expiresAt := now.Add(otpTTL())
+	codeHash := s.hashOTP(code)
+	retryAfter, err = s.repo.CreateOTP(username, codeHash, now, expiresAt, otpResendCooldown())
+	if retryAfter > 0 {
+		return "", retryAfter, ErrOTPTooFrequent
+	}
+	if err != nil {
+		return "", 0, err
+	}
+	if err := s.repo.StoreSetupOTP(username, codeHash, phone, email); err != nil {
+		return "", 0, err
+	}
+
+	delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang)
+
+	// Email opsional dikirim sebagai cadangan dengan kode yang sama.
+	if email != "" {
+		if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+			if err := sendOTPEmail(email, code, lang); err != nil {
+				log.Printf("auth setup: gagal kirim OTP email cadangan: %v", err)
+			}
+		}
+	}
+
+	if !delivered && !developmentOTPEnabled() {
+		if deleteErr := s.repo.DeleteOTP(username, codeHash); deleteErr != nil {
+			log.Printf("auth: remove undelivered setup OTP: %v", deleteErr)
+		}
+		return "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
+	}
+	if developmentOTPEnabled() {
+		return code, 0, nil
+	}
+	return "", 0, nil
+}
+
+func (s *Service) checkIdentifiersAvailable(identifiers ...string) error {
+	for _, identifier := range identifiers {
+		if identifier == "" {
+			continue
+		}
+		user, err := s.repo.GetUserByIdentifier(identifier)
+		if err != nil {
+			return err
+		}
+		if user != nil {
+			return ErrIdentifierTaken
+		}
+	}
+	return nil
+}
+
+// provisionSetupUser membuat akun setelah OTP pendaftaran terverifikasi.
+func (s *Service) provisionSetupUser(username, phone, email, lang string) (*AuthResponse, error) {
+	if err := s.checkIdentifiersAvailable(username, phone, email); err != nil {
+		return nil, err
+	}
+	primaryEmail := email
+	if primaryEmail == "" {
+		primaryEmail = username
+	}
+	user, err := s.ensureUserAndProvision(primaryEmail, lang)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.repo.StoreUserIdentifiers(user.ID, username, phone, email); err != nil {
+		if isUniqueViolation(err) {
+			return nil, ErrIdentifierTaken
+		}
+		return nil, err
+	}
+	linkWhatsAppPhone(phone, user.ID)
+	return s.createSession(user)
+}
+
+func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfter int, err error) {
+	email, err = normalizeEmail(email)
+	if err != nil {
+		return "", 0, err
+	}
+	user, uerr := s.repo.GetUserByEmail(email)
+	if uerr != nil {
+		return "", 0, uerr
+	}
+	if user == nil {
+		return "", 0, ErrUserNotRegistered
+	}
+
+	code, err := newOTPCode()
+	if err != nil {
+		return "", 0, err
+	}
+	now := time.Now().UTC()
+	expiresAt := now.Add(otpTTL())
+	codeHash := s.hashOTP(code)
+	retryAfter, err = s.repo.CreateOTP(email, codeHash, now, expiresAt, otpResendCooldown())
+	if retryAfter > 0 {
+		return "", retryAfter, ErrOTPTooFrequent
+	}
+	if err != nil {
+		return "", 0, err
+	}
+
+	devMode := developmentOTPEnabled()
+
+	// Enqueue bila jobs aktif; gagal enqueue turun ke pengiriman sinkron.
+	if enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+		if devMode {
+			return code, 0, nil
+		}
+		return "", 0, nil
+	}
+
 	if devMode {
 		if !smtpConfigured() {
 			log.Printf("auth: development OTP untuk %s dikirim via fallback", email)
@@ -222,8 +547,10 @@ func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (*AuthRespons
 	var err error
 	if strings.Contains(identifier, "@") {
 		response, err = s.verifyOTPEmailAndLogin(identifier, code, lang)
-	} else {
+	} else if isPhone(identifier) {
 		response, err = s.verifyOTPPhoneAndLogin(identifier, code, lang)
+	} else {
+		response, err = s.verifyOTPUsernameAndLogin(identifier, code, lang)
 	}
 	result := "success"
 	if err != nil {
@@ -248,61 +575,135 @@ func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (*AuthRespons
 	if err != nil {
 		return nil, err
 	}
-	code = strings.TrimSpace(code)
-	if len(code) != 6 || !digitsOnly(code) {
-		return nil, ErrOTPInvalid
+	if err := validateOTPCode(code); err != nil {
+		return nil, err
+	}
+	if _, err := s.consumeValidOTP(email, code); err != nil {
+		return nil, err
 	}
 
-	storedHash, expiresAt, attempts, err := s.repo.GetOTP(email)
-	if isMissingOTP(err) {
-		return nil, ErrOTPExpired
-	}
+	user, err := s.repo.GetUserByEmail(email)
 	if err != nil {
 		return nil, err
 	}
+	if user == nil {
+		return nil, ErrUserNotRegistered
+	}
+	return s.createSession(user)
+}
+
+func validateOTPCode(code string) error {
+	code = strings.TrimSpace(code)
+	if len(code) != 6 || !digitsOnly(code) {
+		return ErrOTPInvalid
+	}
+	return nil
+}
+
+// consumeValidOTP memeriksa kedaluwarsa, batas percobaan, dan hash kode, lalu
+// mengonsumsinya secara atomik sehingga kode hanya dapat dipakai sekali.
+func (s *Service) consumeValidOTP(identifier, code string) (string, error) {
+	storedHash, expiresAt, attempts, err := s.repo.GetOTP(identifier)
+	if isMissingOTP(err) {
+		return "", ErrOTPExpired
+	}
+	if err != nil {
+		return "", err
+	}
 	if time.Now().UTC().After(expiresAt) {
-		if err := s.repo.DeleteOTP(email, storedHash); err != nil {
-			return nil, err
+		if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+			return "", err
 		}
-		return nil, ErrOTPExpired
+		return "", ErrOTPExpired
 	}
 	if attempts >= otpMaxAttempts() {
-		if err := s.repo.DeleteOTP(email, storedHash); err != nil {
-			return nil, err
+		if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+			return "", err
 		}
-		return nil, ErrOTPLocked
+		return "", ErrOTPLocked
 	}
 
 	if !hmac.Equal([]byte(s.hashOTP(code)), []byte(storedHash)) {
-		attempts, err := s.repo.IncrementOTPAttempts(email, storedHash)
+		attempts, err := s.repo.IncrementOTPAttempts(identifier, storedHash)
 		if isMissingOTP(err) {
-			return nil, ErrOTPExpired
+			return "", ErrOTPExpired
 		}
 		if err != nil {
-			return nil, err
+			return "", err
 		}
 		if attempts >= otpMaxAttempts() {
-			if err := s.repo.DeleteOTP(email, storedHash); err != nil {
-				return nil, err
+			if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+				return "", err
 			}
-			return nil, ErrOTPLocked
+			return "", ErrOTPLocked
 		}
-		return nil, ErrOTPInvalid
+		return "", ErrOTPInvalid
 	}
 
-	consumed, err := s.repo.ConsumeOTP(email, storedHash, time.Now().UTC())
+	consumed, err := s.repo.ConsumeOTP(identifier, storedHash, time.Now().UTC())
 	if err != nil {
-		return nil, err
+		return "", err
 	}
 	if !consumed {
-		return nil, ErrOTPExpired
+		return "", ErrOTPExpired
 	}
+	return storedHash, nil
+}
 
-	user, err := s.ensureUserAndProvision(email, lang)
-	if err != nil {
-		return nil, err
+// platformAdminEmails membaca allowlist email operator platform dari environment.
+func platformAdminEmails() []string {
+	raw := os.Getenv("PLATFORM_ADMIN_EMAILS")
+	seen := map[string]bool{}
+	var emails []string
+	for _, entry := range strings.Split(raw, ",") {
+		email := strings.ToLower(strings.TrimSpace(entry))
+		if email == "" || !strings.Contains(email, "@") || seen[email] {
+			continue
+		}
+		seen[email] = true
+		emails = append(emails, email)
 	}
-	return s.createSession(user)
+	return emails
+}
+
+// SeedPlatformAdmins mendaftarkan akun yang tercantum di PLATFORM_ADMIN_EMAILS
+// dengan username "admin" saat aplikasi dinyalakan. Akun yang sudah ada tidak
+// di-inject ulang sehingga data tenant dan probe tidak di-seed dua kali.
+func (s *Service) SeedPlatformAdmins() error {
+	for i, email := range platformAdminEmails() {
+		username := "admin"
+		if i > 0 {
+			username = fmt.Sprintf("admin%d", i+1)
+		}
+		user, err := s.repo.GetUserByEmail(email)
+		if err != nil {
+			return err
+		}
+		if user == nil {
+			user, err = s.ensureUserAndProvision(email, "id")
+			if err != nil {
+				return fmt.Errorf("seed operator platform %s: %w", email, err)
+			}
+			log.Printf("auth: operator platform terdaftar: username=%s email=%s", username, email)
+		}
+		owner, err := s.repo.GetUserByIdentifier(username)
+		if err != nil {
+			return err
+		}
+		if owner != nil && owner.ID != user.ID {
+			log.Printf("auth: username %s sudah dipakai akun lain; lewati untuk %s", username, email)
+			continue
+		}
+		if owner == nil {
+			if err := s.repo.InsertUserIdentifier(user.ID, "username", username); err != nil {
+				return err
+			}
+		}
+		if err := s.repo.InsertUserIdentifier(user.ID, "email", email); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Service) ensureUserAndProvision(email, lang string) (*User, error) {
@@ -618,10 +1019,17 @@ func (s *Service) requestOTPPhone(phone, lang string) (string, int, error) {
 	if phone == "" || !digitsOnly(phone) {
 		return "", 0, ErrInvalidPhone
 	}
-	if whatsapp.DefaultService == nil {
-		return "", 0, errors.New("whatsapp belum tersedia")
+	user, uerr := s.repo.GetUserByIdentifier(phone)
+	if uerr != nil {
+		return "", 0, uerr
 	}
-	if !whatsapp.DefaultService.AllowRateLimit(phone, "") {
+	if user == nil {
+		return "", 0, ErrUserNotRegistered
+	}
+	if !whatsappOTPAvailable() {
+		return "", 0, ErrWhatsAppUnavailable
+	}
+	if !allowWhatsAppOTPSend(phone) {
 		return "", 0, ErrOTPTooFrequent
 	}
 	code, err := whatsapp.DefaultService.CreateOTP(phone)
@@ -630,48 +1038,9 @@ func (s *Service) requestOTPPhone(phone, lang string) (string, int, error) {
 	}
 
 	devMode := developmentOTPEnabled()
-	now := time.Now().UTC()
+	expiresAt := time.Now().UTC().Add(otpTTL())
 
-	// Enqueue bila jobs aktif.
-	if !jobsEnabled() {
-		otpDeliveryEnqueueTotal.With("whatsapp", "disabled").Inc()
-	} else {
-		requestID, idErr := mustID()
-		if idErr != nil {
-			requestID = phone
-		}
-		payload := otpDeliveryPayload{
-			RequestID: requestID,
-			Channel:   "whatsapp",
-			To:        phone,
-			Code:      code,
-			ExpiresAt: now.Add(5 * time.Minute).Format(time.RFC3339),
-			Lang:      lang,
-		}
-		data, merr := jobs.MarshalPayload(payload)
-		if merr == nil {
-			dedupeKey := "otp:whatsapp:" + requestID
-			if _, enqErr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
-				Name:      otpDeliveryJob,
-				Payload:   data,
-				DedupeKey: dedupeKey,
-			}); enqErr == nil {
-				if devMode {
-					return code, 0, nil
-				}
-				return "", 0, nil
-			}
-			// enqueue gagal -> fallback sinkron
-		}
-	}
-
-	// Fallback sinkron.
-	if err := whatsapp.DefaultService.SendOTP(context.Background(), phone, code); err != nil {
-		log.Printf("auth: gagal kirim OTP WhatsApp ke %s: %v", phone, err)
-		otpDeliveryFallbackTotal.With("whatsapp", "failure").Inc()
-	} else {
-		otpDeliveryFallbackTotal.With("whatsapp", "success").Inc()
-	}
+	deliverWhatsAppOTP(phone, code, expiresAt, lang)
 	if devMode {
 		return code, 0, nil
 	}
@@ -684,19 +1053,57 @@ func (s *Service) verifyOTPPhoneAndLogin(phone, code, lang string) (*AuthRespons
 	if phone == "" || !digitsOnly(phone) {
 		return nil, ErrInvalidPhone
 	}
-	code = strings.TrimSpace(code)
-	if len(code) != 6 || !digitsOnly(code) {
+	if err := validateOTPCode(code); err != nil {
+		return nil, err
+	}
+	if !whatsappOTPAvailable() {
+		return nil, ErrWhatsAppUnavailable
+	}
+	if !whatsapp.DefaultService.VerifyOTP(phone, strings.TrimSpace(code)) {
 		return nil, ErrOTPInvalid
 	}
-	if whatsapp.DefaultService == nil {
-		return nil, errors.New("whatsapp belum tersedia")
-	}
-	if !whatsapp.DefaultService.VerifyOTP(phone, code) {
-		return nil, ErrOTPInvalid
-	}
-	user, err := s.ensureUserAndProvision(phone, lang)
+	user, err := s.repo.GetUserByIdentifier(phone)
 	if err != nil {
 		return nil, err
+	}
+	if user == nil {
+		return nil, ErrUserNotRegistered
+	}
+	return s.createSession(user)
+}
+
+// verifyOTPUsernameAndLogin memverifikasi kode OTP untuk username, baik dari
+// alur pendaftaran (setup) maupun dari login kontak multi-span.
+func (s *Service) verifyOTPUsernameAndLogin(identifier, code, lang string) (*AuthResponse, error) {
+	identifier = normalizeUsername(identifier)
+	if identifier == "" {
+		return nil, ErrInvalidIdentifier
+	}
+	if err := validateOTPCode(code); err != nil {
+		return nil, err
+	}
+
+	consumedHash, err := s.consumeValidOTP(identifier, strings.TrimSpace(code))
+	if err != nil {
+		return nil, err
+	}
+	setupPhone, setupEmail, err := s.repo.GetSetupOTP(identifier, consumedHash)
+	if err != nil {
+		return nil, err
+	}
+	if setupPhone != "" {
+		if err := s.repo.DeleteSetupOTP(identifier); err != nil {
+			return nil, err
+		}
+		return s.provisionSetupUser(identifier, setupPhone, setupEmail, lang)
+	}
+
+	user, err := s.repo.GetUserByIdentifier(identifier)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, ErrSetupRequired
 	}
 	return s.createSession(user)
 }

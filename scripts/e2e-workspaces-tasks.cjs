@@ -138,14 +138,17 @@ function hasPrivateModule(name) {
 }
 
 async function signIn(email) {
-  const requested = await call("POST", "/api/auth/otp/request", {
-    body: { email },
+  const username = email.split("@")[0].toLowerCase();
+  const digest = [...email].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const phone = `62${String(digest).padStart(10, "0").slice(0, 10)}`;
+  const requested = await call("POST", "/api/auth/setup", {
+    body: { username, phone, email },
     expected: 200,
   });
   const code = requested.json && requested.json.dev_code;
   assert(code, `dev_code tidak tersedia untuk ${email}: ${requested.text}`);
   const verified = await call("POST", "/api/auth/otp/verify", {
-    body: { email, code },
+    body: { username, code },
     expected: 200,
   });
   const cookie = cookieFrom(verified);

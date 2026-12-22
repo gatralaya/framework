@@ -78,6 +78,9 @@ func TestCapacityRefusalHasNoOTPAccountOrSessionSideEffects(t *testing.T) {
 func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("joni-id", "joni@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	service := NewService(NewRepository(db), "test-secret")
 
 	devCode, retryAfter, err := service.RequestOTP(" Joni@Example.com ", "id")
@@ -99,13 +102,6 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	if _, err := db.Exec(`SELECT password_hash FROM users WHERE id = ?`, res.User.ID); err == nil {
 		t.Fatal("skema users masih menyimpan password_hash")
 	}
-	initialTasks, err := tasks.NewRepository(db).ListTasks(res.User.ID)
-	if err != nil || len(initialTasks) != 20 {
-		t.Fatalf("starter active tasks = %d, err=%v; want 20", len(initialTasks), err)
-	}
-	if initialTasks[0].Title != "Rencanakan minggu pertama" {
-		t.Fatalf("first Indonesian starter title = %q", initialTasks[0].Title)
-	}
 	if _, err := service.VerifyOTPAndLogin("joni@example.com", code, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("OTP kedua kali = %v, harap ErrOTPExpired", err)
 	}
@@ -114,6 +110,9 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 func TestOTPLoginDoesNotAutoSetDisplayNameFromEmail(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("joni-id", "joni@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	service := NewService(NewRepository(db), "test-secret")
 
 	if _, _, err := service.RequestOTP("Joni@Example.com", "id"); err != nil {
@@ -174,7 +173,11 @@ func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 func TestOTPResendCooldownAndAttemptLock(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	t.Setenv("OTP_MAX_ATTEMPTS", "2")
-	service := NewService(NewRepository(testDB(t)), "test-secret")
+	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("otp-id", "otp@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+	service := NewService(NewRepository(db), "test-secret")
 	email := "otp@example.com"
 
 	_, _, err := service.RequestOTP(email, "en")
@@ -209,7 +212,11 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 	t.Run("expired", func(t *testing.T) {
 		sent := stubOTPSender(t, false)
 		t.Setenv("OTP_TTL", "1ms")
-		service := NewService(NewRepository(testDB(t)), "test-secret")
+		db := testDB(t)
+		if err := NewRepository(db).CreateUserFromStore("expired-id", "expired@example.com"); err != nil {
+			t.Fatalf("daftar user: %v", err)
+		}
+		service := NewService(NewRepository(db), "test-secret")
 		email := "expired@example.com"
 		if _, _, err := service.RequestOTP(email, "id"); err != nil {
 			t.Fatalf("request OTP: %v", err)
@@ -222,7 +229,11 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 
 	t.Run("email gagal dikirim", func(t *testing.T) {
 		stubOTPSender(t, true)
-		repo := NewRepository(testDB(t))
+		db := testDB(t)
+		if err := NewRepository(db).CreateUserFromStore("fail-id", "fail@example.com"); err != nil {
+			t.Fatalf("daftar user: %v", err)
+		}
+		repo := NewRepository(db)
 		service := NewService(repo, "test-secret")
 		if _, _, err := service.RequestOTP("fail@example.com", "id"); !errors.Is(err, ErrOTPSendFailed) {
 			t.Fatalf("request OTP = %v, harap ErrOTPSendFailed", err)
@@ -235,7 +246,7 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 
 func TestOTPRejectsInvalidEmail(t *testing.T) {
 	service := NewService(NewRepository(testDB(t)), "test-secret")
-	if _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrInvalidPhone) {
+	if _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrUserNotRegistered) {
 		t.Fatalf("request email invalid = %v", err)
 	}
 }
@@ -252,7 +263,11 @@ func TestOTPRequiresSMTPWithoutExplicitDevMode(t *testing.T) {
 	sendOTPEmail = sendOTPEmailSMTP
 	t.Cleanup(func() { sendOTPEmail = previous })
 
-	service := NewService(NewRepository(testDB(t)), "test-secret")
+	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("production-id", "production@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+	service := NewService(NewRepository(db), "test-secret")
 	devCode, _, err := service.RequestOTP("production@example.com", "id")
 	if !errors.Is(err, ErrOTPSendFailed) || devCode != "" {
 		t.Fatalf("request tanpa SMTP di production: code=%q err=%v", devCode, err)
@@ -286,7 +301,11 @@ func TestDevelopmentOTPWithSMTPSendsEmail(t *testing.T) {
 	log.SetOutput(&output)
 	t.Cleanup(func() { log.SetOutput(previousOutput) })
 
-	service := NewService(NewRepository(testDB(t)), "test-secret")
+	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("dev-id", "dev@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+	service := NewService(NewRepository(db), "test-secret")
 	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
@@ -313,7 +332,11 @@ func TestDevelopmentOTPEmailFailureFallsBackToDevCode(t *testing.T) {
 	}
 	t.Cleanup(func() { sendOTPEmail = previousSender })
 
-	service := NewService(NewRepository(testDB(t)), "test-secret")
+	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("dev-id", "dev@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+	service := NewService(NewRepository(db), "test-secret")
 	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
@@ -429,6 +452,10 @@ func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 	signer := NewService(NewRepository(db), "shared-secret")
 	verifier := NewService(NewRepository(db), "shared-secret")
 
+	if err := NewRepository(db).CreateUserFromStore("jwt-id", "jwt@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+
 	_, _, err := signer.RequestOTP("jwt@example.com", "id")
 	if err != nil {
 		t.Fatal(err)
@@ -451,6 +478,11 @@ func TestDeletedAccountInvalidatesExistingCookie(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)
 	service := NewService(NewRepository(db), "shared-secret")
+
+	if err := NewRepository(db).CreateUserFromStore("deleted-id", "deleted@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+
 	code, _, err := service.RequestOTP("deleted@example.com", "id")
 	if err != nil {
 		t.Fatal(err)

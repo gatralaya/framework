@@ -60,16 +60,27 @@ mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 
 async function authenticate(context) {
-  const requested = await context.request.post(`${base}/api/auth/otp/request`, {
-    data: { email },
+  const username = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g, "") || "capture";
+  const digest = [...email].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const phone = `62${String(digest).padStart(10, "0").slice(0, 10)}`;
+  let created = await context.request.post(`${base}/api/auth/setup`, {
+    data: { username, phone, email },
   });
-  const requestJson = await requested.json();
-  if (!requested.ok() || !requestJson.dev_code) {
-    throw new Error(`OTP unavailable: ${JSON.stringify(requestJson)}`);
+  let createdJson = await created.json();
+  const viaSetup = created.ok();
+  if (!viaSetup) {
+    // Akun sudah terdaftar: minta kode masuk untuk login.
+    created = await context.request.post(`${base}/api/auth/otp/request`, {
+      data: { email },
+    });
+    createdJson = await created.json();
+  }
+  if (!created.ok() || !createdJson.dev_code) {
+    throw new Error(`OTP unavailable: ${JSON.stringify(createdJson)}`);
   }
 
   const verified = await context.request.post(`${base}/api/auth/otp/verify`, {
-    data: { email, code: requestJson.dev_code },
+    data: viaSetup ? { username, code: createdJson.dev_code } : { email, code: createdJson.dev_code },
   });
   if (!verified.ok()) {
     throw new Error(`OTP verify failed: ${await verified.text()}`);

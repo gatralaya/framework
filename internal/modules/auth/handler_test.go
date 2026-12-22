@@ -168,6 +168,9 @@ func TestOTPHandlersCreateAccountAndSession(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	t.Setenv("GATRA_DEV", "1")
 	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("new-id", "new@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	handler := NewHandler(NewService(NewRepository(db), "handler-secret"))
 
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"new@example.com"}`))
@@ -212,7 +215,8 @@ func TestAuthenticatedSessionAndOTPLoginWithCapacityGate(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	service := NewService(NewRepository(testDB(t)), "handler-secret")
+	db := testDB(t)
+	service := NewService(NewRepository(db), "handler-secret")
 	full := false
 	service.SetAdmissionChecker(func() bool { return full })
 
@@ -254,6 +258,9 @@ func TestAuthenticatedSessionAndOTPLoginWithCapacityGate(t *testing.T) {
 		return recorder
 	}
 
+	if err := NewRepository(db).CreateUserFromStore("admitted-id", "admitted@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
 	requestOTP := serve(http.MethodPost, "/api/auth/otp/request", `{"email":"admitted@example.com"}`, nil)
 	if requestOTP.Code != http.StatusOK {
 		t.Fatalf("OTP request while capacity available status = %d, body = %s", requestOTP.Code, requestOTP.Body.String())
@@ -313,7 +320,11 @@ func TestAuthenticatedSessionAndOTPLoginWithCapacityGate(t *testing.T) {
 
 func TestOTPHandlersRejectInvalidEmailAndExpiredCode(t *testing.T) {
 	stubOTPSender(t, false)
-	handler := NewHandler(NewService(NewRepository(testDB(t)), "handler-secret"))
+	db := testDB(t)
+	if err := NewRepository(db).CreateUserFromStore("new-id", "new@example.com"); err != nil {
+		t.Fatalf("daftar user: %v", err)
+	}
+	handler := NewHandler(NewService(NewRepository(db), "handler-secret"))
 
 	request := httptest.NewRequest(http.MethodPost, "/api/auth/otp/request", strings.NewReader(`{"email":"invalid"}`))
 	requestRecorder := httptest.NewRecorder()

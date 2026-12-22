@@ -115,6 +115,12 @@ func Register(a *framework.App) {
 		Prefix: "/{username}",
 		Routes: routes(handler),
 	})
+
+	// Operator platform dari PLATFORM_ADMIN_EMAILS tersedia sejak aplikasi
+	// dinyalakan (username "admin"), tanpa perlu daftar manual lewat OTP.
+	if err := service.SeedPlatformAdmins(); err != nil {
+		log.Printf("auth: seed operator platform gagal: %v", err)
+	}
 }
 
 func cookieToken(r *http.Request) string {
