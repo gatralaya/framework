@@ -44,11 +44,11 @@ var (
 )
 
 // LoadMenuConfig membaca konfigurasi menu dari path.
-// Bila path kosong, fallback ke "data/config.json".
+// Bila path kosong, fallback ke "config.json".
 // Bila file tidak ada atau invalid, fail-safe: semua menu tampil.
 func LoadMenuConfig(path string) {
 	if path == "" {
-		path = "data/config.json"
+		path = "config.json"
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {

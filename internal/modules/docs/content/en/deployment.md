@@ -124,7 +124,7 @@ omitted, the module uses the installer-provided `USER_DATABASE_DIR` (normally
 `data/whatsapp.db` for development only. Include this file in data-dir backups;
 the deployment runtime validator accepts the key.
 
-If local `data/config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
+If local `config.json` exists, `brand`, `exclude`, and `seo.image` are copied to
 `/opt/gatraframework/site-config.json`; other config and runtime data are not
 included in the release. The `exclude` list controls which module links appear
 in the `/app` navigation.

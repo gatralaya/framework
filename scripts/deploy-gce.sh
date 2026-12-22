@@ -445,39 +445,39 @@ PY
 
 # Keep only public branding and SEO image settings in the release config.
 write_site_config() {
-  python3 - "$ROOT_DIR/data/config.json" "$BUILD_DIR/site-config.json" <<'PY'
+  python3 - "$ROOT_DIR/config.json" "$BUILD_DIR/site-config.json" <<'PY'
 import json
 import sys
 
 with open(sys.argv[1], encoding="utf-8") as source:
     config = json.load(source)
 if not isinstance(config, dict):
-    raise SystemExit("data/config.json must contain a JSON object.")
+    raise SystemExit("config.json must contain a JSON object.")
 brand = config.get("brand", {})
 if brand is None:
     brand = {}
 if not isinstance(brand, dict):
-    raise SystemExit("The brand value in data/config.json must be an object.")
+    raise SystemExit("The brand value in config.json must be an object.")
 selected = {}
 for key in ("name", "icon"):
     value = brand.get(key, "")
     if not isinstance(value, str):
-        raise SystemExit(f"The brand.{key} value in data/config.json must be a string.")
+        raise SystemExit(f"The brand.{key} value in config.json must be a string.")
     if value:
         selected[key] = value
 seo = config.get("seo", {})
 if seo is None:
     seo = {}
 if not isinstance(seo, dict):
-    raise SystemExit("The seo value in data/config.json must be an object.")
+    raise SystemExit("The seo value in config.json must be an object.")
 exclude = config.get("exclude", [])
 if exclude is None:
     exclude = []
 if not isinstance(exclude, list) or any(not isinstance(item, str) for item in exclude):
-    raise SystemExit("The exclude value in data/config.json must be an array of strings.")
+    raise SystemExit("The exclude value in config.json must be an array of strings.")
 seo_image = seo.get("image", "")
 if not isinstance(seo_image, str):
-    raise SystemExit("The seo.image value in data/config.json must be a string.")
+    raise SystemExit("The seo.image value in config.json must be a string.")
 with open(sys.argv[2], "w", encoding="utf-8") as target:
     json.dump(
         {
@@ -501,7 +501,7 @@ package_release() {
     echo "Mermaid core chunk is missing from the release assets." >&2
     return 1
   fi
-  if [[ -f "$ROOT_DIR/data/config.json" ]]; then
+  if [[ -f "$ROOT_DIR/config.json" ]]; then
     write_site_config
     release_files+=(site-config.json)
   fi

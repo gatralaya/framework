@@ -4,6 +4,7 @@ node_modules/
 *.db
 *.db-*
 .env
+config.json
 .env.cloudflare
 .env.gcp
 .env.prod

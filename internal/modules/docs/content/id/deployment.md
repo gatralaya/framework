@@ -125,7 +125,7 @@ dicantumkan, modul memakai `USER_DATABASE_DIR` yang di-set installer (normalnya
 `data/whatsapp.db` hanya untuk development. Sertakan file ini dalam cadangan
 data dir; validator runtime deployment menerima key tersebut.
 
-Jika `data/config.json` lokal ada, `brand`, `exclude`, dan `seo.image` disalin ke
+Jika `config.json` lokal ada, `brand`, `exclude`, dan `seo.image` disalin ke
 `/opt/gatraframework/site-config.json`; konfigurasi lain dan data runtime tidak
 dimasukkan ke release. Daftar `exclude` mengatur tautan modul mana yang muncul
 pada navigasi `/app`.

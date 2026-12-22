@@ -45,7 +45,7 @@ func RegisterMenu(item MenuItem) {
 // Menu mengembalikan navigasi dengan Dashboard lebih dulu. Modul dapat
 // menggunakan ParentKey untuk membuat submenu, AfterKey untuk menentukan
 // posisi relatif, atau AtEnd untuk memindahkan menu ke bagian akhir. Item yang
-// disebut di exclude pada data/config.json (LoadMenuConfig) tidak ditampilkan.
+// disebut di exclude pada config.json (LoadMenuConfig) tidak ditampilkan.
 // Default (tanpa konfigurasi) = semua tampil.
 func Menu() []MenuItem {
 	menuMu.RLock()
