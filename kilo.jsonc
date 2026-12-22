@@ -1,0 +1,24 @@
+{
+  // Kilo configuration schema
+  "$schema": "https://app.kilo.ai/config.json",
+  // Default model used for tasks
+  "model": "kilo/kilo-auto/free",
+  // Smaller/faster model for titles and summaries
+  "small_model": "kilo/kilo-auto/free",
+  // Instruction files loaded into the system prompt
+  "instructions": [
+    "AGENTS.md"
+  ],
+  // MCP (Model Context Protocol) servers
+  "mcp": {
+    "playwright": {
+      "type": "local",
+      "command": [
+        "bunx",
+        "--bun",
+        "@playwright/mcp@0.0.83"
+      ],
+      "enabled": true
+    }
+  }
+}

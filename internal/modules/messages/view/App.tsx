@@ -11,7 +11,13 @@ function formatTime(value?: string) {
   if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+  return date.toLocaleString("id-ID", {
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 export function MessagesApp({ user }: Props) {
@@ -248,9 +254,9 @@ export function MessagesApp({ user }: Props) {
           <ul className="space-y-2">
             {sent.map((m) => (
             <li key={m.id} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "sent", message: m })}>
-              <div className="text-sm text-slate-500">{m.recipient_email || m.recipient_user_id}</div>
-              <div>{m.body}</div>
-              <div className="text-sm text-slate-500">
+              <div className="text-xs text-slate-500">{m.recipient_email || m.recipient_user_id}</div>
+              <div className="text-sm">{m.body}</div>
+              <div className="text-xs text-slate-500">
                 {formatTime(m.sent_at)} · {m.delivery_status} {m.read_at ? `· dibaca ${formatTime(m.read_at)}` : ""}
               </div>
               {m.delivery_status === "failed" ? (
@@ -264,15 +270,21 @@ export function MessagesApp({ user }: Props) {
         ) : (
           <ul className="space-y-2">
             {received.map((m) => (
-            <li key={m.id} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "received", message: m })}>
-              <div className="text-sm text-slate-500">{m.sender_email || m.sender_user_id}</div>
-              <div>{m.body}</div>
-              <div className="text-sm text-slate-500">
-                {formatTime(m.received_at)} {m.read_at ? `· dibaca ${formatTime(m.read_at)}` : ""}
+            <li
+              key={m.id}
+              className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 sm:items-start"
+              onClick={() => setSelected({ kind: "received", message: m })}
+            >
+              <div className="col-span-1 sm:col-span-1">
+                <div className="text-xs text-slate-500">{m.sender_email || m.sender_user_id}</div>
+                <div className="text-sm">{m.body}</div>
+                <div className="text-xs text-slate-500">
+                  {formatTime(m.received_at)} {m.read_at ? `· dibaca ${formatTime(m.read_at)}` : ""}
+                </div>
               </div>
               <button
                 type="button"
-                className="mt-1 block w-full rounded border border-blue-700 bg-blue-600 px-3 py-1 text-xs text-white sm:inline-block sm:w-auto sm:text-sm dark:border-blue-500"
+                className="mt-1 rounded border border-blue-700 bg-blue-600 px-3 py-1 text-xs text-white sm:w-fit sm:justify-self-end sm:text-sm dark:border-blue-500"
                 disabled={false}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -297,18 +309,18 @@ export function MessagesApp({ user }: Props) {
           <div className="space-y-2 p-4">
             {selected.kind === "sent" ? (
               <>
-                <div className="text-sm text-slate-500">{selected.message.recipient_email || selected.message.recipient_user_id}</div>
-                <div>{selected.message.body}</div>
-                <div className="text-sm text-slate-500">
+                <div className="text-xs text-slate-500">{selected.message.recipient_email || selected.message.recipient_user_id}</div>
+                <div className="text-sm">{selected.message.body}</div>
+                <div className="text-xs text-slate-500">
                   {formatTime(selected.message.sent_at)} · {selected.message.delivery_status}
                   {selected.message.read_at ? ` · dibaca ${formatTime(selected.message.read_at)}` : ""}
                 </div>
               </>
             ) : (
               <>
-                <div className="text-sm text-slate-500">{selected.message.sender_email || selected.message.sender_user_id}</div>
-                <div>{selected.message.body}</div>
-                <div className="text-sm text-slate-500">
+                <div className="text-xs text-slate-500">{selected.message.sender_email || selected.message.sender_user_id}</div>
+                <div className="text-sm">{selected.message.body}</div>
+                <div className="text-xs text-slate-500">
                   {formatTime(selected.message.received_at)}
                   {selected.message.read_at ? ` · dibaca ${formatTime(selected.message.read_at)}` : ""}
                 </div>
