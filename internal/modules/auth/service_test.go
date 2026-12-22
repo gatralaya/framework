@@ -111,6 +111,26 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	}
 }
 
+func TestOTPLoginDoesNotAutoSetDisplayNameFromEmail(t *testing.T) {
+	sent := stubOTPSender(t, false)
+	db := testDB(t)
+	service := NewService(NewRepository(db), "test-secret")
+
+	if _, _, err := service.RequestOTP("Joni@Example.com", "id"); err != nil {
+		t.Fatalf("request OTP: %v", err)
+	}
+	code := sent["joni@example.com"]
+
+	res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
+	if err != nil {
+		t.Fatalf("verifikasi: %v", err)
+	}
+
+	if res.User.DisplayName != "" {
+		t.Fatalf("display name tidak boleh di-set otomatis dari email setelah login: got %q, want empty", res.User.DisplayName)
+	}
+}
+
 func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 	sent := stubOTPSender(t, false)
 	db := testDB(t)

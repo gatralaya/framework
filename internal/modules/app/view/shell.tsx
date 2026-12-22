@@ -263,7 +263,6 @@ export function AppShell({
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [accountPanelOpen, setAccountPanelOpen] = useState(false);
   const [displayNameSaving, setDisplayNameSaving] = useState(false);
-  const [showNameModal, setShowNameModal] = useState(false);
   const sidebarToggleLabel = t(
     sidebarCollapsed ? "app.nav.expand_sidebar" : "app.nav.collapse_sidebar",
   );
@@ -278,7 +277,6 @@ export function AppShell({
   useEffect(() => {
     setAccountDisplayName(navDisplayName);
     setDisplayNameDraft(navDisplayName);
-    if (accountEmail && !navDisplayName) setShowNameModal(true);
   }, [accountEmail, navDisplayName]);
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
@@ -539,41 +537,6 @@ export function AppShell({
               {t("auth.card.logout")}
             </Button>
           </div>
-        </div>
-      </Modal>
-      <Modal
-        open={showNameModal}
-        title={t("auth.onboarding.name_title")}
-        closeLabel={t("app.nav.close")}
-        onClose={() => {}}
-      >
-        <div className="space-y-3 p-4 sm:p-6">
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {t("auth.onboarding.name_sub")}
-          </p>
-          <input
-            className="input w-full"
-            value={displayNameDraft}
-            onChange={(e) => setDisplayNameDraft(e.target.value)}
-            maxLength={50}
-            autoFocus
-          />
-          <Button
-            disabled={displayNameSaving || !displayNameDraft.trim()}
-            onClick={async () => {
-              setDisplayNameSaving(true);
-              try {
-                await updateDisplayName(displayNameDraft);
-                setAccountDisplayName(displayNameDraft.trim());
-                setShowNameModal(false);
-              } finally {
-                setDisplayNameSaving(false);
-              }
-            }}
-            className="w-full justify-center"
-          >
-            {displayNameSaving ? t("auth.form.loading") : t("auth.onboarding.name_save")}
-          </Button>
         </div>
       </Modal>
     </div>

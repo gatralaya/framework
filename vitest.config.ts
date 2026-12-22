@@ -6,5 +6,6 @@ export default defineConfig({
     globals: true,
     include: ["internal/**/*.{test,spec}.{ts,tsx}"],
     maxWorkers: 2,
+    setupFiles: ["./internal/setupTests.ts"],
   },
 });

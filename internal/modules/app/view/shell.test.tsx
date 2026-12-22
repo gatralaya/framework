@@ -279,9 +279,39 @@ describe("AppShell account settings", () => {
         name: t("app.nav.close_settings"),
       }),
     );
-    await waitFor(() =>
-      expect((dialog as HTMLDialogElement).open).toBe(false),
+      await waitFor(() =>
+        expect((dialog as HTMLDialogElement).open).toBe(false),
+      );
+  });
+});
+
+describe("AppShell onboarding display name modal", () => {
+  it("tidak menampilkan modal onboarding nama tampilan bila tidak ada display name", () => {
+    render(
+      <AppShell
+        title="Dashboard"
+        nav={
+          <SiteNav
+            items={[{ key: "dashboard", href: "/app", labelKey: "app.menu.dashboard" }]}
+            username="joni@example.com"
+            displayName=""
+          />
+        }
+        rightHeader={null}
+      >
+        <p>Dashboard content</p>
+      </AppShell>,
     );
+
+    const onboardingModal = screen.queryByRole("dialog", {
+      name: t("auth.onboarding.name_title"),
+    });
+    expect(onboardingModal).toBeNull();
+
+    const saveButton = screen.queryByRole("button", {
+      name: t("auth.onboarding.name_save"),
+    });
+    expect(saveButton).toBeNull();
   });
 });
 

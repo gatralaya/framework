@@ -302,28 +302,6 @@ func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (*AuthRespons
 	if err != nil {
 		return nil, err
 	}
-	// Pengguna yang masuk lewat email tidak perlu modal nama tampilan:
-	// nama tampilan diambil dari bagian sebelum '@' pada email.
-	if strings.TrimSpace(user.DisplayName) == "" {
-		current, _ := s.repo.GetDisplayName(user.ID)
-		if strings.TrimSpace(current) != "" {
-			user.DisplayName = current
-		} else {
-			local := email
-			if i := strings.IndexByte(local, '@'); i >= 0 {
-				local = local[:i]
-			}
-			local = strings.TrimSpace(local)
-			if len(local) > 50 {
-				local = local[:50]
-			}
-			if local != "" {
-				if err := s.repo.SetDisplayName(user.ID, local); err == nil {
-					user.DisplayName = local
-				}
-			}
-		}
-	}
 	return s.createSession(user)
 }
 
