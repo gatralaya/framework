@@ -574,13 +574,13 @@ export function TasksPage({
       return;
     }
     let cancelled = false;
-    lastFetchedWorkspaceRef.current = activeWorkspaceID;
     setLoadingTasks(true);
     setError("");
     (async () => {
       try {
         const data = await listTasks(username, activeWorkspaceID || undefined);
         if (cancelled) return;
+        lastFetchedWorkspaceRef.current = activeWorkspaceID;
         setItems(data.tasks);
         if (data.workspace) {
           setWorkspaces((current) => {

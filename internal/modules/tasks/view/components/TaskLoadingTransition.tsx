@@ -48,6 +48,12 @@ export function TaskLoadingTransition({ loading, view, children }: Props) {
   const showSkeleton = loading || phase !== "loaded";
   const contentVisible = phase !== "loading";
   const fading = !loading && phase === "fading";
+  // Sembunyikan konten seketika saat loading/view switch agar konten lama
+  // tidak memudar dan menampilkan halaman aktual sebelum skeleton.
+  const contentTransition =
+    phase === "loading"
+      ? "motion-reduce:transition-none"
+      : "transition-opacity duration-200 ease-out motion-reduce:transition-none";
 
   return (
     <div className="grid">
@@ -63,7 +69,7 @@ export function TaskLoadingTransition({ loading, view, children }: Props) {
       )}
       {!loading && (
         <div
-          className={`col-start-1 row-start-1 transition-opacity duration-200 ease-out motion-reduce:transition-none ${
+          className={`col-start-1 row-start-1 ${contentTransition} ${
             contentVisible ? "opacity-100" : "opacity-0"
           }`}
         >
