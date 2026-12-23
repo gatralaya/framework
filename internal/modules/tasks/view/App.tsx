@@ -342,7 +342,7 @@ export function TasksPage({
   const [busy, setBusy] = useState(false);
   const [loadingTasks, setLoadingTasks] = useState(true);
   const [workspaceReady, setWorkspaceReady] = useState(false);
-  const [loadingArchive, setLoadingArchive] = useState(false);
+  const [loadingArchive, setLoadingArchive] = useState(view === "archive");
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [listCollapsed, setListCollapsed] = useState<Record<string, boolean>>(
