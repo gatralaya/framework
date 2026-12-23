@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useId,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -341,6 +342,7 @@ export function TasksPage({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loadingTasks, setLoadingTasks] = useState(true);
+  const lastFetchedWorkspaceRef = useRef("");
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [loadingArchive, setLoadingArchive] = useState(view === "archive");
   const [addingGroup, setAddingGroup] = useState(false);
@@ -567,7 +569,12 @@ export function TasksPage({
       setLoadingTasks(false);
       return;
     }
+    if (activeWorkspaceID === lastFetchedWorkspaceRef.current) {
+      setLoadingTasks(false);
+      return;
+    }
     let cancelled = false;
+    lastFetchedWorkspaceRef.current = activeWorkspaceID;
     setLoadingTasks(true);
     setError("");
     (async () => {

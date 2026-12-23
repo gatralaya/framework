@@ -1166,9 +1166,11 @@ describe("TasksPage", () => {
     for (const view of ["backlog", "board", "list"] as const) {
       rerender(<TasksPage {...props} view={view} />);
       expect(await screen.findByText("Cached task")).toBeTruthy();
-      expect(
-        document.querySelector('[data-task-transition-skeleton="true"]'),
-      ).toBeNull();
+      await waitFor(() =>
+        expect(
+          document.querySelector('[data-task-transition-skeleton="true"]'),
+        ).toBeNull(),
+      );
     }
     expect(
       fetchMock.mock.calls.filter(([path]) => String(path) === taskListPath),

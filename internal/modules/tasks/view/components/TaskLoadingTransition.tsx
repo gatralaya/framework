@@ -13,6 +13,11 @@ type Props = {
 
 export function TaskLoadingTransition({ loading, view, children }: Props) {
   const [phase, setPhase] = useState<Phase>(loading ? "loading" : "loaded");
+  const [prevView, setPrevView] = useState(view);
+  if (view !== prevView) {
+    setPrevView(view);
+    setPhase("loading");
+  }
 
   useEffect(() => {
     if (loading) {

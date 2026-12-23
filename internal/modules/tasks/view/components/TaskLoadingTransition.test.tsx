@@ -53,7 +53,8 @@ describe("TaskLoadingTransition", () => {
     expect(screen.getByText("Loaded tasks")).toBeTruthy();
   });
 
-  it("switches loaded views without showing another skeleton", () => {
+  it("shows the target skeleton before displaying a changed view", () => {
+    vi.useFakeTimers();
     const { rerender } = render(
       <TaskLoadingTransition loading={false} view="board">
         <p>Loaded board</p>
@@ -69,7 +70,11 @@ describe("TaskLoadingTransition", () => {
 
     expect(
       document.querySelector('[data-task-transition-skeleton="true"]'),
-    ).toBeNull();
-    expect(screen.getByText("Loaded list")).toBeTruthy();
+    ).not.toBeNull();
+    expect(screen.getByText("Loaded list").parentElement?.className).toContain(
+      "opacity-0",
+    );
+
+    vi.useRealTimers();
   });
 });
