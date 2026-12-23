@@ -2,7 +2,7 @@
 title: Perbandingan dengan Laravel Go
 description: Perbandingan singkat Gatra Framework dengan Laravel Go berdasarkan dokumentasi resmi Laravel Go (installation).
 section: Panduan
-order: 7
+order: 12
 ---
 
 ## Ruang lingkup
