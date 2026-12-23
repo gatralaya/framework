@@ -21,6 +21,24 @@ than bypassing the orchestrator.
 | Builder | `.opencode/agents/feature-builder.md` |
 | Reviewer | `.opencode/agents/reviewer.md` |
 
+## Freebuff compatibility
+
+Freebuff does not read `.opencode/` natively. This repository bridges it
+without duplicating any procedures or standards:
+
+- `.agents/skills/<name>` are symlinks to `.opencode/skills/<name>`, so
+  Freebuff's project skill loader exposes the exact same skills via
+  `/skill:<name>` or the `skill` tool.
+- `.agents/gatra-*.ts` are thin adapters that read the corresponding
+  `.opencode/agents/*.md` role prompt at runtime (`@Deploy GCE`,
+  `@Feature Builder`, `@Orchestrator`, `@Planner`, `@Reviewer`). Trust the
+  `.agents` directory when Freebuff prompts so these adapters load; for
+  non-interactive runs use `--trust-agents` or `CODEBUFF_TRUST_AGENT_DIRS=1`.
+  Set `GATRA_FREEBUFF_AGENT_MODEL` to override the adapters' default model.
+- Under Freebuff, follow the same role prompts and skills as any other agent:
+  skills are the source of truth, and major feature work still uses the
+  feature-workflow handoffs rather than bypassing the orchestrator.
+
 ## Feature work
 
 - Classify requests as major or minor with
