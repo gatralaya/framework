@@ -23,6 +23,12 @@ type Schedule struct {
 	JobName string
 	Payload func() []byte
 	Enabled func() bool
+	// Time-of-day trigger opsional. Jika HasTimeOfDay true, schedule berjalan
+	// pada jam dan menit tersebut di Location, bukan hanya berdasarkan interval.
+	Hour         int
+	Minute       int
+	Location     *time.Location
+	HasTimeOfDay bool
 }
 
 var (
@@ -189,7 +195,21 @@ func (m *module) processDuePartition(ctx context.Context, workerID, workerCount 
 			log.Printf("module=scheduler schedule=%s action=last_run error=%v", schedule.Name, err)
 			continue
 		}
-		if exists && now.Sub(lastRun) < schedule.Every {
+		target := now
+		if schedule.HasTimeOfDay {
+			loc := schedule.Location
+			if loc == nil {
+				loc = time.UTC
+			}
+			nowLocal := now.In(loc)
+			target = time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), schedule.Hour, schedule.Minute, 0, 0, loc).UTC()
+			if now.Before(target) {
+				continue
+			}
+			if exists && !lastRun.UTC().Before(target) {
+				continue
+			}
+		} else if exists && now.Sub(lastRun) < schedule.Every {
 			continue
 		}
 		if !jobsEnabled {
@@ -204,11 +224,15 @@ func (m *module) processDuePartition(ctx context.Context, workerID, workerCount 
 				continue
 			}
 		}
+		dedupeBucket := now.UnixNano() / schedule.Every.Nanoseconds()
+		if schedule.HasTimeOfDay {
+			dedupeBucket = target.Unix()
+		}
 		if _, err := jobs.Enqueue(ctx, jobs.EnqueueRequest{
 			Name:      schedule.JobName,
 			Payload:   payload,
 			RunAt:     now,
-			DedupeKey: fmt.Sprintf("schedule:%s:%d", schedule.Name, now.UnixNano()/schedule.Every.Nanoseconds()),
+			DedupeKey: fmt.Sprintf("schedule:%s:%d", schedule.Name, dedupeBucket),
 		}); err != nil {
 			log.Printf("module=scheduler schedule=%s action=enqueue error=%v", schedule.Name, err)
 			continue
