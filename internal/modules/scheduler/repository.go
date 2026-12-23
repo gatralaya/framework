@@ -21,9 +21,6 @@ func NewRepository(db *sql.DB) *Repository { return &Repository{db: db} }
 func (r *Repository) RunMigrations() error {
 	ctx := context.Background()
 	store := collectionstore.New(r.db)
-	if _, err := r.db.ExecContext(ctx, `DROP TABLE IF EXISTS "schedules"`); err != nil {
-		return err
-	}
 	_, err := store.EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[3])
 	return err
 }
