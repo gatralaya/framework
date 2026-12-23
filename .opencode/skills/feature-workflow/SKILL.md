@@ -12,16 +12,12 @@ atau kriteria review pada [review skill](/home/dev/project/gatraframework/.openc
 
 ## Kapan workflow ini berlaku
 
-Workflow spec ini hanya untuk perubahan **mayor**. Gunakan triase pada
-[specification skill](/home/dev/project/gatraframework/.opencode/skills/specification/SKILL.md):
-
-- Perubahan mayor memerlukan spec yang disetujui sebelum eksekusi.
-- Perubahan minor pada fitur yang sudah ada—misalnya bug fix terisolasi atau
-  tweak UI/copy/layout berisiko rendah tanpa perubahan kontrak atau keputusan
-  material—tidak memerlukan spec maupun workflow empat agen. Implementasikan
-  langsung dari permintaan pengguna dengan konvensi dan tes yang relevan.
-- Jika dampak atau keputusan material belum jelas, klarifikasi terlebih dahulu;
-  jangan mengklasifikasikan berdasarkan banyaknya file/baris saja.
+Workflow spec ini hanya untuk perubahan **mayor** yang sudah melalui triase dan
+mendapat spec disetujui pada
+[specification skill](/home/dev/project/gatraframework/.opencode/skills/specification/SKILL.md).
+Perubahan minor dijalankan langsung lewat jalur implementasi biasa tanpa spec
+maupun workflow empat agen; bila dampak atau keputusan material belum jelas,
+klarifikasi terlebih dahulu alih-alih mengklasifikasikan dari banyak file/baris.
 
 ## Prinsip wajib
 
@@ -202,7 +198,7 @@ Kembalikan APPROVED atau FINDINGS beserta lokasi dan alasan pelanggaran.
 
 ## Status kompatibel Gatra
 
-- Status protokol baru: `APPROVED` atau `FINDINGS`.
-- Untuk kontrak lama yang masih memakai status Gatra:
-  `PASS -> APPROVED`, `CHANGES_REQUESTED -> FINDINGS`,
-  `BLOCKED -> eskalasi/stop`.
+Status protokol dan pemetaan kontrak lama mengikuti
+[review skill](/home/dev/project/gatraframework/.opencode/skills/review/SKILL.md)
+bagian "Laporkan dan serahkan temuan" (`APPROVED`/`FINDINGS`, `BLOCKED` berarti
+eskalasi ke manusia).

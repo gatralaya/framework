@@ -97,14 +97,15 @@ ikuti konvensi kode dan validasi terfokus yang relevan.
 
 ## Batas arsitektur UI manage Gatra
 
-Untuk CRUD/manage UI yang memerlukan login, gunakan keputusan arsitektur yang
-sudah disetujui di `docs/requirements/private-app-ui/spec.md`: App memiliki satu SPA,
-shell, router, dan registry; halaman React serta client API tetap dimiliki
-modul domain dan berkontribusi melalui `view/private-app.tsx`. URL halaman lama
-dan API backend modul tetap dipertahankan. Spec fitur baru harus memperlakukan
-ini sebagai batas repo, bukan membuka lagi pilihan shell atau SPA per modul.
-Ubah batas tersebut hanya jika pengguna secara eksplisit meminta pengecualian
-dan menyetujui revisi keputusan arsitektur.
+Untuk CRUD/manage UI yang memerlukan login, keputusan arsitektur yang sudah
+disetujui di `docs/requirements/private-app-ui/spec.md` adalah batas repo:
+satu SPA/shell/router/registry milik App, kontribusi modul lewat
+`view/private-app.tsx`, dan URL halaman lama serta API backend modul tetap
+dipertahankan. Detail aturannya ada di
+`.opencode/skills/feature/CONVENTIONS.md` bagian "SPA manage vs SSR publik".
+Spec fitur baru tidak membuka lagi pilihan shell atau SPA per modul; ubah
+batas ini hanya bila pengguna secara eksplisit meminta pengecualian dan
+menyetujui revisi keputusan arsitektur.
 
 ## Prosedur discovery
 

@@ -74,16 +74,15 @@ flowchart TD
 
 ## Validasi
 
-Untuk perubahan konten:
+Validasi pasangan halaman ID/EN dan `go test ./internal/modules/docs/... -count=1`
+mengikuti langkah 2 dan 4 pada `.opencode/skills/docs-bilingual/SKILL.md`. Untuk
+render diagram:
 
-1. Pastikan halaman ID dan EN memiliki slug, struktur, serta makna diagram yang
-   berpasangan.
-2. Jalankan `go test ./internal/modules/docs/... -count=1`.
-3. Buka kedua halaman. Pastikan loader berganti menjadi diagram, elemen tidak
+1. Buka kedua halaman. Pastikan loader berganti menjadi diagram, elemen tidak
    bertumpuk, dan diagram tetap berada di tengah container.
-4. Uji tema terang dan gelap; pastikan teks, shape, border diagram, dan
+2. Uji tema terang dan gelap; pastikan teks, shape, border diagram, dan
    background container tetap terbaca.
-5. Periksa console browser untuk kegagalan render.
+3. Periksa console browser untuk kegagalan render.
 
 Jika mengubah renderer atau CSS, jalankan tes frontend docs:
 

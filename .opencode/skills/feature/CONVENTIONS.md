@@ -3,55 +3,272 @@
 Pendamping `SKILL.md`. Ikuti pola terdekat di codebase; aturan umum tidak
 mengharuskan setiap modul punya lapisan/file yang tidak dibutuhkannya (YAGNI).
 
+Pembagian sumber kebenaran agar aturan tidak diduplikasi:
+
+- **Prosedur langkah demi langkah:** `.opencode/skills/feature/SKILL.md`.
+- **Standar dan referensi UI/UX:** bagian "Referensi UI/UX: modul Tasks" dan
+  "Standar UI/UX dan konsistensi visual" di dokumen ini.
+- **Manual modul bilingual:** `.opencode/skills/module-manual/SKILL.md`.
+- **Triase dan kontrak spec mayor:** `.opencode/skills/specification/SKILL.md`.
+
 ## Referensi pola terdekat
 
-- Modul backend lengkap (Go): `internal/modules/tasks/` — model, repository,
-  service, handler, routes, module, pages, service_test.
-- Modul backend + sesi: `internal/modules/auth/` — integrasi `framework.CurrentUser`,
-  cookie sesi, halaman login SSR.
-- Frontend CRUD setelah login: `internal/modules/tasks/view/` —
-  `App.tsx`, `api.ts`, `private-app.tsx`, dan komponen; source domain tetap di
-  Tasks, sedangkan App mengorkestrasi route dan shell SPA bersama.
-- Halaman publik SSR: tambahkan template di `view/pages/` hanya jika modul
-  menyediakan view/detail publik yang butuh URL tersendiri, crawlability, atau
-  metadata SEO.
-- Kontribusi frontend ke `/app`:
-  `internal/modules/tasks/view/private-app.tsx`,
+- Backend lengkap (Go): `internal/modules/tasks/` — model, repository, service,
+  handler, routes, module, pages, tes.
+- Sesi dan cookie: `internal/modules/auth/` — `framework.CurrentUser`, cookie
+  sesi, halaman login SSR.
+- Frontend CRUD/manage setelah login: `internal/modules/tasks/view/` — source
+  domain tetap di modul pemiliknya; shell, router, dan registry dimiliki App.
+- Kontribusi ke `/app`: `internal/modules/tasks/view/private-app.tsx`,
   `internal/components/private-app/contract.ts`, dan
   `internal/modules/app/view/app/app.tsx`.
+- Halaman publik SSR: template di `view/pages/` hanya bila modul punya
+  view/detail publik yang butuh URL tersendiri, crawlability, atau metadata SEO.
 
-### Tasks sebagai referensi UI lintas modul
+Tasks adalah **acuan UI/UX**, bukan cetakan wajib: pelajari pola, state, dan
+komponen bersama dari bagian berikut, lalu sesuaikan bentuk tampilan dengan
+kebutuhan domain. Arsip, retensi otomatis, dan kanban bukan persyaratan generik.
 
-Gunakan Tasks untuk mempelajari pola yang sudah berjalan dan komponen bersama,
-bukan untuk mewajibkan setiap modul meniru jenis tampilan atau fitur Tasks.
+## Referensi UI/UX: modul Tasks
 
-- `internal/modules/tasks/view/App.tsx`: orkestrasi data, loading/error/busy,
-  route state, navigasi client-side, dan sinkronisasi URL dengan Back/Forward.
-- `components/TaskBoard.tsx`, `TaskList.tsx`, dan `TaskArchive.tsx`: tampilan
-  aktif dan arsip, grouping, layout responsif, tab aksesibel, serta view
-  opsional. Modul lain hanya menambah Board/List/Archive bila cocok dengan
-  domainnya.
-- `components/TaskCard.tsx`, `TaskCreateModal.tsx`, dan
-  `components/TaskStatusMenu.tsx`: aksi kontekstual, composer modal, edit
-  Markdown, serta reuse kontrol bersama.
-- `internal/components/dropdown/` dan
-  `internal/components/markdown-composer/`: gunakan komponen ini saat
-  kebutuhannya cocok; jangan menduplikasi perilaku, aksesibilitas, atau styling.
-- `internal/modules/app/view/shell.tsx`: `AppShell` membungkus seluruh halaman
-  manage setelah login. Kontribusi modul hanya merender konten domain dan tidak
-  boleh membawa shell, header, atau sidebar kedua. `SiteShell` untuk halaman
-  mandiri yang bukan bagian dari area manage `/app`.
+Bagian ini adalah referensi konkret untuk membangun UI manage yang konsisten.
+Baca file yang disebut sebelum merancang atau mengubah UI modul lain.
 
-Arsip Tasks, retensi otomatis, dan tampilan kanban bukan persyaratan generik.
-Yang dapat digunakan ulang adalah prinsipnya: status/route yang eksplisit,
-state UI yang tersinkron dengan URL bila perlu, kontrol yang konsisten, dan
-perilaku CRUD yang sama di semua tampilan.
+### Peta file
+
+| Area | File |
+|---|---|
+| Kontribusi route, fallback, panel manual | `view/private-app.tsx` |
+| Route/URL, header actions, orkestrasi data & aksi CRUD | `view/App.tsx` (`TasksApp`, `TasksPage`) |
+| Tampilan | `view/components/TaskBoard.tsx`, `TaskList.tsx`, `TaskArchive.tsx` |
+| Item & interaksi | `view/components/TaskCard.tsx`, `TaskStatusMenu.tsx`, `AssigneeAvatar.tsx` |
+| Composer & detail | `view/components/TaskCreateModal.tsx`, `taskComposerLabels.ts`, `components/markdown-composer/` |
+| Subtask & komentar | `view/components/TaskSubtasks.tsx`, `TaskComments.tsx` |
+| Pengaturan & manual | `view/components/ArchiveRetentionForm.tsx`, `TaskManual.tsx` |
+| Loading & skeleton | `view/components/TaskLoadingPage.tsx`, `TaskLoadingSkeleton.tsx`, `TaskLoadingTransition.tsx` |
+| Utilitas | `view/types.ts`, `view/api.ts`, `view/taskDate.ts`, `view/useTaskReorderAnimation.ts` |
+| Tes UI | `view/App.test.tsx` dan `view/components/*.test.tsx`; kontrak fallback ada di `internal/modules/app/view/app/private-router.test.tsx` |
+
+### Kontribusi App dan critical path
+
+- `private-app.tsx` mendaftarkan route `"/tasks"`, `mount: "user"`, `menuKey`,
+  `loadingFallback` (`TasksRouteLoading` membaca `?view=` untuk memilih skeleton
+  yang sesuai), `load` lazy ke `TasksApp`, dan `loadPanel` lazy ke `TaskManual`.
+  Panel manual dimuat setelah halaman utama siap (`pageReadyPath === route.path`
+  di `app.tsx`) agar dependency Markdown tidak menahan konten utama.
+- `TasksApp` menerima `user`, `userLoading`, `onNavigate`, dan `setHeaderActions`
+  dari `PrivatePageProps`. Kontrol khusus route (filter Sprint) dipasang ke
+  header App lewat `setHeaderActions`; bila tidak tersedia, dirender inline
+  bersama pemilih workspace. Jangan membuat shell, header, atau sidebar sendiri.
+
+### Layout, token visual, dan komponen
+
+- **Toolbar satu baris responsif:**
+  `mb-4 flex flex-col items-stretch gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3`.
+  Tab tampilan memakai segmented control
+  `grid grid-cols-3 ... rounded border border-slate-200 bg-slate-100 p-1 sm:inline-flex dark:border-slate-800 dark:bg-slate-900`,
+  tab aktif `bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white`,
+  fokus `focus-visible:ring-2 focus-visible:ring-indigo-500`.
+- **Surface:** kartu `rounded border border-slate-200 bg-white p-3 shadow-sm hover:shadow-md dark:border-slate-800 dark:bg-slate-950`;
+  header grup/kolom `rounded border border-slate-200 bg-slate-100 px-3 py-2 dark:border-slate-800 dark:bg-slate-900`;
+  baris arsip dibungkus satu container berborder dengan pemisah
+  `border-b border-slate-100 dark:border-slate-800/70`.
+- **Kontrol:** pakai `Button` (`primary`/`secondary`/`bare`), `Dropdown`,
+  `TextField`, `CloseButton`, `Modal`, `MarkdownComposerModal`, dan
+  `MarkdownPreview` dari `internal/components/`. Tinggi kontrol `h-7` untuk
+  aksi padat di kartu, `h-8` di header grup, `h-9` di toolbar dan field.
+  `AssigneeAvatar` (inisial + gradasi sky→indigo, atau ikon kosong slate) dipakai
+  ulang untuk trigger dropdown penanggung jawab.
+- **Warna status:** `TASK_STATUS_DOT` di `view/types.ts`
+  (`todo` slate-400, `in_progress` amber-500, `done` emerald-500); titik
+  `aria-hidden="true"`, label status tetap teks i18n.
+- **Tipografi dan teks panjang:** judul kartu `text-sm font-medium leading-5`,
+  metadata `text-[11px] leading-4`, deskripsi arsip `line-clamp-2`,
+  `min-w-0` + `truncate`/`break-words` pada konten fleksibel. Tanggal
+  memakai `<time dateTime>` dengan `Intl.DateTimeFormat(getLang(), ...)` atau
+  waktu relatif (`taskDate.ts`, `Intl.RelativeTimeFormat`) yang diperbarui tiap
+  60 detik.
+- **Responsif:** label sekunder disembunyikan di layar kecil (`hidden sm:inline`,
+  `hidden sm:block`) tetapi aksi tetap punya `aria-label`; toolbar dan aksi
+  arsip memiliki varian mobile (`MobileArchiveRetentionMenu` berbentuk `•••`),
+  dan Board tetap dapat di-scroll horizontal tanpa merusak layout halaman.
+- Setiap permukaan, border, teks, dan kontrol punya pasangan `dark:` yang
+  tetap terbaca; tidak ada warna, radius, atau shadow custom di luar token ini.
+
+### Navigasi, URL, dan state
+
+- URL kanonis: `/<username>/tasks?view=<board|list|backlog|archive>&workspace=...&q=...&sprint=...`.
+  `readTaskRoute` memberi default `view=board`, membuang `sprint` pada
+  `archive`/`backlog`, dan menormalkan URL non-kanonis dengan
+  `history.replaceState`.
+- Perpindahan tampilan/workspace memakai `history.pushState` + `setRoute`;
+  pencarian (`q`) dan filter `sprint` memakai `replaceState` agar tidak
+  membanjiri riwayat. `popstate` menyinkronkan ulang route dan input pencarian.
+  URL lama `/tasks` diarahkan ke `/<username>/tasks` setelah sesi diketahui.
+- State yang patut dibagikan/dipulihkan ada di URL; preferensi workspace
+  disimpan di `localStorage` (`tasks.workspace`) dengan fallback
+  teringat → personal → pertama, dan draft composer dapat dilewatkan lewat
+  `sessionStorage` (`tasks:draft`). State collapse grup dan draft lokal tetap
+  di React state.
+- Workspace yang diminta tidak tersedia menampilkan peringatan
+  `role="alert"` (`tasks.workspace.access_denied`) dan jatuh ke fallback;
+  kegagalan memuat daftar workspace menampilkan `tasks.workspace.error_load`.
+
+### Tampilan dan konsistensi aksi
+
+- **Board:** wrapper `overflow-x-auto overscroll-x-contain pb-1`, grid
+  `grid-flow-col grid-cols-[repeat(var(--group-count),minmax(18rem,20rem))]`
+  dengan `role="region"`, `tabIndex={0}`, dan `data-task-group-id`. Kartu dan
+  header grup dapat di-seret dengan MIME berbeda (`text/plain` untuk ID task,
+  `application/x-gatra-task-group` untuk ID grup); target drop diberi
+  `ring-2 ring-indigo-400`. Pindah urutan/status tetap punya tombol keyboard
+  (panah ↑/↓ pada kartu, ←/→ pada kolom) dan dropdown status. Tombol
+  `+ <tambah task>` hanya pada kolom `todo` dan membuka `TaskCreateModal`.
+- **List & Backlog:** grup dapat dicollapse lewat tombol `aria-expanded` /
+  `aria-controls` dengan konten `hidden`; default `todo` terbuka, grup lain
+  tertutup. Saat pencarian aktif, grup dengan hasil dibuka sementara lewat
+  state terpisah (`listSearchCollapsed`) agar tidak menimpa pilihan collapse
+  pengguna. Pesan grup kosong disembunyikan saat mencari dan digantikan satu
+  pesan `role="status"` bila tidak ada hasil sama sekali (`searchEmpty`).
+- **Archive:** daftar only-read dengan `ArchiveActionsMenu` (detail, pulihkan,
+  hapus). Menu dirender lewat `createPortal` ke `document.body` agar tidak
+  terpotong oleh overflow/stacking, dibuka ke atas bila ruang bawah kurang,
+  menutup pada klik luar/Escape, mengarahkan fokus ke `menuitem` pertama,
+  navigasi Arrow/Home/End, dan mengembalikan fokus ke trigger. Detail arsip
+  dibuka di `Modal` dengan `TaskComments readOnly`. Retensi memakai preset
+  (7/14/28 hari) + nilai kustom, dengan kontrol desktop sebaris dan menu
+  mobile.
+- Aksi domain yang sama (buat, ubah status, tugaskan, edit detail, subtask,
+  arsipkan, hapus) tersedia dan berperilaku konsisten di setiap tampilan.
+
+### Composer, subtask, dan komentar
+
+- `TaskCreateModal` dan detail `TaskCard` memakai `MarkdownComposerModal`
+  (`layout="task-main"`, `initialPreview`, tab Lihat/Edit) dengan `titleField`,
+  dua `TextField` `datetime-local` (`sm:grid-cols-2`), `detailView` berisi
+  `MarkdownPreview`, `description` berisi status/penanggung jawab/waktu,
+  `afterForm` berisi `TaskSubtasks`, `persistentContent` berisi `TaskComments`,
+  serta `attachment`/`uploadAttachment` yang diunggah saat simpan.
+  `taskComposerLabels.ts` memusatkan seluruh label i18n composer (toolbar,
+  format Markdown, lampiran, preview) agar tidak diduplikasi per modal.
+- Simpan dinonaktifkan bila judul kosong atau tidak ada perubahan
+  (`detailsUnchanged`) dengan `saveDisabledMessage` yang menjelaskan alasan.
+  Setiap tombol aksi memakai `aria-label` yang menyertakan judul task.
+- `TaskSubtasks`: relasi induk-anak diturunkan dari `allTasks` (bukan state
+  duplikat), metadata `parent` tetap dipakai bila induk diarsipkan, progress
+  `done/total` dihitung dari grup `is_done`. Penambahan memakai form ringkas
+  satu baris (judul + dropdown assignee); pengubahan detail memakai
+  `MarkdownComposerModal` yang sama dengan izin `readOnly` di tab Lihat.
+- `TaskComments`: utas dengan balasan yang dapat dibuka/tutup
+  (`aria-expanded`, `hidden`, `border-l-2`), batas 2.000 karakter dengan
+  penghitung, paginasi `next_cursor`, izin edit (penulis) dan hapus
+  (penulis atau owner workspace), error dengan tombol coba lagi, serta mode
+  `readOnly` untuk task arsip.
+
+### State loading, skeleton, dan transisi
+
+- `TaskLoadingPage` = `LoadingToolbar` yang meniru tablist + kolom pencarian +
+  aksi kanan sesuai `view`, lalu `TaskLoadingSkeleton`; dipakai baik saat
+  `userLoading` maupun sebagai `loadingFallback` route (dengan
+  `data-route-skeleton="tasks"`).
+- `TaskLoadingSkeleton` punya varian per view: `BoardSkeleton` (3 kolom,
+  header, 2 kartu, tombol tambah putus-putus di `todo`), `ListSkeleton`
+  (3 header grup, 2 kartu hanya di `todo` yang default terbuka),
+  `BacklogSkeleton` (satu grup `todo`), dan `ArchiveSkeleton` (3 baris
+  `min-h-20` dengan placeholder menu aksi). Skeleton memakai wrapper, border,
+  spacing, breakpoint, dan kelas dark yang **sama** dengan konten loaded;
+  hanya isi visual diganti blok `bg-slate-200 dark:bg-slate-800`.
+- `TaskLoadingTransition` menumpuk skeleton dan konten pada satu sel grid
+  (`col-start-1 row-start-1`) sehingga footprint identik. Saat data dimuat
+  atau view berganti, konten lama disembunyikan seketika dan skeleton
+  langsung tampil; setelah data siap skeleton memudar keluar
+  (`FADE_DURATION_MS = 200`, `0` bila `prefers-reduced-motion: reduce`).
+- Root halaman memakai `aria-busy={loadingTasks || loadingArchive || busy}`;
+  `role="status"` hanya untuk pesan loading/hasil pencarian kosong,
+  `role="alert"` untuk error. Kegagalan muat pengaturan arsip tidak
+  memblokir daftar arsip.
+- Cache data per workspace (`lastFetchedWorkspaceRef`,
+  `lastFetchedArchiveWorkspaceRef`): berpindah view dalam workspace yang sama
+  tidak memicu refetch; penanda cache ditulis **setelah** request berhasil
+  agar tidak terjadi flash konten kosong.
+
+### Animasi dan optimistic update
+
+- `useTaskReorderAnimation` menganimasikan perubahan urutan task/grup dengan
+  FLIP (`getBoundingClientRect` + `element.animate`, 220 ms
+  `cubic-bezier(0.2, 0, 0, 1)`) berdasarkan `data-task-id` /
+  `data-task-group-id`, dan dilewati bila `prefers-reduced-motion: reduce`.
+- `moveTask` memperbarui posisi secara optimistis lewat `replaceMovedTask`
+  (menormalkan `position` tiap grup), lalu mengganti dengan respons server;
+  pada kegagalan, error ditampilkan dan state dikembalikan ke status/posisi
+  sebelumnya. `assign` dan `saveTask` mengganti item dengan respons server
+  serta menyinkronkan metadata `parent` pada subtask terkait.
+
+## Standar UI/UX dan konsistensi visual
+
+Terapkan standar ini pada semua fitur; lihat bagian Tasks di atas untuk
+contoh konkret kelas, komposisi, dan perilaku yang sudah berjalan.
+
+- **Shell yang sudah ada.** Semua UI manage terautentikasi dirender di dalam
+  `AppShell` milik App melalui `view/private-app.tsx`. Modul tidak membuat
+  `SiteShell`, entry `createRoot`, router, header, sidebar, navigasi mobile,
+  pemilih tema/bahasa, atau kontrol akun sendiri. `SiteShell` hanya untuk
+  halaman mandiri di luar area manage `/app`.
+- **Hierarki halaman.** Tampilkan konteks/judul, tab atau filter, aksi utama
+  di dekat area yang dipengaruhinya, lalu konten. Bedakan container dan item
+  di dalamnya secara konsisten; jaga alignment, ukuran kontrol, dan jarak
+  antar elemen. Atur lebar dan padding responsif tanpa memperkenalkan layout
+  global baru.
+- **Konsistensi visual.** Salin kelas Tailwind, spacing, ukuran kontrol,
+  border, surface, dan status dari modul terdekat (Tasks, Messages, App)
+  sebelum membuat gaya baru. Gunakan token warna yang ada (slate, sky,
+  indigo, emerald, rose, amber) beserta pasangan `dark:`, border lembut
+  (`border-slate-200`/`dark:border-slate-800`,
+  `border-slate-300`/`dark:border-slate-700`), radius yang sama, dan font
+  aplikasi (Inter). Hindari warna hex/rgb acak, `font-family` custom,
+  shadow/border custom, file CSS tambahan, dan kelas arbitrary untuk UI rutin.
+  Reuse `Card`, `Button`, `Dropdown`, `Modal`, `TextField`, `Avatar`, dan
+  composer bersama; bila butuh variasi, tambahkan variant ke komponen bersama,
+  bukan duplikasi markup. Jangan memakai standar visual provider/agent lain.
+- **Responsif berdasarkan tugas.** Gunakan grid/kolom saat ruang tersedia;
+  pada layar kecil, stack atau sediakan scrolling yang disengaja. Periksa teks
+  panjang, toolbar yang membungkus, overflow horizontal, dan target sentuh.
+  Breakpoint mengikuti pola `sm:`/`md:`/`lg:` yang sudah ada.
+- **Interaksi sesuai kompleksitas.** Modal composer cocok untuk create/edit
+  ringkas atau ber-Markdown; form penuh untuk alur panjang; inline form hanya
+  untuk input satu baris seperti subtask. Hindari inline-add untuk form
+  multi-field/rich text. Aksi yang sama harus tersedia dan konsisten di
+  setiap tampilan data. State yang patut dibagikan atau dipulihkan masuk ke
+  URL; gunakan History API dan pertahankan Back/Forward.
+- **State lengkap dan aksesibel.** Sediakan loading, error, empty, dan loaded
+  yang spesifik. Loading memakai `role="status"` dan `aria-busy="true"`,
+  error memakai `role="alert"` (dan jangan tertutupi loading state). Kontrol
+  interaktif memakai elemen semantik, nama aksesibel, `focus-visible`, urutan
+  keyboard yang masuk akal, serta status disabled/busy; tab, menu, dialog, dan
+  dropdown mengikuti pola ARIA/keyboard sesuai role. Jangan menjadikan elemen
+  non-interaktif satu-satunya cara menjalankan aksi.
+- **Skeleton mewakili geometri halaman aktif.** Samakan toolbar dan aksi,
+  wrapper, grup/collapse default, ukuran kontrol, kolom, kartu/baris, margin,
+  padding, serta breakpoint dan scroll dengan state loaded. Ganti hanya isi
+  visual di dalam footprint yang sama; jangan membuka grup yang default-nya
+  tertutup atau menghilangkan kontrol yang terlihat pada state awal loaded.
+  Bila jumlah data belum diketahui, pakai jumlah representatif yang wajar.
+  Route-level fallback dan loading di dalam halaman harus berbagi struktur
+  yang sama bila memungkinkan; cek setiap varian view/route, bukan satu
+  skeleton generik. Uji transisi loading → loaded pada route, data, dan
+  viewport yang sama dengan jaringan diperlambat (bandingkan screenshot atau
+  bounding box region utama pada breakpoint sempit dan lebar).
+- **Optimistic UI.** Boleh dipakai untuk aksi yang mudah direkonsiliasi
+  (mis. reorder), tetapi bila request gagal tampilkan error nyata dan
+  pulihkan/rekonsiliasi state dari server. Server tetap sumber data
+  otoritatif.
+- **Hormati `prefers-reduced-motion`** pada transisi dan animasi reorder.
 
 ## Go
 
 - Ikuti Effective Go. Format dengan `gofmt`/`goimports`. Tangani error eksplisit.
 - Package memakai komentar pembuka `// Package <nama> — <deskripsi>.`.
-- Fungsi/fungsi method diberi komentar satu baris dokumentatif.
+- Fungsi/method diberi komentar satu baris dokumentatif.
 - Error sentinel dideklarasikan di `service.go` sebagai `var Err... = errors.New(...)`.
 - ID memakai `mustID()` (16-byte acak, base64url) seperti modul `tasks`/`auth`.
 - Jangan menambah dependensi eksternal tanpa kebutuhan jelas (stdlib-first).
@@ -61,150 +278,49 @@ perilaku CRUD yang sama di semua tampilan.
 - Pertahankan `strict` (tsconfig). Setiap perubahan `.ts/.tsx` → wajib
   `bun run tsc --noEmit`.
 - ESLint aktif untuk `internal/modules/**/*.{ts,tsx}`.
-- Semua permintaan API memakai `credentials: "include"` (sesi cookie).
-- Reuse komponen bersama: `Card` (`.card`), `Button` (variants primary/secondary/bare),
-  `Avatar`. Jangan buat ulang perilaku/komponen yang sudah ada.
-- Pakai `t("<prefix>.key")` dari `../../../modules/app/view/i18n` (sesuaikan kedalaman path)
-  — tidak ada string hardcode yang tampak ke pengguna.
-
-## Konsistensi visual FE
-
-- Ikuti pola visual yang sudah ada di modul terdekat, terutama Tasks, Messages,
-  dan App. Salin kelas Tailwind, spacing, ukuran kontrol, border, surface, dan
-  status yang sudah dipakai sebelum membuat gaya baru.
-- Gunakan token warna yang ada (slate, sky, indigo, emerald, rose, amber) dan
-  varian dark mode yang sudah berpasangan. Jangan menambah warna hex/rgb acak
-  atau tema baru untuk fitur biasa.
-- Gunakan border lembut yang sudah dipakai (`border-slate-200`,
-  `dark:border-slate-800`, `border-slate-300`, `dark:border-slate-700`) dan
-  radius yang sama (`rounded`, `rounded-lg`, `rounded-full`). Jangan membuat
-  border/shadow custom baru.
-- Gunakan font aplikasi yang sudah ada (Inter melalui kelas global). Jangan
-  menambah `font-family` custom atau ukuran font yang tidak konsisten.
-- Reuse komponen bersama (`Card`, `Button`, `Dropdown`, `Modal`, `TextField`,
-  `Avatar`, composer) sebelum membuat komponen baru. Jika butuh variasi,
-  tambahkan variant ke komponen bersama, bukan duplikasi markup.
-- Hindari CSS baru, file CSS tambahan, atau kelas arbitrary Tailwind untuk UI
-  rutin. Jika perlu style kompleks, gunakan utility classes yang sudah dipakai
-  di modul terdekat.
-- Responsif mengikuti pola yang ada: `sm:`, `md:`, `lg:` dengan breakpoint yang
-  sama. Jangan membuat layout desktop-only tanpa varian mobile.
-- Sebelum mengubah UI, baca 2-3 komponen terdekat dan tiru struktur, kelas,
-  dan state-nya. Jangan memakai standar visual provider/agent lain.
-
-## Layout dan UX modul
-
-- **Gunakan shell yang sudah ada.** Semua UI manage terautentikasi memakai
-  `AppShell` yang disediakan App melalui kontribusi `view/private-app.tsx`.
-  Modul tidak membuat `SiteShell`, entry `createRoot`, router, header, sidebar,
-  navigasi mobile, pemilih tema/bahasa, atau kontrol akun sendiri. `SiteShell`
-  hanya untuk halaman mandiri yang bukan bagian dari manage `/app`.
-- **Buat hierarki halaman yang konsisten.** Tampilkan konteks/judul, tab atau
-  filter jika ada, aksi utama di dekat area yang dipengaruhinya, lalu konten.
-  Atur batas lebar konten dan padding melalui props shell; jangan menetapkan
-  layout global baru untuk satu modul.
-- **Gunakan surface dan kontrol bersama.** Reuse `Card`, `Button`, dropdown,
-  modal, composer, serta token warna/spacing yang ada. Bedakan container dan
-  item di dalamnya secara konsisten; jaga border, background, alignment,
-  ukuran kontrol, dan jarak antar elemen. Dukung light/dark theme.
-- **Responsif berdasarkan tugas pengguna.** Gunakan grid/kolom saat ruang
-  tersedia; pada layar kecil, stack atau sediakan scrolling yang disengaja.
-  Periksa konten panjang, toolbar yang membungkus, dan lebar tombol/input agar
-  tidak overflow atau sulit disentuh.
-- **Pilih interaksi sesuai kompleksitas.** Modal seperti composer Tasks cocok
-  untuk create/edit yang ringkas atau memiliki Markdown; form penuh lebih tepat
-  untuk alur panjang/kompleks. Hindari inline form untuk form multi-field/rich
-  text. Aksi yang sama harus tetap tersedia dan konsisten di setiap tampilan
-  data.
-- **State harus lengkap dan mempertahankan layout.** Sediakan loading, error,
-  empty, dan loaded states yang spesifik; gunakan `role="status"` dan
-  `aria-busy="true"` untuk loading serta `role="alert"` untuk error. Skeleton
-  harus mewakili struktur dan geometri konten loaded, bukan placeholder generik:
-  samakan wrapper, toolbar/kontrol, grouping, ukuran kolom/baris/kartu, spacing,
-  serta perilaku responsif dan overflow. Pertahankan bagian yang tampak pada
-  state loaded awal; jangan membuka semua grup atau meniadakan baris/kontrol
-  sehingga halaman meloncat setelah data masuk. Jika jumlah data belum
-  diketahui, gunakan jumlah representatif yang wajar. Hindari layout shift
-  tanpa menyembunyikan error atau empty state.
-- **Aksesibilitas adalah bagian dari layout.** Gunakan elemen semantik, nama
-  aksesibel, focus-visible, dan keyboard interaction sesuai role. Tab harus
-  punya selected state dan navigasi keyboard yang sesuai; menu, dialog, dan
-  dropdown memakai komponen bersama bila tersedia.
+- Semua permintaan API memakai `credentials: "include"` (sesi cookie) dan
+  `encodeURIComponent(id)` untuk id di path.
+- Pisahkan orkestrasi SPA (API, state, navigasi) dari komponen tampilan:
+  turunkan data dan callback lewat props; `view/api.ts` adalah client API
+  modul, bukan tempat aturan bisnis/otorisasi.
 
 ## i18n
 
-- `locales/id.json` dan `locales/en.json` adalah sumber tunggal wording.
-- Bahasa default `id`; `Supported = ["id", "en"]`.
+- `locales/id.json` dan `locales/en.json` adalah sumber tunggal wording
+  (default `id`; `Supported = ["id", "en"]`). Pakai `t("<prefix>.key")` dari
+  `../../../modules/app/view/i18n` (sesuaikan kedalaman path); tidak ada
+  string hardcode yang tampak ke pengguna.
 - Key error backend umum memakai awalan `err.` (mis. `err.unauthorized`,
-  `err.invalid_body`). Key error modul memakai `err.<nama>_*`.
+  `err.invalid_body`); key error modul memakai `err.<nama>_*`.
 - Key teks UI memakai awalan nama modul (mis. `tasks.header`, `tasks.empty`).
 
 ## Manual modul bilingual
 
-- Untuk manual bilingual modul, ikuti
-  `.opencode/skills/module-manual/SKILL.md`; kontennya berada di
+- Ikuti `.opencode/skills/module-manual/SKILL.md`; konten berada di
   `internal/modules/<nama>/manual/{id,en}/manual.md`.
 
 ## SPA manage vs SSR publik
 
-- **Semua manage CRUD setelah login adalah satu SPA privat.** App di
-  `internal/modules/app` memiliki entry, shell, router, dan registry. Setiap
-  modul menyimpan halaman React, client API TypeScript, tes, dan route/backend
-  API-nya sendiri, lalu memasang UI melalui `view/private-app.tsx`. URL halaman
-  lama tetap berlaku, tetapi modul tidak menghasilkan entry atau shell SPA
-  privat mandiri.
-- Entry HTML manage hanya menjadi shell/bootstrap;
-  UI list, detail privat, form, filter, pagination, create, update, dan delete
-  dirender serta dinavigasikan di client tanpa full-page reload. Jangan merender
+- **Satu SPA privat untuk semua manage CRUD setelah login.** App di
+  `internal/modules/app` memiliki entry, shell, router, dan registry. Modul
+  menyimpan halaman React, client API TypeScript, tes, dan route/backend
+  API-nya sendiri, lalu memasang UI melalui `view/private-app.tsx`. URL
+  halaman lama tetap berlaku; modul tidak menghasilkan entry atau shell SPA
+  privat mandiri. Entry HTML manage hanya shell/bootstrap; jangan merender
   data CRUD privat di HTML/SSR.
-- **Gunakan SSR secara selektif** untuk view/detail yang memang publik dan
-  perlu crawlability, preview saat dibagikan, atau metadata SEO. Render konten
-  utama dan metadata penting di server; data sensitif tidak boleh ikut ke HTML.
-  Jangan menambah SSR hanya demi membuat React bisa mount.
-- API adalah sumber data otoritatif. Validasi input, kepemilikan resource, dan
-  otorisasi dilakukan server-side pada setiap operasi; proteksi UI/client-side
-  tidak dianggap sebagai kontrol akses.
-- Halaman SPA yang menunggu API menampilkan loading state pada lingkup yang
-  tepat, lalu state data/error/empty. Loading state harus accessible (mis.
-  `role="status"` dan `aria-busy="true"`) dan tidak menutupi error atau empty state.
-- Skeleton harus mencerminkan struktur **dan footprint** halaman yang sedang
-  dimuat, bukan placeholder generik. Selaraskan toolbar dan aksi, wrapper,
-  jumlah/keadaan grup yang tampak, ukuran kontrol, kolom, kartu/baris, margin,
-  padding, serta breakpoint/scroll dengan state loaded. Isi data dapat
-  digantikan blok skeleton, tetapi layout luar dan ketinggian elemen utama harus
-  tetap sepadan.
-- Bila ada route-level fallback dan loading state di dalam halaman, keduanya
-  harus memakai struktur/komponen bersama bila memungkinkan. Cek masing-masing
-  view/route karena skeleton yang cocok untuk satu varian belum tentu cocok
-  untuk varian lain.
-- Untuk bug jitter, bandingkan loading dan loaded pada route, data, dan viewport
-  yang sama dengan jaringan diperlambat; periksa screenshot atau bounding box
-  region utama dan breakpoint sempit/lebar. Tes harus memeriksa varian dan
-  struktur skeleton yang relevan, bukan hanya keberadaan `role="status"`.
-  Kesesuaian geometri SSR diwajibkan hanya untuk konten SSR yang benar-benar
-  dihidrasi, bukan untuk shell SPA.
-- Route SPA harus mendukung direct load dan refresh; state yang patut dibagikan
-  (mis. pencarian, filter, halaman, atau tab) disimpan di URL bila sesuai.
-  Gunakan navigasi client-side untuk perpindahan internal dan pertahankan
-  perilaku back/forward browser.
-- Ikuti pola `TasksApp` di `internal/modules/tasks/view/App.tsx`: parse route
-  awal dari URL, normalisasi URL non-canonical, update URL dengan History API,
-  dengarkan `popstate`, dan sinkronkan tab/submenu aktif. Tentukan fallback
-  route yang stabil. Hindari full-page reload dalam modul; gunakan navigasi
-  browser normal untuk keluar ke modul/halaman lain.
-- Pisahkan orkestrasi SPA (API, state, navigasi) dari komponen tampilan.
-  Komponen turunan menerima data dan aksi melalui props; `view/api.ts` menjadi
-  client API modul, bukan tempat aturan bisnis/otorisasi.
-- Shell manage tidak menampilkan data pengguna sebelum sesi diverifikasi.
-  Route manage yang gagal autentikasi mengarahkan ke login; seluruh API tetap
-  mengembalikan respons unauthorized yang sesuai.
-- Bila menggunakan optimistic update, pulihkan state atau rekonsiliasi dari
-  respons server saat gagal; tampilkan error nyata. Server tetap sumber data
-  otoritatif.
-- Untuk halaman publik yang dihidrasi, pastikan markup SSR dan hasil React
-  konsisten agar konten tidak bergeser atau berubah setelah JavaScript berjalan.
-- Untuk SEO, markup SSR memuat konten utama dan metadata, bukan hanya
-  placeholder `#app` yang menunggu bundle client.
+- **SSR selektif** hanya untuk view/detail publik yang butuh crawlability,
+  preview saat dibagikan, atau metadata SEO. Render konten utama dan metadata
+  penting di server; data sensitif tidak boleh ikut ke HTML, dan markup SSR
+  harus konsisten dengan hasil React saat dihidrasi. Jangan menambah SSR hanya
+  demi membuat React bisa mount.
+- Route manage harus mendukung direct load/refresh. Shell manage tidak
+  menampilkan data pengguna sebelum sesi diverifikasi; pengguna tanpa sesi
+  diarahkan ke login. API adalah sumber otoritatif: validasi input,
+  kepemilikan resource, dan otorisasi dilakukan server-side pada setiap
+  operasi; proteksi UI/client-side bukan kontrol akses.
+- Ikuti pola `TasksApp` di `internal/modules/tasks/view/App.tsx` untuk
+  normalisasi URL kanonis, `popstate`, dan sinkronisasi state navigasi;
+  gunakan navigasi browser normal untuk keluar ke modul/halaman lain.
 
 ## Persistence: `collectionstore` sebagai default
 
@@ -242,13 +358,17 @@ perilaku CRUD yang sama di semua tampilan.
 
 ## Tes & quality gate
 
+Satu-satunya daftar perintah quality gate; `SKILL.md` merujuk ke bagian ini.
+
 - Setiap perubahan perilaku → tes regresi pada suite terdekat: Go untuk
   backend/API dan SSR publik bila ada, Vitest untuk UI/API client. Jangan
   memaksa `service_test.go` atau tes TS pada modul yang tak punya perilaku di
-  lapisan itu.
+  lapisan itu. Untuk SPA, cakup route awal/direct load, sinkronisasi URL dan
+  Back/Forward, aksi CRUD penting, serta state loading/error/empty yang
+  relevan. Untuk skeleton, uji varian view/route dan struktur utama yang
+  terlihat (grup/kartu representatif serta toolbar yang sesuai), bukan hanya
+  keberadaan `role="status"`.
 - Tes harus ditulis DAN dijalankan (exit 0) sebelum menyatakan selesai.
-- Major change (lintas modul, data persisten, auth/otorisasi, alur inti) → wajib
-  tes integrasi + E2E; unit test saja tidak cukup. Data terisolasi, bukan produksi.
 - Iterasi: jalankan tes terfokus yang mencakup perubahan dulu, lalu quality gate:
   - Go: `go test ./internal/modules/<nama>/... -count=1`
   - Frontend: `bun run vitest run internal/modules/<nama>`
@@ -256,22 +376,20 @@ perilaku CRUD yang sama di semua tampilan.
   - Build frontend: `bun run build`; pastikan entry bersama
     `static/js/entry.js` dan lazy chunks kontribusi terbangun. Modul manage
     tidak menghasilkan bundle SPA privat sendiri.
-- Sebelum lapor selesai: `make lint` dan `make test`.
-- Untuk change mayor, E2E juga merupakan bagian quality gate; lihat bagian
-  "E2E (server sungguhan, HTTP API)" di bawah.
-- Saat mengganti nama route, template, key, atau kelas bersama, pakai `rg` untuk
-  menemukan semua konsumen (test, skeleton, snapshot).
+- Sebelum lapor selesai: `make lint` dan `make test`. Untuk change mayor
+  (lintas modul, data persisten, auth/otorisasi, alur inti), wajib pula
+  `bun run e2e` (`make e2e`); unit test saja tidak cukup. Data terisolasi,
+  bukan produksi.
+- Saat mengganti nama route, template, key, atau kelas bersama, pakai `rg`
+  untuk menemukan semua konsumen (test, skeleton, snapshot).
 
 ## E2E (server sungguhan, HTTP API)
 
 E2E memverifikasi alur lintas lapisan dengan server Go yang benar-benar
-berjalan, bukan `httptest`. Dipakai untuk perubahan mayor (lintas modul,
-data/auth, alur inti, perubahan rute); unit test dan Vitest tidak menggantikan
-E2E. Runner kanoniknya satu saja:
-
-- `scripts/e2e-workspaces-tasks.cjs` — alur workspaces + tasks, sekaligus
-  referensi pola untuk skenario lain.
-- Entry point: `bun run e2e` (`package.json`) atau `make e2e` (`Makefile`).
+berjalan, bukan `httptest`; unit test dan Vitest tidak menggantikannya.
+Runner kanoniknya satu saja: `scripts/e2e-workspaces-tasks.cjs` (sekaligus
+referensi pola untuk skenario lain). Entry point: `bun run e2e` (`package.json`)
+atau `make e2e` (`Makefile`).
 
 Cara menjalankan:
 
@@ -323,11 +441,7 @@ Menambah skenario:
 - Tutup setiap skenario dengan state bersih (hapus resource yang dibuat) agar
   skenario berikutnya tidak terpengaruh.
 
-Verifikasi wajib:
-
-```bash
-bun run e2e    # harus exit 0 dan mencetak "E2E ... OK"
-```
+Verifikasi wajib: `bun run e2e` harus exit 0 dan mencetak `"E2E ... OK"`.
 
 ## Registrasi & rute
 
@@ -350,6 +464,8 @@ bun run e2e    # harus exit 0 dan mencetak "E2E ... OK"
 - Tambahkan atau perbarui tes struktur dan urutan menu di
   `internal/framework/core/menu_test.go` atau
   `internal/framework/builtins/modules_test.go`.
+
+### Registrasi modul dan rute
 
 - Modul mendaftar via `init()` + `framework.RegisterModule(Register)`.
 - Kode modul mengimpor `internal/framework/core` untuk menghindari siklus
