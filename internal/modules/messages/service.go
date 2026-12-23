@@ -105,6 +105,14 @@ func (s *Service) ListReceived(ctx context.Context, cursor string, limit int) ([
 	return s.repo.ListReceived(ctx, cursor, limit)
 }
 
+func (s *Service) SearchSent(ctx context.Context, query string) ([]MessageSent, error) {
+	return s.repo.SearchSent(ctx, query)
+}
+
+func (s *Service) SearchReceived(ctx context.Context, query string) ([]MessageReceived, error) {
+	return s.repo.SearchReceived(ctx, query)
+}
+
 func (s *Service) CountUnreadReceived(ctx context.Context) (int, error) {
 	return s.repo.CountUnreadReceived(ctx)
 }

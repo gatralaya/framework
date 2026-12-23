@@ -1,7 +1,8 @@
 import type { PrivateAppContribution, PrivatePageProps } from "../../../components/private-app/contract";
+import { MessagesLoadingSkeleton } from "./components/MessagesLoadingSkeleton";
 
 function MessagesRouteLoading() {
-  return <div data-route-skeleton="messages" className="p-4">Memuat pesan...</div>;
+  return <MessagesLoadingSkeleton announce={false} />;
 }
 
 export const privateAppContribution: PrivateAppContribution = {

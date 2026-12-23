@@ -3,6 +3,7 @@ import type { SessionUser } from "../../../components/user-menu";
 import { t } from "../../../modules/app/view/i18n";
 import { Modal } from "../../../components/modal";
 import * as api from "./api";
+import { MessagesLoadingSkeleton } from "./components/MessagesLoadingSkeleton";
 import type { MessageSent, MessageReceived } from "./types";
 
 type Props = { user: SessionUser | null };
@@ -30,8 +31,12 @@ export function MessagesApp({ user }: Props) {
   const [sent, setSent] = useState<MessageSent[]>([]);
   const [received, setReceived] = useState<MessageReceived[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [tab, setTab] = useState<"send" | "sent" | "received">("send");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<{ sent: MessageSent[]; received: MessageReceived[] } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [tab, setTab] = useState<"send" | "sent" | "received">("received");
   const [selected, setSelected] = useState<
     | { kind: "sent"; message: MessageSent }
     | { kind: "received"; message: MessageReceived }
@@ -39,7 +44,11 @@ export function MessagesApp({ user }: Props) {
   >(null);
 
   async function load() {
-    if (!username) return;
+    if (!username) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
     try {
       const [s, r] = await Promise.all([api.listSent(username), api.listReceived(username)]);
       setSent(s.messages ?? []);
@@ -55,12 +64,37 @@ export function MessagesApp({ user }: Props) {
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
     }
   }
 
   useEffect(() => {
     void load();
   }, [username]);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setSearchResults(null);
+      setSearching(false);
+      return;
+    }
+    setSearching(true);
+    const timer = window.setTimeout(async () => {
+      if (!username) return;
+      try {
+        const res = await api.searchMessages(username, q);
+        setSearchResults({ sent: res.sent ?? [], received: res.received ?? [] });
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+        setSearchResults({ sent: [], received: [] });
+      } finally {
+        setSearching(false);
+      }
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, username]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -144,42 +178,84 @@ export function MessagesApp({ user }: Props) {
     <div className="space-y-6">
       {error ? <div role="alert" className="text-red-600">{error}</div> : null}
 
-      <div
-        role="tablist"
-        aria-label={t("messages.tabs")}
-        className="grid grid-cols-3 gap-1 rounded border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900"
-      >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div
+          role="tablist"
+          aria-label={t("messages.tabs")}
+          className="grid w-full grid-cols-2 gap-1 rounded border border-slate-200 bg-slate-100 p-1 dark:border-slate-800 dark:bg-slate-900 sm:inline-flex sm:w-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "received"}
+            onClick={() => setTab("received")}
+            className={`min-w-0 rounded px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs ${tab === "received" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          >
+            {t("messages.received")} ({received.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "sent"}
+            onClick={() => setTab("sent")}
+            className={`min-w-0 rounded px-1.5 py-2 text-[11px] font-medium sm:px-3 sm:py-1.5 sm:text-xs ${tab === "sent" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          >
+            {t("messages.sent")} ({sent.length})
+          </button>
+        </div>
+        <input
+          type="search"
+          aria-label={t("messages.search")}
+          placeholder={t("messages.search")}
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="h-9 min-h-[2.5rem] w-full min-w-0 flex-1 rounded border border-slate-300 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 sm:min-h-0"
+        />
         <button
           type="button"
-          role="tab"
-          aria-selected={tab === "send"}
           onClick={() => setTab("send")}
-          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "send" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
+          className={`inline-flex h-9 w-full items-center justify-center rounded border border-blue-700 bg-blue-600 px-3 text-sm font-medium text-white sm:w-auto ${tab === "send" ? "ring-2 ring-blue-300" : ""}`}
         >
           {t("messages.send")}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "sent"}
-          onClick={() => setTab("sent")}
-          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "sent" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
-        >
-          {t("messages.sent")} ({sent.length})
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "received"}
-          onClick={() => setTab("received")}
-          className={`min-w-0 rounded px-1.5 py-1 text-[10px] font-medium whitespace-nowrap sm:px-3 sm:py-1.5 sm:text-sm ${tab === "received" ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white" : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"}`}
-        >
-          {t("messages.received")} ({received.length})
         </button>
       </div>
 
       <div role="tabpanel">
-        {tab === "send" ? (
+        {searchQuery.trim().length >= 2 ? (
+          searching ? (
+            <MessagesLoadingSkeleton />
+          ) : (
+            <div className="space-y-2">
+              {(searchResults?.received ?? []).map((m) => (
+                <li
+                  key={`r-${m.id}`}
+                  className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950 grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-4 sm:items-start"
+                  onClick={() => setSelected({ kind: "received", message: m })}
+                >
+                  <div className="col-span-1 sm:col-span-1">
+                    <div className="text-xs text-slate-500">{m.sender_email || m.sender_user_id} · Diterima</div>
+                    <div className="text-sm">{m.body}</div>
+                    <div className="text-xs text-slate-500">
+                      {formatTime(m.received_at)} {m.read_at ? `· dibaca ${formatTime(m.read_at as string)}` : ""}
+                    </div>
+                  </div>
+                </li>
+              ))}
+              {(searchResults?.sent ?? []).map((m) => (
+                <li key={`s-${m.id}`} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "sent", message: m })}>
+                  <div className="text-xs text-slate-500">{m.recipient_email || m.recipient_user_id} · Terkirim</div>
+                  <div className="text-sm">{m.body}</div>
+                  <div className="text-xs text-slate-500">
+                    {formatTime(m.sent_at)} · {m.delivery_status} {m.read_at ? `· dibaca ${formatTime(m.read_at as string)}` : ""}
+                  </div>
+                </li>
+              ))}
+              {!searching && (searchResults?.received?.length ?? 0) + (searchResults?.sent?.length ?? 0) === 0 ? (
+                <p className="text-sm text-slate-500">{t("messages.empty")}</p>
+              ) : null}
+            </div>
+          )
+        ) : tab === "send" ? (
           <form onSubmit={handleSend} className="space-y-2">
             <input
               className="rounded border border-slate-300 bg-white px-2 py-1 w-full text-slate-900 placeholder:text-slate-400 focus:border-sky-500 focus:outline-none focus:ring-1 focus:ring-sky-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400"
@@ -251,7 +327,10 @@ export function MessagesApp({ user }: Props) {
             </div>
           </form>
         ) : tab === "sent" ? (
-          <ul className="space-y-2">
+          loading ? (
+            <MessagesLoadingSkeleton />
+          ) : (
+            <ul className="space-y-2">
             {sent.map((m) => (
             <li key={m.id} className="rounded border border-slate-200 bg-white p-2 cursor-pointer dark:border-slate-800 dark:bg-slate-950" onClick={() => setSelected({ kind: "sent", message: m })}>
               <div className="text-xs text-slate-500">{m.recipient_email || m.recipient_user_id}</div>
@@ -267,7 +346,11 @@ export function MessagesApp({ user }: Props) {
             </li>
           ))}
           </ul>
+          )
         ) : (
+          loading ? (
+            <MessagesLoadingSkeleton />
+          ) : (
           <ul className="space-y-2">
             {received.map((m) => (
             <li
@@ -296,6 +379,7 @@ export function MessagesApp({ user }: Props) {
             </li>
           ))}
           </ul>
+          )
         )}
       </div>
 

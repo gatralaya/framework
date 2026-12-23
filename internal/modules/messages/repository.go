@@ -226,6 +226,68 @@ func (r *Repository) ListReceived(ctx context.Context, cursor string, limit int)
 	return items, nextCursor, nil
 }
 
+func (r *Repository) SearchSent(ctx context.Context, query string) ([]MessageSent, error) {
+	query = strings.ToLower(strings.TrimSpace(query))
+	items := []MessageSent{}
+	cursor := ""
+	for {
+		result, err := r.store.Search(ctx, messageSentCollection, collectionstore.SearchOptions{
+			SortBy: "sent_at",
+			Desc:   true,
+			Limit:  100,
+			Cursor: cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for i := range result.Documents {
+			item, err := decodeSent(&result.Documents[i])
+			if err != nil {
+				continue
+			}
+			if query == "" || strings.Contains(strings.ToLower(item.Body), query) {
+				items = append(items, *item)
+			}
+		}
+		if len(result.Documents) < 100 {
+			break
+		}
+		cursor = strconv.Itoa(parseInt(cursor) + 100)
+	}
+	return items, nil
+}
+
+func (r *Repository) SearchReceived(ctx context.Context, query string) ([]MessageReceived, error) {
+	query = strings.ToLower(strings.TrimSpace(query))
+	items := []MessageReceived{}
+	cursor := ""
+	for {
+		result, err := r.store.Search(ctx, messageReceivedCollection, collectionstore.SearchOptions{
+			SortBy: "received_at",
+			Desc:   true,
+			Limit:  100,
+			Cursor: cursor,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for i := range result.Documents {
+			item, err := decodeReceived(&result.Documents[i])
+			if err != nil {
+				continue
+			}
+			if query == "" || strings.Contains(strings.ToLower(item.Body), query) {
+				items = append(items, *item)
+			}
+		}
+		if len(result.Documents) < 100 {
+			break
+		}
+		cursor = strconv.Itoa(parseInt(cursor) + 100)
+	}
+	return items, nil
+}
+
 func (r *Repository) CountUnreadReceived(ctx context.Context) (int, error) {
 	count := 0
 	cursor := ""

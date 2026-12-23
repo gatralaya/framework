@@ -160,6 +160,38 @@ func (h *Handler) searchUsers(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, http.StatusOK, map[string]any{"users": users})
 }
 
+func (h *Handler) searchMessages(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		h.writeError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	service, err := h.serviceForUser(userID)
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	defer service.Release()
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	sent, err := service.SearchSent(r.Context(), query)
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	received, err := service.SearchReceived(r.Context(), query)
+	if err != nil {
+		h.writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if sent == nil {
+		sent = []MessageSent{}
+	}
+	if received == nil {
+		received = []MessageReceived{}
+	}
+	h.writeJSON(w, http.StatusOK, map[string]any{"sent": sent, "received": received})
+}
+
 func (h *Handler) unreadCount(w http.ResponseWriter, r *http.Request) {
 	userID, ok := h.resolveUserID(r)
 	if !ok {

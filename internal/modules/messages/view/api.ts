@@ -1,4 +1,4 @@
-import type { MessageSent, SentListResponse, ReceivedListResponse } from "./types";
+import type { MessageSent, MessageReceived, SentListResponse, ReceivedListResponse } from "./types";
 
 async function request(path: string, opts: RequestInit = {}) {
   const res = await fetch(path, {
@@ -27,6 +27,10 @@ export async function listSent(username: string): Promise<SentListResponse> {
 
 export async function listReceived(username: string): Promise<ReceivedListResponse> {
   return request(`${base(username)}/received`, { method: "GET" }) as Promise<ReceivedListResponse>;
+}
+
+export async function searchMessages(username: string, query: string): Promise<{ sent: MessageSent[]; received: MessageReceived[] }> {
+  return request(`${base(username)}/search?q=${encodeURIComponent(query)}`, { method: "GET" }) as Promise<{ sent: MessageSent[]; received: MessageReceived[] }>;
 }
 
 export async function unreadCount(username: string): Promise<{ count: number }> {
