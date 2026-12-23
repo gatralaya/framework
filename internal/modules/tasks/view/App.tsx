@@ -345,6 +345,7 @@ export function TasksPage({
   const lastFetchedWorkspaceRef = useRef("");
   const [workspaceReady, setWorkspaceReady] = useState(false);
   const [loadingArchive, setLoadingArchive] = useState(view === "archive");
+  const lastFetchedArchiveWorkspaceRef = useRef("");
   const [addingGroup, setAddingGroup] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [listCollapsed, setListCollapsed] = useState<Record<string, boolean>>(
@@ -620,6 +621,10 @@ export function TasksPage({
       setLoadingArchive(false);
       return;
     }
+    if (activeWorkspaceID === lastFetchedArchiveWorkspaceRef.current) {
+      setLoadingArchive(false);
+      return;
+    }
     let cancelled = false;
     setLoadingArchive(true);
     setError("");
@@ -628,6 +633,7 @@ export function TasksPage({
         const archiveData = await listArchivedTasks(username, activeWorkspaceID || undefined);
         if (cancelled) return;
         setArchivedItems(archiveData.tasks ?? []);
+        lastFetchedArchiveWorkspaceRef.current = activeWorkspaceID;
       } catch (err: unknown) {
         if (!cancelled) {
           setArchivedItems([]);
