@@ -21,23 +21,28 @@ than bypassing the orchestrator.
 | Builder | `.opencode/agents/feature-builder.md` |
 | Reviewer | `.opencode/agents/reviewer.md` |
 
-## Freebuff compatibility
+## Freebuff & Kilo Code compatibility
 
-Freebuff does not read `.opencode/` natively. This repository bridges it
-without duplicating any procedures or standards:
+Neither Freebuff nor Kilo Code reads `.opencode/` natively. This repository
+bridges both without duplicating any procedures or standards:
 
-- `.agents/skills/<name>` are symlinks to `.opencode/skills/<name>`, so
-  Freebuff's project skill loader exposes the exact same skills via
-  `/skill:<name>` or the `skill` tool.
+- `.agents/skills/<name>` are symlinks to `.opencode/skills/<name>`. Both
+  Freebuff and Kilo Code discover these project skills (Freebuff via
+  `/skill:<name>` or the `skill` tool; Kilo Code via its skills loader).
+- `.kilo/agents/<name>.md` are symlinks to `.opencode/agents/<name>.md`, so
+  Kilo Code registers the same five subagents (`@deploy-gce`,
+  `@feature-builder`, `@orchestrator`, `@planner`, `@reviewer`) with their
+  original prompts and frontmatter. `kilo.jsonc` leaves `AGENTS.md` to
+  auto-discovery instead of duplicating role prompts as instructions.
 - `.agents/gatra-*.ts` are thin adapters that read the corresponding
-  `.opencode/agents/*.md` role prompt at runtime (`@Deploy GCE`,
+  `.opencode/agents/*.md` role prompt at runtime for Freebuff (`@Deploy GCE`,
   `@Feature Builder`, `@Orchestrator`, `@Planner`, `@Reviewer`). Trust the
   `.agents` directory when Freebuff prompts so these adapters load; for
   non-interactive runs use `--trust-agents` or `CODEBUFF_TRUST_AGENT_DIRS=1`.
   Set `GATRA_FREEBUFF_AGENT_MODEL` to override the adapters' default model.
-- Under Freebuff, follow the same role prompts and skills as any other agent:
-  skills are the source of truth, and major feature work still uses the
-  feature-workflow handoffs rather than bypassing the orchestrator.
+- Under either client, follow the same role prompts and skills: skills are the
+  source of truth, and major feature work still uses the feature-workflow
+  handoffs rather than bypassing the orchestrator.
 
 ## Feature work
 
