@@ -29,6 +29,20 @@ masalah penetapan harga per pengguna pada alat yang di-host vendor.
   vendor, termasuk masalah pricing per pengguna.
 - [Perbandingan dengan Monday.com](comparison-monday) — platform kerja vendor,
   termasuk masalah pricing per kursi dan bucket kursi.
+- [Perbandingan dengan Plane](comparison-plane) — alat manajemen proyek sumber
+  terbuka, termasuk masalah self-hosting dan paket cloud.
+- [Perbandingan dengan Linear](comparison-linear) — alat manajemen proyek vendor,
+  termasuk masalah pricing per pengguna.
+- [Perbandingan dengan Wrike](comparison-wrike) — platform manajemen kerja vendor,
+  termasuk masalah pricing per pengguna.
+- [Perbandingan dengan Symfony](comparison-symfony) — framework PHP, termasuk
+  arsitektur bergaya MVC dan ekosistem.
+- [Perbandingan dengan CakePHP](comparison-cakephp) — framework PHP, termasuk
+  konvensi daripada konfigurasi dan ekosistem.
+- [Perbandingan dengan Django](comparison-django) — framework Python, termasuk
+  arsitektur bergaya MVC dan fitur bawaan.
+- [Perbandingan dengan Spring MVC](comparison-spring-mvc) — framework Java,
+  termasuk arsitektur bergaya MVC dan ekosistem enterprise.
 
 ## Catatan
 

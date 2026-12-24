@@ -29,6 +29,20 @@ per-user pricing concerns for vendor-hosted tools.
   including per-user pricing concerns.
 - [Comparison with Monday.com](comparison-monday) — vendor work platform,
   including per-seat pricing and seat bucketing concerns.
+- [Comparison with Plane](comparison-plane) — open-source project management tool,
+  including self-hosting and cloud plan concerns.
+- [Comparison with Linear](comparison-linear) — vendor project management tool,
+  including per-user pricing concerns.
+- [Comparison with Wrike](comparison-wrike) — vendor work management platform,
+  including per-user pricing concerns.
+- [Comparison with Symfony](comparison-symfony) — PHP framework, including
+  MVC-style architecture and ecosystem concerns.
+- [Comparison with CakePHP](comparison-cakephp) — PHP framework, including
+  convention over configuration and ecosystem concerns.
+- [Comparison with Django](comparison-django) — Python framework, including
+  MVC-style architecture and built-in features.
+- [Comparison with Spring MVC](comparison-spring-mvc) — Java framework, including
+  MVC-style architecture and enterprise ecosystem.
 
 ## Note
 

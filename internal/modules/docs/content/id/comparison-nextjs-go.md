@@ -50,6 +50,17 @@ rujuk dokumentasi resminya.
   yang sensitif CPU atau throughput ke Go tanpa membangun layanan dan deploy
   terpisah, serta bersifat eksperimental dan dapat menerima keterbatasannya.
 
+## Baca juga: Kolokasi
+
+Jika Anda berasal dari Next.js, baca halaman [Kolokasi](colocation) sebelum
+menilai perbandingan ini. Halaman tersebut menjelaskan bagaimana Gatra
+Framework menyimpan backend Go, UI React, i18n, rute, dan tes setiap fitur
+menjadi satu modul di `internal/modules/<name>/`. Ini berbeda dari tata letak
+Next.js yang lazim, di mana rute, komponen, dan handler API dipisah di
+direktori `app/`. Halaman kolokasi menunjukkan bagaimana satu fitur dibangun,
+diuji, dan dirilis sebagai satu unit, yang merupakan perbedaan praktis utama
+yang akan Anda rasakan saat berpindah dari konvensi Next.js.
+
 ## Catatan akurasi
 
 Fakta Next.js di halaman ini diringkas dari pengumuman Next.js 16.5 dan referensi

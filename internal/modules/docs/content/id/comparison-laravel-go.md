@@ -45,6 +45,17 @@ dokumentasi resminya.
   (CLI, starter Inertia/React/Tailwind, fitur full-stack bawaan, ekosistem dan
   jalur deploy seperti Laravel Cloud) dan nyaman mengikuti konvensi Laravel.
 
+## Baca juga: Kolokasi
+
+Jika Anda berasal dari Laravel, baca halaman [Kolokasi](colocation) sebelum
+menilai perbandingan ini. Halaman tersebut menjelaskan bagaimana Gatra
+Framework menyimpan backend Go, UI React, i18n, rute, dan tes setiap fitur
+menjadi satu modul di `internal/modules/<name>/`. Ini berbeda dari tata letak
+Laravel yang lazim, di mana kode backend, view, dan aset frontend dipisah ke
+beberapa direktori. Halaman kolokasi menunjukkan bagaimana satu fitur dibangun,
+diuji, dan dirilis sebagai satu unit, yang merupakan perbedaan praktis utama
+yang akan Anda rasakan saat berpindah dari konvensi Laravel.
+
 ## Catatan akurasi
 
 Fakta Laravel Go di halaman ini diringkas dari dokumentasi instalasi resmi

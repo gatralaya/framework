@@ -219,10 +219,42 @@ function DocNav({
   activeSlug: string;
   onNavigate: (href: string) => void;
 }) {
+  const sectionRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [highlightedKey, setHighlightedKey] = useState<string | null>(null);
+  const activeSectionKey =
+    sections.find((section) =>
+      section.items.some((item) => item.slug === activeSlug),
+    )?.key ?? null;
+
+  useEffect(() => {
+    if (!activeSectionKey) return;
+    setHighlightedKey(activeSectionKey);
+    const element = sectionRefs.current[activeSectionKey];
+    if (typeof element?.scrollIntoView === "function") {
+      element.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    const timer = window.setTimeout(() => setHighlightedKey(null), 1400);
+    return () => window.clearTimeout(timer);
+  }, [activeSectionKey, activeSlug]);
+
   return (
     <nav aria-label={t("docs.nav.label")} className="space-y-6">
-      {sections.map((section) => (
-          <div key={section.key}>
+      {sections.map((section) => {
+        const highlighted = highlightedKey === section.key;
+        return (
+          <div
+            key={section.key}
+            id={`docs-nav-section-${section.key}`}
+            ref={(node) => {
+              sectionRefs.current[section.key] = node;
+            }}
+            className={
+              "rounded-md transition-all duration-500 " +
+              (highlighted
+                ? "bg-sky-50/70 ring-2 ring-sky-400/60 dark:bg-sky-950/30"
+                : "")
+            }
+          >
             <p className="mb-2 px-2 text-xs font-semibold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               {section.title}
             </p>
@@ -249,7 +281,8 @@ function DocNav({
               })}
             </ul>
           </div>
-        ))}
+        );
+      })}
     </nav>
   );
 }
@@ -450,12 +483,22 @@ export function DocsPage({ lang, sections, page }: Props) {
   const [currentPage, setCurrentPage] = useState(page);
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigationError, setNavigationError] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
   const navigationRef = useRef<AbortController | null>(null);
   const { activeId, activate } = useActiveHeading(currentPage.headings);
   const articleRef = useRef<HTMLElement | null>(null);
   const activeSlug = currentPage.slug;
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowBackToTop(window.scrollY > 320);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const updateSearchQuery = useCallback((query: string) => {
     setSearchQuery(query);
@@ -791,6 +834,79 @@ export function DocsPage({ lang, sections, page }: Props) {
         </div>
       </header>
 
+      {sections.length > 0 && (
+        <nav
+          aria-label={t("docs.nav.label")}
+          className="hidden border-b border-slate-200/70 bg-white/90 backdrop-blur-md lg:block dark:border-slate-800/70 dark:bg-slate-950/90"
+        >
+          <div className="mx-auto w-full max-w-[1440px] px-4 sm:px-6">
+            <div
+              role="tablist"
+              aria-label={t("docs.nav.label")}
+              className="flex gap-1 overflow-x-auto py-2"
+              onKeyDown={(event) => {
+                const tabs = sections;
+                const currentIndex = tabs.findIndex(
+                  (section) => section.title === currentPage.section,
+                );
+                let nextIndex: number | undefined;
+                if (event.key === "ArrowRight") {
+                  nextIndex =
+                    currentIndex < 0
+                      ? 0
+                      : (currentIndex + 1) % tabs.length;
+                } else if (event.key === "ArrowLeft") {
+                  nextIndex =
+                    currentIndex < 0
+                      ? tabs.length - 1
+                      : (currentIndex - 1 + tabs.length) % tabs.length;
+                } else if (event.key === "Home") {
+                  nextIndex = 0;
+                } else if (event.key === "End") {
+                  nextIndex = tabs.length - 1;
+                }
+                if (nextIndex === undefined) return;
+                event.preventDefault();
+                const next = tabs[nextIndex];
+                const first = next?.items[0];
+                if (first) void navigateTo(first.href);
+                const button = document.getElementById(
+                  `docs-section-tab-${next?.key}`,
+                );
+                button?.focus();
+              }}
+            >
+              {sections.map((section) => {
+                const active = section.title === currentPage.section;
+                return (
+                  <button
+                    key={section.key}
+                    id={`docs-section-tab-${section.key}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    tabIndex={active ? 0 : -1}
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      const first = section.items[0];
+                      if (first) void navigateTo(first.href);
+                    }}
+                    className={
+                      "shrink-0 rounded-md border border-slate-200 px-3 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/40 dark:border-slate-700 " +
+                      (active
+                        ? "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white")
+                    }
+                  >
+                    {section.title}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
+      )}
+
       <div className="mx-auto flex w-full max-w-[1440px]">
         {/* Left sidebar */}
         <aside
@@ -905,6 +1021,19 @@ export function DocsPage({ lang, sections, page }: Props) {
           </div>
         </aside>
       </div>
+
+      {showBackToTop && (
+        <button
+          type="button"
+          aria-label={t("docs.back_to_top")}
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="fixed bottom-6 right-6 z-50 inline-flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-lg transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path strokeLinecap="round" d="M12 19V5M5 12l7-7 7 7" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }

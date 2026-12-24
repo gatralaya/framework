@@ -52,6 +52,17 @@ always refer to its official documentation.
   separate service and deployment, while accepting its experimental status and
   limitations.
 
+## Read also: Colocation
+
+If you come from Next.js, read the [Colocation](colocation) page before you
+judge this comparison. It explains how Gatra Framework keeps each feature's Go
+backend, React UI, i18n, routes, and tests in one module under
+`internal/modules/<name>/`. That is different from the usual Next.js layout,
+where routes, components, and API handlers are split across the `app/`
+directory. The colocation page shows how a feature is built, tested, and shipped
+as one unit, which is the main practical difference you will feel when moving
+from Next.js conventions.
+
 ## Accuracy note
 
 The Next.js facts on this page are summarized from the official Next.js 16.5

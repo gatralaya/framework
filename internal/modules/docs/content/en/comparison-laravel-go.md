@@ -46,6 +46,17 @@ details, refer to its official documentation.
   ecosystem, and deployment paths such as Laravel Cloud) and are comfortable
   following Laravel conventions.
 
+## Read also: Colocation
+
+If you come from Laravel, read the [Colocation](colocation) page before you
+judge this comparison. It explains how Gatra Framework keeps each feature's Go
+backend, React UI, i18n, routes, and tests in one module under
+`internal/modules/<name>/`. That is different from the usual Laravel layout,
+where backend code, views, and frontend assets are split across separate
+directories. The colocation page shows how a feature is built, tested, and
+shipped as one unit, which is the main practical difference you will feel when
+moving from Laravel conventions.
+
 ## Accuracy note
 
 The Laravel Go facts on this page are summarized from the official Laravel Go
