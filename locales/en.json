@@ -1,5 +1,5 @@
 {
-  "landing.title": "Gatralaya — Project & Task Management Platform",
+  "landing.title": "Gatralaya — Free Project Management Tools",
   "feed.title": "Home feed",
   "feed.dashboard": "Open dashboard",
   "feed.prompt": "What does your business need or offer?",
@@ -37,7 +37,7 @@
   "feed.share.copy": "Copy link",
   "feed.share.button": "Share",
   "feed.share.copied": "Link copied.",
-  "landing.meta_desc": "Looking for a Jira, ClickUp, Plane, or Trello alternative? Gatralaya brings project and task management together in one platform with ready-to-use boards and workflows.",
+  "landing.meta_desc": "Looking for free project management tools? Gatralaya brings project and task management together in one platform with ready-to-use boards and workflows. A free alternative to Jira, ClickUp, Plane, or Trello.",
   "landing.nav.features": "Features",
   "landing.nav.docs": "Documentation",
   "landing.nav.start": "Get started",
