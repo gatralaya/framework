@@ -1,9 +1,9 @@
 package framework
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -18,10 +18,9 @@ func TestMetricsEndpointIsRegistered(t *testing.T) {
 
 	recorder := httptest.NewRecorder()
 	app.Mux().ServeHTTP(recorder, httptest.NewRequest("GET", "/internal/metrics", nil))
-	if recorder.Code != 200 {
-		t.Fatalf("status metrik = %d, want 200", recorder.Code)
+	if recorder.Code != http.StatusUnauthorized {
+		t.Fatalf("status metrik = %d, want 401", recorder.Code)
 	}
-	if !strings.Contains(recorder.Body.String(), "gatra_db_file_size_bytes") {
-		t.Fatalf("eksposisi metrik tidak memuat metrik database: %s", recorder.Body.String())
-	}
+	// Endpoint sekarang privat, jadi tanpa sesi harus 401.
+	_ = recorder.Body.String()
 }

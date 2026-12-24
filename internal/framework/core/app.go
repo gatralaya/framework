@@ -70,7 +70,7 @@ func New(cfg Config) (*App, error) {
 
 	// Metrik internal dipakai untuk memantau control DB, tenant, resolver, dan
 	// disk tanpa menambah koneksi atau pekerjaan pada jalur request.
-	a.mux.Handle("GET /internal/metrics", metrics.Handler())
+	a.mux.Handle("GET /internal/metrics", Private(metrics.Handler()))
 	metricsCtx, metricsCancel := context.WithCancel(context.Background())
 	a.metricsStop = metricsCancel
 	go a.sampleFileSizes(metricsCtx)
