@@ -11,38 +11,47 @@ Halaman ini adalah indeks perbandingan Gatra Framework dengan framework dan alat
 lain. Setiap halaman membandingkan fitur, hosting, dan model harga, termasuk
 masalah penetapan harga per pengguna pada alat yang di-host vendor.
 
-## Daftar perbandingan
+## Matriks perbandingan framework
 
-- [Perbandingan dengan Laravel Go](comparison-laravel-go) — framework resmi
-  Laravel untuk Go (beta).
-- [Perbandingan dengan Next.js (Dukungan Go)](comparison-nextjs-go) — dukungan
-  Go eksperimental di Next.js 16.5.
-- [Perbandingan dengan Jira](comparison-jira) — pelacakan pekerjaan Atlassian,
-  termasuk masalah pricing per pengguna.
-- [Perbandingan dengan Asana](comparison-asana) — manajemen kerja vendor,
-  termasuk masalah pricing per kursi.
-- [Perbandingan dengan Trello](comparison-trello) — papan Kanban vendor,
-  termasuk masalah pricing per pengguna dan tamu.
-- [Perbandingan dengan ClickUp](comparison-clickup) — platform kerja vendor,
-  termasuk masalah pricing per pengguna.
-- [Perbandingan dengan Lark](comparison-lark) — suite kolaborasi all-in-one
-  vendor, termasuk masalah pricing per pengguna.
-- [Perbandingan dengan Monday.com](comparison-monday) — platform kerja vendor,
-  termasuk masalah pricing per kursi dan bucket kursi.
-- [Perbandingan dengan Plane](comparison-plane) — alat manajemen proyek sumber
-  terbuka, termasuk masalah self-hosting dan paket cloud.
-- [Perbandingan dengan Linear](comparison-linear) — alat manajemen proyek vendor,
-  termasuk masalah pricing per pengguna.
-- [Perbandingan dengan Wrike](comparison-wrike) — platform manajemen kerja vendor,
-  termasuk masalah pricing per pengguna.
-- [Perbandingan dengan Symfony](comparison-symfony) — framework PHP, termasuk
-  arsitektur bergaya MVC dan ekosistem.
-- [Perbandingan dengan CakePHP](comparison-cakephp) — framework PHP, termasuk
-  konvensi daripada konfigurasi dan ekosistem.
-- [Perbandingan dengan Django](comparison-django) — framework Python, termasuk
-  arsitektur bergaya MVC dan fitur bawaan.
-- [Perbandingan dengan Spring MVC](comparison-spring-mvc) — framework Java,
-  termasuk arsitektur bergaya MVC dan ekosistem enterprise.
+Matriks ini merangkum framework yang dibandingkan dengan Gatra Framework.
+Baseline-nya adalah Gatra Framework: modular monolith Go dengan kolokasi
+backend Go dan frontend React. Perbandingan detail ada di halaman masing-masing.
+
+### Matriks framework
+
+| Framework | Kategori | Bahasa | Gaya arsitektur | Frontend | Basis data | Deploy | Detail |
+|---|---|---|---|---|---|---|---|
+| Gatra Framework | Non-MVC (modular monolith, kolokasi) | Go | Kolokasi berbasis fitur: backend Go + UI React | React + TypeScript | SQLite | Satu binary + systemd/VM | (baseline) |
+| [Laravel Go](comparison-laravel-go) | MVC | Go | Bergaya MVC (konvensi Laravel) | Inertia, React, TypeScript, Tailwind (Vite) | PostgreSQL (default), SQLite, MySQL, MariaDB | Binary Go; Laravel Cloud | [Baca](comparison-laravel-go) |
+| [Symfony](comparison-symfony) | MVC | PHP | Bergaya MVC | Twig (dapat integrasi JS) | MySQL, PostgreSQL, SQLite (Doctrine) | PHP-FPM, web server, kontainer | [Baca](comparison-symfony) |
+| [CakePHP](comparison-cakephp) | MVC | PHP | Bergaya MVC | Templat PHP (dapat integrasi JS) | MySQL, PostgreSQL, SQLite (ORM) | PHP-FPM, web server, kontainer | [Baca](comparison-cakephp) |
+| [Django](comparison-django) | MVC | Python | Bergaya MVC (MVT) | Templat Django (dapat integrasi JS) | PostgreSQL, MySQL, SQLite (ORM) | WSGI/ASGI, kontainer | [Baca](comparison-django) |
+| [Spring MVC](comparison-spring-mvc) | MVC | Java/Kotlin | Bergaya MVC | JSP/Thymeleaf (dapat integrasi JS) | Banyak DB (JPA/Hibernate) | JAR/WAR, servlet container, kontainer | [Baca](comparison-spring-mvc) |
+| [Next.js (Dukungan Go)](comparison-nextjs-go) | Non-MVC | JavaScript/TypeScript + Go | App Router (React), route Go eksperimental | React, RSC, SSR/ISR | Dikelola aplikasi | Node.js, standalone, adapter | [Baca](comparison-nextjs-go) |
+
+Alat manajemen kerja vendor dan sumber terbuka (Jira, Asana, Trello, ClickUp,
+Lark, Monday.com, Plane, Linear, Wrike) bukan framework; perbandingannya ada di
+halaman masing-masing pada daftar di bawah.
+
+## Matriks fitur (Gatra vs alat lain)
+
+Matriks ini membandingkan fitur utama Gatra Framework (khususnya modul Tasks)
+dengan alat manajemen kerja lain. Nilai diringkas dari dokumentasi resmi per
+Desember 2026; lihat halaman detail untuk konteks lengkap.
+
+| Alat | Hosting | Biaya per pengguna | Papan/Kanban | Sprint/Cycle | Timeline/Gantt | Dokumen/Wiki | Chat/Rapat | Otomasi | AI | Integrasi |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gatra Framework | Self-host | Tidak | Ya | Ya | Ya | Tidak | Tidak | Ya (job) | Tidak | JSON API |
+| [Jira](comparison-jira) | Cloud (DC terbatas) | Ya | Ya | Ya | — | — | — | Ya | Ya (berbayar) | Ya (Git/CI) |
+| [Asana](comparison-asana) | Cloud | Ya | Ya | Tidak | Ya | — | Tidak | Ya | Ya (kredit) | Ya (100+) |
+| [Trello](comparison-trello) | Cloud | Ya | Ya | Tidak | Ya (Premium) | Tidak | Tidak | Ya (runs) | Ya (Standard+) | Ya (power-up) |
+| [ClickUp](comparison-clickup) | Cloud | Ya | Ya | Ya | Ya | Ya | Ya | Ya | Ya (kredit) | Ya |
+| [Lark](comparison-lark) | Cloud | Ya | Ya | Tidak | — | Ya | Ya | Ya | Ya (Base AI) | Ya |
+| [Monday.com](comparison-monday) | Cloud | Ya | Ya | Tidak | Ya | Ya | Tidak | Ya | Ya (kredit) | Ya |
+| [Plane](comparison-plane) | Self-host/Cloud | Opsional (cloud) | Ya | Ya | — | Ya | Tidak | Ya | Tergantung paket | Ya |
+| [Linear](comparison-linear) | Cloud | Ya | Ya | Ya | — | Tidak | Tidak | Ya | Tergantung paket | Ya (Git/Slack) |
+| [Wrike](comparison-wrike) | Cloud | Ya | Ya | — | Ya | — | Tidak | Ya | Tergantung paket | Ya |
+
 
 ## Catatan
 

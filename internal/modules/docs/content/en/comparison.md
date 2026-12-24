@@ -11,38 +11,47 @@ This page is the index of Gatra Framework comparison pages with other frameworks
 and tools. Each page compares features, hosting, and pricing models, including
 per-user pricing concerns for vendor-hosted tools.
 
-## Comparison list
+## Framework comparison matrix
 
-- [Comparison with Laravel Go](comparison-laravel-go) — official Laravel
-  framework for Go (beta).
-- [Comparison with Next.js (Go Support)](comparison-nextjs-go) — experimental Go
-  support in Next.js 16.5.
-- [Comparison with Jira](comparison-jira) — Atlassian work tracker, including
-  per-user pricing concerns.
-- [Comparison with Asana](comparison-asana) — vendor work management, including
-  per-seat pricing concerns.
-- [Comparison with Trello](comparison-trello) — vendor Kanban boards, including
-  per-user and guest pricing concerns.
-- [Comparison with ClickUp](comparison-clickup) — vendor work platform, including
-  per-user pricing concerns.
-- [Comparison with Lark](comparison-lark) — vendor all-in-one collaboration suite,
-  including per-user pricing concerns.
-- [Comparison with Monday.com](comparison-monday) — vendor work platform,
-  including per-seat pricing and seat bucketing concerns.
-- [Comparison with Plane](comparison-plane) — open-source project management tool,
-  including self-hosting and cloud plan concerns.
-- [Comparison with Linear](comparison-linear) — vendor project management tool,
-  including per-user pricing concerns.
-- [Comparison with Wrike](comparison-wrike) — vendor work management platform,
-  including per-user pricing concerns.
-- [Comparison with Symfony](comparison-symfony) — PHP framework, including
-  MVC-style architecture and ecosystem concerns.
-- [Comparison with CakePHP](comparison-cakephp) — PHP framework, including
-  convention over configuration and ecosystem concerns.
-- [Comparison with Django](comparison-django) — Python framework, including
-  MVC-style architecture and built-in features.
-- [Comparison with Spring MVC](comparison-spring-mvc) — Java framework, including
-  MVC-style architecture and enterprise ecosystem.
+This matrix summarizes the frameworks compared with Gatra Framework. The
+baseline is Gatra Framework: a Go modular monolith with colocation of the Go
+backend and the React frontend. Detailed comparisons are on the linked pages.
+
+### Framework matrix
+
+| Framework | Category | Language | Architecture style | Frontend | Database | Deploy | Details |
+|---|---|---|---|---|---|---|---|
+| Gatra Framework | Non-MVC (modular monolith, colocation) | Go | Feature-based colocation: Go backend + React UI | React + TypeScript | SQLite | Single binary + systemd/VM | (baseline) |
+| [Laravel Go](comparison-laravel-go) | MVC | Go | MVC-style (Laravel conventions) | Inertia, React, TypeScript, Tailwind (Vite) | PostgreSQL (default), SQLite, MySQL, MariaDB | Go binary; Laravel Cloud | [Read](comparison-laravel-go) |
+| [Symfony](comparison-symfony) | MVC | PHP | MVC-style | Twig (can integrate JS) | MySQL, PostgreSQL, SQLite (Doctrine) | PHP-FPM, web server, containers | [Read](comparison-symfony) |
+| [CakePHP](comparison-cakephp) | MVC | PHP | MVC-style | PHP templates (can integrate JS) | MySQL, PostgreSQL, SQLite (ORM) | PHP-FPM, web server, containers | [Read](comparison-cakephp) |
+| [Django](comparison-django) | MVC | Python | MVC-style (MVT) | Django templates (can integrate JS) | PostgreSQL, MySQL, SQLite (ORM) | WSGI/ASGI, containers | [Read](comparison-django) |
+| [Spring MVC](comparison-spring-mvc) | MVC | Java/Kotlin | MVC-style | JSP/Thymeleaf (can integrate JS) | Many DBs (JPA/Hibernate) | JAR/WAR, servlet container, containers | [Read](comparison-spring-mvc) |
+| [Next.js (Go Support)](comparison-nextjs-go) | Non-MVC | JavaScript/TypeScript + Go | App Router (React), experimental Go routes | React, RSC, SSR/ISR | Managed by the app | Node.js, standalone, adapter | [Read](comparison-nextjs-go) |
+
+Vendor and open-source work-management tools (Jira, Asana, Trello, ClickUp,
+Lark, Monday.com, Plane, Linear, Wrike) are not frameworks; their comparisons
+are on the pages listed below.
+
+## Feature matrix (Gatra vs other tools)
+
+This matrix compares the main features of Gatra Framework (mainly the Tasks
+module) with other work-management tools. Values are summarized from official
+documentation as of December 2026; see the detail pages for full context.
+
+| Tool | Hosting | Per-user cost | Board/Kanban | Sprint/Cycle | Timeline/Gantt | Docs/Wiki | Chat/Meetings | Automation | AI | Integrations |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gatra Framework | Self-host | No | Yes | Yes | Yes | No | No | Yes (jobs) | No | JSON API |
+| [Jira](comparison-jira) | Cloud (DC limited) | Yes | Yes | Yes | — | — | — | Yes | Yes (paid) | Yes (Git/CI) |
+| [Asana](comparison-asana) | Cloud | Yes | Yes | No | Yes | — | No | Yes | Yes (credits) | Yes (100+) |
+| [Trello](comparison-trello) | Cloud | Yes | Yes | No | Yes (Premium) | No | No | Yes (runs) | Yes (Standard+) | Yes (power-ups) |
+| [ClickUp](comparison-clickup) | Cloud | Yes | Yes | Yes | Yes | Yes | Yes | Yes | Yes (credits) | Yes |
+| [Lark](comparison-lark) | Cloud | Yes | Yes | No | — | Yes | Yes | Yes | Yes (Base AI) | Yes |
+| [Monday.com](comparison-monday) | Cloud | Yes | Yes | No | Yes | Yes | No | Yes | Yes (credits) | Yes |
+| [Plane](comparison-plane) | Self-host/Cloud | Optional (cloud) | Yes | Yes | — | Yes | No | Yes | Depends on plan | Yes |
+| [Linear](comparison-linear) | Cloud | Yes | Yes | Yes | — | No | No | Yes | Depends on plan | Yes (Git/Slack) |
+| [Wrike](comparison-wrike) | Cloud | Yes | Yes | — | Yes | — | No | Yes | Depends on plan | Yes |
+
 
 ## Note
 
