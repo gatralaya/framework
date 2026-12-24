@@ -1,8 +1,8 @@
 ---
 title: Comparison with Next.js (Go Support)
 description: A brief comparison of Gatra Framework with Next.js 16.5 experimental Go support through route.go and proxy.go.
-section: Guides
-order: 13
+section: Comparison
+order: 3
 ---
 
 ## Scope

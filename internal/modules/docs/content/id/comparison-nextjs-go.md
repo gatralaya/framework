@@ -1,8 +1,8 @@
 ---
 title: Perbandingan dengan Next.js (Dukungan Go)
 description: Perbandingan singkat Gatra Framework dengan Next.js 16.5 yang menambahkan dukungan Go eksperimental lewat route.go dan proxy.go.
-section: Panduan
-order: 13
+section: Perbandingan
+order: 3
 ---
 
 ## Ruang lingkup

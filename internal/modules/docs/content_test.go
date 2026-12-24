@@ -77,13 +77,13 @@ func TestFeatureAndIntegrationPagesAreCatalogued(t *testing.T) {
 	}
 }
 
-func TestCatalogHasThreeMainSections(t *testing.T) {
+func TestCatalogHasFourMainSections(t *testing.T) {
 	for _, tc := range []struct {
 		language string
 		want     []string
 	}{
-		{language: "id", want: []string{"Memulai", "Panduan", "Fitur"}},
-		{language: "en", want: []string{"Getting started", "Guides", "Features"}},
+		{language: "id", want: []string{"Memulai", "Panduan", "Fitur", "Perbandingan"}},
+		{language: "en", want: []string{"Getting started", "Guides", "Features", "Comparison"}},
 	} {
 		sections := Catalog(tc.language)
 		var got []string
