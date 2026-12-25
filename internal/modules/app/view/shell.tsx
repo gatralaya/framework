@@ -256,7 +256,7 @@ export function AppShell({
   mobileActions,
   showHeaderPreferencesControls = true,
   showControlPanelPreferencesControls = true,
-  mainClassName = "px-6 py-6",
+  mainClassName = "px-3 py-3 sm:px-6 sm:py-6",
   children,
 }: AppShellProps) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);

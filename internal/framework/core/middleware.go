@@ -104,6 +104,12 @@ var CurrentUserDisplayName = func(r *http.Request) string {
 	return ""
 }
 
+// CurrentUserUsername mengembalikan username pengguna dari sesi
+// (diimplementasikan oleh modul auth).
+var CurrentUserUsername = func(r *http.Request) string {
+	return ""
+}
+
 // JSON menulisi respons JSON.
 func JSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json")

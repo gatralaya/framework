@@ -98,6 +98,13 @@ func Register(a *framework.App) {
 		}
 		return user.DisplayName
 	}
+	framework.CurrentUserUsername = func(r *http.Request) string {
+		user, err := service.CurrentUserByToken(cookieToken(r))
+		if err != nil || user == nil {
+			return ""
+		}
+		return user.Username
+	}
 
 	// Daftarkan fitur ke navigasi /app (otomatis dari nama modul).
 	framework.RegisterMenu(framework.MenuItem{
