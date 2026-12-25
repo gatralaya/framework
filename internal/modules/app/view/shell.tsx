@@ -274,9 +274,12 @@ export function AppShell({
   const navDisplayName = siteNav?.props.displayName ?? "";
   const [accountDisplayName, setAccountDisplayName] = useState(navDisplayName);
   const [displayNameDraft, setDisplayNameDraft] = useState(navDisplayName);
+  const [phoneDraft, setPhoneDraft] = useState("");
+  const [emailDraft, setEmailDraft] = useState(accountEmail ?? "");
   useEffect(() => {
     setAccountDisplayName(navDisplayName);
     setDisplayNameDraft(navDisplayName);
+    setEmailDraft(accountEmail ?? "");
   }, [accountEmail, navDisplayName]);
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
@@ -472,10 +475,31 @@ export function AppShell({
               <div className="flex gap-2">
                 <input
                   className="input flex-1 border-slate-200 dark:border-slate-800"
+                  value={phoneDraft}
+                  onChange={(e) => setPhoneDraft(e.target.value)}
+                  maxLength={20}
+                  placeholder={t("auth.form.phone_ph")}
+                  aria-label={t("auth.form.phone")}
+                />
+              </div>
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1 border-slate-200 dark:border-slate-800"
+                  value={emailDraft}
+                  onChange={(e) => setEmailDraft(e.target.value)}
+                  maxLength={254}
+                  placeholder={t("auth.form.email_ph")}
+                  aria-label={t("auth.form.email")}
+                />
+              </div>
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1 border-slate-200 dark:border-slate-800"
                   value={displayNameDraft}
                   onChange={(e) => setDisplayNameDraft(e.target.value)}
                   maxLength={50}
                   placeholder={t("auth.onboarding.name_sub")}
+                  aria-label={t("auth.onboarding.name_title")}
                 />
                 <Button
                   variant="secondary"
