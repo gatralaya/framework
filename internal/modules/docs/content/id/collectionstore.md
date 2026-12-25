@@ -124,6 +124,46 @@ menggeser hasil halaman.
 `Field.Indexed` membuat indeks satu kolom. `IndexSpec` dapat membuat indeks
 gabungan, termasuk indeks unik untuk menjaga kombinasi nilai tetap unik.
 
+## Enkripsi payload
+
+`collectionstore` dapat mengenkripsi hanya kolom `payload` secara transparan. Metadata (`meta_*`) tetap plaintext dan tetap dapat dicari, diurutkan, serta diindeks.
+
+Aktifkan per koleksi melalui `CollectionSpec`:
+
+```go
+spec := collectionstore.CollectionSpec{
+    Name:      "customer_records",
+    Encrypted: true, // alias: EncryptPayload, EncryptedPayload, PayloadEncrypted, EncryptPayloads
+    Fields:    []collectionstore.Field{{Key: "email", Type: collectionstore.FieldText}},
+}
+```
+
+Kunci dapat ditetapkan di level Store:
+
+```go
+store := collectionstore.New(db, []byte("kunci-store"))
+// atau
+store := collectionstore.New(db, collectionstore.WithEncryptionKey([]byte("kunci-store")))
+```
+
+Atau per koleksi:
+
+```go
+spec := collectionstore.CollectionSpec{
+    Name:           "customer_records",
+    Encrypted:      true,
+    EncryptionKey:  []byte("kunci-koleksi-ini"),
+}
+```
+
+Operasi `Insert`, `Get`, `BatchGet`, `Update`, `Search`, dan transaksi mendekripsi/ mengenkripsi payload otomatis. Jika koleksi terenkripsi tetapi kunci tidak tersedia, operasi tulis mengembalikan `ErrEncryptionKeyMissing`. Jika kunci salah, operasi baca/mutasi mengembalikan `ErrPayloadDecryption`.
+
+## Enkripsi pada database per user
+
+Pada database per user, `TenantDatabaseResolver` dapat menyediakan `TenantHandle.Store` yang memakai kunci unik pengguna. Tetapkan environment variable `GATRA_USER_DB_MASTER_KEY` berisi 32 byte (base64). Jika variabel ini ada, resolver membuat kunci per pengguna, menyimpannya terenkripsi di database kontrol, dan memakai kunci itu untuk `collectionstore.Store` pengguna. Jika variabel tidak ada, database pengguna tetap dibuka tanpa enkripsi. Jika variabel ada tetapi tidak valid, `Open` mengembalikan error.
+
+Hanya payload yang dienkripsi. Metadata tetap plaintext agar filter dan indeks tetap bekerja.
+
 ## Koleksi global dan batas tanggung jawab
 
 `GlobalCollectionSpecs` menyediakan schema koleksi kontrol bawaan:

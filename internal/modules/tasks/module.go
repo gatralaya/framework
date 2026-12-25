@@ -96,7 +96,7 @@ func Register(a *framework.App) {
 						return 0, err
 					}
 					defer tenantDB.Release()
-					repo := NewRepository(tenantDB.DB).WithUserDB(a.DB().DB)
+					repo := NewRepository(tenantDB.DB).WithStore(tenantDB.Store).WithUserDB(a.DB().DB)
 					if err := repo.EnsureCollections(); err != nil {
 						return 0, err
 					}
@@ -139,13 +139,13 @@ func Register(a *framework.App) {
 			if err != nil {
 				return err
 			}
-			batch, processErr := ProcessStatusOutboxBatch(ctx, tenantDB.DB, statusProjectionBatchSize)
+			batch, processErr := ProcessStatusOutboxBatchWithStore(ctx, tenantDB.Store, tenantDB.DB, statusProjectionBatchSize)
 			if processErr != nil {
 				tenantDB.Release()
 				return processErr
 			}
 			sprintBatch, sprintProcessErr := processSprintBurndownOutboxBatch(
-				ctx, tenantDB.DB, sprintBurndownProjectionBatchSize, false,
+				ctx, tenantDB.Store, tenantDB.DB, sprintBurndownProjectionBatchSize, false,
 			)
 			tenantDB.Release()
 			if sprintProcessErr != nil {

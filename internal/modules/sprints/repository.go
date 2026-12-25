@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"database/sql"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"sort"
 	"time"
 
@@ -25,7 +27,8 @@ const (
 )
 
 var sprintCollectionSpec = collectionstore.CollectionSpec{
-	Name: sprintCollection,
+	Name:      sprintCollection,
+	Encrypted: true,
 	Fields: []collectionstore.Field{
 		{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		{Key: "name", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -41,7 +44,8 @@ var sprintCollectionSpec = collectionstore.CollectionSpec{
 }
 
 var starterSprintTombstoneCollectionSpec = collectionstore.CollectionSpec{
-	Name: starterSprintTombstonesCollection,
+	Name:      starterSprintTombstonesCollection,
+	Encrypted: true,
 	Fields: []collectionstore.Field{
 		{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		{Key: "seed_key", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -60,7 +64,25 @@ type Repository struct {
 
 // NewRepository membuat repository Sprint untuk satu tenant.
 func NewRepository(db *sql.DB) *Repository {
-	return &Repository{db: db, store: collectionstore.New(db)}
+	return &Repository{db: db, store: collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))}
+}
+
+func defaultTenantEncryptionKey() []byte {
+	if value := os.Getenv("GATRA_USER_DB_MASTER_KEY"); value != "" {
+		if key, err := base64.StdEncoding.DecodeString(value); err == nil && len(key) > 0 {
+			return key
+		}
+	}
+	return []byte("gatra-dev-tenant-key")
+}
+
+// WithStore menetapkan collection store yang dipakai repository, termasuk kunci
+// enkripsi pengguna dari TenantHandle.Store.
+func (r *Repository) WithStore(store *collectionstore.Store) *Repository {
+	if store != nil {
+		r.store = store
+	}
+	return r
 }
 
 // EnsureCollections memastikan collection Sprint tersedia.

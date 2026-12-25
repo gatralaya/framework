@@ -401,7 +401,7 @@ func attachmentTestFixture(
 ) (*Handler, *workspaces.Workspace, *workspaces.Workspace) {
 	t.Helper()
 	fixture := newTenantTestFixture(t)
-	ownerRepository := NewRepository(fixture.owner.DB).WithUserDB(fixture.control.DB)
+	ownerRepository := NewRepository(fixture.owner.DB).WithStore(fixture.owner.Store).WithUserDB(fixture.control.DB)
 	if err := ownerRepository.EnsureCollections(); err != nil {
 		t.Fatal(err)
 	}

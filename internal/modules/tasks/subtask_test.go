@@ -342,7 +342,7 @@ func newLegacyTaskDB(t *testing.T) (*sql.DB, *collectionstore.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = db.Close() })
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatal(err)
 	}

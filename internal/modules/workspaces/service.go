@@ -14,6 +14,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 )
 
 // Service mengkoordinasikan repository workspace.
@@ -62,8 +64,11 @@ func (s *Service) PersonalWorkspace(userID string) (*Workspace, error) {
 
 // SeedStarterWorkspaces membuat beberapa workspace bersama secara idempoten
 // untuk keperluan capture/demo. Aman dipanggil berulang.
-func SeedStarterWorkspaces(db *sql.DB, ownerID, now string) error {
-	return NewRepository(db).EnsureStarterWorkspaces(context.Background(), ownerID, now)
+func SeedStarterWorkspaces(db *sql.DB, store *collectionstore.Store, ownerID, now string) error {
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
+	}
+	return NewRepository(db).WithStore(store).EnsureStarterWorkspaces(context.Background(), ownerID, now)
 }
 
 // CreateWorkspace membuat workspace bersama dengan pemanggil sebagai owner.

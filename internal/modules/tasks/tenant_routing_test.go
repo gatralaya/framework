@@ -14,13 +14,13 @@ import (
 
 func TestTasksHandlerRoutesSharedWorkspaceToOwnerTenant(t *testing.T) {
 	fixture := newTenantTestFixture(t)
-	ownerRepository := NewRepository(fixture.owner.DB)
+	ownerRepository := NewRepository(fixture.owner.DB).WithStore(fixture.owner.Store)
 	if err := ownerRepository.EnsureCollections(); err != nil {
 		t.Fatalf("migrasi tenant owner: %v", err)
 	}
 
 	workspaceService := workspaces.NewService(
-		workspaces.NewRepository(fixture.owner.DB).WithUserDB(fixture.control.DB),
+		workspaces.NewRepository(fixture.owner.DB).WithStore(fixture.owner.Store).WithUserDB(fixture.control.DB),
 	)
 	workspace, err := workspaceService.CreateWorkspace("tenant-owner", "Workspace bersama")
 	if err != nil {

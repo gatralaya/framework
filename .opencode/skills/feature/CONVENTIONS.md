@@ -343,6 +343,14 @@ contoh konkret kelas, komposisi, dan perilaku yang sudah berjalan.
   `collectionstore.GlobalCollectionSpecs()` atau menambahkan definisi global
   di sana. Koleksi tenant/domain didefinisikan oleh modul yang memilikinya dan
   dibuat saat inisialisasi tenant.
+- Enkripsi payload opsional: set `CollectionSpec.Encrypted` (atau alias
+  `EncryptPayload`/`EncryptedPayload`/`PayloadEncrypted`/`EncryptPayloads`) dan
+  gunakan `CollectionSpec.EncryptionKey` atau `collectionstore.New(db, key)` /
+  `collectionstore.WithEncryptionKey(key)`. Hanya `payload` yang dienkripsi;
+  metadata tetap plaintext dan tetap dapat dicari/diindeks. Pada per-user DB,
+  pakai `TenantHandle.Store` agar kunci unik per pengguna berlaku. Jika kunci
+  tidak tersedia, write mengembalikan `ErrEncryptionKeyMissing`; kunci salah
+  mengembalikan `ErrPayloadDecryption`.
 - Jangan menambahkan migrasi SQL untuk fitur baru. Migrasi data lama yang masih
   berada di tabel SQL boleh membaca sumber lama dan menulis target melalui
   collection store; buat migrasi idempoten, verifikasi hasil, dan laporkan

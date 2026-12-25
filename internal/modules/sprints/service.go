@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
 )
@@ -42,8 +43,8 @@ func (s *Service) Release() {
 
 // NewService membuat service Sprint.
 func NewService(repo *Repository) *Service {
-	workspaceRepo := workspaces.NewRepository(repo.db).WithUserDB(repo.db)
-	taskRepo := tasks.NewRepository(repo.db).WithUserDB(repo.db)
+	workspaceRepo := workspaces.NewRepository(repo.db).WithStore(repo.store).WithUserDB(repo.db)
+	taskRepo := tasks.NewRepository(repo.db).WithStore(repo.store).WithUserDB(repo.db)
 	return &Service{
 		repo:       repo,
 		workspaces: workspaces.NewService(workspaceRepo),
@@ -55,8 +56,8 @@ func NewService(repo *Repository) *Service {
 var Now = func() string { return time.Now().UTC().Format(time.RFC3339) }
 
 // SeedStarterSprint creates or returns the signup sprint in the user's personal workspace.
-func SeedStarterSprint(db *sql.DB, ownerID, now string) (*Sprint, error) {
-	sprints, err := SeedStarterSprints(db, ownerID, now)
+func SeedStarterSprint(db *sql.DB, store *collectionstore.Store, ownerID, now string) (*Sprint, error) {
+	sprints, err := SeedStarterSprints(db, store, ownerID, now)
 	if err != nil {
 		return nil, err
 	}
@@ -67,13 +68,16 @@ func SeedStarterSprint(db *sql.DB, ownerID, now string) (*Sprint, error) {
 }
 
 // SeedStarterSprints membuat lima sprint awal pada workspace personal secara idempoten.
-func SeedStarterSprints(db *sql.DB, ownerID, now string) ([]*Sprint, error) {
+func SeedStarterSprints(db *sql.DB, store *collectionstore.Store, ownerID, now string) ([]*Sprint, error) {
 	ctx := context.Background()
-	workspace, err := workspaces.NewRepository(db).EnsurePersonalWorkspace(ownerID, now)
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
+	}
+	workspace, err := workspaces.NewRepository(db).WithStore(store).EnsurePersonalWorkspace(ownerID, now)
 	if err != nil {
 		return nil, err
 	}
-	repo := NewRepository(db)
+	repo := NewRepository(db).WithStore(store)
 	if err := repo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
@@ -234,7 +238,7 @@ func (s *Service) Delete(userID, workspaceID, sprintID string) error {
 	if err := s.repo.EnsureCollections(ctx); err != nil {
 		return err
 	}
-	taskRepo := tasks.NewRepository(s.repo.db).WithUserDB(s.repo.db)
+	taskRepo := tasks.NewRepository(s.repo.db).WithStore(s.repo.store).WithUserDB(s.repo.db)
 	if err := taskRepo.EnsureCollections(); err != nil {
 		return err
 	}
@@ -263,7 +267,7 @@ func (s *Service) AssignTask(userID, workspaceID, taskID string, sprintID *strin
 			return nil, ErrSprintNotFound
 		}
 	}
-	taskRepo := tasks.NewRepository(s.repo.db).WithUserDB(s.repo.db)
+	taskRepo := tasks.NewRepository(s.repo.db).WithStore(s.repo.store).WithUserDB(s.repo.db)
 	if err := taskRepo.EnsureCollections(); err != nil {
 		return nil, err
 	}

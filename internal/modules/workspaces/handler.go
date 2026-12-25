@@ -77,7 +77,7 @@ func (h *Handler) repositoryForUser(userID string) (*Repository, error) {
 	if err != nil {
 		return nil, err
 	}
-	repo := NewRepository(db.DB)
+	repo := NewRepository(db.DB).WithStore(db.Store)
 	if h.controlDB != nil {
 		repo.WithUserDB(h.controlDB)
 	}

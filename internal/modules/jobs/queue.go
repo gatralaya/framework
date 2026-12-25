@@ -68,11 +68,11 @@ type Job struct {
 	LastError   string         `json:"last_error,omitempty"`
 	Result      map[string]any `json:"result,omitempty"`
 	RunAt       string         `json:"run_at"`
-	Attempts    int    `json:"attempts"`
-	MaxAttempts int    `json:"max_attempts"`
-	DedupeKey   string `json:"-"`
-	CreatedAt   string `json:"created_at"`
-	UpdatedAt   string `json:"updated_at"`
+	Attempts    int            `json:"attempts"`
+	MaxAttempts int            `json:"max_attempts"`
+	DedupeKey   string         `json:"-"`
+	CreatedAt   string         `json:"created_at"`
+	UpdatedAt   string         `json:"updated_at"`
 }
 
 // Queue adalah queue SQLite in-process.

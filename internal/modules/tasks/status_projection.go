@@ -111,8 +111,16 @@ func (r *Repository) StatusStatesInPeriod(workspaceID, start, end string) ([]Sta
 
 // ProcessStatusOutboxBatch processes a bounded batch of durable status events.
 func ProcessStatusOutboxBatch(ctx context.Context, db *sql.DB, limit int) (int, error) {
+	return ProcessStatusOutboxBatchWithStore(ctx, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), db, limit)
+}
+
+// ProcessStatusOutboxBatchWithStore processes a bounded batch using the supplied tenant store.
+func ProcessStatusOutboxBatchWithStore(ctx context.Context, store *collectionstore.Store, db *sql.DB, limit int) (int, error) {
 	if db == nil {
 		return 0, errors.New("database tasks tidak tersedia")
+	}
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	}
 	if limit < 1 {
 		limit = 1
@@ -121,8 +129,7 @@ func ProcessStatusOutboxBatch(ctx context.Context, db *sql.DB, limit int) (int, 
 		limit = statusProjectionBatchSize
 	}
 
-	store := collectionstore.New(db)
-	repo := NewRepository(db)
+	repo := NewRepository(db).WithStore(store)
 	if err := repo.EnsureCollections(); err != nil {
 		return 0, err
 	}

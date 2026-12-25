@@ -22,7 +22,7 @@ func sprintTestDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatalf("ensure users: %v", err)
 	}
@@ -168,11 +168,11 @@ func TestSprintAssignMoveAndDelete(t *testing.T) {
 
 func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 	db := sprintTestDB(t)
-	first, err := SeedStarterSprint(db, "owner", tasks.Now())
+	first, err := SeedStarterSprint(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", tasks.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := SeedStarterSprint(db, "owner", tasks.Now())
+	second, err := SeedStarterSprint(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", tasks.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,10 +192,10 @@ func TestSeedStarterSprintIsIdempotent(t *testing.T) {
 	for _, sprint := range sprints {
 		sprintIDs = append(sprintIDs, sprint.ID)
 	}
-	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), sprintIDs...); err != nil {
+	if err := tasks.SeedStarterTasks(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", "en", tasks.Now(), sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
-	if err := tasks.SeedStarterTasks(db, "owner", "en", tasks.Now(), sprintIDs...); err != nil {
+	if err := tasks.SeedStarterTasks(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", "en", tasks.Now(), sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
 	items, err := tasks.NewRepository(db).ListWorkspaceTasks(workspace.ID)
@@ -242,7 +242,7 @@ func TestDeletedStarterSprintIsNotRecreated(t *testing.T) {
 func TestSeedStarterSprintsIncludeStartAndEndDates(t *testing.T) {
 	db := sprintTestDB(t)
 	const now = "2026-12-13T10:00:00Z"
-	seeded, err := SeedStarterSprints(db, "owner", now)
+	seeded, err := SeedStarterSprints(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestSeedStarterSprintsIncludeStartAndEndDates(t *testing.T) {
 	if err := NewRepository(db).Update(context.Background(), seeded[0]); err != nil {
 		t.Fatal(err)
 	}
-	reloaded, err := SeedStarterSprints(db, "owner", now)
+	reloaded, err := SeedStarterSprints(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "owner", now)
 	if err != nil {
 		t.Fatal(err)
 	}

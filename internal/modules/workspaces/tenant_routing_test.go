@@ -59,7 +59,7 @@ func TestWorkspaceHandlerRoutesInvitationAndValidatesMembershipInOwnerTenant(t *
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { ownerDB.Release() })
-	ownerRepo := NewRepository(ownerDB.DB).WithUserDB(control.DB)
+	ownerRepo := NewRepository(ownerDB.DB).WithStore(ownerDB.Store).WithUserDB(control.DB)
 	ownerService := NewService(ownerRepo)
 	workspace, err := ownerService.CreateWorkspace("owner", "Shared")
 	if err != nil {

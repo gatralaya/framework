@@ -43,7 +43,7 @@ func TestEnsureCollectionsIsIdempotent(t *testing.T) {
 			t.Fatalf("ensure workspace collections: %v", err)
 		}
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	for _, spec := range workspaceCollectionSpecs {
 		if _, err := store.CollectionSchema(context.Background(), spec.Name); err != nil {
 			t.Errorf("collection %q missing: %v", spec.Name, err)

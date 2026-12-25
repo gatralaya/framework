@@ -126,7 +126,7 @@ func TestTaskCommentRepositoryIsolatesWorkspaceAndTaskRelationships(t *testing.T
 
 func TestTaskCommentsCollectionSchemaAndIndexes(t *testing.T) {
 	db := testDB(t)
-	schema, err := collectionstore.New(db).CollectionSchema(t.Context(), taskCommentsCollection)
+	schema, err := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())).CollectionSchema(t.Context(), taskCommentsCollection)
 	if err != nil {
 		t.Fatalf("baca skema komentar: %v", err)
 	}

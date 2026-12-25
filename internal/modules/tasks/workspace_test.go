@@ -18,7 +18,7 @@ func testServiceWithUsers(t *testing.T, users ...UserRef) (*sql.DB, *Service) {
 	if len(users) == 0 {
 		return db, NewService(NewRepository(db))
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	for _, user := range users {
 		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
 			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",

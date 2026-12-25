@@ -13,10 +13,10 @@ import (
 func TestSeedStarterTasks(t *testing.T) {
 	db := testDB(t)
 	sprintID := "starter-sprint"
-	if err := SeedStarterTasks(db, "new-user", "en", Now(), sprintID); err != nil {
+	if err := SeedStarterTasks(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", Now(), sprintID); err != nil {
 		t.Fatal(err)
 	}
-	if err := SeedStarterTasks(db, "new-user", "en", Now(), sprintID); err != nil {
+	if err := SeedStarterTasks(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", Now(), sprintID); err != nil {
 		t.Fatal(err)
 	}
 	processed, err := ProcessStatusOutboxBatch(context.Background(), db, 50)
@@ -79,7 +79,7 @@ func TestSeedStarterTasksPreservesExistingTasks(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := SeedStarterTasks(db, "new-user", "id", Now(), "starter-sprint"); err != nil {
+	if err := SeedStarterTasks(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "id", Now(), "starter-sprint"); err != nil {
 		t.Fatal(err)
 	}
 	items, err := NewRepository(db).ListTasks("new-user")
@@ -102,13 +102,13 @@ func TestSeedStarterTasksPopulatesInsightsIdempotently(t *testing.T) {
 	db := testDB(t)
 	now := "2026-12-15T12:00:00Z"
 	sprintIDs := []string{"sprint-1", "sprint-2", "sprint-3", "sprint-4", "sprint-5"}
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, sprintIDs...); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, sprintIDs...); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
-	statusEvents, err := collectionstore.New(db).Search(
+	statusEvents, err := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())).Search(
 		context.Background(), taskStatusOutboxCollection, collectionstore.SearchOptions{Limit: 50},
 	)
 	if err != nil {
@@ -126,7 +126,7 @@ func TestSeedStarterTasksPopulatesInsightsIdempotently(t *testing.T) {
 			t.Fatalf("seed status event %s lacks synthetic provenance", event.ID)
 		}
 	}
-	sprintEvents, err := collectionstore.New(db).Search(
+	sprintEvents, err := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())).Search(
 		context.Background(), taskSprintBurndownOutboxCollection, collectionstore.SearchOptions{Limit: 100},
 	)
 	if err != nil {
@@ -382,7 +382,7 @@ func TestSeedRetryPreservesStarterSprintReassignment(t *testing.T) {
 	db := testDB(t)
 	now := "2026-12-15T12:00:00Z"
 	sprintIDs := []string{"past-1", "past-2", "current", "future-1", "future-2"}
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, sprintIDs...); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
 	service := NewService(NewRepository(db))
@@ -411,7 +411,7 @@ func TestSeedRetryPreservesStarterSprintReassignment(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, sprintIDs...); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, sprintIDs...); err != nil {
 		t.Fatalf("seed retry after sprint reassignment: %v", err)
 	}
 	got, err := NewRepository(db).GetTaskByID(taskID, "new-user")
@@ -433,7 +433,7 @@ func TestSeedRetryPreservesStarterSprintReassignment(t *testing.T) {
 func TestDeletedStarterTaskIsNotRecreated(t *testing.T) {
 	db := testDB(t)
 	now := "2026-12-15T12:00:00Z"
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, "past-1", "past-2", "current", "future-1", "future-2"); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, "past-1", "past-2", "current", "future-1", "future-2"); err != nil {
 		t.Fatal(err)
 	}
 	service := NewService(NewRepository(db))
@@ -445,7 +445,7 @@ func TestDeletedStarterTaskIsNotRecreated(t *testing.T) {
 	if err := NewRepository(db).DeleteTaskInWorkspace(taskID, workspace.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, "past-1", "past-2", "current", "future-1", "future-2"); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, "past-1", "past-2", "current", "future-1", "future-2"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := NewRepository(db).GetTaskByID(taskID, "new-user")
@@ -461,7 +461,7 @@ func TestSeedStarterTimelineIsHistoryReadyAndFutureHasNoCompletions(t *testing.T
 	db := testDB(t)
 	now := "2026-12-15T12:00:00Z"
 	sprintIDs := []string{"past-1", "past-2", "current", "future-1", "future-2"}
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, sprintIDs...); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, sprintIDs...); err != nil {
 		t.Fatal(err)
 	}
 
@@ -532,7 +532,7 @@ func TestSeedStarterTimelineIsHistoryReadyAndFutureHasNoCompletions(t *testing.T
 func TestSeedStarterTasksDoesNotResetExistingStarterState(t *testing.T) {
 	db := testDB(t)
 	now := "2026-12-15T12:00:00Z"
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, "starter-sprint"); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, "starter-sprint"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -549,7 +549,7 @@ func TestSeedStarterTasksDoesNotResetExistingStarterState(t *testing.T) {
 		t.Fatalf("change starter task state: %v", err)
 	}
 
-	if err := SeedStarterTasksWithStatusHistory(db, "new-user", "en", now, "starter-sprint"); err != nil {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "new-user", "en", now, "starter-sprint"); err != nil {
 		t.Fatal(err)
 	}
 	got, err := NewRepository(db).GetTaskByID(taskID, "new-user")
@@ -574,7 +574,7 @@ func TestInvalidStarterHistorySeedLeavesExistingTasksUntouched(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := SeedStarterTasksWithStatusHistory(db, "existing-user", "en", Now()); !errors.Is(err, ErrSprintRequiredForStarterSeed) {
+	if err := SeedStarterTasksWithStatusHistory(db, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), "existing-user", "en", Now()); !errors.Is(err, ErrSprintRequiredForStarterSeed) {
 		t.Fatalf("seed without a sprint = %v; want ErrSprintRequiredForStarterSeed", err)
 	}
 

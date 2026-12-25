@@ -4,8 +4,11 @@ package messages
 import (
 	"context"
 	"database/sql"
+
 	"errors"
 	"fmt"
+
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"time"
 )
 
@@ -13,8 +16,11 @@ import (
 // database tenant milik ownerID. Pesan terkirim disimpan sebagai delivered,
 // sebagian sudah dibaca. Pesan diterima sebagian belum dibaca agar badge unread
 // terlihat. Fungsi ini aman dipanggil berulang.
-func SeedStarterMessages(db *sql.DB, ownerID, lang, now string) error {
-	repo := NewRepository(db)
+func SeedStarterMessages(db *sql.DB, store *collectionstore.Store, ownerID, lang, now string) error {
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
+	}
+	repo := NewRepository(db).WithStore(store)
 	if err := repo.EnsureCollections(); err != nil {
 		return err
 	}

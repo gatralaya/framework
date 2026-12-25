@@ -3,9 +3,14 @@ package framework
 
 import (
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
+	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -41,6 +46,13 @@ type TenantDatabaseResolver struct {
 	controlDatabaseURL string
 	root               string
 
+	controlDB    *sql.DB
+	controlDBErr error
+	controlOnce  sync.Once
+	masterKey    []byte
+	masterKeyErr error
+	masterOnce   sync.Once
+
 	maxHandles      int
 	idleTTL         time.Duration
 	maxOpenConns    int
@@ -61,10 +73,11 @@ type TenantDatabaseResolver struct {
 }
 
 type tenantEntry struct {
-	db       *DB
-	refs     int64
-	lastUsed time.Time
-	closed   bool
+	db            *DB
+	refs          int64
+	lastUsed      time.Time
+	closed        bool
+	encryptionKey []byte
 }
 
 type tenantOpening struct {
@@ -77,6 +90,7 @@ type tenantOpening struct {
 // setelah selesai memakai DB agar handle dapat dievict dengan aman.
 type TenantHandle struct {
 	DB      *sql.DB
+	Store   *collectionstore.Store
 	release func()
 }
 
@@ -142,6 +156,8 @@ func (r *TenantDatabaseResolver) Open(userID string) (*TenantHandle, error) {
 	return nil, errTenantClosed
 }
 
+const UserEncryptionKeysCollection = "user_encryption_keys"
+
 var (
 	errTenantClosed   = errors.New("handle tenant ditutup saat akan dipakai")
 	errResolverClosed = errors.New("resolver tenant sudah ditutup")
@@ -181,7 +197,7 @@ func (r *TenantDatabaseResolver) tryOpen(userID string) (*TenantHandle, error) {
 
 	tenantOpensInFlight.With().Inc()
 	started := time.Now()
-	db, err := r.openDatabase(userID)
+	db, key, err := r.openDatabase(userID)
 	tenantOpensInFlight.With().Dec()
 	tenantOpenDuration.With("all").Observe(time.Since(started).Seconds())
 
@@ -205,7 +221,7 @@ func (r *TenantDatabaseResolver) tryOpen(userID string) (*TenantHandle, error) {
 		tenantOpenFailures.With().Inc()
 		return nil, err
 	}
-	entry := &tenantEntry{db: db, lastUsed: time.Now()}
+	entry := &tenantEntry{db: db, lastUsed: time.Now(), encryptionKey: key}
 	r.entries[userID] = entry
 	opening.entry = entry
 	close(opening.done)
@@ -220,23 +236,27 @@ func (r *TenantDatabaseResolver) notifyIdleLocked() {
 	r.idleCh = make(chan struct{})
 }
 
-func (r *TenantDatabaseResolver) openDatabase(userID string) (*DB, error) {
+func (r *TenantDatabaseResolver) openDatabase(userID string) (*DB, []byte, error) {
 	if r.openHook != nil {
 		r.openHook(userID)
 	}
+	key, err := r.userEncryptionKey(userID)
+	if err != nil {
+		return nil, nil, err
+	}
 	dsn, err := r.databaseURL(userID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	db, err := Open(dsn)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	db.SetMaxOpenConns(r.maxOpenConns)
 	db.SetMaxIdleConns(r.maxIdleConns)
 	db.SetConnMaxLifetime(r.connMaxLifetime)
 	db.SetConnMaxIdleTime(r.connMaxIdleTime)
-	return db, nil
+	return db, key, nil
 }
 
 func closeTenantDB(db *DB) error {
@@ -254,7 +274,11 @@ func (r *TenantDatabaseResolver) lease(entry *tenantEntry) (*TenantHandle, error
 	entry.refs++
 	entry.lastUsed = time.Now()
 	r.updateHandleGaugesLocked()
-	return &TenantHandle{DB: entry.db.DB, release: func() { r.release(entry) }}, nil
+	store := collectionstore.New(entry.db.DB)
+	if len(entry.encryptionKey) > 0 {
+		store = collectionstore.New(entry.db.DB, entry.encryptionKey)
+	}
+	return &TenantHandle{DB: entry.db.DB, Store: store, release: func() { r.release(entry) }}, nil
 }
 
 // Release mengembalikan pinjaman handle. Aman dipanggil lebih dari sekali.
@@ -477,4 +501,139 @@ func durationEnvMin(key string, fallback, min time.Duration) time.Duration {
 		return fallback
 	}
 	return value
+}
+
+// masterKey returns the server master key used to protect per-user keys.
+func (r *TenantDatabaseResolver) loadMasterKey() ([]byte, error) {
+	r.masterOnce.Do(func() {
+		value := strings.TrimSpace(os.Getenv("GATRA_USER_DB_MASTER_KEY"))
+		if value == "" {
+			r.masterKey = nil
+			return
+		}
+		decoded, err := base64.StdEncoding.DecodeString(value)
+		if err != nil {
+			r.masterKeyErr = fmt.Errorf("decode master key: %w", err)
+			return
+		}
+		if len(decoded) != 32 {
+			r.masterKeyErr = fmt.Errorf("master key must be 32 bytes")
+			return
+		}
+		r.masterKey = decoded
+	})
+	return r.masterKey, r.masterKeyErr
+}
+
+// controlDB opens the shared control database used to store per-user keys.
+func (r *TenantDatabaseResolver) loadControlDB() (*sql.DB, error) {
+	r.controlOnce.Do(func() {
+		db, err := Open(r.controlDatabaseURL)
+		if err != nil {
+			r.controlDBErr = err
+			return
+		}
+		r.controlDB = db.DB
+	})
+	if r.controlDBErr != nil {
+		return nil, r.controlDBErr
+	}
+	return r.controlDB, nil
+}
+
+func userEncryptionKeySpec() collectionstore.CollectionSpec {
+	return collectionstore.CollectionSpec{
+		Name: UserEncryptionKeysCollection,
+		Fields: []collectionstore.Field{
+			{Key: "user_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
+		},
+		Indexes: []collectionstore.IndexSpec{
+			{Fields: []string{"user_id"}, Unique: true},
+		},
+	}
+}
+
+// userEncryptionKey returns the unique payload encryption key for a user.
+func (r *TenantDatabaseResolver) userEncryptionKey(userID string) ([]byte, error) {
+	master, err := r.loadMasterKey()
+	if err != nil {
+		return nil, err
+	}
+	if master == nil {
+		return nil, nil
+	}
+	ctrl, err := r.loadControlDB()
+	if err != nil {
+		return nil, err
+	}
+	store := collectionstore.New(ctrl)
+	ctx := context.Background()
+	if _, err := store.EnsureCollection(ctx, userEncryptionKeySpec()); err != nil {
+		return nil, err
+	}
+	record, err := store.Get(ctx, UserEncryptionKeysCollection, userID)
+	if err == nil {
+		return decryptEnvelope(master, record.Payload)
+	}
+	if !errors.Is(err, collectionstore.ErrDocumentFound) {
+		return nil, err
+	}
+	key := make([]byte, 32)
+	if _, err := rand.Read(key); err != nil {
+		return nil, err
+	}
+	ciphertext, err := encryptEnvelope(master, key)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := store.Insert(ctx, UserEncryptionKeysCollection, collectionstore.Document{
+		ID:          userID,
+		Payload:     ciphertext,
+		ContentType: "application/octet-stream",
+		Metadata:    map[string]any{"user_id": userID},
+	}); err != nil {
+		record, err := store.Get(ctx, UserEncryptionKeysCollection, userID)
+		if err != nil {
+			return nil, err
+		}
+		return decryptEnvelope(master, record.Payload)
+	}
+	return key, nil
+}
+
+func encryptEnvelope(key, plaintext []byte) ([]byte, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	nonce := make([]byte, gcm.NonceSize())
+	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
+		return nil, err
+	}
+	return gcm.Seal(nonce, nonce, plaintext, nil), nil
+}
+
+func decryptEnvelope(key, ciphertext []byte) ([]byte, error) {
+	block, err := aes.NewCipher(key)
+	if err != nil {
+		return nil, err
+	}
+	gcm, err := cipher.NewGCM(block)
+	if err != nil {
+		return nil, err
+	}
+	if len(ciphertext) < gcm.NonceSize() {
+		return nil, errors.New("ciphertext too short")
+	}
+	nonce := ciphertext[:gcm.NonceSize()]
+	data := ciphertext[gcm.NonceSize():]
+	plaintext, err := gcm.Open(nil, nonce, data, nil)
+	if err != nil {
+		return nil, err
+	}
+	return plaintext, nil
 }

@@ -4,10 +4,12 @@ package workspaces
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"sort"
 	"strings"
 
@@ -34,7 +36,8 @@ const (
 
 var workspaceCollectionSpecs = []collectionstore.CollectionSpec{
 	{
-		Name: workspacesCollection,
+		Name:      workspacesCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "tenant_owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "name", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -45,7 +48,8 @@ var workspaceCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: workspaceMembersCollection,
+		Name:      workspaceMembersCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "user_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -57,7 +61,8 @@ var workspaceCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: workspaceInvitationsCollection,
+		Name:      workspaceInvitationsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "email", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -74,7 +79,8 @@ var workspaceCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: workspaceRefsCollection,
+		Name:      workspaceRefsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -108,12 +114,22 @@ func (r *Repository) Release() {
 
 // NewRepository membuat repository workspace untuk satu tenant.
 func NewRepository(db *sql.DB) *Repository {
+	key := defaultTenantEncryptionKey()
 	return &Repository{
 		db:        db,
-		store:     collectionstore.New(db),
+		store:     collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 		userDB:    db,
-		userStore: collectionstore.New(db),
+		userStore: collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 	}
+}
+
+func defaultTenantEncryptionKey() []byte {
+	if value := os.Getenv("GATRA_USER_DB_MASTER_KEY"); value != "" {
+		if key, err := base64.StdEncoding.DecodeString(value); err == nil && len(key) > 0 {
+			return key
+		}
+	}
+	return []byte("gatra-dev-tenant-key")
 }
 
 // WithUserDB mengatur collection users yang menjadi sumber identitas pengguna.
@@ -121,6 +137,15 @@ func (r *Repository) WithUserDB(db *sql.DB) *Repository {
 	if db != nil {
 		r.userDB = db
 		r.userStore = collectionstore.New(db)
+	}
+	return r
+}
+
+// WithStore menetapkan collection store yang dipakai repository, termasuk kunci
+// enkripsi pengguna dari TenantHandle.Store.
+func (r *Repository) WithStore(store *collectionstore.Store) *Repository {
+	if store != nil {
+		r.store = store
 	}
 	return r
 }

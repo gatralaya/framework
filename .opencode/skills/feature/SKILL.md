@@ -44,7 +44,9 @@ nilai ulang jika ada keputusan material atau dampak yang tidak jelas.
    alur yang terlihat pengguna/operator.
 7. **Persistence baru memakai collectionstore.** Gunakan
    `internal/framework/collectionstore` secara default; lihat `CONVENTIONS.md`
-   bagian "Persistence: `collectionstore` sebagai default".
+   bagian "Persistence: `collectionstore` sebagai default". Untuk data privat per
+   user yang perlu enkripsi at rest, aktifkan `CollectionSpec.Encrypted` dan
+   gunakan `TenantHandle.Store` pada database per user.
 
 ## Langkah 1 — Rencanakan modul
 

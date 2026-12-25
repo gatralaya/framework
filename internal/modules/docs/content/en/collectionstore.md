@@ -125,6 +125,46 @@ data changes between requests may shift page results.
 indexes, including unique indexes that enforce uniqueness across a combination
 of values.
 
+## Payload encryption
+
+`collectionstore` can encrypt only the `payload` column transparently. Metadata (`meta_*`) stays plaintext and remains searchable, sortable, and indexable.
+
+Enable it per collection through `CollectionSpec`:
+
+```go
+spec := collectionstore.CollectionSpec{
+    Name:      "customer_records",
+    Encrypted: true, // aliases: EncryptPayload, EncryptedPayload, PayloadEncrypted, EncryptPayloads
+    Fields:    []collectionstore.Field{{Key: "email", Type: collectionstore.FieldText}},
+}
+```
+
+Set a Store-level key:
+
+```go
+store := collectionstore.New(db, []byte("store-key"))
+// or
+store := collectionstore.New(db, collectionstore.WithEncryptionKey([]byte("store-key")))
+```
+
+Or a per-collection key:
+
+```go
+spec := collectionstore.CollectionSpec{
+    Name:          "customer_records",
+    Encrypted:     true,
+    EncryptionKey: []byte("collection-key"),
+}
+```
+
+`Insert`, `Get`, `BatchGet`, `Update`, `Search`, and transactions encrypt and decrypt the payload automatically. If a collection is encrypted but no key is available, write operations return `ErrEncryptionKeyMissing`. If the key is wrong, read and mutation operations return `ErrPayloadDecryption`.
+
+## Encryption for per-user databases
+
+For per-user databases, `TenantDatabaseResolver` can provide `TenantHandle.Store` with a unique key per user. Set the `GATRA_USER_DB_MASTER_KEY` environment variable to 32 bytes (base64). When it is set, the resolver creates a per-user key, stores it encrypted in the control database, and uses it for that user's `collectionstore.Store`. When it is not set, user databases open without encryption. When it is set but invalid, `Open` returns an error.
+
+Only the payload is encrypted. Metadata stays plaintext so filters and indexes keep working.
+
 ## Global collections and responsibilities
 
 `GlobalCollectionSpecs` provides schemas for the built-in control collections:

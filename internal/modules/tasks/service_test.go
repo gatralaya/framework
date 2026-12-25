@@ -22,7 +22,7 @@ func testDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("buka db: %v", err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatalf("buat koleksi users: %v", err)
 	}
@@ -714,7 +714,7 @@ func TestStatusChangeOutboxIsAtomicAndDeletedWithTask(t *testing.T) {
 		t.Fatalf("status = %q, want %q", updated.Status, reviewStatus)
 	}
 
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	result, err := store.Search(context.Background(), taskStatusOutboxCollection, collectionstore.SearchOptions{
 		Filters: []collectionstore.Filter{
 			{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspace.ID},
@@ -805,7 +805,7 @@ func TestStatusProjectionBatchIsIdempotent(t *testing.T) {
 		t.Fatalf("processed events = %d, want 2", processed)
 	}
 
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	stateRecord, err := store.Get(context.Background(), taskStatusTaskStateCollection,
 		statusTaskStateDocumentID(workspace.ID, task.ID))
 	if err != nil {

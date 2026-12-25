@@ -95,7 +95,7 @@ func (h *Handler) serviceForWorkspace(r *http.Request, userID, workspaceID strin
 	if err != nil {
 		return nil, err
 	}
-	repo := NewRepository(db.DB)
+	repo := NewRepository(db.DB).WithStore(db.Store)
 	if err := repo.EnsureCollections(context.Background()); err != nil {
 		db.Release()
 		return nil, err

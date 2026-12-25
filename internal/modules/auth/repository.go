@@ -271,10 +271,10 @@ func (r *Repository) StoreUserIdentifiers(userID, username, phone, email string)
 			Payload:     []byte(userID),
 			ContentType: "text/plain",
 			Metadata: map[string]any{
-				"user_id":     userID,
-				"type":        "username",
-				"identifier":  strings.ToLower(strings.TrimSpace(username)),
-				"email_norm":  "",
+				"user_id":    userID,
+				"type":       "username",
+				"identifier": strings.ToLower(strings.TrimSpace(username)),
+				"email_norm": "",
 			},
 		}); err != nil {
 			return err
@@ -288,10 +288,10 @@ func (r *Repository) StoreUserIdentifiers(userID, username, phone, email string)
 				Payload:     []byte(userID),
 				ContentType: "text/plain",
 				Metadata: map[string]any{
-					"user_id":     userID,
-					"type":        "phone",
-					"identifier":  p,
-					"email_norm":  "",
+					"user_id":    userID,
+					"type":       "phone",
+					"identifier": p,
+					"email_norm": "",
 				},
 			}); err != nil {
 				return err
@@ -306,10 +306,10 @@ func (r *Repository) StoreUserIdentifiers(userID, username, phone, email string)
 				Payload:     []byte(userID),
 				ContentType: "text/plain",
 				Metadata: map[string]any{
-					"user_id":     userID,
-					"type":        "email",
-					"identifier":  e,
-					"email_norm":  e,
+					"user_id":    userID,
+					"type":       "email",
+					"identifier": e,
+					"email_norm": e,
 				},
 			}); err != nil {
 				return err
@@ -332,10 +332,10 @@ func (r *Repository) InsertUserIdentifier(userID, kind, identifier string) error
 		Payload:     []byte(userID),
 		ContentType: "text/plain",
 		Metadata: map[string]any{
-			"user_id":     userID,
-			"type":        kind,
-			"identifier":  identifier,
-			"email_norm":  emailNorm,
+			"user_id":    userID,
+			"type":       kind,
+			"identifier": identifier,
+			"email_norm": emailNorm,
 		},
 	})
 	if isUniqueViolation(err) {

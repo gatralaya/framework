@@ -83,7 +83,7 @@ func TestSprintBurndownProjectionTracksDailyScopeAndCompletion(t *testing.T) {
 	assertSprintBurndownPoint(t, points[2], "2026-03-03", int64Pointer(1), int64Pointer(1), int64Pointer(2))
 	assertSprintBurndownPoint(t, points[3], "2026-03-04", int64Pointer(1), int64Pointer(1), int64Pointer(2))
 
-	schema, err := collectionstore.New(db).CollectionSchema(
+	schema, err := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())).CollectionSchema(
 		context.Background(), taskSprintBurndownDailyCollection,
 	)
 	if err != nil {
@@ -178,7 +178,7 @@ func TestSprintBurndownProjectionRetriesAfterTransactionRollback(t *testing.T) {
 	if err := repo.EnsureCollections(); err != nil {
 		t.Fatal(err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	workspaceID, taskID, sprintID := "workspace-retry", "task-retry", "sprint-retry"
 	changedAt := "2026-04-02T03:00:00Z"
 	event := SprintBurndownEvent{
@@ -595,7 +595,7 @@ func TestSprintBurndownMetricsProjectionRejectsFutureEndWithEarlierSnapshot(t *t
 	if err := repo.EnsureCollections(); err != nil {
 		t.Fatal(err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	workspaceID, sprintID := "workspace-metrics-future", "sprint-metrics-future"
 	projectionPayload, err := json.Marshal(SprintBurndownProjection{
 		WorkspaceID:          workspaceID,
@@ -765,7 +765,7 @@ func TestSprintBurndownInitializationCapturesExistingScopeWithoutBackfill(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.Insert(context.Background(), taskItemsCollection, collectionstore.Document{
 		ID: task.ID, Payload: payload, ContentType: taskJSONContentType, Metadata: taskMetadata(task),
 	}); err != nil {
@@ -881,7 +881,7 @@ func hasCollectionIndex(indexes []collectionstore.IndexSpec, fields []string) bo
 }
 
 func countSprintBurndownEvents(db *sql.DB, workspaceID, taskID string) (int, error) {
-	result, err := collectionstore.New(db).Search(context.Background(), taskSprintBurndownOutboxCollection,
+	result, err := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())).Search(context.Background(), taskSprintBurndownOutboxCollection,
 		collectionstore.SearchOptions{
 			Filters: []collectionstore.Filter{
 				{Field: "workspace_id", Op: collectionstore.OpEqual, Value: workspaceID},

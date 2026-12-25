@@ -36,7 +36,7 @@ func (s *Service) Release() {
 func NewService(repo *Repository) *Service {
 	return &Service{
 		repo:       repo,
-		workspaces: workspaces.NewService(workspaces.NewRepository(repo.db).WithUserDB(repo.userDB)),
+		workspaces: workspaces.NewService(workspaces.NewRepository(repo.db).WithStore(repo.store).WithUserDB(repo.userDB)),
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	framework "github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
@@ -242,8 +243,10 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 
 	var tenantDB *framework.TenantHandle
 	var tenantOpenDB *sql.DB
+	var tenantStore *collectionstore.Store
 	if s.tenantDB != nil {
 		tenantOpenDB = s.tenantDB
+		tenantStore = collectionstore.New(s.tenantDB, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	} else {
 		if s.tenants == nil {
 			return nil, errors.New("tenant database resolver unavailable")
@@ -254,10 +257,11 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		}
 		defer tenantDB.Release()
 		tenantOpenDB = tenantDB.DB
+		tenantStore = tenantDB.Store
 	}
 
 	ctx := context.Background()
-	workspaceRepo := workspaces.NewRepository(tenantOpenDB).WithUserDB(s.controlDB)
+	workspaceRepo := workspaces.NewRepository(tenantOpenDB).WithStore(tenantStore).WithUserDB(s.controlDB)
 	if err := workspaceRepo.EnsureCollections(); err != nil {
 		return nil, err
 	}
@@ -265,7 +269,7 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		return nil, err
 	}
 
-	sprintRepo := NewRepository(tenantOpenDB)
+	sprintRepo := NewRepository(tenantOpenDB).WithStore(tenantStore)
 	if err := sprintRepo.EnsureCollections(ctx); err != nil {
 		return nil, err
 	}
@@ -274,7 +278,7 @@ func (s *SprintCompletionService) Report(userID, workspaceID string) (*SprintCom
 		return nil, err
 	}
 
-	taskRepo := tasks.NewRepository(tenantOpenDB).WithUserDB(s.controlDB)
+	taskRepo := tasks.NewRepository(tenantOpenDB).WithStore(tenantStore).WithUserDB(s.controlDB)
 	if err := taskRepo.EnsureCollections(); err != nil {
 		return nil, err
 	}

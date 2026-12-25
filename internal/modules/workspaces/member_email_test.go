@@ -15,7 +15,7 @@ func TestListMembersIncludesCreatorEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatal(err)
 	}

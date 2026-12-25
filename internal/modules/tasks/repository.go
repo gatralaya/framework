@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"os"
 	"fmt"
 	"sort"
 	"strconv"
@@ -51,7 +52,8 @@ var (
 
 var taskCollectionSpecs = []collectionstore.CollectionSpec{
 	{
-		Name: starterTaskTombstonesCollection,
+		Name:      starterTaskTombstonesCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -62,7 +64,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskItemsCollection,
+		Name:      taskItemsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -92,7 +95,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskGroupsCollection,
+		Name:      taskGroupsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "owner_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -108,7 +112,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSettingsCollection,
+		Name:      taskSettingsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "archive_after_days", Type: collectionstore.FieldInteger, Required: true},
@@ -116,7 +121,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskCommentsCollection,
+		Name:      taskCommentsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -134,13 +140,15 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskMigrationsCollection,
+		Name:      taskMigrationsCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "applied_at", Type: collectionstore.FieldText, Required: true},
 		},
 	},
 	{
-		Name: taskStatusOutboxCollection,
+		Name:      taskStatusOutboxCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -158,7 +166,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskStatusProcessedCollection,
+		Name:      taskStatusProcessedCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -171,7 +180,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskStatusTaskStateCollection,
+		Name:      taskStatusTaskStateCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -186,7 +196,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskStatusDailyCollection,
+		Name:      taskStatusDailyCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "bucket_date", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -198,7 +209,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskStatusProjectionCollection,
+		Name:      taskStatusProjectionCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "last_event_changed_at", Type: collectionstore.FieldText, Required: true},
@@ -207,7 +219,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownOutboxCollection,
+		Name:      taskSprintBurndownOutboxCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -223,7 +236,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownProcessedCollection,
+		Name:      taskSprintBurndownProcessedCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -236,7 +250,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownTaskStateCollection,
+		Name:      taskSprintBurndownTaskStateCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "task_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -250,7 +265,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownDailyCollection,
+		Name:      taskSprintBurndownDailyCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "sprint_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -270,7 +286,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownProjectionCollection,
+		Name:      taskSprintBurndownProjectionCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "workspace_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "sprint_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
@@ -284,7 +301,8 @@ var taskCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: taskSprintBurndownInitCollection,
+		Name:      taskSprintBurndownInitCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "initialized_at", Type: collectionstore.FieldText, Required: true, Indexed: true},
 		},
@@ -301,12 +319,22 @@ type Repository struct {
 
 // NewRepository membuat repository Tasks untuk satu tenant.
 func NewRepository(db *sql.DB) *Repository {
+	key := defaultTenantEncryptionKey()
 	return &Repository{
 		db:        db,
-		store:     collectionstore.New(db),
+		store:     collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 		userDB:    db,
-		userStore: collectionstore.New(db),
+		userStore: collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 	}
+}
+
+func defaultTenantEncryptionKey() []byte {
+	if value := os.Getenv("GATRA_USER_DB_MASTER_KEY"); value != "" {
+		if key, err := base64.StdEncoding.DecodeString(value); err == nil && len(key) > 0 {
+			return key
+		}
+	}
+	return []byte("gatra-dev-tenant-key")
 }
 
 // WithUserDB mengatur collection users untuk memperkaya response Tasks.
@@ -314,6 +342,15 @@ func (r *Repository) WithUserDB(db *sql.DB) *Repository {
 	if db != nil {
 		r.userDB = db
 		r.userStore = collectionstore.New(db)
+	}
+	return r
+}
+
+// WithStore menetapkan collection store yang dipakai repository, termasuk kunci
+// enkripsi pengguna dari TenantHandle.Store.
+func (r *Repository) WithStore(store *collectionstore.Store) *Repository {
+	if store != nil {
+		r.store = store
 	}
 	return r
 }
@@ -832,17 +869,18 @@ func isTaskSchemaBusy(err error) bool {
 }
 
 // SeedStarterTasks menambahkan task awal secara idempoten ke workspace personal.
-func SeedStarterTasks(db *sql.DB, ownerID, lang, now string, sprintIDs ...string) error {
-	return seedStarterTasks(db, ownerID, lang, now, false, sprintIDs...)
+func SeedStarterTasks(db *sql.DB, store *collectionstore.Store, ownerID, lang, now string, sprintIDs ...string) error {
+	return seedStarterTasks(db, store, ownerID, lang, now, false, sprintIDs...)
 }
 
 // SeedStarterTasksWithStatusHistory seeds onboarding tasks and their status history.
-func SeedStarterTasksWithStatusHistory(db *sql.DB, ownerID, lang, now string, sprintIDs ...string) error {
-	return seedStarterTasks(db, ownerID, lang, now, true, sprintIDs...)
+func SeedStarterTasksWithStatusHistory(db *sql.DB, store *collectionstore.Store, ownerID, lang, now string, sprintIDs ...string) error {
+	return seedStarterTasks(db, store, ownerID, lang, now, true, sprintIDs...)
 }
 
 func seedStarterTasks(
 	db *sql.DB,
+	store *collectionstore.Store,
 	ownerID, lang, now string,
 	withStatusHistory bool,
 	sprintIDs ...string,
@@ -850,11 +888,14 @@ func seedStarterTasks(
 	if len(sprintIDs) == 0 || sprintIDs[0] == "" {
 		return ErrSprintRequiredForStarterSeed
 	}
-	repository := NewRepository(db)
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
+	}
+	repository := NewRepository(db).WithStore(store)
 	if err := repository.EnsureCollections(); err != nil {
 		return err
 	}
-	workspace, err := workspaces.NewRepository(db).EnsurePersonalWorkspace(ownerID, now)
+	workspace, err := workspaces.NewRepository(db).WithStore(store).EnsurePersonalWorkspace(ownerID, now)
 	if err != nil {
 		return err
 	}

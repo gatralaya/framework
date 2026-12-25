@@ -4,9 +4,11 @@ package messages
 import (
 	"context"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -32,12 +34,22 @@ type Repository struct {
 }
 
 func NewRepository(db *sql.DB) *Repository {
+	key := defaultTenantEncryptionKey()
 	return &Repository{
 		db:        db,
-		store:     collectionstore.New(db),
+		store:     collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 		userDB:    db,
-		userStore: collectionstore.New(db),
+		userStore: collectionstore.New(db, collectionstore.WithEncryptionKey(key)),
 	}
+}
+
+func defaultTenantEncryptionKey() []byte {
+	if value := os.Getenv("GATRA_USER_DB_MASTER_KEY"); value != "" {
+		if key, err := base64.StdEncoding.DecodeString(value); err == nil && len(key) > 0 {
+			return key
+		}
+	}
+	return []byte("gatra-dev-tenant-key")
 }
 
 func (r *Repository) WithUserDB(db *sql.DB) *Repository {
@@ -48,9 +60,19 @@ func (r *Repository) WithUserDB(db *sql.DB) *Repository {
 	return r
 }
 
+// WithStore menetapkan collection store yang dipakai repository, termasuk kunci
+// enkripsi pengguna dari TenantHandle.Store.
+func (r *Repository) WithStore(store *collectionstore.Store) *Repository {
+	if store != nil {
+		r.store = store
+	}
+	return r
+}
+
 var messageCollectionSpecs = []collectionstore.CollectionSpec{
 	{
-		Name: messageSentCollection,
+		Name:      messageSentCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "recipient_user_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "recipient_email", Type: collectionstore.FieldText},
@@ -61,7 +83,8 @@ var messageCollectionSpecs = []collectionstore.CollectionSpec{
 		},
 	},
 	{
-		Name: messageReceivedCollection,
+		Name:      messageReceivedCollection,
+		Encrypted: true,
 		Fields: []collectionstore.Field{
 			{Key: "sender_user_id", Type: collectionstore.FieldText, Required: true, Indexed: true},
 			{Key: "sender_email", Type: collectionstore.FieldText},

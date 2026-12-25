@@ -385,18 +385,27 @@ func (r *Repository) SprintBurndownVelocityData(
 
 // ProcessSprintBurndownOutboxBatch projects a bounded batch of task metric events.
 func ProcessSprintBurndownOutboxBatch(ctx context.Context, db *sql.DB, limit int) (int, error) {
-	return processSprintBurndownOutboxBatch(ctx, db, limit, true)
+	return ProcessSprintBurndownOutboxBatchWithStore(ctx, collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey())), db, limit)
+}
+
+// ProcessSprintBurndownOutboxBatchWithStore processes events using the supplied tenant store.
+func ProcessSprintBurndownOutboxBatchWithStore(ctx context.Context, store *collectionstore.Store, db *sql.DB, limit int) (int, error) {
+	return processSprintBurndownOutboxBatch(ctx, store, db, limit, true)
 }
 
 // processSprintBurndownOutboxBatch processes events with optional collection initialization.
 func processSprintBurndownOutboxBatch(
 	ctx context.Context,
+	store *collectionstore.Store,
 	db *sql.DB,
 	limit int,
 	ensureCollections bool,
 ) (int, error) {
 	if db == nil {
 		return 0, errors.New("database tasks tidak tersedia")
+	}
+	if store == nil {
+		store = collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	}
 	if limit < 1 {
 		limit = 1
@@ -409,11 +418,10 @@ func processSprintBurndownOutboxBatch(
 	}
 
 	if ensureCollections {
-		if err := NewRepository(db).EnsureCollections(); err != nil {
+		if err := NewRepository(db).WithStore(store).EnsureCollections(); err != nil {
 			return 0, err
 		}
 	}
-	store := collectionstore.New(db)
 	result, err := store.Search(ctx, taskSprintBurndownOutboxCollection, collectionstore.SearchOptions{
 		Filters: []collectionstore.Filter{
 			{Field: "processed", Op: collectionstore.OpEqual, Value: false},

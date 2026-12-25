@@ -84,6 +84,7 @@ BEGIN {
   allowed["MAILER_MAX_WORKERS"] = 1
   allowed["MAILER_RATE_PER_MIN"] = 1
   allowed["WHATSAPP_DB_PATH"] = 1
+  allowed["GATRA_USER_DB_MASTER_KEY"] = 1
 
   if (validate_only) {
     read_prod_file(prod_file)

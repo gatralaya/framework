@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
@@ -37,8 +38,10 @@ func (s *OverviewService) Report(userID, workspaceID, start, end string) (*tasks
 
 	var tenantHandle *framework.TenantHandle
 	var tenantDB *sql.DB
+	var tenantStore *collectionstore.Store
 	if s.tenantDB != nil {
 		tenantDB = s.tenantDB
+		tenantStore = collectionstore.New(s.tenantDB)
 	} else {
 		if s.tenants == nil {
 			return nil, errors.New("tenant database resolver unavailable")
@@ -49,9 +52,10 @@ func (s *OverviewService) Report(userID, workspaceID, start, end string) (*tasks
 		}
 		defer tenantHandle.Release()
 		tenantDB = tenantHandle.DB
+		tenantStore = tenantHandle.Store
 	}
 
-	repo := tasks.NewRepository(tenantDB).WithUserDB(s.controlDB)
+	repo := tasks.NewRepository(tenantDB).WithStore(tenantStore).WithUserDB(s.controlDB)
 	if err := repo.EnsureCollections(); err != nil {
 		return nil, err
 	}

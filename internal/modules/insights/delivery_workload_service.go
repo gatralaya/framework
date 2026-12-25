@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	framework "github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"
@@ -88,8 +89,10 @@ func (s *DeliveryWorkloadService) Report(userID, workspaceID, startStr, endStr s
 
 	var tenantHandle *framework.TenantHandle
 	var tenantOpenDB *sql.DB
+	var tenantStore *collectionstore.Store
 	if s.tenantDB != nil {
 		tenantOpenDB = s.tenantDB
+		tenantStore = collectionstore.New(s.tenantDB)
 	} else {
 		if s.tenants == nil {
 			return nil, errors.New("tenant database resolver unavailable")
@@ -100,9 +103,10 @@ func (s *DeliveryWorkloadService) Report(userID, workspaceID, startStr, endStr s
 		}
 		defer tenantHandle.Release()
 		tenantOpenDB = tenantHandle.DB
+		tenantStore = tenantHandle.Store
 	}
 
-	workspaceRepo := workspaces.NewRepository(tenantOpenDB).WithUserDB(s.controlDB)
+	workspaceRepo := workspaces.NewRepository(tenantOpenDB).WithStore(tenantStore).WithUserDB(s.controlDB)
 	if err := workspaceRepo.EnsureCollections(); err != nil {
 		return nil, err
 	}
@@ -110,7 +114,7 @@ func (s *DeliveryWorkloadService) Report(userID, workspaceID, startStr, endStr s
 		return nil, err
 	}
 
-	taskRepo := tasks.NewRepository(tenantOpenDB).WithUserDB(s.controlDB)
+	taskRepo := tasks.NewRepository(tenantOpenDB).WithStore(tenantStore).WithUserDB(s.controlDB)
 	if err := taskRepo.EnsureCollections(); err != nil {
 		return nil, err
 	}

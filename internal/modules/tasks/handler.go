@@ -84,7 +84,7 @@ func (h *Handler) serviceForUser(userID string) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	repo := NewRepository(db.DB)
+	repo := NewRepository(db.DB).WithStore(db.Store)
 	if h.controlDB != nil {
 		repo.WithUserDB(h.controlDB)
 	}

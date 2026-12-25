@@ -19,6 +19,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gatralaya/framework/internal/framework/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
 	appid "github.com/gatralaya/framework/internal/framework/id"
 	"github.com/gatralaya/framework/internal/modules/jobs"
@@ -822,6 +823,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		step = ProvisionStepUserCreated
 	}
 	seedDB := s.repo.db
+	var tenantStore *collectionstore.Store
 	if s.tenants != nil {
 		tenantDB, err := s.tenants.Open(user.ID)
 		if err != nil {
@@ -831,7 +833,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 			return nil, fmt.Errorf("buka database tenant: %w", err)
 		}
 		defer tenantDB.Release()
-		taskRepo := tasks.NewRepository(tenantDB.DB)
+		taskRepo := tasks.NewRepository(tenantDB.DB).WithStore(tenantDB.Store)
 		if err := taskRepo.WithUserDB(s.repo.db).EnsureCollections(); err != nil {
 			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan schema tenant %s: %v", user.ID, markErr)
@@ -842,8 +844,9 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 			return nil, err
 		}
 		seedDB = tenantDB.DB
+		tenantStore = tenantDB.Store
 	}
-	starterSprints, err := sprints.SeedStarterSprints(seedDB, user.ID, user.CreatedAt)
+	starterSprints, err := sprints.SeedStarterSprints(seedDB, tenantStore, user.ID, user.CreatedAt)
 	if err != nil {
 		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed sprint tenant %s: %v", user.ID, markErr)
@@ -854,20 +857,20 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 	for _, sprint := range starterSprints {
 		sprintIDs = append(sprintIDs, sprint.ID)
 	}
-	if err := tasks.SeedStarterTasksWithStatusHistory(seedDB, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
+	if err := tasks.SeedStarterTasksWithStatusHistory(seedDB, tenantStore, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
 		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("isi data awal tenant: %w", err)
 	}
-	if err := messages.SeedStarterMessages(seedDB, user.ID, lang, user.CreatedAt); err != nil {
+	if err := messages.SeedStarterMessages(seedDB, tenantStore, user.ID, lang, user.CreatedAt); err != nil {
 		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed pesan tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("isi pesan awal: %w", err)
 	}
 	if captureSeedEnabled() {
-		if err := workspaces.SeedStarterWorkspaces(seedDB, user.ID, user.CreatedAt); err != nil {
+		if err := workspaces.SeedStarterWorkspaces(seedDB, tenantStore, user.ID, user.CreatedAt); err != nil {
 			log.Printf("auth: capture seed error: %v", err)
 			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan seed workspace tenant %s: %v", user.ID, markErr)
@@ -875,15 +878,15 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 			return nil, fmt.Errorf("isi workspace awal: %w", err)
 		}
 	}
-	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
+	if _, err := tasks.ProcessStatusOutboxBatchWithStore(context.Background(), tenantStore, seedDB, 100); err != nil {
 		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan proyeksi status seed %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("proyeksikan status data awal: %w", err)
 	}
 	for {
-		processed, err := tasks.ProcessSprintBurndownOutboxBatch(
-			context.Background(), seedDB, 100,
+		processed, err := tasks.ProcessSprintBurndownOutboxBatchWithStore(
+			context.Background(), tenantStore, seedDB, 100,
 		)
 		if err != nil {
 			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
@@ -1095,6 +1098,7 @@ func (s *Service) UpdateUserSettings(userID, username, phone, email string) ([]s
 func (s *Service) UpdateContactSettings(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
+
 // Struct-based variants.
 func (s *Service) UpdateSettingsRequest(userID string, req SetupRequest) ([]string, error) {
 	return s.UpdateSettings(userID, req.Username, req.Phone, req.Email)

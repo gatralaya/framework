@@ -2,6 +2,7 @@ package messages
 
 import (
 	"context"
+	"encoding/base64"
 	"path/filepath"
 	"testing"
 
@@ -11,6 +12,11 @@ import (
 
 func TestSendMessageAndReadReceiptAcrossTenants(t *testing.T) {
 	ctx := context.Background()
+	master := make([]byte, 32)
+	for i := range master {
+		master[i] = byte(i + 1)
+	}
+	t.Setenv("GATRA_USER_DB_MASTER_KEY", base64.StdEncoding.EncodeToString(master))
 	root := t.TempDir()
 	controlPath := filepath.Join(root, "control.db")
 	control, err := framework.Open(controlPath)
@@ -54,8 +60,8 @@ func TestSendMessageAndReadReceiptAcrossTenants(t *testing.T) {
 	}
 	defer recipientHandle.Release()
 
-	senderRepo := NewRepository(senderHandle.DB).WithUserDB(control.DB)
-	recipientRepo := NewRepository(recipientHandle.DB).WithUserDB(control.DB)
+	senderRepo := NewRepository(senderHandle.DB).WithStore(senderHandle.Store).WithUserDB(control.DB)
+	recipientRepo := NewRepository(recipientHandle.DB).WithStore(recipientHandle.Store).WithUserDB(control.DB)
 	if err := senderRepo.EnsureCollections(); err != nil {
 		t.Fatal(err)
 	}

@@ -24,17 +24,19 @@ const (
 )
 
 var (
-	ErrInvalidSpec      = errors.New("spesifikasi koleksi tidak valid")
-	ErrCollectionExists = errors.New("koleksi sudah ada")
-	ErrCollectionFound  = errors.New("koleksi tidak ditemukan")
-	ErrDocumentFound    = errors.New("dokumen tidak ditemukan")
-	ErrFieldUnknown     = errors.New("field tidak dikenal")
-	ErrFieldType        = errors.New("tipe nilai field tidak cocok")
-	ErrRequiredField    = errors.New("field wajib tidak boleh kosong")
-	ErrPayloadLarge     = errors.New("payload melebihi batas 1 MiB")
-	ErrOperator         = errors.New("operator pencarian tidak didukung")
-	ErrIndexRequired    = errors.New("field harus berindeks untuk pencarian")
-	ErrInvalidCursor    = errors.New("cursor pencarian tidak valid")
+	ErrInvalidSpec          = errors.New("spesifikasi koleksi tidak valid")
+	ErrCollectionExists     = errors.New("koleksi sudah ada")
+	ErrCollectionFound      = errors.New("koleksi tidak ditemukan")
+	ErrDocumentFound        = errors.New("dokumen tidak ditemukan")
+	ErrFieldUnknown         = errors.New("field tidak dikenal")
+	ErrFieldType            = errors.New("tipe nilai field tidak cocok")
+	ErrRequiredField        = errors.New("field wajib tidak boleh kosong")
+	ErrPayloadLarge         = errors.New("payload melebihi batas 1 MiB")
+	ErrEncryptionKeyMissing = errors.New("kunci enkripsi payload tidak tersedia")
+	ErrPayloadDecryption    = errors.New("payload tidak dapat didekripsi")
+	ErrOperator             = errors.New("operator pencarian tidak didukung")
+	ErrIndexRequired        = errors.New("field harus berindeks untuk pencarian")
+	ErrInvalidCursor        = errors.New("cursor pencarian tidak valid")
 )
 
 type FieldType string
@@ -63,12 +65,23 @@ type CollectionSpec struct {
 	Name    string
 	Fields  []Field
 	Indexes []IndexSpec
+
+	// Encrypted mengaktifkan enkripsi payload pada koleksi ini.
+	Encrypted bool
+	// Alias yang umum dipakai untuk opsi enkripsi payload.
+	EncryptPayload   bool
+	EncryptedPayload bool
+	PayloadEncrypted bool
+	EncryptPayloads  bool
+	// EncryptionKey adalah kunci opsional yang khusus dipakai koleksi ini.
+	EncryptionKey []byte
 }
 
 type Collection struct {
-	Name    string
-	Fields  []Field
-	Indexes []IndexSpec
+	Name      string
+	Fields    []Field
+	Indexes   []IndexSpec
+	Encrypted bool
 }
 
 type Document struct {
@@ -131,9 +144,12 @@ type SearchResult struct {
 }
 
 type Store struct {
-	db      *sql.DB
-	cacheMu sync.Mutex
-	cache   *schemaCacheEntry
+	db             *sql.DB
+	cacheMu        sync.Mutex
+	cache          *schemaCacheEntry
+	EncryptionKey  []byte
+	keysMu         sync.Mutex
+	collectionKeys map[string][]byte
 }
 
 type schemaCacheEntry struct {
@@ -141,11 +157,26 @@ type schemaCacheEntry struct {
 	key       string
 	schemas   map[string]*Collection
 	databases map[*sql.DB]struct{}
+	encrypted map[string]bool
 }
 
 // New membuat Store yang terikat pada satu database SQLite.
-func New(db *sql.DB) *Store {
-	return &Store{db: db}
+// Opsi tambahan dapat diberikan sebagai []byte, string, atau Option.
+func New(db *sql.DB, options ...any) *Store {
+	store := &Store{db: db}
+	for _, option := range options {
+		switch value := option.(type) {
+		case []byte:
+			store.EncryptionKey = append([]byte(nil), value...)
+		case string:
+			store.EncryptionKey = []byte(value)
+		case Option:
+			value(store)
+		case func(*Store):
+			value(store)
+		}
+	}
+	return store
 }
 
 var schemaCaches = struct {
@@ -209,6 +240,7 @@ func (s *Store) schemaCacheEntry(ctx context.Context) (*schemaCacheEntry, error)
 			key:       key,
 			schemas:   make(map[string]*Collection),
 			databases: make(map[*sql.DB]struct{}),
+			encrypted: make(map[string]bool),
 		}
 		schemaCaches.entries[key] = entry
 	}
@@ -240,6 +272,7 @@ func EvictSchemaCache(db *sql.DB) {
 	if evict {
 		entry.mu.Lock()
 		clear(entry.schemas)
+		clear(entry.encrypted)
 		entry.mu.Unlock()
 	}
 }
@@ -249,9 +282,10 @@ func cloneCollection(collection *Collection) *Collection {
 		return nil
 	}
 	return &Collection{
-		Name:    collection.Name,
-		Fields:  cloneFields(collection.Fields),
-		Indexes: cloneIndexes(collection.Indexes),
+		Name:      collection.Name,
+		Fields:    cloneFields(collection.Fields),
+		Indexes:   cloneIndexes(collection.Indexes),
+		Encrypted: collection.Encrypted,
 	}
 }
 
@@ -289,11 +323,31 @@ func (s *Store) EnsureCollection(ctx context.Context, spec CollectionSpec) (*Col
 		return nil, err
 	}
 	if exists {
-		return s.validateExisting(ctx, spec)
+		collection, err := s.validateExisting(ctx, spec)
+		if err != nil {
+			return nil, err
+		}
+		s.registerCollectionEncryption(ctx, spec.Name, spec)
+		if collection != nil {
+			encrypted, _, _ := s.encryptionFor(ctx, spec.Name)
+			collection.Encrypted = encrypted
+		}
+		return collection, nil
 	}
 	collection, err := s.CreateCollection(ctx, spec)
 	if errors.Is(err, ErrCollectionExists) {
-		return s.validateExisting(ctx, spec)
+		collection, err = s.validateExisting(ctx, spec)
+		if err == nil {
+			s.registerCollectionEncryption(ctx, spec.Name, spec)
+			if collection != nil {
+				encrypted, _, _ := s.encryptionFor(ctx, spec.Name)
+				collection.Encrypted = encrypted
+			}
+		}
+		return collection, err
+	}
+	if err == nil && collection != nil {
+		collection.Encrypted = specEncrypted(spec)
 	}
 	return collection, err
 }
@@ -365,10 +419,24 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 		return nil, err
 	}
 	delete(cache.schemas, spec.Name)
+	if cache.encrypted == nil {
+		cache.encrypted = make(map[string]bool)
+	}
+	encrypted := specEncrypted(spec)
+	cache.encrypted[spec.Name] = encrypted
+	if encrypted && len(spec.EncryptionKey) > 0 {
+		s.keysMu.Lock()
+		if s.collectionKeys == nil {
+			s.collectionKeys = make(map[string][]byte)
+		}
+		s.collectionKeys[spec.Name] = append([]byte(nil), spec.EncryptionKey...)
+		s.keysMu.Unlock()
+	}
 	collection := &Collection{
-		Name:    spec.Name,
-		Fields:  cloneFields(spec.Fields),
-		Indexes: cloneIndexes(spec.Indexes),
+		Name:      spec.Name,
+		Fields:    cloneFields(spec.Fields),
+		Indexes:   cloneIndexes(spec.Indexes),
+		Encrypted: encrypted,
 	}
 	return cloneCollection(collection), nil
 }
@@ -389,12 +457,14 @@ func (s *Store) CollectionSchema(ctx context.Context, collectionName string) (*C
 
 func (s *Store) collectionSchemaLocked(ctx context.Context, cache *schemaCacheEntry, collectionName string) (*Collection, error) {
 	if schema := cache.schemas[collectionName]; schema != nil {
+		schema.Encrypted = cache.encrypted[collectionName]
 		return cloneCollection(schema), nil
 	}
 	schema, err := collectionSchema(ctx, s.db, collectionName)
 	if err != nil {
 		return nil, err
 	}
+	schema.Encrypted = cache.encrypted[collectionName]
 	cache.schemas[collectionName] = cloneCollection(schema)
 	return cloneCollection(schema), nil
 }
@@ -493,6 +563,7 @@ func (s *Store) DropCollection(ctx context.Context, collectionName string) error
 	_, err = s.db.ExecContext(ctx, "DROP TABLE "+quoteIdentifier(collectionName))
 	if err == nil {
 		delete(cache.schemas, collectionName)
+		delete(cache.encrypted, collectionName)
 	}
 	return err
 }
@@ -778,6 +849,20 @@ func (s *Store) insertOnce(ctx context.Context, collectionName string, doc Docum
 	if err := validatePayload(doc.Payload); err != nil {
 		return "", err
 	}
+	payload := doc.Payload
+	encrypted, key, err := s.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return "", err
+	}
+	if encrypted {
+		if len(key) == 0 {
+			return "", ErrEncryptionKeyMissing
+		}
+		payload, err = encryptPayload(key, payload)
+		if err != nil {
+			return "", err
+		}
+	}
 	if strings.TrimSpace(doc.ContentType) == "" {
 		return "", ErrInvalidSpec
 	}
@@ -787,7 +872,7 @@ func (s *Store) insertOnce(ctx context.Context, collectionName string, doc Docum
 		return "", err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := txInsert(ctx, tx, schema, id, doc.Payload, doc.ContentType, metadata, now, now); err != nil {
+	if err := txInsert(ctx, tx, schema, id, payload, doc.ContentType, metadata, now, now); err != nil {
 		return "", err
 	}
 	if err := tx.Commit(); err != nil {
@@ -817,6 +902,17 @@ func (s *Store) Get(ctx context.Context, collectionName, documentID string) (*Re
 	if err != nil {
 		return nil, err
 	}
+	encrypted, key, err := s.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return nil, err
+	}
+	if encrypted && len(record.Payload) > 0 {
+		decrypted, err := decryptPayload(key, record.Payload)
+		if err != nil {
+			return nil, err
+		}
+		record.Payload = decrypted
+	}
 	return &record, nil
 }
 
@@ -840,10 +936,21 @@ func (s *Store) BatchGet(ctx context.Context, collectionName string, documentIDs
 	}
 	defer func() { _ = rows.Close() }()
 	records := []Record{}
+	encrypted, key, err := s.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return nil, err
+	}
 	for rows.Next() {
 		record, err := scanRecord(rows, schema)
 		if err != nil {
 			return nil, err
+		}
+		if encrypted && len(record.Payload) > 0 {
+			decrypted, err := decryptPayload(key, record.Payload)
+			if err != nil {
+				return nil, err
+			}
+			record.Payload = decrypted
 		}
 		records = append(records, record)
 	}
@@ -863,6 +970,20 @@ func (s *Store) updateOnce(ctx context.Context, collectionName, documentID strin
 	if patch.Payload != nil {
 		if err := validatePayload(*patch.Payload); err != nil {
 			return err
+		}
+		encrypted, key, err := s.encryptionFor(ctx, collectionName)
+		if err != nil {
+			return err
+		}
+		if encrypted {
+			if len(key) == 0 {
+				return ErrEncryptionKeyMissing
+			}
+			encryptedPayload, err := encryptPayload(key, *patch.Payload)
+			if err != nil {
+				return err
+			}
+			*patch.Payload = encryptedPayload
 		}
 	}
 	if patch.ContentType != nil && strings.TrimSpace(*patch.ContentType) == "" {
@@ -1018,7 +1139,21 @@ func (tx *Tx) Get(ctx context.Context, collectionName, documentID string) (*Reco
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, fmt.Errorf("%w: %s", ErrDocumentFound, documentID)
 	}
-	return record, err
+	if err != nil || record == nil {
+		return record, err
+	}
+	encrypted, key, err := tx.store.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return nil, err
+	}
+	if encrypted && len(record.Payload) > 0 {
+		decrypted, err := decryptPayload(key, record.Payload)
+		if err != nil {
+			return nil, err
+		}
+		record.Payload = decrypted
+	}
+	return record, nil
 }
 
 // BatchGet mengambil beberapa dokumen dalam transaksi.
@@ -1041,10 +1176,21 @@ func (tx *Tx) BatchGet(ctx context.Context, collectionName string, documentIDs [
 	}
 	defer func() { _ = rows.Close() }()
 	result := []Record{}
+	encrypted, key, err := tx.store.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return nil, err
+	}
 	for rows.Next() {
 		record, err := scanRecord(rows, schema)
 		if err != nil {
 			return nil, err
+		}
+		if encrypted && len(record.Payload) > 0 {
+			decrypted, err := decryptPayload(key, record.Payload)
+			if err != nil {
+				return nil, err
+			}
+			record.Payload = decrypted
 		}
 		result = append(result, record)
 	}
@@ -1071,11 +1217,25 @@ func (tx *Tx) Insert(ctx context.Context, collectionName string, doc Document) (
 	if err := validatePayload(doc.Payload); err != nil {
 		return "", err
 	}
+	payload := doc.Payload
+	encrypted, key, err := tx.store.encryptionFor(ctx, collectionName)
+	if err != nil {
+		return "", err
+	}
+	if encrypted {
+		if len(key) == 0 {
+			return "", ErrEncryptionKeyMissing
+		}
+		payload, err = encryptPayload(key, payload)
+		if err != nil {
+			return "", err
+		}
+	}
 	if strings.TrimSpace(doc.ContentType) == "" {
 		return "", ErrInvalidSpec
 	}
 	now := time.Now().UTC().Format(time.RFC3339Nano)
-	if err := txInsert(ctx, tx.tx, schema, id, doc.Payload, doc.ContentType, metadata, now, now); err != nil {
+	if err := txInsert(ctx, tx.tx, schema, id, payload, doc.ContentType, metadata, now, now); err != nil {
 		return "", err
 	}
 	return id, nil
@@ -1086,6 +1246,25 @@ func (tx *Tx) Update(ctx context.Context, collectionName, documentID string, pat
 	schema, err := collectionSchema(ctx, tx.tx, collectionName)
 	if err != nil {
 		return err
+	}
+	if patch.Payload != nil {
+		if err := validatePayload(*patch.Payload); err != nil {
+			return err
+		}
+		encrypted, key, err := tx.store.encryptionFor(ctx, collectionName)
+		if err != nil {
+			return err
+		}
+		if encrypted {
+			if len(key) == 0 {
+				return ErrEncryptionKeyMissing
+			}
+			encryptedPayload, err := encryptPayload(key, *patch.Payload)
+			if err != nil {
+				return err
+			}
+			*patch.Payload = encryptedPayload
+		}
 	}
 	return txUpdate(ctx, tx.tx, schema, documentID, patch)
 }
@@ -1905,11 +2084,49 @@ type queryer interface {
 }
 
 func (s *Store) searchWithQuerier(ctx context.Context, db queryer, schema *Collection, options SearchOptions) (SearchResult, error) {
-	return search(ctx, db, schema, options)
+	result, err := search(ctx, db, schema, options)
+	if err != nil {
+		return result, err
+	}
+	encrypted, key, err := s.encryptionFor(ctx, schema.Name)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	if encrypted {
+		for i := range result.Documents {
+			if len(result.Documents[i].Payload) > 0 {
+				decrypted, err := decryptPayload(key, result.Documents[i].Payload)
+				if err != nil {
+					return SearchResult{}, err
+				}
+				result.Documents[i].Payload = decrypted
+			}
+		}
+	}
+	return result, nil
 }
 
 func (s *Store) searchWithQuerierTx(ctx context.Context, tx *sql.Tx, schema *Collection, options SearchOptions) (SearchResult, error) {
-	return searchTx(ctx, tx, schema, options)
+	result, err := searchTx(ctx, tx, schema, options)
+	if err != nil {
+		return result, err
+	}
+	encrypted, key, err := s.encryptionFor(ctx, schema.Name)
+	if err != nil {
+		return SearchResult{}, err
+	}
+	if encrypted {
+		for i := range result.Documents {
+			if len(result.Documents[i].Payload) > 0 {
+				decrypted, err := decryptPayload(key, result.Documents[i].Payload)
+				if err != nil {
+					return SearchResult{}, err
+				}
+				result.Documents[i].Payload = decrypted
+			}
+		}
+	}
+	return result, nil
 }
 
 func search(ctx context.Context, db queryer, schema *Collection, options SearchOptions) (SearchResult, error) {

@@ -255,7 +255,7 @@ func DeliverMessage(ctx context.Context, tenants *framework.TenantDatabaseResolv
 		return err
 	}
 	defer handle.Release()
-	repo := NewRepository(handle.DB)
+	repo := NewRepository(handle.DB).WithStore(handle.Store)
 	if err := repo.EnsureCollections(); err != nil {
 		return err
 	}
@@ -274,7 +274,7 @@ func DeliverMessage(ctx context.Context, tenants *framework.TenantDatabaseResolv
 		return err
 	}
 	defer handle2.Release()
-	repo2 := NewRepository(handle2.DB)
+	repo2 := NewRepository(handle2.DB).WithStore(handle2.Store)
 	if err := repo2.EnsureCollections(); err != nil {
 		return err
 	}
@@ -290,7 +290,7 @@ func ApplyReceivedRead(ctx context.Context, tenants *framework.TenantDatabaseRes
 		return err
 	}
 	defer handle.Release()
-	repo := NewRepository(handle.DB)
+	repo := NewRepository(handle.DB).WithStore(handle.Store)
 	if err := repo.EnsureCollections(); err != nil {
 		return err
 	}
@@ -324,7 +324,7 @@ func SendReadReceipt(ctx context.Context, tenants *framework.TenantDatabaseResol
 		return err
 	}
 	defer handle.Release()
-	repo := NewRepository(handle.DB)
+	repo := NewRepository(handle.DB).WithStore(handle.Store)
 	if err := repo.EnsureCollections(); err != nil {
 		return err
 	}
@@ -362,8 +362,8 @@ func SweepPendingMessages(ctx context.Context, tenants *framework.TenantDatabase
 			if err != nil {
 				continue
 			}
-			repoStore := collectionstore.New(handle.DB)
-			if err := NewRepository(handle.DB).EnsureCollections(); err != nil {
+			repoStore := handle.Store
+			if err := NewRepository(handle.DB).WithStore(handle.Store).EnsureCollections(); err != nil {
 				handle.Release()
 				continue
 			}

@@ -24,7 +24,7 @@ func testDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("buka db: %v", err)
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[0]); err != nil {
 		t.Fatalf("buat koleksi users: %v", err)
 	}
@@ -41,7 +41,7 @@ func testServiceWithUsers(t *testing.T, users ...UserRef) (*sql.DB, *Service) {
 	if len(users) == 0 {
 		return db, NewService(NewRepository(db))
 	}
-	store := collectionstore.New(db)
+	store := collectionstore.New(db, collectionstore.WithEncryptionKey(defaultTenantEncryptionKey()))
 	for _, user := range users {
 		if _, err := store.Insert(context.Background(), collectionstore.UsersCollection, collectionstore.Document{
 			ID: user.ID, Payload: []byte(user.Email), ContentType: "text/plain",
