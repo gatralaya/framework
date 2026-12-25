@@ -107,6 +107,7 @@ func NewQueue(db *sql.DB, cfg framework.Config) *Queue {
 	if _, err := store.EnsureCollection(context.Background(), spec); err != nil {
 		// Migrasi kolom result untuk deployment lama.
 		_ = store.AddField(context.Background(), spec.Name, collectionstore.Field{Key: "result", Type: collectionstore.FieldText})
+		_, _ = store.EnsureCollection(context.Background(), spec)
 	}
 	return &Queue{db: db, store: store, cfg: cfg}
 }
