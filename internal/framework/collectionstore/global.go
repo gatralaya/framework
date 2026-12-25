@@ -43,6 +43,7 @@ func GlobalCollectionSpecs() []CollectionSpec {
 				{Key: "max_attempts", Type: FieldInteger, Required: true},
 				{Key: "dedupe_key", Type: FieldText, Indexed: true},
 				{Key: "last_error", Type: FieldText},
+				{Key: "result", Type: FieldText},
 				{Key: "locked_by", Type: FieldText},
 				{Key: "locked_at", Type: FieldDatetime},
 				{Key: "updated_at", Type: FieldDatetime, Required: true, Indexed: true},

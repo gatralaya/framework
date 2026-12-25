@@ -5,8 +5,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"context"
 	"strings"
 	"testing"
+	"time"
 
 	_ "github.com/gatralaya/framework/internal/framework/builtins"
 	"github.com/gatralaya/framework/internal/framework/core"
@@ -23,12 +25,16 @@ func TestModuleLandingPages(t *testing.T) {
 	t.Setenv("GATRA_DEV", "1")
 	t.Setenv("MAILER_ENABLED", "false")
 	t.Setenv("MAILER_PROVIDER", "log")
-	a, err := framework.New(framework.Config{DatabaseURL: filepath.Join(t.TempDir(), "app.db")})
+	a, err := framework.New(framework.Config{DatabaseURL: filepath.Join(t.TempDir(), "app.db"), JobsEnabled: true, JobsMaxWorkers: 1, JobsPollInterval: time.Millisecond})
 	if err != nil {
 		t.Fatalf("inisialisasi app: %v", err)
 	}
 	defer func() { _ = a.DB().Close() }()
 	a.MountModules()
+	if err := a.StartEnabledModules(context.Background()); err != nil {
+		t.Fatalf("start modules: %v", err)
+	}
+	defer func() { _ = a.StopModules(context.Background()) }()
 	a.MountPages(framework.Config{})
 
 	cases := []struct {
@@ -109,14 +115,38 @@ func TestModuleLandingPages(t *testing.T) {
 		requestOTP.Header.Set("Content-Type", "application/json")
 		requestRecorder := httptest.NewRecorder()
 		a.Mux().ServeHTTP(requestRecorder, requestOTP)
-		if requestRecorder.Code != http.StatusOK {
+		if requestRecorder.Code != http.StatusOK && requestRecorder.Code != http.StatusAccepted {
 			t.Fatalf("request OTP status = %d, body = %s", requestRecorder.Code, requestRecorder.Body.String())
 		}
 		var requestBody struct {
 			DevCode string `json:"dev_code"`
+			JobID   string `json:"job_id"`
 		}
 		if err := json.Unmarshal(requestRecorder.Body.Bytes(), &requestBody); err != nil {
 			t.Fatal(err)
+		}
+		if requestBody.JobID != "" {
+			// polling job sampai selesai untuk mendapatkan dev_code
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) {
+				pollReq := httptest.NewRequest(http.MethodGet, "/api/jobs/"+requestBody.JobID, nil)
+				pollRec := httptest.NewRecorder()
+				a.Mux().ServeHTTP(pollRec, pollReq)
+				if pollRec.Code == http.StatusOK {
+					var job struct {
+						Status string         `json:"status"`
+						Result map[string]any `json:"result"`
+					}
+					_ = json.Unmarshal(pollRec.Body.Bytes(), &job)
+					if job.Status == "done" {
+						if v, ok := job.Result["dev_code"].(string); ok {
+							requestBody.DevCode = v
+						}
+						break
+					}
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
 		}
 
 		verifyOTP := httptest.NewRequest(http.MethodPost, "/api/auth/otp/verify", strings.NewReader(

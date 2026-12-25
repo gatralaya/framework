@@ -167,7 +167,10 @@ func (m *module) processDue(ctx context.Context) {
 
 func (m *module) processDuePartition(ctx context.Context, workerID, workerCount int) {
 	now := time.Now().UTC()
-	_, _ = collectionstore.New(m.db).EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[2])
+	st := collectionstore.New(m.db)
+	if _, err := st.EnsureCollection(ctx, collectionstore.GlobalCollectionSpecs()[2]); err != nil {
+		_ = st.AddField(ctx, collectionstore.JobsCollection, collectionstore.Field{Key: "result", Type: collectionstore.FieldText})
+	}
 	// Startup checks the jobs module state; this config gate also protects direct processDue calls.
 	jobsEnabled := m.app != nil && m.app.Config().JobsEnabled
 	schedulesMu.RLock()

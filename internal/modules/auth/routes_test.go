@@ -13,6 +13,7 @@ func TestRoutes(t *testing.T) {
 		"GET /login":                  framework.AccessPublic,
 		"POST /api/auth/otp/request":  framework.AccessPublic,
 		"POST /api/auth/otp/verify":   framework.AccessPublic,
+		"POST /api/auth/provision/finalize": framework.AccessPublic,
 		"POST /api/auth/setup":        framework.AccessPublic,
 		"POST /api/auth/logout":       framework.AccessPrivate,
 		"GET /api/auth/me":            framework.AccessPrivate,

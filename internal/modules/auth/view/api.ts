@@ -23,6 +23,36 @@ async function request(path: string, body?: unknown) {
   return data;
 }
 
+// Poll status job sampai selesai (done) atau gagal (dead).
+async function pollJob(jobId: string): Promise<Record<string, unknown>> {
+  const deadline = Date.now() + 30000;
+  while (Date.now() < deadline) {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`, {
+      credentials: "include",
+    });
+    if (!res.ok) throw new Error("permintaan gagal");
+    const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    if (data.status === "done") return data;
+    if (data.status === "dead") {
+      const result =
+        typeof data.result === "object" && data.result !== null
+          ? (data.result as Record<string, unknown>)
+          : {};
+      const retryAfter = result.retry_after;
+      if (typeof retryAfter === "number" && retryAfter > 0) {
+        const err = new Error(t("err.otp_too_frequent"));
+        (err as any).retryAfter = retryAfter;
+        throw err;
+      }
+      throw new Error(
+        typeof data.last_error === "string" ? data.last_error : "job gagal",
+      );
+    }
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  throw new Error("timeout menunggu job");
+}
+
 const BASE = "/api/auth";
 
 export type AuthUser = {
@@ -66,12 +96,46 @@ export type OTPVerifyRequest = {
   code: string;
 };
 
-export async function requestOTP(req: OTPRequest): Promise<{ ok: boolean; dev_code?: string }> {
-  return request(`${BASE}/otp/request`, req);
+export async function requestOTP(req: OTPRequest): Promise<{ ok: boolean; dev_code?: string; retry_after?: number }> {
+  const data = await request(`${BASE}/otp/request`, req);
+  const payload =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (typeof payload.job_id === "string") {
+    const job = await pollJob(payload.job_id);
+    const result =
+      typeof job.result === "object" && job.result !== null
+        ? (job.result as Record<string, unknown>)
+        : {};
+    const retryAfter =
+      typeof result.retry_after === "number" ? result.retry_after : 0;
+    if (retryAfter > 0) {
+      const err = new Error(t("err.otp_too_frequent"));
+      (err as any).retryAfter = retryAfter;
+      throw err;
+    }
+    const devCode =
+      typeof result.dev_code === "string" ? result.dev_code : undefined;
+    return { ok: true, dev_code: devCode };
+  }
+  return data as { ok: boolean; dev_code?: string };
 }
 
 export async function verifyOTP(req: OTPVerifyRequest) {
-  return request(`${BASE}/otp/verify`, req);
+  const data = await request(`${BASE}/otp/verify`, req);
+  const payload =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (typeof payload.job_id === "string") {
+    await pollJob(payload.job_id);
+    const fin = await request(`${BASE}/provision/finalize`, {
+      job_id: payload.job_id,
+    });
+    return fin;
+  }
+  return data;
 }
 
 export async function setup(req: {
@@ -79,7 +143,29 @@ export async function setup(req: {
   phone: string;
   email?: string;
 }): Promise<{ ok: boolean; dev_code?: string }> {
-  return request(`${BASE}/setup`, req);
+  const data = await request(`${BASE}/setup`, req);
+  const payload =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (typeof payload.job_id === "string") {
+    const job = await pollJob(payload.job_id);
+    const result =
+      typeof job.result === "object" && job.result !== null
+        ? (job.result as Record<string, unknown>)
+        : {};
+    const retryAfter =
+      typeof result.retry_after === "number" ? result.retry_after : 0;
+    if (retryAfter > 0) {
+      const err = new Error(t("err.otp_too_frequent"));
+      (err as any).retryAfter = retryAfter;
+      throw err;
+    }
+    const devCode =
+      typeof result.dev_code === "string" ? result.dev_code : undefined;
+    return { ok: true, dev_code: devCode };
+  }
+  return data as { ok: boolean; dev_code?: string };
 }
 
 export async function logout() {
@@ -87,7 +173,15 @@ export async function logout() {
 }
 
 export async function updateDisplayName(displayName: string) {
-  return request(`${BASE}/display-name`, { display_name: displayName });
+  const data = await request(`${BASE}/display-name`, { display_name: displayName });
+  const payload =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  if (typeof payload.job_id === "string") {
+    await pollJob(payload.job_id);
+  }
+  return data;
 }
 
 export async function updateSettings(req: {
@@ -96,7 +190,22 @@ export async function updateSettings(req: {
   email?: string;
   display_name?: string;
 }) {
-  return request(`${BASE}/settings`, req);
+  const data = await request(`${BASE}/settings`, req);
+  const payload =
+    typeof data === "object" && data !== null
+      ? (data as Record<string, unknown>)
+      : {};
+  const ids: string[] = [];
+  if (typeof payload.job_id === "string") ids.push(payload.job_id);
+  if (Array.isArray(payload.job_ids)) {
+    for (const v of payload.job_ids) {
+      if (typeof v === "string") ids.push(v);
+    }
+  }
+  for (const id of ids) {
+    await pollJob(id);
+  }
+  return data;
 }
 
 // Aliases for compatibility.

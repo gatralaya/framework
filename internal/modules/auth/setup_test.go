@@ -61,7 +61,7 @@ func TestSetupSendsWhatsAppOTPAndCreatesAccountOnlyAfterVerification(t *testing.
 	service := NewService(repo, "setup-secret")
 
 	req := SetupRequest{Username: "Budi", Phone: "+62 812-3456-7890", Email: "budi@example.com"}
-	devCode, retryAfter, err := service.Setup(req, "id")
+	_, devCode, retryAfter, err := service.Setup(req, "id")
 	if err != nil || retryAfter != 0 || len(devCode) != 6 {
 		t.Fatalf("Setup: code=%q retry=%d err=%v", devCode, retryAfter, err)
 	}
@@ -76,14 +76,14 @@ func TestSetupSendsWhatsAppOTPAndCreatesAccountOnlyAfterVerification(t *testing.
 		t.Fatalf("setup sebelum verifikasi tidak boleh membuat user: user=%+v err=%v", user, err)
 	}
 
-	if _, err := service.VerifyOTPAndLogin("budi", "000000", "id"); !errors.Is(err, ErrOTPInvalid) {
+	if _, _, err := service.VerifyOTPAndLogin("budi", "000000", "id"); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("kode salah = %v, harap ErrOTPInvalid", err)
 	}
 	if user, err := repo.GetUserByIdentifier("budi"); err != nil || user != nil {
 		t.Fatalf("kode salah tidak boleh membuat user: user=%+v err=%v", user, err)
 	}
 
-	res, err := service.VerifyOTPAndLogin("BUDI", devCode, "id")
+	_, res, err := service.VerifyOTPAndLogin("BUDI", devCode, "id")
 	if err != nil {
 		t.Fatalf("verifikasi setup: %v", err)
 	}
@@ -97,7 +97,7 @@ func TestSetupSendsWhatsAppOTPAndCreatesAccountOnlyAfterVerification(t *testing.
 	if contacts["username"] != "budi" || contacts["phone"] != "6281234567890" || contacts["email"] != "budi@example.com" {
 		t.Fatalf("identitas tersimpan tidak lengkap: %+v", contacts)
 	}
-	if _, err := service.VerifyOTPAndLogin("budi", devCode, "id"); !errors.Is(err, ErrOTPExpired) {
+	if _, _, err := service.VerifyOTPAndLogin("budi", devCode, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("OTP dipakai kedua kali = %v, harap ErrOTPExpired", err)
 	}
 }
@@ -120,23 +120,23 @@ func TestSetupRejectsInvalidAndTakenIdentifiers(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, _, err := service.Setup(tc.req, "id"); !errors.Is(err, tc.want) {
+			if _, _, _, err := service.Setup(tc.req, "id"); !errors.Is(err, tc.want) {
 				t.Fatalf("Setup err = %v, want %v", err, tc.want)
 			}
 		})
 	}
 
-	existing, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6281234567890"}, "id")
+	_, existing, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6281234567890"}, "id")
 	if err != nil || existing == "" {
 		t.Fatalf("setup pertama: code=%q err=%v", existing, err)
 	}
-	if _, err := service.VerifyOTPAndLogin("budi", existing, "id"); err != nil {
+	if _, _, err := service.VerifyOTPAndLogin("budi", existing, "id"); err != nil {
 		t.Fatalf("verifikasi: %v", err)
 	}
-	if _, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6289999999999"}, "id"); !errors.Is(err, ErrIdentifierTaken) {
+	if _, _, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6289999999999"}, "id"); !errors.Is(err, ErrIdentifierTaken) {
 		t.Fatalf("username dipakai ulang = %v, want ErrIdentifierTaken", err)
 	}
-	if _, _, err := service.Setup(SetupRequest{Username: "budi2", Phone: "6281234567890"}, "id"); !errors.Is(err, ErrIdentifierTaken) {
+	if _, _, _, err := service.Setup(SetupRequest{Username: "budi2", Phone: "6281234567890"}, "id"); !errors.Is(err, ErrIdentifierTaken) {
 		t.Fatalf("phone dipakai ulang = %v, want ErrIdentifierTaken", err)
 	}
 }
@@ -149,22 +149,22 @@ func TestLoginRequiresRegisteredUserAndUsesSetupContacts(t *testing.T) {
 	service := NewService(repo, "login-secret")
 
 	for _, identifier := range []string{"budi@example.com", "6281234567890", "budi"} {
-		if _, _, err := service.RequestOTP(identifier, "id"); !errors.Is(err, ErrUserNotRegistered) {
+		if _, _, _, err := service.RequestOTP(identifier, "id"); !errors.Is(err, ErrUserNotRegistered) {
 			t.Fatalf("RequestOTP(%q) = %v, want ErrUserNotRegistered", identifier, err)
 		}
 	}
 
-	code, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6281234567890", Email: "budi@example.com"}, "id")
+	_, code, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "6281234567890", Email: "budi@example.com"}, "id")
 	if err != nil {
 		t.Fatalf("Setup: %v", err)
 	}
-	if _, err := service.VerifyOTPAndLogin("budi", code, "id"); err != nil {
+	if _, _, err := service.VerifyOTPAndLogin("budi", code, "id"); err != nil {
 		t.Fatalf("Verify setup: %v", err)
 	}
 	// Di luar mode dev, OTP login dikirim ke kontak WhatsApp yang tersimpan.
 	t.Setenv("GATRA_DEV", "")
 
-	devCode, _, err := service.RequestOTP("budi", "id")
+	_, devCode, _, err := service.RequestOTP("budi", "id")
 	if err != nil || devCode != "" {
 		t.Fatalf("RequestOTP(username) = %q err=%v", devCode, err)
 	}
@@ -172,7 +172,7 @@ func TestLoginRequiresRegisteredUserAndUsesSetupContacts(t *testing.T) {
 		t.Fatalf("OTP login tidak dikirim ke WhatsApp: %+v", spy.sent)
 	}
 	loginCode := spy.sent[1].code
-	res, err := service.VerifyOTPAndLogin("budi", loginCode, "id")
+	_, res, err := service.VerifyOTPAndLogin("budi", loginCode, "id")
 	if err != nil || res.Token == "" {
 		t.Fatalf("Verify login: res=%+v err=%v", res, err)
 	}
@@ -247,14 +247,14 @@ func TestSetupUsesMockWhatsAppDeliveryInDevWithoutPairing(t *testing.T) {
 
 	repo := NewRepository(testDB(t))
 	service := NewService(repo, "mock-secret")
-	code, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "0812-3456-7890"}, "id")
+	_, code, _, err := service.Setup(SetupRequest{Username: "budi", Phone: "0812-3456-7890"}, "id")
 	if err != nil || len(code) != 6 {
 		t.Fatalf("Setup: code=%q err=%v", code, err)
 	}
 	if len(mocked) != 1 || mocked[0].phone != "6281234567890" || mocked[0].code != code {
 		t.Fatalf("mock WhatsApp tidak dipanggil: %+v", mocked)
 	}
-	res, err := service.VerifyOTPAndLogin("budi", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("budi", code, "id")
 	if err != nil || res.Token == "" {
 		t.Fatalf("verifikasi: res=%+v err=%v", res, err)
 	}
@@ -287,14 +287,14 @@ func TestLoginInDevWithPairedWhatsAppStillSendsOTPToWhatsApp(t *testing.T) {
 	}
 	service := NewService(repo, "login-secret")
 
-	code, _, err := service.RequestOTP("budi", "id")
+	_, code, _, err := service.RequestOTP("budi", "id")
 	if err != nil || len(code) != 6 {
 		t.Fatalf("RequestOTP: code=%q err=%v", code, err)
 	}
 	if len(spy.sent) != 1 || spy.sent[0].phone != "6281234567890" || spy.sent[0].code != code {
 		t.Fatalf("OTP login tidak terkirim ke WhatsApp saat dev ter-pair: %+v", spy.sent)
 	}
-	res, err := service.VerifyOTPAndLogin("budi", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("budi", code, "id")
 	if err != nil || res.Token == "" {
 		t.Fatalf("VerifyOTPAndLogin: res=%+v err=%v", res, err)
 	}
@@ -347,11 +347,11 @@ func TestSeedPlatformAdminsRegistersAdminOnceAndAllowsLogin(t *testing.T) {
 		t.Fatalf("seed kedua meng-inject ulang data awal: tasks %d -> %d", taskCount, taskCountAfter)
 	}
 
-	code, _, err := service.RequestOTP("admin", "id")
+	_, code, _, err := service.RequestOTP("admin", "id")
 	if err != nil || len(code) != 6 {
 		t.Fatalf("RequestOTP(admin): code=%q err=%v", code, err)
 	}
-	res, err := service.VerifyOTPAndLogin("admin", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("admin", code, "id")
 	if err != nil || res.Token == "" || res.User.ID != admin.ID {
 		t.Fatalf("VerifyOTPAndLogin(admin): res=%+v err=%v", res, err)
 	}

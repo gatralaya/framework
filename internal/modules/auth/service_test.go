@@ -56,14 +56,14 @@ func TestCapacityRefusalHasNoOTPAccountOrSessionSideEffects(t *testing.T) {
 	service := NewService(NewRepository(db), "test-secret")
 	service.SetAdmissionChecker(func() bool { return true })
 
-	if _, _, err := service.RequestOTP("blocked@example.com", "id"); !errors.Is(err, ErrCapacityFull) {
+	if _, _, _, err := service.RequestOTP("blocked@example.com", "id"); !errors.Is(err, ErrCapacityFull) {
 		t.Fatalf("RequestOTP capacity err = %v, want ErrCapacityFull", err)
 	}
 	if sent["blocked@example.com"] != "" {
 		t.Fatal("capacity refusal still sent an OTP")
 	}
 
-	if _, err := service.VerifyOTPAndLogin("blocked@example.com", "123456", "id"); !errors.Is(err, ErrCapacityFull) {
+	if _, _, err := service.VerifyOTPAndLogin("blocked@example.com", "123456", "id"); !errors.Is(err, ErrCapacityFull) {
 		t.Fatalf("VerifyOTPAndLogin capacity err = %v, want ErrCapacityFull", err)
 	}
 	user, err := NewRepository(db).GetUserByEmail("blocked@example.com")
@@ -83,7 +83,7 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	}
 	service := NewService(NewRepository(db), "test-secret")
 
-	devCode, retryAfter, err := service.RequestOTP(" Joni@Example.com ", "id")
+	_, devCode, retryAfter, err := service.RequestOTP(" Joni@Example.com ", "id")
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", devCode, retryAfter, err)
 	}
@@ -92,7 +92,7 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 		t.Fatalf("OTP yang dikirim tidak valid: sent=%q dev=%q", code, devCode)
 	}
 
-	res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
 	if err != nil {
 		t.Fatalf("verifikasi: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestOTPLoginCreatesPasswordlessUserAndSession(t *testing.T) {
 	if _, err := db.Exec(`SELECT password_hash FROM users WHERE id = ?`, res.User.ID); err == nil {
 		t.Fatal("skema users masih menyimpan password_hash")
 	}
-	if _, err := service.VerifyOTPAndLogin("joni@example.com", code, "id"); !errors.Is(err, ErrOTPExpired) {
+	if _, _, err := service.VerifyOTPAndLogin("joni@example.com", code, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("OTP kedua kali = %v, harap ErrOTPExpired", err)
 	}
 }
@@ -115,12 +115,12 @@ func TestOTPLoginDoesNotAutoSetDisplayNameFromEmail(t *testing.T) {
 	}
 	service := NewService(NewRepository(db), "test-secret")
 
-	if _, _, err := service.RequestOTP("Joni@Example.com", "id"); err != nil {
+	if _, _, _, err := service.RequestOTP("Joni@Example.com", "id"); err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}
 	code := sent["joni@example.com"]
 
-	res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("JONI@example.com", code, "id")
 	if err != nil {
 		t.Fatalf("verifikasi: %v", err)
 	}
@@ -146,10 +146,10 @@ func TestOTPLoginDoesNotSeedTasksForExistingUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := NewService(repo, "test-secret")
-	if _, _, err := service.RequestOTP("existing@example.com", "id"); err != nil {
+	if _, _, _, err := service.RequestOTP("existing@example.com", "id"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.VerifyOTPAndLogin("existing@example.com", sent["existing@example.com"], "id"); err != nil {
+	if _, _, err := service.VerifyOTPAndLogin("existing@example.com", sent["existing@example.com"], "id"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -180,11 +180,11 @@ func TestOTPResendCooldownAndAttemptLock(t *testing.T) {
 	service := NewService(NewRepository(db), "test-secret")
 	email := "otp@example.com"
 
-	_, _, err := service.RequestOTP(email, "en")
+	_, _, _, err := service.RequestOTP(email, "en")
 	if err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}
-	if _, retryAfter, err := service.RequestOTP(email, "en"); !errors.Is(err, ErrOTPTooFrequent) || retryAfter <= 0 {
+	if _, _, retryAfter, err := service.RequestOTP(email, "en"); !errors.Is(err, ErrOTPTooFrequent) || retryAfter <= 0 {
 		t.Fatalf("request kedua: retry=%d err=%v", retryAfter, err)
 	}
 
@@ -197,13 +197,13 @@ func TestOTPResendCooldownAndAttemptLock(t *testing.T) {
 	if code == secondWrong {
 		secondWrong = "000003"
 	}
-	if _, err := service.VerifyOTPAndLogin(email, wrong, "id"); !errors.Is(err, ErrOTPInvalid) {
+	if _, _, err := service.VerifyOTPAndLogin(email, wrong, "id"); !errors.Is(err, ErrOTPInvalid) {
 		t.Fatalf("tebakan salah pertama = %v", err)
 	}
-	if _, err := service.VerifyOTPAndLogin(email, secondWrong, "id"); !errors.Is(err, ErrOTPLocked) {
+	if _, _, err := service.VerifyOTPAndLogin(email, secondWrong, "id"); !errors.Is(err, ErrOTPLocked) {
 		t.Fatalf("tebakan salah kedua = %v", err)
 	}
-	if _, err := service.VerifyOTPAndLogin(email, code, "id"); !errors.Is(err, ErrOTPExpired) {
+	if _, _, err := service.VerifyOTPAndLogin(email, code, "id"); !errors.Is(err, ErrOTPExpired) {
 		t.Fatalf("kode setelah terkunci = %v, harap ErrOTPExpired", err)
 	}
 }
@@ -218,11 +218,11 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 		}
 		service := NewService(NewRepository(db), "test-secret")
 		email := "expired@example.com"
-		if _, _, err := service.RequestOTP(email, "id"); err != nil {
+		if _, _, _, err := service.RequestOTP(email, "id"); err != nil {
 			t.Fatalf("request OTP: %v", err)
 		}
 		time.Sleep(10 * time.Millisecond)
-		if _, err := service.VerifyOTPAndLogin(email, sent[email], "id"); !errors.Is(err, ErrOTPExpired) {
+		if _, _, err := service.VerifyOTPAndLogin(email, sent[email], "id"); !errors.Is(err, ErrOTPExpired) {
 			t.Fatalf("verify expired = %v", err)
 		}
 	})
@@ -235,7 +235,7 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 		}
 		repo := NewRepository(db)
 		service := NewService(repo, "test-secret")
-		if _, _, err := service.RequestOTP("fail@example.com", "id"); !errors.Is(err, ErrOTPSendFailed) {
+		if _, _, _, err := service.RequestOTP("fail@example.com", "id"); !errors.Is(err, ErrOTPSendFailed) {
 			t.Fatalf("request OTP = %v, harap ErrOTPSendFailed", err)
 		}
 		if _, _, _, err := repo.GetOTP("fail@example.com"); !errors.Is(err, sql.ErrNoRows) {
@@ -246,7 +246,7 @@ func TestOTPExpiryAndDeliveryFailure(t *testing.T) {
 
 func TestOTPRejectsInvalidEmail(t *testing.T) {
 	service := NewService(NewRepository(testDB(t)), "test-secret")
-	if _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrUserNotRegistered) {
+	if _, _, _, err := service.RequestOTP("bukan-email", "id"); !errors.Is(err, ErrUserNotRegistered) {
 		t.Fatalf("request email invalid = %v", err)
 	}
 }
@@ -268,7 +268,7 @@ func TestOTPRequiresSMTPWithoutExplicitDevMode(t *testing.T) {
 		t.Fatalf("daftar user: %v", err)
 	}
 	service := NewService(NewRepository(db), "test-secret")
-	devCode, _, err := service.RequestOTP("production@example.com", "id")
+	_, devCode, _, err := service.RequestOTP("production@example.com", "id")
 	if !errors.Is(err, ErrOTPSendFailed) || devCode != "" {
 		t.Fatalf("request tanpa SMTP di production: code=%q err=%v", devCode, err)
 	}
@@ -306,7 +306,7 @@ func TestDevelopmentOTPWithSMTPSendsEmail(t *testing.T) {
 		t.Fatalf("daftar user: %v", err)
 	}
 	service := NewService(NewRepository(db), "test-secret")
-	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
+	_, code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
 	}
@@ -337,14 +337,14 @@ func TestDevelopmentOTPEmailFailureFallsBackToDevCode(t *testing.T) {
 		t.Fatalf("daftar user: %v", err)
 	}
 	service := NewService(NewRepository(db), "test-secret")
-	code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
+	_, code, retryAfter, err := service.RequestOTP("dev@example.com", "id")
 	if err != nil || retryAfter != 0 {
 		t.Fatalf("request OTP: code=%q retry=%d err=%v", code, retryAfter, err)
 	}
 	if len(code) != 6 {
 		t.Fatalf("dev code harus tetap dikembalikan saat SMTP gagal: %q", code)
 	}
-	if _, err := service.VerifyOTPAndLogin("dev@example.com", code, "id"); err != nil {
+	if _, _, err := service.VerifyOTPAndLogin("dev@example.com", code, "id"); err != nil {
 		t.Fatalf("dev code harus tetap valid setelah email gagal: %v", err)
 	}
 }
@@ -456,12 +456,12 @@ func TestJWTValidationAcrossServiceInstances(t *testing.T) {
 		t.Fatalf("daftar user: %v", err)
 	}
 
-	_, _, err := signer.RequestOTP("jwt@example.com", "id")
+	_, _, _, err := signer.RequestOTP("jwt@example.com", "id")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	res, err := signer.VerifyOTPAndLogin("jwt@example.com", sent["jwt@example.com"], "id")
+	_, res, err := signer.VerifyOTPAndLogin("jwt@example.com", sent["jwt@example.com"], "id")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -483,14 +483,14 @@ func TestDeletedAccountInvalidatesExistingCookie(t *testing.T) {
 		t.Fatalf("daftar user: %v", err)
 	}
 
-	code, _, err := service.RequestOTP("deleted@example.com", "id")
+	_, code, _, err := service.RequestOTP("deleted@example.com", "id")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if code == "" {
 		code = sent["deleted@example.com"]
 	}
-	res, err := service.VerifyOTPAndLogin("deleted@example.com", code, "id")
+	_, res, err := service.VerifyOTPAndLogin("deleted@example.com", code, "id")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -61,11 +61,13 @@ func redactPayload(payload []byte) []byte {
 
 // Job adalah data job SQLite.
 type Job struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	Payload     string `json:"-"`
-	Status      string `json:"status"`
-	RunAt       string `json:"run_at"`
+	ID          string         `json:"id"`
+	Name        string         `json:"name"`
+	Payload     string         `json:"-"`
+	Status      string         `json:"status"`
+	LastError   string         `json:"last_error,omitempty"`
+	Result      map[string]any `json:"result,omitempty"`
+	RunAt       string         `json:"run_at"`
 	Attempts    int    `json:"attempts"`
 	MaxAttempts int    `json:"max_attempts"`
 	DedupeKey   string `json:"-"`
@@ -101,7 +103,11 @@ type EnqueueRequest struct {
 // NewQueue membuat queue dengan konfigurasi aplikasi.
 func NewQueue(db *sql.DB, cfg framework.Config) *Queue {
 	store := collectionstore.New(db)
-	_, _ = store.EnsureCollection(context.Background(), collectionstore.GlobalCollectionSpecs()[2])
+	spec := collectionstore.GlobalCollectionSpecs()[2]
+	if _, err := store.EnsureCollection(context.Background(), spec); err != nil {
+		// Migrasi kolom result untuk deployment lama.
+		_ = store.AddField(context.Background(), spec.Name, collectionstore.Field{Key: "result", Type: collectionstore.FieldText})
+	}
 	return &Queue{db: db, store: store, cfg: cfg}
 }
 
@@ -193,9 +199,22 @@ func (q *Queue) Enqueue(ctx context.Context, req EnqueueRequest) (Job, error) {
 	}, nil
 }
 
+func (q *Queue) Get(ctx context.Context, id string) (Job, error) {
+	record, err := q.store.Get(ctx, collectionstore.JobsCollection, id)
+	if err != nil {
+		return Job{}, err
+	}
+	return jobFromRecord(*record), nil
+}
+
 func jobFromRecord(record collectionstore.Record) Job {
 	name, _ := record.Metadata["name"].(string)
 	status, _ := record.Metadata["status"].(string)
+	lastError, _ := record.Metadata["last_error"].(string)
+	var result map[string]any
+	if raw, ok := record.Metadata["result"].(string); ok && raw != "" {
+		_ = json.Unmarshal([]byte(raw), &result)
+	}
 	attempts, _ := record.Metadata["attempts"].(int64)
 	maxAttempts, _ := record.Metadata["max_attempts"].(int64)
 	dedupeKey, _ := record.Metadata["dedupe_key"].(string)
@@ -204,6 +223,7 @@ func jobFromRecord(record collectionstore.Record) Job {
 	createdAt := record.CreatedAt
 	return Job{
 		ID: record.ID, Name: name, Payload: string(record.Payload), Status: status,
+		LastError: lastError, Result: result,
 		RunAt: fixedTime(runAt), Attempts: int(attempts), MaxAttempts: int(maxAttempts),
 		DedupeKey: dedupeKey,
 		CreatedAt: fixedTime(createdAt), UpdatedAt: fixedTime(updatedAt),
@@ -287,6 +307,7 @@ func (q *Queue) processDue(ctx context.Context, workerID string) bool {
 		return true
 	}
 
+	handlerCtx = context.WithValue(handlerCtx, jobIDContextKey, job.ID)
 	err = invokeHandler(handlerCtx, handler, []byte(job.Payload))
 	updateCtx, updateCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer updateCancel()

@@ -4,11 +4,13 @@ package auth
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 
 const (
@@ -430,6 +432,374 @@ func (r *Repository) SetDisplayName(userID, displayName string) error {
 	return err
 }
 
+// SetDisplayNameQueued menyerahkan penulisan display name ke worker bila queue
+// tersedia. Fallback ke penulisan langsung bila jobs nonaktif atau enqueue gagal.
+func (r *Repository) SetDisplayNameQueued(userID, displayName string) error {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.SetDisplayName(userID, displayName)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":      userID,
+		"display_name": displayName,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.set_display_name",
+		Payload:   payload,
+		DedupeKey: "auth:set_display_name:" + userID,
+	})
+	if err != nil {
+		// Fallback sinkron bila queue tidak tersedia.
+		return r.SetDisplayName(userID, displayName)
+	}
+	return waitJob(r, job.ID, "display name")
+}
+
+// UpdateUserEmailQueued menyerahkan update email ke worker bila queue tersedia.
+func (r *Repository) UpdateUserEmailQueued(userID, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil
+	}
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.UpdateUserEmail(userID, email)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id": userID,
+		"email":   email,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.update_user_email",
+		Payload:   payload,
+		DedupeKey: "auth:update_user_email:" + userID,
+	})
+	if err != nil {
+		return r.UpdateUserEmail(userID, email)
+	}
+	return waitJob(r, job.ID, "update user email")
+}
+
+// StoreUserIdentifiersQueued menyerahkan penyimpanan kontak ke worker bila queue tersedia.
+func (r *Repository) StoreUserIdentifiersQueued(userID, username, phone, email string) error {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.StoreUserIdentifiers(userID, username, phone, email)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":  userID,
+		"username": username,
+		"phone":    phone,
+		"email":    email,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.store_user_identifiers",
+		Payload:   payload,
+		DedupeKey: "auth:store_user_identifiers:" + userID,
+	})
+	if err != nil {
+		return r.StoreUserIdentifiers(userID, username, phone, email)
+	}
+	return waitJob(r, job.ID, "store user identifiers")
+}
+
+// InsertUserIdentifierQueued menyerahkan penautan identifier ke worker bila queue tersedia.
+func (r *Repository) InsertUserIdentifierQueued(userID, kind, identifier string) error {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.InsertUserIdentifier(userID, kind, identifier)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":    userID,
+		"kind":       kind,
+		"identifier": identifier,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.insert_user_identifier",
+		Payload:   payload,
+		DedupeKey: "auth:insert_user_identifier:" + userID + ":" + kind + ":" + strings.ToLower(strings.TrimSpace(identifier)),
+	})
+	if err != nil {
+		return r.InsertUserIdentifier(userID, kind, identifier)
+	}
+	return waitJob(r, job.ID, "insert user identifier")
+}
+
+// EnqueueSetDisplayName menyerahkan penulisan display name ke worker tanpa menunggu.
+// Mengembalikan job_id bila diantrekan; string kosong bila fallback sinkron.
+func (r *Repository) EnqueueSetDisplayName(userID, displayName string) (string, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return "", r.SetDisplayName(userID, displayName)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":      userID,
+		"display_name": displayName,
+	})
+	if err != nil {
+		return "", err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.set_display_name",
+		Payload:   payload,
+		DedupeKey: "auth:set_display_name:" + userID,
+	})
+	if err != nil {
+		return "", r.SetDisplayName(userID, displayName)
+	}
+	return job.ID, nil
+}
+
+// EnqueueUpdateUserEmail menyerahkan update email ke worker tanpa menunggu.
+func (r *Repository) EnqueueUpdateUserEmail(userID, email string) (string, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return "", nil
+	}
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return "", r.UpdateUserEmail(userID, email)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id": userID,
+		"email":   email,
+	})
+	if err != nil {
+		return "", err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.update_user_email",
+		Payload:   payload,
+		DedupeKey: "auth:update_user_email:" + userID,
+	})
+	if err != nil {
+		return "", r.UpdateUserEmail(userID, email)
+	}
+	return job.ID, nil
+}
+
+// EnqueueStoreUserIdentifiers menyerahkan penyimpanan kontak ke worker tanpa menunggu.
+func (r *Repository) EnqueueStoreUserIdentifiers(userID, username, phone, email string) (string, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return "", r.StoreUserIdentifiers(userID, username, phone, email)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":  userID,
+		"username": username,
+		"phone":    phone,
+		"email":    email,
+	})
+	if err != nil {
+		return "", err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.store_user_identifiers",
+		Payload:   payload,
+		DedupeKey: "auth:store_user_identifiers:" + userID,
+	})
+	if err != nil {
+		return "", r.StoreUserIdentifiers(userID, username, phone, email)
+	}
+	return job.ID, nil
+}
+
+// EnqueueInsertUserIdentifier menyerahkan penautan identifier ke worker tanpa menunggu.
+func (r *Repository) EnqueueInsertUserIdentifier(userID, kind, identifier string) (string, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return "", r.InsertUserIdentifier(userID, kind, identifier)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":    userID,
+		"kind":       kind,
+		"identifier": identifier,
+	})
+	if err != nil {
+		return "", err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.insert_user_identifier",
+		Payload:   payload,
+		DedupeKey: "auth:insert_user_identifier:" + userID + ":" + kind + ":" + strings.ToLower(strings.TrimSpace(identifier)),
+	})
+	if err != nil {
+		return "", r.InsertUserIdentifier(userID, kind, identifier)
+	}
+	return job.ID, nil
+}
+
+// waitJob menunggu status job sampai selesai atau gagal.
+func waitJob(r *Repository, jobID, label string) error {
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		record, err := r.store.Get(context.Background(), collectionstore.JobsCollection, jobID)
+		if err != nil {
+			return err
+		}
+		status, _ := record.Metadata["status"].(string)
+		if status == "done" {
+			return nil
+		}
+		if status == "dead" {
+			lastError, _ := record.Metadata["last_error"].(string)
+			if lastError == "" {
+				lastError = "job gagal: " + label
+			}
+			return errors.New(lastError)
+		}
+		if time.Now().After(deadline) {
+			return errors.New("timeout menunggu job: " + label)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// CreateOTPQueued menyerahkan pembuatan OTP ke worker bila queue tersedia.
+func (r *Repository) CreateOTPQueued(email, codeHash string, now, expiresAt time.Time, cooldown time.Duration) (int, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.CreateOTP(email, codeHash, now, expiresAt, cooldown)
+	}
+	dedupeKey := "auth:create_otp:" + strings.ToLower(strings.TrimSpace(email))
+	payload, err := json.Marshal(map[string]any{
+		"email":      email,
+		"code_hash":  codeHash,
+		"now":        now.UTC().Format(time.RFC3339),
+		"expires_at": expiresAt.UTC().Format(time.RFC3339),
+		"cooldown":   int64(cooldown),
+		"dedupe_key": dedupeKey,
+	})
+	if err != nil {
+		return 0, err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.create_otp",
+		Payload:   payload,
+		DedupeKey: dedupeKey,
+	})
+	if err != nil {
+		return r.CreateOTP(email, codeHash, now, expiresAt, cooldown)
+	}
+	if err := waitJob(r, job.ID, "create otp"); err != nil {
+		return 0, err
+	}
+	storedHash, _, _, getErr := r.GetOTP(email)
+	if errors.Is(getErr, sql.ErrNoRows) || errors.Is(getErr, collectionstore.ErrDocumentFound) {
+		return 0, nil
+	}
+	if getErr != nil {
+		return 0, getErr
+	}
+	if storedHash == codeHash {
+		return 0, nil
+	}
+	requested, reqErr := r.GetOTPRequestedAt(email)
+	if reqErr != nil {
+		return 1, nil
+	}
+	return cooldownSeconds(requested, now.UTC().UnixNano(), cooldown), nil
+}
+
+// DeleteOTPQueued menyerahkan penghapusan OTP ke worker bila queue tersedia.
+func (r *Repository) DeleteOTPQueued(email, codeHash string) error {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.DeleteOTP(email, codeHash)
+	}
+	dedupeKey := "auth:delete_otp:" + strings.ToLower(strings.TrimSpace(email)) + ":" + codeHash
+	payload, err := json.Marshal(map[string]any{
+		"email":      email,
+		"code_hash":  codeHash,
+		"dedupe_key": dedupeKey,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.delete_otp",
+		Payload:   payload,
+		DedupeKey: dedupeKey,
+	})
+	if err != nil {
+		return r.DeleteOTP(email, codeHash)
+	}
+	return waitJob(r, job.ID, "delete otp")
+}
+
+// ConsumeOTPQueued menyerahkan konsumsi OTP ke worker bila queue tersedia.
+func (r *Repository) ConsumeOTPQueued(email, codeHash string, now time.Time) (bool, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.ConsumeOTP(email, codeHash, now)
+	}
+	dedupeKey := "auth:consume_otp:" + strings.ToLower(strings.TrimSpace(email)) + ":" + codeHash
+	payload, err := json.Marshal(map[string]any{
+		"email":      email,
+		"code_hash":  codeHash,
+		"now":        now.UTC().Format(time.RFC3339),
+		"dedupe_key": dedupeKey,
+	})
+	if err != nil {
+		return false, err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.consume_otp",
+		Payload:   payload,
+		DedupeKey: dedupeKey,
+	})
+	if err != nil {
+		return r.ConsumeOTP(email, codeHash, now)
+	}
+	if err := waitJob(r, job.ID, "consume otp"); err != nil {
+		return false, err
+	}
+	_, _, _, getErr := r.GetOTP(email)
+	if errors.Is(getErr, sql.ErrNoRows) || errors.Is(getErr, collectionstore.ErrDocumentFound) {
+		return true, nil
+	}
+	if getErr != nil {
+		return false, getErr
+	}
+	return false, nil
+}
+
+// IncrementOTPAttemptsQueued menyerahkan inkremen percobaan OTP ke worker bila queue tersedia.
+func (r *Repository) IncrementOTPAttemptsQueued(email, codeHash string) (int, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.IncrementOTPAttempts(email, codeHash)
+	}
+	dedupeKey := "auth:increment_otp_attempts:" + strings.ToLower(strings.TrimSpace(email)) + ":" + codeHash
+	payload, err := json.Marshal(map[string]any{
+		"email":      email,
+		"code_hash":  codeHash,
+		"dedupe_key": dedupeKey,
+	})
+	if err != nil {
+		return 0, err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.increment_otp_attempts",
+		Payload:   payload,
+		DedupeKey: dedupeKey,
+	})
+	if err != nil {
+		return r.IncrementOTPAttempts(email, codeHash)
+	}
+	if err := waitJob(r, job.ID, "increment otp attempts"); err != nil {
+		return 0, err
+	}
+	_, _, attempts, getErr := r.GetOTP(email)
+	if errors.Is(getErr, sql.ErrNoRows) || errors.Is(getErr, collectionstore.ErrDocumentFound) {
+		return otpMaxAttempts(), nil
+	}
+	if getErr != nil {
+		return 0, getErr
+	}
+	return attempts, nil
+}
+
 // DeleteUser menghapus akun (dipakai pengelolaan akun, bukan rollback provisioning).
 func (r *Repository) DeleteUser(id string) error {
 	return r.store.Delete(context.Background(), collectionstore.UsersCollection, id)
@@ -524,6 +894,42 @@ func insertProvisioningTx(ctx context.Context, tx *collectionstore.Tx, userID, e
 	return err
 }
 
+// EnsureUserWithProvisioningQueued menyerahkan pembuatan akun ke worker bila queue
+// tersedia. Fallback ke penulisan langsung bila jobs nonaktif atau enqueue gagal.
+func (r *Repository) EnsureUserWithProvisioningQueued(id, email, createdAt string, now time.Time) (*User, error) {
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.EnsureUserWithProvisioning(id, email, createdAt, now)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"id":         id,
+		"email":      email,
+		"created_at": createdAt,
+		"now":        now.UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		return nil, err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.ensure_user",
+		Payload:   payload,
+		DedupeKey: "auth:ensure_user:" + strings.ToLower(strings.TrimSpace(email)),
+	})
+	if err != nil {
+		return r.EnsureUserWithProvisioning(id, email, createdAt, now)
+	}
+	if err := waitJob(r, job.ID, "ensure user"); err != nil {
+		return nil, err
+	}
+	user, err := r.GetUserByEmail(email)
+	if err != nil {
+		return nil, err
+	}
+	if user == nil {
+		return nil, errors.New("user tidak ditemukan setelah job")
+	}
+	return user, nil
+}
+
 // GetProvisioning membaca status provisioning. Nilai nil berarti belum ada.
 func (r *Repository) GetProvisioning(userID string) (*ProvisionState, error) {
 	record, err := r.store.Get(context.Background(), collectionstore.UserProvisioningCollection, userID)
@@ -544,21 +950,17 @@ func (r *Repository) GetProvisioning(userID string) (*ProvisionState, error) {
 	}, nil
 }
 
-// MarkProvisioningStep mencatat langkah terakhir yang berhasil atau kegagalan
+// markProvisioningStep mencatat langkah terakhir yang berhasil atau kegagalan
 // retry. Kegagalan menambah attempts dan menyimpan pesan error untuk rekonsiliasi.
-func (r *Repository) MarkProvisioningStep(userID, step, status string, stepErr error) error {
+func (r *Repository) markProvisioningStep(userID, step, status, lastError string) error {
 	ctx := context.Background()
-	lastError := ""
-	if stepErr != nil {
-		lastError = stepErr.Error()
-	}
 	return retryOnBusy(ctx, func() error {
 		record, err := r.store.Get(ctx, collectionstore.UserProvisioningCollection, userID)
 		if err != nil {
 			return err
 		}
 		attempts, _ := record.Metadata["attempts"].(int64)
-		if stepErr != nil {
+		if lastError != "" {
 			attempts++
 		}
 		return r.store.Update(ctx, collectionstore.UserProvisioningCollection, userID, collectionstore.DocumentPatch{
@@ -571,6 +973,46 @@ func (r *Repository) MarkProvisioningStep(userID, step, status string, stepErr e
 			},
 		})
 	})
+}
+
+// MarkProvisioningStep mencatat langkah terakhir yang berhasil atau kegagalan
+// retry. Kegagalan menambah attempts dan menyimpan pesan error untuk rekonsiliasi.
+func (r *Repository) MarkProvisioningStep(userID, step, status string, stepErr error) error {
+	lastError := ""
+	if stepErr != nil {
+		lastError = stepErr.Error()
+	}
+	return r.markProvisioningStep(userID, step, status, lastError)
+}
+
+// MarkProvisioningStepQueued menyerahkan pencatatan provisioning ke worker bila
+// queue tersedia. Fallback ke penulisan langsung bila jobs nonaktif atau enqueue gagal.
+func (r *Repository) MarkProvisioningStepQueued(userID, step, status string, stepErr error) error {
+	lastError := ""
+	if stepErr != nil {
+		lastError = stepErr.Error()
+	}
+	if !jobsEnabled() || !jobs.WorkerStarted() {
+		return r.markProvisioningStep(userID, step, status, lastError)
+	}
+	payload, err := json.Marshal(map[string]string{
+		"user_id":    userID,
+		"step":       step,
+		"status":     status,
+		"last_error": lastError,
+	})
+	if err != nil {
+		return err
+	}
+	job, err := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.mark_provisioning_step",
+		Payload:   payload,
+		DedupeKey: "auth:mark_provisioning_step:" + userID + ":" + step,
+	})
+	if err != nil {
+		return r.markProvisioningStep(userID, step, status, lastError)
+	}
+	return waitJob(r, job.ID, "mark provisioning step")
 }
 
 // DeleteExpiredOTPs menghapus OTP kedaluwarsa dalam batch terbatas. Dipanggil
@@ -718,6 +1160,19 @@ func (r *Repository) otpCooldownRemaining(ctx context.Context, email string, now
 	}
 	requested, _ := record.Metadata["requested_at"].(int64)
 	return cooldownSeconds(requested, now.UTC().UnixNano(), cooldown), nil
+}
+
+// GetOTPRequestedAt mengambil waktu permintaan OTP yang tersimpan.
+func (r *Repository) GetOTPRequestedAt(email string) (int64, error) {
+	record, err := r.store.Get(context.Background(), collectionstore.OTPCollection, email)
+	if errors.Is(err, collectionstore.ErrDocumentFound) {
+		return 0, sql.ErrNoRows
+	}
+	if err != nil {
+		return 0, err
+	}
+	requested, _ := record.Metadata["requested_at"].(int64)
+	return requested, nil
 }
 
 // GetOTP mengambil hash dan status percobaan kode yang masih tersimpan.

@@ -3,6 +3,8 @@ package auth
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"log"
 	"net/http"
 	"time"
@@ -66,6 +68,201 @@ func init() {
 func Register(a *framework.App) {
 	repo := NewRepository(a.DB().DB)
 	cleanupRepository = repo
+	jobs.RegisterHandler("auth.set_display_name", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			UserID      string `json:"user_id"`
+			DisplayName string `json:"display_name"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.SetDisplayName(p.UserID, p.DisplayName)
+	})
+	jobs.RegisterHandler("auth.update_user_email", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			UserID string `json:"user_id"`
+			Email  string `json:"email"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.UpdateUserEmail(p.UserID, p.Email)
+	})
+	jobs.RegisterHandler("auth.store_user_identifiers", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			UserID   string `json:"user_id"`
+			Username string `json:"username"`
+			Phone    string `json:"phone"`
+			Email    string `json:"email"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.StoreUserIdentifiers(p.UserID, p.Username, p.Phone, p.Email)
+	})
+	jobs.RegisterHandler("auth.insert_user_identifier", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			UserID     string `json:"user_id"`
+			Kind       string `json:"kind"`
+			Identifier string `json:"identifier"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.InsertUserIdentifier(p.UserID, p.Kind, p.Identifier)
+	})
+	jobs.RegisterHandler("auth.ensure_user", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			ID        string `json:"id"`
+			Email     string `json:"email"`
+			CreatedAt string `json:"created_at"`
+			Now       string `json:"now"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		now, err := time.Parse(time.RFC3339, p.Now)
+		if err != nil {
+			now = time.Now().UTC()
+		}
+		_, err = repo.EnsureUserWithProvisioning(p.ID, p.Email, p.CreatedAt, now)
+		return err
+	})
+	jobs.RegisterHandler("auth.create_otp", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			Identifier string `json:"identifier"`
+			Email      string `json:"email"`
+			Phone      string `json:"phone"`
+			Code       string `json:"code"`
+			CodeHash   string `json:"code_hash"`
+			Lang       string `json:"lang"`
+			Now        string `json:"now"`
+			ExpiresAt  string `json:"expires_at"`
+			Cooldown   int64  `json:"cooldown"`
+			DedupeKey  string `json:"dedupe_key"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		if p.Identifier == "" {
+			p.Identifier = p.Email
+		}
+		now, err := time.Parse(time.RFC3339, p.Now)
+		if err != nil {
+			now = time.Now().UTC()
+		}
+		expiresAt, err := time.Parse(time.RFC3339, p.ExpiresAt)
+		if err != nil {
+			expiresAt = now.Add(time.Minute)
+		}
+		cooldown := time.Duration(p.Cooldown)
+		retryAfter, err := repo.CreateOTP(p.Identifier, p.CodeHash, now, expiresAt, cooldown)
+		if err != nil {
+			return err
+		}
+		result := map[string]any{
+			"retry_after": retryAfter,
+		}
+		devMode := developmentOTPEnabled()
+		if retryAfter > 0 {
+			// Terlalu sering: laporkan cooldown, jangan kirim.
+			_ = jobs.SetJobResult(ctx, result)
+			return nil
+		}
+
+		// Kirim WhatsApp bila ada phone.
+		if p.Phone != "" {
+			if delivered := deliverWhatsAppOTP(p.Phone, p.Code, expiresAt, p.Lang); !delivered && !devMode {
+				if deleteErr := repo.DeleteOTP(p.Identifier, p.CodeHash); deleteErr != nil {
+					log.Printf("auth: remove undelivered OTP: %v", deleteErr)
+				}
+				_ = jobs.SetJobResult(ctx, result)
+				return fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
+			}
+		}
+
+		// Kirim email bila ada.
+		if p.Email != "" {
+			if !enqueueOTPDelivery("email", p.Email, p.Code, expiresAt, p.Lang) {
+				if devMode {
+					if !smtpConfigured() {
+						log.Printf("auth: development OTP untuk %s dikirim via fallback", p.Email)
+					} else if err := sendOTPEmail(p.Email, p.Code, p.Lang); err != nil {
+						log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", p.Email, err)
+						otpDeliveryFallbackTotal.With("email", "failure").Inc()
+					} else {
+						otpDeliveryFallbackTotal.With("email", "success").Inc()
+					}
+				} else if err := sendOTPEmail(p.Email, p.Code, p.Lang); err != nil {
+					if deleteErr := repo.DeleteOTP(p.Identifier, p.CodeHash); deleteErr != nil {
+						log.Printf("auth: remove undelivered OTP: %v", deleteErr)
+					}
+					otpDeliveryFallbackTotal.With("email", "failure").Inc()
+					_ = jobs.SetJobResult(ctx, result)
+					return fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
+				} else {
+					otpDeliveryFallbackTotal.With("email", "success").Inc()
+				}
+			}
+		}
+
+		if devMode {
+			result["dev_code"] = p.Code
+		}
+		_ = jobs.SetJobResult(ctx, result)
+		return nil
+	})
+	jobs.RegisterHandler("auth.delete_otp", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			Email    string `json:"email"`
+			CodeHash string `json:"code_hash"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.DeleteOTP(p.Email, p.CodeHash)
+	})
+	jobs.RegisterHandler("auth.consume_otp", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			Email     string `json:"email"`
+			CodeHash  string `json:"code_hash"`
+			Now       string `json:"now"`
+			DedupeKey string `json:"dedupe_key"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		now, err := time.Parse(time.RFC3339, p.Now)
+		if err != nil {
+			now = time.Now().UTC()
+		}
+		_, err = repo.ConsumeOTP(p.Email, p.CodeHash, now)
+		return err
+	})
+	jobs.RegisterHandler("auth.mark_provisioning_step", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			UserID    string `json:"user_id"`
+			Step      string `json:"step"`
+			Status    string `json:"status"`
+			LastError string `json:"last_error"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		return repo.markProvisioningStep(p.UserID, p.Step, p.Status, p.LastError)
+	})
+	jobs.RegisterHandler("auth.increment_otp_attempts", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			Email     string `json:"email"`
+			CodeHash  string `json:"code_hash"`
+			DedupeKey string `json:"dedupe_key"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		_, err := repo.IncrementOTPAttempts(p.Email, p.CodeHash)
+		return err
+	})
 	if err := repo.RunMigrations(); err != nil {
 		panic("auth migrations: " + err.Error())
 	}
@@ -73,6 +270,29 @@ func Register(a *framework.App) {
 	service := NewService(repo, a.Config().SessionSecret)
 	service.SetTenantDatabaseResolver(a.TenantDatabases())
 	service.SetAdmissionChecker(a.AdmissionFull)
+
+	// Job provisioning dijalankan di worker; FE polling statusnya.
+	jobs.RegisterHandler("auth.provision_setup", func(ctx context.Context, payload []byte) error {
+		var p struct {
+			Username string `json:"username"`
+			Phone    string `json:"phone"`
+			Email    string `json:"email"`
+			Lang     string `json:"lang"`
+		}
+		if err := json.Unmarshal(payload, &p); err != nil {
+			return err
+		}
+		resp, err := service.ProvisionSetupUser(p.Username, p.Phone, p.Email, p.Lang)
+		if err != nil {
+			return err
+		}
+		result := map[string]any{
+			"user_id": resp.User.ID,
+			"token":   resp.Token,
+		}
+		return jobs.SetJobResult(ctx, result)
+	})
+
 	handler := NewHandler(service).WithBaseURL(a.Config().BaseURL)
 
 	// Hubungkan resolver sesi ke verifikasi JWT plus keberadaan akun.

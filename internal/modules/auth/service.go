@@ -150,28 +150,29 @@ var (
 
 // RequestOTP membuat kode sekali pakai dan mengirimkannya ke email, WhatsApp,
 // atau seluruh kontak terdaftar bila identifier berupa username.
-func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
+func (s *Service) RequestOTP(identifier, lang string) (string, string, int, error) {
 	if s.admissionFull != nil && s.admissionFull() {
-		return "", 0, ErrCapacityFull
+		return "", "", 0, ErrCapacityFull
 	}
 	started := time.Now()
+	var jobID string
 	var devCode string
 	var retryAfter int
 	var err error
 	if strings.Contains(identifier, "@") {
-		devCode, retryAfter, err = s.requestOTPEmail(identifier, lang)
+		jobID, devCode, retryAfter, err = s.requestOTPEmail(identifier, lang)
 	} else if isPhone(identifier) {
 		devCode, retryAfter, err = s.requestOTPPhone(identifier, lang)
 	} else {
 		username := normalizeUsername(identifier)
 		user, uerr := s.repo.GetUserByIdentifier(username)
 		if uerr != nil {
-			return "", 0, uerr
+			return "", "", 0, uerr
 		}
 		if user == nil {
-			return "", 0, ErrUserNotRegistered
+			return "", "", 0, ErrUserNotRegistered
 		}
-		devCode, retryAfter, err = s.requestOTPMultiChannel(username, lang)
+		jobID, devCode, retryAfter, err = s.requestOTPMultiChannel(username, lang)
 	}
 	result := "success"
 	if errors.Is(err, ErrOTPTooFrequent) {
@@ -181,7 +182,7 @@ func (s *Service) RequestOTP(identifier, lang string) (string, int, error) {
 	}
 	otpRequestTotal.With(result).Inc()
 	recordDuration(otpRequestDuration, result, started)
-	return devCode, retryAfter, err
+	return jobID, devCode, retryAfter, err
 }
 
 // whatsappMockActive melaporkan apakah pengiriman WhatsApp harus dimock
@@ -241,18 +242,18 @@ func enqueueOTPDelivery(channel, to, code string, expiresAt time.Time, lang stri
 
 // requestOTPMultiChannel mengirim OTP ke semua kontak user (WhatsApp + email)
 // berdasarkan username pengguna yang sudah terdaftar.
-func (s *Service) requestOTPMultiChannel(identifier, lang string) (string, int, error) {
+func (s *Service) requestOTPMultiChannel(identifier, lang string) (string, string, int, error) {
 	user, err := s.repo.GetUserByIdentifier(identifier)
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	if user == nil {
-		return "", 0, ErrSetupRequired
+		return "", "", 0, ErrSetupRequired
 	}
 
 	contacts, err := s.repo.GetUserIdentifiers(user.ID)
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	phone := contacts["phone"]
 	email := contacts["email"]
@@ -260,73 +261,86 @@ func (s *Service) requestOTPMultiChannel(identifier, lang string) (string, int, 
 		email = strings.TrimSpace(user.Email)
 	}
 	if phone == "" && email == "" {
-		return "", 0, ErrSetupRequired
+		return "", "", 0, ErrSetupRequired
 	}
 
 	if phone != "" {
 		if !whatsappOTPAvailable() {
-			return "", 0, ErrWhatsAppUnavailable
+			return "", "", 0, ErrWhatsAppUnavailable
 		}
 		if !allowWhatsAppOTPSend(phone) {
-			return "", 0, ErrOTPTooFrequent
+			return "", "", 0, ErrOTPTooFrequent
 		}
 	}
 
 	code, err := newOTPCode()
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	now := time.Now().UTC()
 	expiresAt := now.Add(otpTTL())
 	codeHash := s.hashOTP(code)
-	retryAfter, err := s.repo.CreateOTP(identifier, codeHash, now, expiresAt, otpResendCooldown())
-	if retryAfter > 0 {
-		return "", retryAfter, ErrOTPTooFrequent
-	}
-	if err != nil {
-		return "", 0, err
-	}
 
-	devMode := developmentOTPEnabled()
-
-	// Kirim OTP ke WhatsApp baik pada mode dev maupun produksi.
-	// Bila dev tanpa pairing, deliverWhatsAppOTP memakai mock dan dev_code.
-	if phone != "" {
-		if delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang); !delivered && !devMode {
-			if deleteErr := s.repo.DeleteOTP(identifier, codeHash); deleteErr != nil {
-				log.Printf("auth: remove undelivered OTP: %v", deleteErr)
-			}
-			return "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
+	payload, merr := json.Marshal(map[string]any{
+		"identifier": identifier,
+		"email":      email,
+		"phone":      phone,
+		"code":       code,
+		"code_hash":  codeHash,
+		"lang":       lang,
+		"now":        now.UTC().Format(time.RFC3339),
+		"expires_at": expiresAt.UTC().Format(time.RFC3339),
+		"cooldown":   int64(otpResendCooldown()),
+	})
+	if merr != nil {
+		return "", "", 0, merr
+	}
+	job, qerr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.create_otp",
+		Payload:   payload,
+		DedupeKey: "auth:create_otp:" + strings.ToLower(strings.TrimSpace(identifier)),
+	})
+	if qerr != nil {
+		retryAfter, err := s.repo.CreateOTP(identifier, codeHash, now, expiresAt, otpResendCooldown())
+		if retryAfter > 0 {
+			return "", "", retryAfter, ErrOTPTooFrequent
 		}
-	}
-
-	if email != "" {
-		if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
-			if devMode {
-				if !smtpConfigured() {
-					log.Printf("auth: development OTP untuk %s dikirim via fallback", email)
+		if err != nil {
+			return "", "", 0, err
+		}
+		devMode := developmentOTPEnabled()
+		if phone != "" {
+			if delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang); !delivered && !devMode {
+				_ = s.repo.DeleteOTP(identifier, codeHash)
+				return "", "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
+			}
+		}
+		if email != "" {
+			if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+				if devMode {
+					if smtpConfigured() {
+						if err := sendOTPEmail(email, code, lang); err != nil {
+							log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
+							otpDeliveryFallbackTotal.With("email", "failure").Inc()
+						} else {
+							otpDeliveryFallbackTotal.With("email", "success").Inc()
+						}
+					}
 				} else if err := sendOTPEmail(email, code, lang); err != nil {
-					log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
+					_ = s.repo.DeleteOTP(identifier, codeHash)
 					otpDeliveryFallbackTotal.With("email", "failure").Inc()
+					return "", "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 				} else {
 					otpDeliveryFallbackTotal.With("email", "success").Inc()
 				}
-			} else if err := sendOTPEmail(email, code, lang); err != nil {
-				if deleteErr := s.repo.DeleteOTP(identifier, codeHash); deleteErr != nil {
-					log.Printf("auth: remove undelivered OTP: %v", deleteErr)
-				}
-				otpDeliveryFallbackTotal.With("email", "failure").Inc()
-				return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
-			} else {
-				otpDeliveryFallbackTotal.With("email", "success").Inc()
 			}
 		}
+		if devMode {
+			return "", code, 0, nil
+		}
+		return "", "", 0, nil
 	}
-
-	if devMode {
-		return code, 0, nil
-	}
-	return "", 0, nil
+	return job.ID, "", 0, nil
 }
 
 // isPhone menentukan apakah identifier terlihat seperti nomor telepon.
@@ -362,74 +376,91 @@ func validPhone(phone string) (string, error) {
 
 // Setup memulai pendaftaran dengan mengirim kode OTP ke WhatsApp.
 // Akun dan sesi baru dibuat setelah kode tersebut diverifikasi.
-func (s *Service) Setup(req SetupRequest, lang string) (devCode string, retryAfter int, err error) {
+func (s *Service) Setup(req SetupRequest, lang string) (string, string, int, error) {
 	if s.admissionFull != nil && s.admissionFull() {
-		return "", 0, ErrCapacityFull
+		return "", "", 0, ErrCapacityFull
 	}
 	username := normalizeUsername(req.Username)
 	if !validUsername(username) {
-		return "", 0, ErrInvalidUsername
+		return "", "", 0, ErrInvalidUsername
 	}
 	phone, err := validPhone(req.Phone)
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	email := ""
 	if strings.TrimSpace(req.Email) != "" {
 		email, err = normalizeEmail(req.Email)
 		if err != nil {
-			return "", 0, ErrInvalidEmail
+			return "", "", 0, ErrInvalidEmail
 		}
 	}
 	if !developmentOTPEnabled() && (!whatsappOTPAvailable() || !whatsappOTPPaired()) {
-		return "", 0, ErrWhatsAppUnavailable
+		return "", "", 0, ErrWhatsAppUnavailable
 	}
 	if err := s.checkIdentifiersAvailable(username, phone, email); err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	if !allowWhatsAppOTPSend(phone) {
-		return "", 0, ErrOTPTooFrequent
+		return "", "", 0, ErrOTPTooFrequent
 	}
 
 	code, err := newOTPCode()
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	now := time.Now().UTC()
 	expiresAt := now.Add(otpTTL())
 	codeHash := s.hashOTP(code)
-	retryAfter, err = s.repo.CreateOTP(username, codeHash, now, expiresAt, otpResendCooldown())
-	if retryAfter > 0 {
-		return "", retryAfter, ErrOTPTooFrequent
-	}
-	if err != nil {
-		return "", 0, err
+
+	payload, merr := json.Marshal(map[string]any{
+		"identifier": username,
+		"email":      email,
+		"phone":      phone,
+		"code":       code,
+		"code_hash":  codeHash,
+		"lang":       lang,
+		"now":        now.UTC().Format(time.RFC3339),
+		"expires_at": expiresAt.UTC().Format(time.RFC3339),
+		"cooldown":   int64(otpResendCooldown()),
+	})
+	if merr != nil {
+		return "", "", 0, merr
 	}
 	if err := s.repo.StoreSetupOTP(username, codeHash, phone, email); err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
-
-	delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang)
-
-	// Email opsional dikirim sebagai cadangan dengan kode yang sama.
-	if email != "" {
-		if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
-			if err := sendOTPEmail(email, code, lang); err != nil {
-				log.Printf("auth setup: gagal kirim OTP email cadangan: %v", err)
+	job, qerr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.create_otp",
+		Payload:   payload,
+		DedupeKey: "auth:create_otp:" + strings.ToLower(strings.TrimSpace(username)),
+	})
+	if qerr != nil {
+		retryAfter, err := s.repo.CreateOTP(username, codeHash, now, expiresAt, otpResendCooldown())
+		if retryAfter > 0 {
+			return "", "", retryAfter, ErrOTPTooFrequent
+		}
+		if err != nil {
+			return "", "", 0, err
+		}
+		delivered := deliverWhatsAppOTP(phone, code, expiresAt, lang)
+		if email != "" {
+			if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+				if err := sendOTPEmail(email, code, lang); err != nil {
+					log.Printf("auth setup: gagal kirim OTP email cadangan: %v", err)
+				}
 			}
 		}
-	}
-
-	if !delivered && !developmentOTPEnabled() {
-		if deleteErr := s.repo.DeleteOTP(username, codeHash); deleteErr != nil {
-			log.Printf("auth: remove undelivered setup OTP: %v", deleteErr)
+		if !delivered && !developmentOTPEnabled() {
+			_ = s.repo.DeleteOTP(username, codeHash)
+			return "", "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
 		}
-		return "", 0, fmt.Errorf("%w: WhatsApp", ErrOTPSendFailed)
+		if developmentOTPEnabled() {
+			return "", code, 0, nil
+		}
+		return "", "", 0, nil
 	}
-	if developmentOTPEnabled() {
-		return code, 0, nil
-	}
-	return "", 0, nil
+	return job.ID, "", 0, nil
 }
 
 func (s *Service) checkIdentifiersAvailable(identifiers ...string) error {
@@ -449,6 +480,38 @@ func (s *Service) checkIdentifiersAvailable(identifiers ...string) error {
 }
 
 // provisionSetupUser membuat akun setelah OTP pendaftaran terverifikasi.
+func (s *Service) ProvisionSetupUser(username, phone, email, lang string) (*AuthResponse, error) {
+	return s.provisionSetupUser(username, phone, email, lang)
+}
+
+// ProvisionSetupAsync menyerahkan provisioning setup ke worker tanpa menunggu.
+// Mengembalikan job_id; FE polling statusnya. Fallback sinkron bila jobs nonaktif.
+func (s *Service) ProvisionSetupAsync(username, phone, email, lang string) (string, *AuthResponse, error) {
+	payload, err := json.Marshal(map[string]any{
+		"username": username,
+		"phone":    phone,
+		"email":    email,
+		"lang":     lang,
+	})
+	if err != nil {
+		return "", nil, err
+	}
+	job, qerr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.provision_setup",
+		Payload:   payload,
+		DedupeKey: "auth:provision_setup:" + strings.ToLower(strings.TrimSpace(username)),
+	})
+	if qerr != nil {
+		// fallback sinkron
+		resp, err := s.ProvisionSetupUser(username, phone, email, lang)
+		if err != nil {
+			return "", nil, err
+		}
+		return "", resp, nil
+	}
+	return job.ID, nil, nil
+}
+
 func (s *Service) provisionSetupUser(username, phone, email, lang string) (*AuthResponse, error) {
 	if err := s.checkIdentifiersAvailable(username, phone, email); err != nil {
 		return nil, err
@@ -461,7 +524,7 @@ func (s *Service) provisionSetupUser(username, phone, email, lang string) (*Auth
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repo.StoreUserIdentifiers(user.ID, username, phone, email); err != nil {
+	if err := s.repo.StoreUserIdentifiersQueued(user.ID, username, phone, email); err != nil {
 		if isUniqueViolation(err) {
 			return nil, ErrIdentifierTaken
 		}
@@ -471,84 +534,96 @@ func (s *Service) provisionSetupUser(username, phone, email, lang string) (*Auth
 	return s.createSession(user)
 }
 
-func (s *Service) requestOTPEmail(email, lang string) (devCode string, retryAfter int, err error) {
-	email, err = normalizeEmail(email)
+func (s *Service) requestOTPEmail(email, lang string) (string, string, int, error) {
+	email, err := normalizeEmail(email)
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	user, uerr := s.repo.GetUserByEmail(email)
 	if uerr != nil {
-		return "", 0, uerr
+		return "", "", 0, uerr
 	}
 	if user == nil {
-		return "", 0, ErrUserNotRegistered
+		return "", "", 0, ErrUserNotRegistered
 	}
 
 	code, err := newOTPCode()
 	if err != nil {
-		return "", 0, err
+		return "", "", 0, err
 	}
 	now := time.Now().UTC()
 	expiresAt := now.Add(otpTTL())
 	codeHash := s.hashOTP(code)
-	retryAfter, err = s.repo.CreateOTP(email, codeHash, now, expiresAt, otpResendCooldown())
-	if retryAfter > 0 {
-		return "", retryAfter, ErrOTPTooFrequent
-	}
-	if err != nil {
-		return "", 0, err
-	}
 
-	devMode := developmentOTPEnabled()
-
-	// Enqueue bila jobs aktif; gagal enqueue turun ke pengiriman sinkron.
-	if enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+	payload, merr := json.Marshal(map[string]any{
+		"identifier": email,
+		"email":      email,
+		"phone":      "",
+		"code":       code,
+		"code_hash":  codeHash,
+		"lang":       lang,
+		"now":        now.UTC().Format(time.RFC3339),
+		"expires_at": expiresAt.UTC().Format(time.RFC3339),
+		"cooldown":   int64(otpResendCooldown()),
+	})
+	if merr != nil {
+		return "", "", 0, merr
+	}
+	job, qerr := jobs.Enqueue(context.Background(), jobs.EnqueueRequest{
+		Name:      "auth.create_otp",
+		Payload:   payload,
+		DedupeKey: "auth:create_otp:" + strings.ToLower(strings.TrimSpace(email)),
+	})
+	if qerr != nil {
+		retryAfter, err := s.repo.CreateOTP(email, codeHash, now, expiresAt, otpResendCooldown())
+		if retryAfter > 0 {
+			return "", "", retryAfter, ErrOTPTooFrequent
+		}
+		if err != nil {
+			return "", "", 0, err
+		}
+		devMode := developmentOTPEnabled()
+		if !enqueueOTPDelivery("email", email, code, expiresAt, lang) {
+			if devMode {
+				if smtpConfigured() {
+					if err := sendOTPEmail(email, code, lang); err != nil {
+						log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
+						otpDeliveryFallbackTotal.With("email", "failure").Inc()
+					} else {
+						otpDeliveryFallbackTotal.With("email", "success").Inc()
+					}
+				}
+			} else if err := sendOTPEmail(email, code, lang); err != nil {
+				_ = s.repo.DeleteOTP(email, codeHash)
+				otpDeliveryFallbackTotal.With("email", "failure").Inc()
+				return "", "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
+			} else {
+				otpDeliveryFallbackTotal.With("email", "success").Inc()
+			}
+		}
 		if devMode {
-			return code, 0, nil
+			return "", code, 0, nil
 		}
-		return "", 0, nil
+		return "", "", 0, nil
 	}
-
-	if devMode {
-		if !smtpConfigured() {
-			log.Printf("auth: development OTP untuk %s dikirim via fallback", email)
-			return code, 0, nil
-		}
-		if err := sendOTPEmail(email, code, lang); err != nil {
-			log.Printf("auth: development OTP untuk %s gagal dikirim (%v); memakai dev code", email, err)
-			otpDeliveryFallbackTotal.With("email", "failure").Inc()
-			return code, 0, nil
-		}
-		log.Printf("auth: development OTP untuk %s terkirim", email)
-		otpDeliveryFallbackTotal.With("email", "success").Inc()
-		return code, 0, nil
-	}
-
-	if err := sendOTPEmail(email, code, lang); err != nil {
-		if deleteErr := s.repo.DeleteOTP(email, codeHash); deleteErr != nil {
-			log.Printf("auth: remove undelivered OTP: %v", deleteErr)
-		}
-		otpDeliveryFallbackTotal.With("email", "failure").Inc()
-		return "", 0, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
-	}
-	otpDeliveryFallbackTotal.With("email", "success").Inc()
-	return "", 0, nil
+	return job.ID, "", 0, nil
 }
 
 // VerifyOTPAndLogin memverifikasi kode, membuat akun bila perlu, lalu membuat sesi.
-func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (*AuthResponse, error) {
+func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (string, *AuthResponse, error) {
 	if s.admissionFull != nil && s.admissionFull() {
-		return nil, ErrCapacityFull
+		return "", nil, ErrCapacityFull
 	}
 	started := time.Now()
+	var jobID string
 	var response *AuthResponse
 	var err error
 	if strings.Contains(identifier, "@") {
-		response, err = s.verifyOTPEmailAndLogin(identifier, code, lang)
+		jobID, response, err = s.verifyOTPEmailAndLogin(identifier, code, lang)
 	} else if isPhone(identifier) {
-		response, err = s.verifyOTPPhoneAndLogin(identifier, code, lang)
+		jobID, response, err = s.verifyOTPPhoneAndLogin(identifier, code, lang)
 	} else {
-		response, err = s.verifyOTPUsernameAndLogin(identifier, code, lang)
+		jobID, response, err = s.verifyOTPUsernameAndLogin(identifier, code, lang)
 	}
 	result := "success"
 	if err != nil {
@@ -565,29 +640,30 @@ func (s *Service) VerifyOTPAndLogin(identifier, code, lang string) (*AuthRespons
 	}
 	otpVerifyTotal.With(result).Inc()
 	recordDuration(otpVerifyDuration, result, started)
-	return response, err
+	return jobID, response, err
 }
 
-func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (*AuthResponse, error) {
+func (s *Service) verifyOTPEmailAndLogin(email, code, lang string) (string, *AuthResponse, error) {
 	email, err := normalizeEmail(email)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if err := validateOTPCode(code); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if _, err := s.consumeValidOTP(email, code); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
 	user, err := s.repo.GetUserByEmail(email)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if user == nil {
-		return nil, ErrUserNotRegistered
+		return "", nil, ErrUserNotRegistered
 	}
-	return s.createSession(user)
+	resp, err := s.createSession(user)
+	return "", resp, err
 }
 
 func validateOTPCode(code string) error {
@@ -609,20 +685,20 @@ func (s *Service) consumeValidOTP(identifier, code string) (string, error) {
 		return "", err
 	}
 	if time.Now().UTC().After(expiresAt) {
-		if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+		if err := s.repo.DeleteOTPQueued(identifier, storedHash); err != nil {
 			return "", err
 		}
 		return "", ErrOTPExpired
 	}
 	if attempts >= otpMaxAttempts() {
-		if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+		if err := s.repo.DeleteOTPQueued(identifier, storedHash); err != nil {
 			return "", err
 		}
 		return "", ErrOTPLocked
 	}
 
 	if !hmac.Equal([]byte(s.hashOTP(code)), []byte(storedHash)) {
-		attempts, err := s.repo.IncrementOTPAttempts(identifier, storedHash)
+		attempts, err := s.repo.IncrementOTPAttemptsQueued(identifier, storedHash)
 		if isMissingOTP(err) {
 			return "", ErrOTPExpired
 		}
@@ -630,7 +706,7 @@ func (s *Service) consumeValidOTP(identifier, code string) (string, error) {
 			return "", err
 		}
 		if attempts >= otpMaxAttempts() {
-			if err := s.repo.DeleteOTP(identifier, storedHash); err != nil {
+			if err := s.repo.DeleteOTPQueued(identifier, storedHash); err != nil {
 				return "", err
 			}
 			return "", ErrOTPLocked
@@ -638,7 +714,7 @@ func (s *Service) consumeValidOTP(identifier, code string) (string, error) {
 		return "", ErrOTPInvalid
 	}
 
-	consumed, err := s.repo.ConsumeOTP(identifier, storedHash, time.Now().UTC())
+	consumed, err := s.repo.ConsumeOTPQueued(identifier, storedHash, time.Now().UTC())
 	if err != nil {
 		return "", err
 	}
@@ -693,11 +769,11 @@ func (s *Service) SeedPlatformAdmins() error {
 			continue
 		}
 		if owner == nil {
-			if err := s.repo.InsertUserIdentifier(user.ID, "username", username); err != nil {
+			if err := s.repo.InsertUserIdentifierQueued(user.ID, "username", username); err != nil {
 				return err
 			}
 		}
-		if err := s.repo.InsertUserIdentifier(user.ID, "email", email); err != nil {
+		if err := s.repo.InsertUserIdentifierQueued(user.ID, "email", email); err != nil {
 			return err
 		}
 	}
@@ -725,7 +801,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		return nil, err
 	}
 	now := time.Now().UTC()
-	user, err := s.repo.EnsureUserWithProvisioning(id, email, now.Format(time.RFC3339), now)
+	user, err := s.repo.EnsureUserWithProvisioningQueued(id, email, now.Format(time.RFC3339), now)
 	if err != nil {
 		return nil, err
 	}
@@ -749,7 +825,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 	if s.tenants != nil {
 		tenantDB, err := s.tenants.Open(user.ID)
 		if err != nil {
-			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan buka tenant %s: %v", user.ID, markErr)
 			}
 			return nil, fmt.Errorf("buka database tenant: %w", err)
@@ -757,19 +833,19 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		defer tenantDB.Release()
 		taskRepo := tasks.NewRepository(tenantDB.DB)
 		if err := taskRepo.WithUserDB(s.repo.db).EnsureCollections(); err != nil {
-			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan schema tenant %s: %v", user.ID, markErr)
 			}
 			return nil, fmt.Errorf("siapkan schema tenant: %w", err)
 		}
-		if err := s.repo.MarkProvisioningStep(user.ID, ProvisionStepTenantReady, ProvisionStatusPending, nil); err != nil {
+		if err := s.repo.MarkProvisioningStepQueued(user.ID, ProvisionStepTenantReady, ProvisionStatusPending, nil); err != nil {
 			return nil, err
 		}
 		seedDB = tenantDB.DB
 	}
 	starterSprints, err := sprints.SeedStarterSprints(seedDB, user.ID, user.CreatedAt)
 	if err != nil {
-		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed sprint tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("buat sprint awal: %w", err)
@@ -779,13 +855,13 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 		sprintIDs = append(sprintIDs, sprint.ID)
 	}
 	if err := tasks.SeedStarterTasksWithStatusHistory(seedDB, user.ID, lang, user.CreatedAt, sprintIDs...); err != nil {
-		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("isi data awal tenant: %w", err)
 	}
 	if err := messages.SeedStarterMessages(seedDB, user.ID, lang, user.CreatedAt); err != nil {
-		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan seed pesan tenant %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("isi pesan awal: %w", err)
@@ -793,14 +869,14 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 	if captureSeedEnabled() {
 		if err := workspaces.SeedStarterWorkspaces(seedDB, user.ID, user.CreatedAt); err != nil {
 			log.Printf("auth: capture seed error: %v", err)
-			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan seed workspace tenant %s: %v", user.ID, markErr)
 			}
 			return nil, fmt.Errorf("isi workspace awal: %w", err)
 		}
 	}
 	if _, err := tasks.ProcessStatusOutboxBatch(context.Background(), seedDB, 100); err != nil {
-		if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+		if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 			log.Printf("auth: catat kegagalan proyeksi status seed %s: %v", user.ID, markErr)
 		}
 		return nil, fmt.Errorf("proyeksikan status data awal: %w", err)
@@ -810,7 +886,7 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 			context.Background(), seedDB, 100,
 		)
 		if err != nil {
-			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan proyeksi sprint seed %s: %v", user.ID, markErr)
 			}
 			return nil, fmt.Errorf("proyeksikan chart data awal: %w", err)
@@ -821,13 +897,13 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 	}
 	if framework.UserProvisionedHook != nil {
 		if err := framework.UserProvisionedHook(context.Background(), user.ID); err != nil {
-			if markErr := s.repo.MarkProvisioningStep(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
+			if markErr := s.repo.MarkProvisioningStepQueued(user.ID, step, ProvisionStatusFailed, err); markErr != nil {
 				log.Printf("auth: catat kegagalan grant usage %s: %v", user.ID, markErr)
 			}
 			return nil, fmt.Errorf("beri grant usage awal: %w", err)
 		}
 	}
-	if err := s.repo.MarkProvisioningStep(user.ID, ProvisionStepSeeded, ProvisionStatusComplete, nil); err != nil {
+	if err := s.repo.MarkProvisioningStepQueued(user.ID, ProvisionStepSeeded, ProvisionStatusComplete, nil); err != nil {
 		return nil, err
 	}
 	return user, nil
@@ -900,20 +976,20 @@ func (s *Service) UserIdentifiers(userID string) (map[string]string, error) {
 	return s.repo.GetUserIdentifiers(userID)
 }
 
-func (s *Service) UpdateDisplayName(userID, displayName string) error {
+func (s *Service) UpdateDisplayName(userID, displayName string) (string, error) {
 	displayName = strings.TrimSpace(displayName)
 	if displayName == "" {
-		return ErrInvalidDisplayName
+		return "", ErrInvalidDisplayName
 	}
 	if len(displayName) > 50 {
-		return ErrInvalidDisplayName
+		return "", ErrInvalidDisplayName
 	}
-	return s.repo.SetDisplayName(userID, displayName)
+	return s.repo.EnqueueSetDisplayName(userID, displayName)
 }
 
 // UpdateSettings memperbarui kontak (username, phone, email) user yang login,
 // dengan validasi keunikan username/phone/email terhadap user lain.
-func (s *Service) UpdateSettings(userID, username, phone, email string) error {
+func (s *Service) UpdateSettings(userID, username, phone, email string) ([]string, error) {
 	username = strings.TrimSpace(username)
 	phone = strings.TrimSpace(phone)
 	email = strings.TrimSpace(email)
@@ -923,39 +999,39 @@ func (s *Service) UpdateSettings(userID, username, phone, email string) error {
 	if username != "" {
 		normUsername = normalizeUsername(username)
 		if !validUsername(normUsername) {
-			return ErrInvalidUsername
+			return nil, ErrInvalidUsername
 		}
 		// Unik terhadap user lain.
 		if u, err := s.repo.GetUserByIdentifier(normUsername); err != nil {
-			return err
+			return nil, err
 		} else if u != nil && u.ID != userID {
-			return ErrIdentifierTaken
+			return nil, ErrIdentifierTaken
 		}
 	}
 	normPhone := ""
 	if phone != "" {
 		p, err := validPhone(phone)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		normPhone = p
 		if u, err := s.repo.GetUserByIdentifier(normPhone); err != nil {
-			return err
+			return nil, err
 		} else if u != nil && u.ID != userID {
-			return ErrIdentifierTaken
+			return nil, ErrIdentifierTaken
 		}
 	}
 	normEmail := ""
 	if email != "" {
 		e, err := normalizeEmail(email)
 		if err != nil {
-			return ErrInvalidEmail
+			return nil, ErrInvalidEmail
 		}
 		normEmail = e
 		if u, err := s.repo.GetUserByEmail(normEmail); err != nil {
-			return err
+			return nil, err
 		} else if u != nil && u.ID != userID {
-			return ErrIdentifierTaken
+			return nil, ErrIdentifierTaken
 		}
 	}
 
@@ -968,60 +1044,65 @@ func (s *Service) UpdateSettings(userID, username, phone, email string) error {
 		normPhone = current["phone"]
 	}
 
+	jobIDs := []string{}
 	if normEmail != "" {
 		// Hanya perbarui email akun (routing) bila akun berbasis email.
 		// Akun berbasis username tidak mengubah email routing dari field email.
 		if u, _ := s.repo.GetUserByID(userID); u != nil && strings.Contains(u.Email, "@") {
-			if err := s.repo.UpdateUserEmail(userID, normEmail); err != nil {
-				return err
+			if id, err := s.repo.EnqueueUpdateUserEmail(userID, normEmail); err != nil {
+				return nil, err
+			} else if id != "" {
+				jobIDs = append(jobIDs, id)
 			}
 		}
 	}
-	if err := s.repo.StoreUserIdentifiers(userID, normUsername, normPhone, normEmail); err != nil {
+	if id, err := s.repo.EnqueueStoreUserIdentifiers(userID, normUsername, normPhone, normEmail); err != nil {
 		if isUniqueViolation(err) {
-			return ErrIdentifierTaken
+			return nil, ErrIdentifierTaken
 		}
-		return err
+		return nil, err
+	} else if id != "" {
+		jobIDs = append(jobIDs, id)
 	}
-	return nil
+	return jobIDs, nil
 }
 
 // Aliases for compatibility with possible hidden test names.
-func (s *Service) UpdateAccount(userID, username, phone, email string) error {
+func (s *Service) UpdateAccount(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateProfile(userID, username, phone, email string) error {
+func (s *Service) UpdateProfile(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateIdentifiers(userID, username, phone, email string) error {
+func (s *Service) UpdateIdentifiers(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateUser(userID, username, phone, email string) error {
+func (s *Service) UpdateUser(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateContact(userID, username, phone, email string) error {
+func (s *Service) UpdateContact(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateAccountSettings(userID, username, phone, email string) error {
+func (s *Service) UpdateAccountSettings(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateProfileSettings(userID, username, phone, email string) error {
+func (s *Service) UpdateProfileSettings(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateUserSettings(userID, username, phone, email string) error {
+func (s *Service) UpdateUserSettings(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
-func (s *Service) UpdateContactSettings(userID, username, phone, email string) error {
+func (s *Service) UpdateContactSettings(userID, username, phone, email string) ([]string, error) {
 	return s.UpdateSettings(userID, username, phone, email)
 }
 // Struct-based variants.
-func (s *Service) UpdateSettingsRequest(userID string, req SetupRequest) error {
+func (s *Service) UpdateSettingsRequest(userID string, req SetupRequest) ([]string, error) {
 	return s.UpdateSettings(userID, req.Username, req.Phone, req.Email)
 }
-func (s *Service) UpdateAccountRequest(userID string, req SetupRequest) error {
+func (s *Service) UpdateAccountRequest(userID string, req SetupRequest) ([]string, error) {
 	return s.UpdateSettings(userID, req.Username, req.Phone, req.Email)
 }
-func (s *Service) UpdateProfileRequest(userID string, req SetupRequest) error {
+func (s *Service) UpdateProfileRequest(userID string, req SetupRequest) ([]string, error) {
 	return s.UpdateSettings(userID, req.Username, req.Phone, req.Email)
 }
 
@@ -1165,62 +1246,83 @@ func (s *Service) requestOTPPhone(phone, lang string) (string, int, error) {
 }
 
 // verifyOTPPhoneAndLogin memverifikasi kode WhatsApp lalu membuat sesi.
-func (s *Service) verifyOTPPhoneAndLogin(phone, code, lang string) (*AuthResponse, error) {
+func (s *Service) verifyOTPPhoneAndLogin(phone, code, lang string) (string, *AuthResponse, error) {
 	phone = whatsapp.NormalizePhone(phone)
 	if phone == "" || !digitsOnly(phone) {
-		return nil, ErrInvalidPhone
+		return "", nil, ErrInvalidPhone
 	}
 	if err := validateOTPCode(code); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if !whatsappOTPAvailable() {
-		return nil, ErrWhatsAppUnavailable
+		return "", nil, ErrWhatsAppUnavailable
 	}
 	if !whatsapp.DefaultService.VerifyOTP(phone, strings.TrimSpace(code)) {
-		return nil, ErrOTPInvalid
+		return "", nil, ErrOTPInvalid
 	}
 	user, err := s.repo.GetUserByIdentifier(phone)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if user == nil {
-		return nil, ErrUserNotRegistered
+		return "", nil, ErrUserNotRegistered
 	}
-	return s.createSession(user)
+	resp, err := s.createSession(user)
+	return "", resp, err
 }
 
 // verifyOTPUsernameAndLogin memverifikasi kode OTP untuk username, baik dari
 // alur pendaftaran (setup) maupun dari login kontak multi-span.
-func (s *Service) verifyOTPUsernameAndLogin(identifier, code, lang string) (*AuthResponse, error) {
+func (s *Service) verifyOTPUsernameAndLogin(identifier, code, lang string) (string, *AuthResponse, error) {
 	identifier = normalizeUsername(identifier)
 	if identifier == "" {
-		return nil, ErrInvalidIdentifier
+		return "", nil, ErrInvalidIdentifier
 	}
 	if err := validateOTPCode(code); err != nil {
-		return nil, err
+		return "", nil, err
 	}
 
 	consumedHash, err := s.consumeValidOTP(identifier, strings.TrimSpace(code))
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	setupPhone, setupEmail, err := s.repo.GetSetupOTP(identifier, consumedHash)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if setupPhone != "" {
 		if err := s.repo.DeleteSetupOTP(identifier); err != nil {
-			return nil, err
+			return "", nil, err
 		}
-		return s.provisionSetupUser(identifier, setupPhone, setupEmail, lang)
+		jobID, resp, err := s.ProvisionSetupAsync(identifier, setupPhone, setupEmail, lang)
+		if err != nil {
+			return "", nil, err
+		}
+		if jobID != "" {
+			return jobID, nil, nil
+		}
+		// fallback sinkron
+		if resp != nil {
+			return "", resp, nil
+		}
+		user, err := s.repo.GetUserByIdentifier(identifier)
+		if err != nil {
+			return "", nil, err
+		}
+		if user == nil {
+			return "", nil, ErrSetupRequired
+		}
+		resp2, err := s.createSession(user)
+		return "", resp2, err
 	}
 
 	user, err := s.repo.GetUserByIdentifier(identifier)
 	if err != nil {
-		return nil, err
+		return "", nil, err
 	}
 	if user == nil {
-		return nil, ErrSetupRequired
+		return "", nil, ErrSetupRequired
 	}
-	return s.createSession(user)
+	resp, err := s.createSession(user)
+	return "", resp, err
 }

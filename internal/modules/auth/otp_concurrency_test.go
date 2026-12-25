@@ -85,7 +85,7 @@ func TestConcurrentVerifyConsumesOTPExactlyOnce(t *testing.T) {
 	if err := NewRepository(db.DB).CreateUserFromStore("race-verify-id", email); err != nil {
 		t.Fatalf("daftar user: %v", err)
 	}
-	if _, _, err := service.RequestOTP(email, "en"); err != nil {
+	if _, _, _, err := service.RequestOTP(email, "en"); err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}
 	code := log.code(t, email)
@@ -99,7 +99,7 @@ func TestConcurrentVerifyConsumesOTPExactlyOnce(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			_, err := service.VerifyOTPAndLogin(email, code, "en")
+			_, _, err := service.VerifyOTPAndLogin(email, code, "en")
 			switch {
 			case err == nil:
 				succeeded.Add(1)
@@ -139,7 +139,7 @@ func TestConcurrentOTPRequestsRespectCooldown(t *testing.T) {
 		go func(i int) {
 			defer wg.Done()
 			<-start
-			_, retryAfter, err := service.RequestOTP(email, "en")
+			_, _, retryAfter, err := service.RequestOTP(email, "en")
 			switch {
 			case err == nil && retryAfter == 0:
 				accepted.Add(1)
@@ -175,7 +175,7 @@ func TestConcurrentWrongAttemptsDoNotLoseIncrements(t *testing.T) {
 	if err := NewRepository(db.DB).CreateUserFromStore("race-attempts-id", email); err != nil {
 		t.Fatalf("daftar user: %v", err)
 	}
-	if _, _, err := service.RequestOTP(email, "en"); err != nil {
+	if _, _, _, err := service.RequestOTP(email, "en"); err != nil {
 		t.Fatalf("request OTP: %v", err)
 	}
 	code := log.code(t, email)
@@ -192,7 +192,7 @@ func TestConcurrentWrongAttemptsDoNotLoseIncrements(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			<-start
-			if _, err := service.VerifyOTPAndLogin(email, wrong, "en"); !errors.Is(err, ErrOTPInvalid) {
+			if _, _, err := service.VerifyOTPAndLogin(email, wrong, "en"); !errors.Is(err, ErrOTPInvalid) {
 				t.Errorf("tebakan salah serentak: %v", err)
 			}
 		}()

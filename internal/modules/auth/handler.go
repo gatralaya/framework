@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/core"
+	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 
 // Handler menangani permintaan auth.
@@ -155,9 +156,13 @@ func (h *Handler) requestOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	devCode, retryAfter, err := h.service.RequestOTP(identifier, lang)
+	jobID, devCode, retryAfter, err := h.service.RequestOTP(identifier, lang)
 	if err != nil {
 		writeOTPError(w, lang, err, retryAfter)
+		return
+	}
+	if jobID != "" {
+		framework.JSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
 		return
 	}
 	writeOTPResponse(w, devCode)
@@ -174,9 +179,13 @@ func (h *Handler) setup(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
-	devCode, retryAfter, err := h.service.Setup(req, lang)
+	jobID, devCode, retryAfter, err := h.service.Setup(req, lang)
 	if err != nil {
 		writeOTPError(w, lang, err, retryAfter)
+		return
+	}
+	if jobID != "" {
+		framework.JSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
 		return
 	}
 	// Sesi dibuat hanya setelah kode OTP diverifikasi.
@@ -202,14 +211,52 @@ func (h *Handler) verifyOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res, err := h.service.VerifyOTPAndLogin(identifier, req.Code, lang)
+	jobID, res, err := h.service.VerifyOTPAndLogin(identifier, req.Code, lang)
 	if err != nil {
 		writeOTPError(w, lang, err, 0)
+		return
+	}
+	if jobID != "" {
+		framework.JSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
 		return
 	}
 
 	setSessionCookie(w, res.Token)
 	framework.JSON(w, http.StatusOK, map[string]any{"user": res.User})
+}
+
+func (h *Handler) finalizeProvision(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	var req struct {
+		JobID string `json:"job_id"`
+	}
+	if err := decodeBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
+		return
+	}
+	job, err := jobs.Get(r.Context(), req.JobID)
+	if err != nil {
+		framework.ErrorJSON(w, http.StatusNotFound, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if job.Status != "done" {
+		framework.ErrorJSON(w, http.StatusAccepted, framework.T(lang, "err.user_failed"))
+		return
+	}
+	result := job.Result
+	token, _ := result["token"].(string)
+	userID, _ := result["user_id"].(string)
+	if token == "" || userID == "" {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	setSessionCookie(w, token)
+	user, err := h.service.CurrentUserByToken(token)
+	if err != nil || user == nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"ok": true, "user": user})
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -267,13 +314,18 @@ func (h *Handler) updateDisplayName(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
-	if err := h.service.UpdateDisplayName(userID, req.DisplayName); err != nil {
+	jobID, err := h.service.UpdateDisplayName(userID, req.DisplayName)
+	if err != nil {
 		if errors.Is(err, ErrInvalidDisplayName) {
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_display_name"))
 			return
 		}
 		log.Printf("update display name: %v", err)
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if jobID != "" {
+		framework.JSON(w, http.StatusAccepted, map[string]any{"job_id": jobID})
 		return
 	}
 	user, err := h.service.CurrentUserByToken(sessionToken(r))
@@ -306,8 +358,9 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
 		return
 	}
+	jobIDs := []string{}
 	if req.DisplayName != "" {
-		if err := h.service.UpdateDisplayName(userID, req.DisplayName); err != nil {
+		if id, err := h.service.UpdateDisplayName(userID, req.DisplayName); err != nil {
 			if errors.Is(err, ErrInvalidDisplayName) {
 				framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_display_name"))
 				return
@@ -315,9 +368,11 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 			log.Printf("update display name: %v", err)
 			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
 			return
+		} else if id != "" {
+			jobIDs = append(jobIDs, id)
 		}
 	}
-	if err := h.service.UpdateSettings(userID, req.Username, req.Phone, req.Email); err != nil {
+	if ids, err := h.service.UpdateSettings(userID, req.Username, req.Phone, req.Email); err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidUsername), errors.Is(err, ErrInvalidPhone), errors.Is(err, ErrInvalidEmail):
 			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_contact"))
@@ -327,6 +382,12 @@ func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
 			log.Printf("update settings: %v", err)
 			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
 		}
+		return
+	} else {
+		jobIDs = append(jobIDs, ids...)
+	}
+	if len(jobIDs) > 0 {
+		framework.JSON(w, http.StatusAccepted, map[string]any{"job_ids": jobIDs})
 		return
 	}
 	user, err := h.service.CurrentUserByToken(sessionToken(r))
