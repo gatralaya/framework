@@ -392,7 +392,8 @@ export function WorkspacesApp({
   ) : (
     <WorkspacesPage
       showHeader={false}
-      username={user?.email}
+             username={user?.email}
+
       userLoading={userLoading}
       workspaceID={route.workspace}
       view={route.view}

@@ -159,6 +159,8 @@ export type SiteNavProps = {
   ariaLabel?: string;
   /** Email pengguna untuk ruang nama /{username}. */
   username?: string;
+  /** Username (identifier) pengguna untuk tampilan akun. */
+  accountUsername?: string;
   /** Nama tampilan pengguna untuk inisial avatar. */
   displayName?: string;
   /** Membuka panel pengaturan akun untuk pengguna aktif. */

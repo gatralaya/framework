@@ -196,7 +196,11 @@ func (r *Repository) GetUserByEmail(email string) (*User, error) {
 	record := result.Documents[0]
 	createdAt := record.CreatedAt.Format(time.RFC3339)
 	displayName, _ := r.GetDisplayName(record.ID)
-	return &User{ID: record.ID, Email: record.Metadata["email"].(string), DisplayName: displayName, CreatedAt: createdAt}, nil
+	username := ""
+	if ids, _ := r.GetUserIdentifiers(record.ID); ids != nil && ids["username"] != "" {
+		username = ids["username"]
+	}
+	return &User{ID: record.ID, Email: record.Metadata["email"].(string), Username: username, DisplayName: displayName, CreatedAt: createdAt}, nil
 }
 
 // GetUserByIdentifier mencari pengguna berdasarkan username, nomor WhatsApp, atau email.
@@ -385,7 +389,27 @@ func (r *Repository) GetUserByID(id string) (*User, error) {
 	}
 	email, _ := record.Metadata["email"].(string)
 	displayName, _ := r.GetDisplayName(record.ID)
-	return &User{ID: record.ID, Email: email, DisplayName: displayName, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
+	username := ""
+	if ids, _ := r.GetUserIdentifiers(record.ID); ids != nil && ids["username"] != "" {
+		username = ids["username"]
+	}
+	return &User{ID: record.ID, Email: email, Username: username, DisplayName: displayName, CreatedAt: record.CreatedAt.Format(time.RFC3339)}, nil
+}
+
+// UpdateUserEmail memperbarui email utama akun pada koleksi users.
+func (r *Repository) UpdateUserEmail(userID, email string) error {
+	email = strings.ToLower(strings.TrimSpace(email))
+	if email == "" {
+		return nil
+	}
+	payload := []byte(email)
+	return r.store.Update(context.Background(), collectionstore.UsersCollection, userID, collectionstore.DocumentPatch{
+		Payload: &payload,
+		Metadata: map[string]any{
+			"email":      email,
+			"email_norm": email,
+		},
+	})
 }
 
 // GetDisplayName mengambil display name user, kosong jika belum diisi.

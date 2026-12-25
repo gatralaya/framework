@@ -5,6 +5,7 @@ package auth
 type User struct {
 	ID          string `json:"id"`
 	Email       string `json:"email"`
+	Username    string `json:"username,omitempty"`
 	Phone       string `json:"phone,omitempty"`
 	DisplayName string `json:"display_name"`
 	CreatedAt   string `json:"created_at"`

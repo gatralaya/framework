@@ -12,7 +12,7 @@ import { Modal } from "../../../components/modal";
 import { Card } from "../../../components/card";
 import { Avatar } from "../../../components/avatar";
 import { logoutAndRedirect } from "../../../components/user-menu";
-import { updateDisplayName } from "../../auth/view/api";
+import { updateSettings } from "../../auth/view/api";
 import {
   SiteNav,
   type MenuItem,
@@ -269,17 +269,26 @@ export function AppShell({
   const siteNav =
     isValidElement<SiteNavProps>(nav) && nav.type === SiteNav ? nav : null;
   const accountEmail = siteNav?.props.username;
+  const accountUsername = siteNav?.props.accountUsername ?? "";
   // Nama tampilan sudah dibawa oleh SiteNav dari sesi yang terverifikasi;
   // jangan memeriksa sesi untuk kedua kalinya di sini.
   const navDisplayName = siteNav?.props.displayName ?? "";
   const [accountDisplayName, setAccountDisplayName] = useState(navDisplayName);
   const [displayNameDraft, setDisplayNameDraft] = useState(navDisplayName);
   const [phoneDraft, setPhoneDraft] = useState("");
-  const [emailDraft, setEmailDraft] = useState(accountEmail ?? "");
+  const [emailDraft, setEmailDraft] = useState(accountEmail && accountEmail.includes("@") ? accountEmail : "");
+  const [usernameDraft, setUsernameDraft] = useState("");
+  const [accountError, setAccountError] = useState("");
+
+  useEffect(() => {
+    if (accountUsername && !accountUsername.includes("@")) {
+      setUsernameDraft(accountUsername);
+    }
+  }, [accountUsername]);
   useEffect(() => {
     setAccountDisplayName(navDisplayName);
     setDisplayNameDraft(navDisplayName);
-    setEmailDraft(accountEmail ?? "");
+    setEmailDraft(accountEmail && accountEmail.includes("@") ? accountEmail : "");
   }, [accountEmail, navDisplayName]);
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
@@ -469,9 +478,19 @@ export function AppShell({
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     {t("auth.card.account_as")}
                   </p>
-                  <p className="truncate text-sm font-medium">{accountEmail}</p>
+                  <p className="truncate text-sm font-medium">{accountUsername || accountEmail}</p>
                 </div>
               </Card>
+              <div className="flex gap-2">
+                <input
+                  className="input flex-1 border-slate-200 dark:border-slate-800"
+                  value={usernameDraft}
+                  onChange={(e) => setUsernameDraft(e.target.value)}
+                  maxLength={32}
+                  placeholder={t("auth.form.username_ph")}
+                  aria-label={t("auth.form.username")}
+                />
+              </div>
               <div className="flex gap-2">
                 <input
                   className="input flex-1 border-slate-200 dark:border-slate-800"
@@ -489,7 +508,7 @@ export function AppShell({
                   onChange={(e) => setEmailDraft(e.target.value)}
                   maxLength={254}
                   placeholder={t("auth.form.email_ph")}
-                  aria-label={t("auth.form.email")}
+                                    aria-label={t("auth.form.email")}
                 />
               </div>
               <div className="flex gap-2">
@@ -501,15 +520,38 @@ export function AppShell({
                   placeholder={t("auth.onboarding.name_sub")}
                   aria-label={t("auth.onboarding.name_title")}
                 />
+              </div>
+              {accountError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                  {accountError}
+                </p>
+              )}
+              <div className="flex gap-2">
                 <Button
                   variant="secondary"
                   className="border-slate-200 dark:border-slate-800"
-                  disabled={displayNameSaving || !displayNameDraft.trim()}
+                  disabled={
+                    displayNameSaving ||
+                    (!usernameDraft.trim() &&
+                      !phoneDraft.trim() &&
+                      !emailDraft.trim() &&
+                      !displayNameDraft.trim())
+                  }
                   onClick={async () => {
                     setDisplayNameSaving(true);
+                    setAccountError("");
                     try {
-                      await updateDisplayName(displayNameDraft);
+                      await updateSettings({
+                        username: usernameDraft,
+                        phone: phoneDraft,
+                        email: emailDraft,
+                        display_name: displayNameDraft,
+                      });
                       setAccountDisplayName(displayNameDraft.trim());
+                    } catch (err: unknown) {
+                      setAccountError(
+                        err instanceof Error ? err.message : t("err.user_failed"),
+                      );
                     } finally {
                       setDisplayNameSaving(false);
                     }

@@ -111,7 +111,7 @@ export function AuthPage({ user, loading, onUserChange, showLogout = true }: Pro
                 <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
                   {t("auth.card.account_as")}{" "}
                   <strong className="font-medium text-slate-900 dark:text-slate-100">
-                    {user.display_name?.trim() || user.email}
+                    {user.username?.trim() || user.display_name?.trim() || user.email}
                   </strong>
                 </p>
                 {showLogout && (

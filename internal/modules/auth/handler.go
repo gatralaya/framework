@@ -241,7 +241,11 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.invalid_session"))
 		return
 	}
-	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "display_name": user.DisplayName}})
+	contactEmail := ""
+	if ids, err := h.service.UserIdentifiers(user.ID); err == nil && ids != nil {
+		contactEmail = ids["email"]
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "username": user.Username, "contact_email": contactEmail, "display_name": user.DisplayName}})
 }
 
 func (h *Handler) updateDisplayName(w http.ResponseWriter, r *http.Request) {
@@ -277,7 +281,60 @@ func (h *Handler) updateDisplayName(w http.ResponseWriter, r *http.Request) {
 		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
 		return
 	}
-	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "display_name": user.DisplayName}})
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "username": user.Username, "display_name": user.DisplayName}})
+}
+
+func (h *Handler) updateSettings(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	userID, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("update settings session validation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.unauthorized"))
+		return
+	}
+	var req struct {
+		Username    string `json:"username"`
+		Phone       string `json:"phone"`
+		Email       string `json:"email"`
+		DisplayName string `json:"display_name"`
+	}
+	if err := decodeBody(w, r, &req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
+		return
+	}
+	if req.DisplayName != "" {
+		if err := h.service.UpdateDisplayName(userID, req.DisplayName); err != nil {
+			if errors.Is(err, ErrInvalidDisplayName) {
+				framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_display_name"))
+				return
+			}
+			log.Printf("update display name: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+			return
+		}
+	}
+	if err := h.service.UpdateSettings(userID, req.Username, req.Phone, req.Email); err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidUsername), errors.Is(err, ErrInvalidPhone), errors.Is(err, ErrInvalidEmail):
+			framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_contact"))
+		case errors.Is(err, ErrIdentifierTaken):
+			framework.ErrorJSON(w, http.StatusConflict, framework.T(lang, "err.identifier_taken"))
+		default:
+			log.Printf("update settings: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		}
+		return
+	}
+	user, err := h.service.CurrentUserByToken(sessionToken(r))
+	if err != nil || user == nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "username": user.Username, "display_name": user.DisplayName}})
 }
 
 func decodeBody(w http.ResponseWriter, r *http.Request, v any) error {

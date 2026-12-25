@@ -483,6 +483,7 @@ function PrivateRoute({
           items={menu}
           path={`${pathname}${search}`}
           username={username}
+          accountUsername={user?.username}
           displayName={user?.display_name}
           onNavigate={navigate}
         />
@@ -690,7 +691,7 @@ export function App({ initial }: { initial: Initial }) {
       title={
         <PageTitle>{t("app.menu.dashboard")}</PageTitle>
       }
-      nav={<SiteNav items={menu} path={path} username={user?.email} displayName={user?.display_name} />}
+      nav={<SiteNav items={menu} path={path} username={user?.email} accountUsername={user?.username} displayName={user?.display_name} />}
       rightPanel={<DashboardManual />}
       mainClassName="px-3 py-3 sm:px-6 sm:py-6 md:px-8 md:py-8 xl:px-10 xl:py-10"
       rightHeader={

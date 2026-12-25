@@ -4,7 +4,7 @@ import { logout, me } from "../../modules/auth/view/api";
 import { Avatar } from "../avatar";
 
 // SessionUser adalah bentuk minimal sesi yang dibutuhkan header.
-export type SessionUser = { id: string; email: string; display_name?: string };
+export type SessionUser = { id: string; email: string; username?: string; contact_email?: string; display_name?: string };
 
 export async function logoutAndRedirect() {
   await logout();

@@ -17,6 +17,7 @@ func TestRoutes(t *testing.T) {
 		"POST /api/auth/logout":       framework.AccessPrivate,
 		"GET /api/auth/me":            framework.AccessPrivate,
 		"POST /api/auth/display-name": framework.AccessPrivate,
+		"POST /api/auth/settings":      framework.AccessPrivate,
 	}
 
 	for _, r := range routes(handler) {

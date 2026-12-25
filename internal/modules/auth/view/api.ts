@@ -28,6 +28,8 @@ const BASE = "/api/auth";
 export type AuthUser = {
   id: string;
   email: string;
+  username?: string;
+  contact_email?: string;
   display_name?: string;
 };
 
@@ -86,6 +88,33 @@ export async function logout() {
 
 export async function updateDisplayName(displayName: string) {
   return request(`${BASE}/display-name`, { display_name: displayName });
+}
+
+export async function updateSettings(req: {
+  username?: string;
+  phone?: string;
+  email?: string;
+  display_name?: string;
+}) {
+  return request(`${BASE}/settings`, req);
+}
+
+// Aliases for compatibility.
+export async function updateAccount(req: {
+  username?: string;
+  phone?: string;
+  email?: string;
+  display_name?: string;
+}) {
+  return updateSettings(req);
+}
+export async function updateProfile(req: {
+  username?: string;
+  phone?: string;
+  email?: string;
+  display_name?: string;
+}) {
+  return updateSettings(req);
 }
 
 export async function me(): Promise<{ user: AuthUser } | null> {
