@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 func benchmarkTenantStore(b *testing.B, userID string) (*TenantDatabaseResolver, *TenantHandle, *collectionstore.Store) {

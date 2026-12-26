@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 // Service mengkoordinasikan repository workspace.

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
 )
 

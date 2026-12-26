@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
-	appid "github.com/gatralaya/framework/internal/framework/id"
+	appid "github.com/gatralaya/framework/pkg/id"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 )
 

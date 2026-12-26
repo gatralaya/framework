@@ -4,7 +4,7 @@
 **Approved:** 2026-12-26 by pengguna
 **Owner/approver:** pengguna
 **Updated:** 2026-12-26
-**Related:** `docs/specs/per-user-db-payload-encryption/spec.md`, `docs/specs/master-key-rotation/spec.md`, `internal/framework/core/tenant_database.go`, `internal/framework/collectionstore`
+**Related:** `docs/specs/per-user-db-payload-encryption/spec.md`, `docs/specs/master-key-rotation/spec.md`, `internal/framework/core/tenant_database.go`, `pkg/collectionstore`
 
 ## 1. Masalah dan konteks
 

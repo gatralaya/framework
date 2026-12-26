@@ -1,16 +1,15 @@
 ---
 title: Penyimpanan koleksi SQLite
-description: Cara kerja document store internal Gatra Framework di atas SQLite.
+description: Cara kerja document store Gatra Framework di atas SQLite.
 section: Panduan
 order: 10
 ---
 
 ## Ringkasan
 
-`internal/framework/collectionstore` adalah lapisan penyimpanan dokumen internal
+`pkg/collectionstore` adalah lapisan penyimpanan dokumen
 Gatra Framework. Package ini memetakan sebuah koleksi ke tabel SQLite dan menyediakan
-operasi schema, CRUD, pencarian metadata, serta transaksi. Ini adalah detail
-implementasi internal, bukan API publik yang stabil untuk aplikasi di luar repo.
+operasi schema, CRUD, pencarian metadata, serta transaksi.
 
 `Store` terikat pada satu koneksi `*sql.DB` yang diberikan pemanggil:
 
@@ -192,5 +191,5 @@ memeriksa kepemilikan dan izin akses, serta memvalidasi arti payload. Untuk
 menjalankan tes package:
 
 ```bash
-go test ./internal/framework/collectionstore/... -count=1
+go test ./pkg/collectionstore/... -count=1
 ```

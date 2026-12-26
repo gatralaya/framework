@@ -43,7 +43,7 @@ nilai ulang jika ada keputusan material atau dampak yang tidak jelas.
    `.opencode/skills/module-manual/SKILL.md` saat membuat modul atau mengubah
    alur yang terlihat pengguna/operator.
 7. **Persistence baru memakai collectionstore.** Gunakan
-   `internal/framework/collectionstore` secara default; lihat `CONVENTIONS.md`
+   `pkg/collectionstore` secara default; lihat `CONVENTIONS.md`
    bagian "Persistence: `collectionstore` sebagai default". Untuk data privat per
    user yang perlu enkripsi at rest, aktifkan `CollectionSpec.Encrypted` dan
    gunakan `TenantHandle.Store` pada database per user.
@@ -137,7 +137,7 @@ package <nama>
 import (
 	"context"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 var <nama>Collection = collectionstore.CollectionSpec{
@@ -219,7 +219,7 @@ package <nama>
 import (
 	"context"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
 )
 

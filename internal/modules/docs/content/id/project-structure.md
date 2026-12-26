@@ -16,6 +16,9 @@ order: 3
 │   ├── components/
 │   ├── framework/
 │   └── modules/
+├── pkg/
+│   ├── collectionstore/
+│   └── id/
 ├── locales/
 │   ├── en.json
 │   └── id.json
@@ -84,7 +87,7 @@ Database dibuka oleh `internal/framework/core/database.go`. Konfigurasi
 tetap aktif pada setiap koneksi yang dibuat oleh pool. Database `:memory:`
 tetap memakai satu koneksi.
 
-Modul fitur menggunakan `internal/framework/collectionstore/` untuk skema dan
+Modul fitur menggunakan `pkg/collectionstore/` untuk skema dan
 data koleksi. Penambahan atau penghapusan field bersifat atomik bersama indeks
 yang terkait. Pembacaan schema selalu mengambil definisi aktual dari SQLite,
 sehingga perubahan DDL dari Store atau pool lain dalam proses yang sama tidak

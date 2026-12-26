@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 func TestTaskCommentRepositoryCreatesRootRepliesAndProtectsThreadDepth(t *testing.T) {

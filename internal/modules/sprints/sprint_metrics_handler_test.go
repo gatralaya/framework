@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 	framework "github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/tasks"
 	"github.com/gatralaya/framework/internal/modules/workspaces"

@@ -5,7 +5,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 // Migrations membuat tabel last-run schedule.

@@ -6,7 +6,7 @@ import (
 	"errors"
 	"strings"
 
-	appid "github.com/gatralaya/framework/internal/framework/id"
+	appid "github.com/gatralaya/framework/pkg/id"
 )
 
 const workspaceIDVersion = "w1"

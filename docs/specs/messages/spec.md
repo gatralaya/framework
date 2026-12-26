@@ -3,7 +3,7 @@
 **Status:** Approved
 **Owner/approver:** (to be assigned)
 **Updated:** 2026-12-21
-**Related:** `internal/framework/collectionstore`, `internal/framework/core/tenant_database.go`, `internal/modules/tasks`
+**Related:** `pkg/collectionstore`, `internal/framework/core/tenant_database.go`, `internal/modules/tasks`
 
 ## 1. Problem and context
 

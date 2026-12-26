@@ -3,7 +3,7 @@
 **Status:** Draft
 **Owner/approver:** pengguna
 **Updated:** 2026-12-25
-**Related:** `internal/framework/collectionstore`, `internal/framework/core/tenant_database.go`, `docs/specs/collection-storage/collection-storage-proposal.md`
+**Related:** `pkg/collectionstore`, `internal/framework/core/tenant_database.go`, `docs/specs/collection-storage/collection-storage-proposal.md`
 
 ## 1. Masalah dan konteks
 
@@ -161,7 +161,7 @@ Pertanyaan terbuka:
 
 ## 10. Validasi, rollout, dan operasi
 
-- Jalankan `go test ./internal/framework/collectionstore/...`.
+- Jalankan `go test ./pkg/collectionstore/...`.
 - Jalankan tes tenant database dan modul yang memakai koleksi terenkripsi.
 - Backup database kontrol dan master key harus diuji pada staging.
 - Rollout dapat dimulai dari koleksi baru; migrasi data lama dilakukan per modul.

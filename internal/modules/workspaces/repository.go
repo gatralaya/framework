@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
-	appid "github.com/gatralaya/framework/internal/framework/id"
+	"github.com/gatralaya/framework/pkg/collectionstore"
+	appid "github.com/gatralaya/framework/pkg/id"
 )
 
 const (

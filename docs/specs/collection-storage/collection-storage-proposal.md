@@ -368,7 +368,7 @@ baru untuk setiap koleksi.
 
 ## 8. Library Go untuk repository
 
-Tempat yang diusulkan: package bersama `internal/framework/collectionstore`,
+Tempat yang diusulkan: package bersama `pkg/collectionstore`,
 dengan file implementasi awal bernama `collection.go` (singular). Package ini
 menggunakan `*sql.DB`, tidak bergantung pada router, HTTP request/response, JSON
 API, atau autentikasi transport. Repository/domain service memutuskan kapan
@@ -577,7 +577,7 @@ import (
     "context"
     "time"
 
-    "github.com/gatralaya/framework/internal/framework/collectionstore"
+    "github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 type ImportRepository struct {

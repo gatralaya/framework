@@ -324,7 +324,7 @@ contoh konkret kelas, komposisi, dan perilaku yang sudah berjalan.
 
 ## Persistence: `collectionstore` sebagai default
 
-- Untuk fitur baru, gunakan `internal/framework/collectionstore` sebagai API
+- Untuk fitur baru, gunakan `pkg/collectionstore` sebagai API
   penyimpanan default. Jangan menulis DDL/DML SQL langsung di repository modul
   untuk fitur baru.
 - Definisikan skema dengan `collectionstore.CollectionSpec`, `Field`, dan

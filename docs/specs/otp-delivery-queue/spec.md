@@ -4,7 +4,7 @@
 **Klasifikasi:** Mayor (lintas modul `auth`, `jobs`, `mailer`, `whatsapp`; kontrak payload job; retry/idempotensi; implikasi keamanan)
 **Owner/approver:** Human approver (nama belum ditentukan; hanya manusia yang boleh menandai `Approved`)
 **Updated:** 2026-12-21
-**Related evidence:** `internal/modules/auth/service.go`, `internal/modules/auth/mailer.go`, `internal/modules/auth/handler.go`, `internal/modules/auth/module.go`, `internal/modules/auth/metrics.go`, `internal/modules/whatsapp/service.go`, `internal/modules/jobs/{module.go,queue.go,repository.go}`, `internal/modules/mailer/{module.go,smtp.go}`, `internal/framework/core/config.go`, `internal/framework/collectionstore/global.go`, `.env.prod` (nilai non-sensitif saja)
+**Related evidence:** `internal/modules/auth/service.go`, `internal/modules/auth/mailer.go`, `internal/modules/auth/handler.go`, `internal/modules/auth/module.go`, `internal/modules/auth/metrics.go`, `internal/modules/whatsapp/service.go`, `internal/modules/jobs/{module.go,queue.go,repository.go}`, `internal/modules/mailer/{module.go,smtp.go}`, `internal/framework/core/config.go`, `pkg/collectionstore/global.go`, `.env.prod` (nilai non-sensitif saja)
 
 ## 1. Problem and context
 
@@ -15,7 +15,7 @@ Saat ini pengiriman OTP login berada di jalur request HTTP:
 
 Dampaknya: latensi request login bergantung pada SMTP/WhatsApp, pengiriman bisa hilang saat restart, dan operator tidak melihat status/attempt pengiriman.
 
-Fakta kritis yang sudah diverifikasi: `jobs.Repository.RunMigrations` menjalankan `DROP TABLE IF EXISTS "jobs"` setiap kali `jobs.module.Register` dipanggil saat startup (`internal/modules/jobs/repository.go:21-29`, `internal/modules/jobs/module.go:66-75`), sementara nama koleksi `jobs` memang nama tabel SQLite yang dipakai queue (`internal/framework/collectionstore/global.go:7`, `collection.go:326`). **Tanpa perubahan ini, job yang antre hilang setiap restart**, sehingga tujuan utama tidak tercapai.
+Fakta kritis yang sudah diverifikasi: `jobs.Repository.RunMigrations` menjalankan `DROP TABLE IF EXISTS "jobs"` setiap kali `jobs.module.Register` dipanggil saat startup (`internal/modules/jobs/repository.go:21-29`, `internal/modules/jobs/module.go:66-75`), sementara nama koleksi `jobs` memang nama tabel SQLite yang dipakai queue (`pkg/collectionstore/global.go:7`, `collection.go:326`). **Tanpa perubahan ini, job yang antre hilang setiap restart**, sehingga tujuan utama tidak tercapai.
 
 Keputusan manusia yang sudah final (tidak dibuka kembali):
 

@@ -1,17 +1,15 @@
 ---
 title: SQLite collection store
-description: How Gatra Framework's internal document store works on top of SQLite.
+description: How Gatra Framework's document store works on top of SQLite.
 section: Guides
 order: 10
 ---
 
 ## Overview
 
-`internal/framework/collectionstore` is Gatra Framework's internal document-storage
+`pkg/collectionstore` is Gatra Framework's document-storage
 layer. It maps a collection to a SQLite table and provides schema, CRUD,
-metadata-search, and transaction operations. This is an internal
-implementation detail, not a stable public API for applications outside this
-repository.
+metadata-search, and transaction operations.
 
 A `Store` is bound to the `*sql.DB` supplied by its caller:
 
@@ -193,5 +191,5 @@ checking ownership and access permissions, and validating the meaning of
 payloads. Run the package tests with:
 
 ```bash
-go test ./internal/framework/collectionstore/... -count=1
+go test ./pkg/collectionstore/... -count=1
 ```

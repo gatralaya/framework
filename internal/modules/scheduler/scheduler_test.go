@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 	"github.com/gatralaya/framework/internal/framework/core"
 	"github.com/gatralaya/framework/internal/modules/jobs"
 )

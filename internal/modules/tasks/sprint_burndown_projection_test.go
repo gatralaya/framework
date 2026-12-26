@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gatralaya/framework/internal/framework/collectionstore"
+	"github.com/gatralaya/framework/pkg/collectionstore"
 )
 
 func TestSprintBurndownProjectionTracksDailyScopeAndCompletion(t *testing.T) {

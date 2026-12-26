@@ -4,7 +4,7 @@
 **Owner/approver:** Human approver
 **Approved:** 2026-12-14
 **Updated:** 2026-12-14
-**Related evidence:** `internal/framework/core/database.go`, `internal/framework/core/database_test.go`, `internal/framework/collectionstore/collection.go`, `internal/framework/collectionstore/collection_test.go`
+**Related evidence:** `internal/framework/core/database.go`, `internal/framework/core/database_test.go`, `pkg/collectionstore/collection.go`, `pkg/collectionstore/collection_test.go`
 
 ## Implementation status
 
@@ -284,7 +284,7 @@ Then Store pada DB lain tidak boleh mempertahankan hasil schema lama secara perm
 ### Validasi terarah
 
 - `go test ./internal/framework/core`
-- `go test ./internal/framework/collectionstore`
+- `go test ./pkg/collectionstore`
 - `go test ./internal/modules/auth ./internal/modules/jobs`
 
 ### Quality gate
