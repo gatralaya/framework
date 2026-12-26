@@ -165,6 +165,19 @@ For per-user databases, `TenantDatabaseResolver` can provide `TenantHandle.Store
 
 Only the payload is encrypted. Metadata stays plaintext so filters and indexes keep working.
 
+Master-key rotation is supported through the operator command `scripts/rotate-master-key.sh` (binary `cmd/rotate-master-key`). It re-wraps every per-user key in the control database atomically; per-user keys and payloads do not change. See `docs/specs/master-key-rotation/spec.md`.
+
+Safe steps:
+
+1. Save the old master key in a safe place.
+2. Back up the control database (`data/app.db`).
+3. Stop the server (maintenance window).
+4. Dry run: `./scripts/rotate-master-key.sh --control-db data/app.db --dry-run`
+5. If successful, run for real: `./scripts/rotate-master-key.sh --control-db data/app.db` (or add `--new-key "<KEY>"`).
+6. Record the new key printed (if generated).
+7. Set `GATRA_USER_DB_MASTER_KEY` to the new key in `.env`, then start the server.
+8. Smoke check: log in and open user/workspace data.
+
 ## Global collections and responsibilities
 
 `GlobalCollectionSpecs` provides schemas for the built-in control collections:

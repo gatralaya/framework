@@ -164,6 +164,19 @@ Pada database per user, `TenantDatabaseResolver` dapat menyediakan `TenantHandle
 
 Hanya payload yang dienkripsi. Metadata tetap plaintext agar filter dan indeks tetap bekerja.
 
+Rotasi master key didukung melalui perintah operator `scripts/rotate-master-key.sh` (binary `cmd/rotate-master-key`). Perintah ini re-wrap semua key per user di database kontrol secara atomik; key per user dan payload tidak berubah. Lihat `docs/specs/master-key-rotation/spec.md`.
+
+Langkah aman:
+
+1. Simpan master key lama di tempat aman.
+2. Backup database kontrol (`data/app.db`).
+3. Stop server (maintenance window).
+4. Dry-run: `./scripts/rotate-master-key.sh --control-db data/app.db --dry-run`
+5. Jika sukses, rotasi nyata: `./scripts/rotate-master-key.sh --control-db data/app.db` (atau tambahkan `--new-key "<KEY>"`).
+6. Catat key baru yang dicetak (jika dihasilkan).
+7. Set `GATRA_USER_DB_MASTER_KEY` ke key baru di `.env`, lalu start server.
+8. Smoke check: login dan buka data user/workspace.
+
 ## Koleksi global dan batas tanggung jawab
 
 `GlobalCollectionSpecs` menyediakan schema koleksi kontrol bawaan:

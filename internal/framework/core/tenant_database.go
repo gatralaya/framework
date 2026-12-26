@@ -503,6 +503,19 @@ func durationEnvMin(key string, fallback, min time.Duration) time.Duration {
 	return value
 }
 
+// Exported wrappers for external operator tools (e.g. key rotation).
+func EncryptEnvelope(key, plaintext []byte) ([]byte, error) {
+	return encryptEnvelope(key, plaintext)
+}
+
+func DecryptEnvelope(key, ciphertext []byte) ([]byte, error) {
+	return decryptEnvelope(key, ciphertext)
+}
+
+func UserEncryptionKeySpec() collectionstore.CollectionSpec {
+	return userEncryptionKeySpec()
+}
+
 // masterKey returns the server master key used to protect per-user keys.
 func (r *TenantDatabaseResolver) loadMasterKey() ([]byte, error) {
 	r.masterOnce.Do(func() {
