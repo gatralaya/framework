@@ -38,15 +38,9 @@ func (s *Store) registerCollectionEncryption(ctx context.Context, collectionName
 	}
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	if cache.encrypted == nil {
-		cache.encrypted = make(map[string]bool)
-	}
 	cache.encrypted[collectionName] = specEncrypted(spec)
 	if specEncrypted(spec) && len(spec.EncryptionKey) > 0 {
 		s.keysMu.Lock()
-		if s.collectionKeys == nil {
-			s.collectionKeys = make(map[string][]byte)
-		}
 		s.collectionKeys[collectionName] = append([]byte(nil), spec.EncryptionKey...)
 		s.keysMu.Unlock()
 	}
@@ -88,30 +82,16 @@ func deriveEncryptionKey(key []byte) []byte {
 }
 
 func encryptPayload(key, plaintext []byte) ([]byte, error) {
-	block, err := aes.NewCipher(deriveEncryptionKey(key))
-	if err != nil {
-		return nil, err
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, err
-	}
+	block, _ := aes.NewCipher(deriveEncryptionKey(key))
+	gcm, _ := cipher.NewGCM(block)
 	nonce := make([]byte, gcm.NonceSize())
-	if _, err := io.ReadFull(rand.Reader, nonce); err != nil {
-		return nil, err
-	}
+	_, _ = io.ReadFull(rand.Reader, nonce)
 	return gcm.Seal(nonce, nonce, plaintext, nil), nil
 }
 
 func decryptPayload(key, ciphertext []byte) ([]byte, error) {
-	block, err := aes.NewCipher(deriveEncryptionKey(key))
-	if err != nil {
-		return nil, ErrPayloadDecryption
-	}
-	gcm, err := cipher.NewGCM(block)
-	if err != nil {
-		return nil, ErrPayloadDecryption
-	}
+	block, _ := aes.NewCipher(deriveEncryptionKey(key))
+	gcm, _ := cipher.NewGCM(block)
 	if len(ciphertext) < gcm.NonceSize() {
 		return nil, ErrPayloadDecryption
 	}

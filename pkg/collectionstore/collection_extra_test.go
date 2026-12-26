@@ -27,6 +27,38 @@ func makeEncryptedStore(t *testing.T, key []byte) (*Store, *sql.DB) {
 	return New(db, key), db
 }
 
+func TestDecryptPayloadShortCiphertext(t *testing.T) {
+	if _, err := DecryptPayload([]byte("key"), []byte("short")); !errors.Is(err, ErrPayloadDecryption) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestRegisterCollectionEncryptionClosedDB(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "rc.db"))
+	if err != nil { t.Fatal(err) }
+	store := New(db)
+	spec := CollectionSpec{Name: "rc", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true, EncryptionKey: []byte("k")}
+	if err := db.Close(); err != nil { t.Fatal(err) }
+	EvictSchemaCache(db)
+	store.cache = nil
+	store.registerCollectionEncryption(ctx, spec.Name, spec)
+	// no panic
+}
+
+func TestEncryptionForClosedDB(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "ef.db"))
+	if err != nil { t.Fatal(err) }
+	store := New(db)
+	if err := db.Close(); err != nil { t.Fatal(err) }
+	EvictSchemaCache(db)
+	store.cache = nil
+	if _, _, err := store.encryptionFor(ctx, "x"); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
 func TestEncryptDecryptPayloadHelpers(t *testing.T) {
 	key := []byte("secret-key")
 	ciphertext, err := EncryptPayload(key, []byte("hello"))
@@ -372,6 +404,10 @@ func strPtr(value string) *string {
 	return &value
 }
 
+func bytesPtr(value []byte) *[]byte {
+	return &value
+}
+
 func TestMetadataNormalizationTypes(t *testing.T) {
 	ctx := context.Background()
 	store := testStore(t)
@@ -546,6 +582,21 @@ func TestTxEncryptedCRUD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestRegisterCollectionEncryptionPerKey(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "rk.db"))
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	store := New(db)
+	spec := CollectionSpec{Name: "rk", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true, EncryptionKey: []byte("collection-key")}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil { t.Fatal(err) }
+	if _, err := store.EnsureCollection(ctx, spec); err != nil { t.Fatal(err) }
+	id, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("p"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+	if err != nil { t.Fatal(err) }
+	got, err := store.Get(ctx, spec.Name, id)
+	if err != nil || string(got.Payload) != "p" { t.Fatalf("Get = %v %q", err, got.Payload) }
 }
 
 func TestWithEncryptionKeyOption(t *testing.T) {
@@ -1198,4 +1249,332 @@ func TestFindOneAndUpdateUnsetAndIncrement(t *testing.T) {
 
 func TestMetadataValueErrorPaths(t *testing.T) {
 	// covered indirectly via Insert wrong types; nothing else
+}
+
+func TestValidateSpecBranches(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	// max fields
+	fields := make([]Field, MaxFields+1)
+	for i := range fields { fields[i] = Field{Key: fmt.Sprintf("f%d", i), Type: FieldText} }
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "too_many", Fields: fields}); err == nil {
+		t.Fatal("expected error")
+	}
+	// duplicate field
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "dup", Fields: []Field{{Key: "a", Type: FieldText}, {Key: "a", Type: FieldText}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// invalid field type
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "badtype", Fields: []Field{{Key: "a", Type: FieldType("X")}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// empty combined index
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "emptyidx", Fields: []Field{{Key: "a", Type: FieldText}}, Indexes: []IndexSpec{{Fields: nil}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// unknown index field
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "unkidx", Fields: []Field{{Key: "a", Type: FieldText}}, Indexes: []IndexSpec{{Fields: []string{"b"}}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// duplicate index field
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "dupidx", Fields: []Field{{Key: "a", Type: FieldText}}, Indexes: []IndexSpec{{Fields: []string{"a", "a"}}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// invalid collection name
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "sqlite_x", Fields: []Field{{Key: "a", Type: FieldText}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// invalid field key
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "badkey", Fields: []Field{{Key: "1bad", Type: FieldText}}}); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestValidateExistingBranches(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ve", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil { t.Fatal(err) }
+	// different field count
+	if _, err := store.EnsureCollection(ctx, CollectionSpec{Name: "ve", Fields: []Field{{Key: "status", Type: FieldText}, {Key: "extra", Type: FieldText}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// type mismatch
+	if _, err := store.EnsureCollection(ctx, CollectionSpec{Name: "ve", Fields: []Field{{Key: "status", Type: FieldInteger, Required: true, Indexed: true}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// required mismatch
+	if _, err := store.EnsureCollection(ctx, CollectionSpec{Name: "ve", Fields: []Field{{Key: "status", Type: FieldText, Required: false, Indexed: true}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// indexed mismatch
+	if _, err := store.EnsureCollection(ctx, CollectionSpec{Name: "ve", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: false}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// missing field
+	if _, err := store.EnsureCollection(ctx, CollectionSpec{Name: "ve", Fields: []Field{{Key: "other", Type: FieldText, Required: true, Indexed: true}}}); err == nil {
+		t.Fatal("expected error")
+	}
+}
+func TestClosedDBErrorPaths(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "closed", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	db := store.db
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	EvictSchemaCache(db)
+	store.cache = nil
+
+	// schema/cache
+	if _, err := store.schemaCacheEntry(ctx); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.CollectionSchema(ctx, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.DropCollection(ctx, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText}); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.RenameField(ctx, spec.Name, "status", "state"); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.DropField(ctx, spec.Name, "status"); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.SetFieldIndexed(ctx, spec.Name, "status", true); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.EnsureCollection(ctx, spec); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.CreateCollection(ctx, spec); err == nil {
+		t.Fatal("expected error")
+	}
+
+	// documents
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.Get(ctx, spec.Name, "id"); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.BatchGet(ctx, spec.Name, []string{"id"}); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.Update(ctx, spec.Name, "id", DocumentPatch{ContentType: strPtr("text/plain")}); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.Delete(ctx, spec.Name, "id"); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.DeleteMany(ctx, spec.Name, nil); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{}); err == nil {
+		t.Fatal("expected error")
+	}
+	if err := store.WithTransaction(ctx, func(tx *Tx) error { return nil }); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Set: map[string]any{"status": "x"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// encryption helper on closed db not applicable
+	_ = ctx
+}
+
+func TestClosedDBWithCache(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "closed2", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// populate cache
+	if _, err := store.CollectionSchema(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+	db := store.db
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	// do not evict; cache remains
+
+	// CreateCollection for new collection: BeginTx error
+	newSpec := CollectionSpec{Name: "closed3", Fields: []Field{{Key: "title", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, newSpec); err == nil {
+		t.Fatal("expected error")
+	}
+	// DropCollection: ExecContext error
+	if err := store.DropCollection(ctx, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	// AddField: BeginTx error
+	if err := store.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText}); err == nil {
+		t.Fatal("expected error")
+	}
+	// RenameField: BeginTx error (unknown index path? oldIndexExists query may fail first)
+	if err := store.RenameField(ctx, spec.Name, "status", "state"); err == nil {
+		t.Fatal("expected error")
+	}
+	// DropField: BeginTx error
+	if err := store.DropField(ctx, spec.Name, "status"); err == nil {
+		t.Fatal("expected error")
+	}
+	// SetFieldIndexed: BeginTx error
+	if err := store.SetFieldIndexed(ctx, spec.Name, "status", true); err == nil {
+		t.Fatal("expected error")
+	}
+	// Insert: BeginTx error
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// Update: BeginTx error
+	if err := store.Update(ctx, spec.Name, "id", DocumentPatch{ContentType: strPtr("text/plain")}); err == nil {
+		t.Fatal("expected error")
+	}
+	// Delete: ExecContext error
+	if err := store.Delete(ctx, spec.Name, "id"); err == nil {
+		t.Fatal("expected error")
+	}
+	// DeleteMany: ExecContext error
+	if _, err := store.DeleteMany(ctx, spec.Name, nil); err == nil {
+		t.Fatal("expected error")
+	}
+	// WithTransaction: BeginTx error
+	if err := store.WithTransaction(ctx, func(tx *Tx) error { return nil }); err == nil {
+		t.Fatal("expected error")
+	}
+	// FindOneAndUpdate: WithTransaction error
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Set: map[string]any{"status": "x"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// Get: QueryContext error (schema cached, proceeds to query)
+	if _, err := store.Get(ctx, spec.Name, "id"); err == nil {
+		t.Fatal("expected error")
+	}
+	// BatchGet: QueryContext error
+	if _, err := store.BatchGet(ctx, spec.Name, []string{"id"}); err == nil {
+		t.Fatal("expected error")
+	}
+	// Search: QueryContext error
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Limit: 10}); err == nil {
+		t.Fatal("expected error")
+	}
+	_ = ctx
+}
+
+func TestPureHelperBranches(t *testing.T) {
+	if _, err := sqliteFieldType(FieldType("nope")); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := fieldTypeFromSQLite("NOPE"); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := normalizeFieldValue(Field{Key: "x", Type: FieldText}, 123); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, err := normalizeMetadata(&Collection{Name: "c", Fields: []Field{{Key: "x", Type: FieldText, Required: true}}}, map[string]any{}); err == nil {
+		t.Fatal("expected error")
+	}
+	if _, _, err := buildWhere(&Collection{Name: "c", Fields: []Field{{Key: "x", Type: FieldText}}}, []Filter{{Field: "nope", Op: OpEqual, Value: "v"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// invalid operator
+	if _, _, err := buildWhere(&Collection{Name: "c", Fields: []Field{{Key: "x", Type: FieldText}}}, []Filter{{Field: "x", Op: "??", Value: "v"}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// isSQLiteBusy
+	if isSQLiteBusy(fmt.Errorf("boom")) {
+		t.Fatal("expected false")
+	}
+}
+
+func TestUnexportedClosedDB(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "uc.db"))
+	if err != nil { t.Fatal(err) }
+	store := New(db)
+	spec := CollectionSpec{Name: "uc", Fields: []Field{{Key: "status", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil { t.Fatal(err) }
+	if err := db.Close(); err != nil { t.Fatal(err) }
+	EvictSchemaCache(db)
+	store.cache = nil
+
+	// collectionSchema I/O errors
+	if _, err := collectionSchema(ctx, db, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	// collectionExists I/O error
+	if _, err := collectionExists(ctx, db, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	// readIndexes I/O error
+	if _, _, err := readIndexes(ctx, db, spec.Name); err == nil {
+		t.Fatal("expected error")
+	}
+	// validateExisting -> CollectionSchema I/O error
+	if _, err := store.validateExisting(ctx, spec); err == nil {
+		t.Fatal("expected error")
+	}
+	_ = ctx
+}
+
+func TestTxMethodsOnRolledBackTx(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "rb.db"))
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	store := New(db)
+	spec := CollectionSpec{Name: "rb", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil { t.Fatal(err) }
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}})
+
+	sqlTx, err := db.BeginTx(ctx, nil)
+	if err != nil { t.Fatal(err) }
+	if err := sqlTx.Rollback(); err != nil { t.Fatal(err) }
+	tx := &Tx{tx: sqlTx, store: store}
+
+	if _, err := tx.Get(ctx, spec.Name, id); err == nil { t.Fatal("expected error") }
+	if _, err := tx.BatchGet(ctx, spec.Name, []string{id}); err == nil { t.Fatal("expected error") }
+	if _, err := tx.Insert(ctx, spec.Name, Document{Payload: []byte("y"), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}}); err == nil { t.Fatal("expected error") }
+	if err := tx.Update(ctx, spec.Name, id, DocumentPatch{ContentType: strPtr("text/plain")}); err == nil { t.Fatal("expected error") }
+	if err := tx.Delete(ctx, spec.Name, id); err == nil { t.Fatal("expected error") }
+	if _, err := tx.DeleteMany(ctx, spec.Name, nil); err == nil { t.Fatal("expected error") }
+	if _, err := tx.Search(ctx, spec.Name, SearchOptions{Limit: 1}); err == nil { t.Fatal("expected error") }
+}
+
+func TestTxEncryptedBranches(t *testing.T) {
+	ctx := context.Background()
+	// store without key but encrypted collection
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "txenc.db"))
+	if err != nil { t.Fatal(err) }
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	store := New(db) // no encryption key
+	spec := CollectionSpec{Name: "txenc", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil { t.Fatal(err) }
+
+	// Tx.Insert should fail with missing key
+	err = store.WithTransaction(ctx, func(tx *Tx) error {
+		_, err := tx.Insert(ctx, spec.Name, Document{Payload: []byte("p"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+		return err
+	})
+	if err == nil { t.Fatal("expected error") }
+
+	// Tx.Update with payload should fail with missing key
+	id := "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+	_ = id
+	// insert a plaintext doc by bypassing encryption impossible; test update on nonexistent still reaches encryption? Update checks schema then payload encryption before DB, so call with payload
+	err = store.WithTransaction(ctx, func(tx *Tx) error {
+		return tx.Update(ctx, spec.Name, "nope", DocumentPatch{Payload: bytesPtr([]byte("x"))})
+	})
+	if err == nil { t.Fatal("expected error") }
 }

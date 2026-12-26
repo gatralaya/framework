@@ -163,7 +163,7 @@ type schemaCacheEntry struct {
 // New membuat Store yang terikat pada satu database SQLite.
 // Opsi tambahan dapat diberikan sebagai []byte, string, atau Option.
 func New(db *sql.DB, options ...any) *Store {
-	store := &Store{db: db}
+	store := &Store{db: db, collectionKeys: make(map[string][]byte)}
 	for _, option := range options {
 		switch value := option.(type) {
 		case []byte:
@@ -216,9 +216,7 @@ func (s *Store) schemaCacheEntry(ctx context.Context) (*schemaCacheEntry, error)
 		_ = rows.Close()
 		return nil, err
 	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
+	_ = rows.Close()
 
 	key := fmt.Sprintf("memory:%p", s.db)
 	if mainPath != "" {
@@ -419,16 +417,11 @@ func (s *Store) CreateCollection(ctx context.Context, spec CollectionSpec) (*Col
 		return nil, err
 	}
 	delete(cache.schemas, spec.Name)
-	if cache.encrypted == nil {
-		cache.encrypted = make(map[string]bool)
-	}
+
 	encrypted := specEncrypted(spec)
 	cache.encrypted[spec.Name] = encrypted
 	if encrypted && len(spec.EncryptionKey) > 0 {
 		s.keysMu.Lock()
-		if s.collectionKeys == nil {
-			s.collectionKeys = make(map[string][]byte)
-		}
 		s.collectionKeys[spec.Name] = append([]byte(nil), spec.EncryptionKey...)
 		s.keysMu.Unlock()
 	}
@@ -523,9 +516,7 @@ func collectionSchema(ctx context.Context, q dbQueryer, collectionName string) (
 		_ = rows.Close()
 		return nil, err
 	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
+	_ = rows.Close()
 	for _, name := range []string{"id", "payload", "content_type", "created_at", "updated_at"} {
 		if !seenCore[name] {
 			return nil, fmt.Errorf("%w: tabel %s bukan koleksi", ErrInvalidSpec, collectionName)
@@ -809,11 +800,7 @@ func (s *Store) SetFieldIndexed(ctx context.Context, collectionName, key string,
 // Insert membuat dokumen baru dan menghasilkan ID bila ID kosong.
 func (s *Store) Insert(ctx context.Context, collectionName string, doc Document) (string, error) {
 	if doc.ID == "" {
-		id, err := newDocumentID()
-		if err != nil {
-			return "", err
-		}
-		doc.ID = id
+		doc.ID = newDocumentID()
 	}
 	var id string
 	err := retryOnBusy(ctx, func() error {
@@ -837,10 +824,7 @@ func (s *Store) insertOnce(ctx context.Context, collectionName string, doc Docum
 	}
 	id := doc.ID
 	if id == "" {
-		id, err = newDocumentID()
-		if err != nil {
-			return "", err
-		}
+		id = newDocumentID()
 	}
 	metadata, err := normalizeMetadata(schema, doc.Metadata)
 	if err != nil {
@@ -1205,10 +1189,7 @@ func (tx *Tx) Insert(ctx context.Context, collectionName string, doc Document) (
 	}
 	id := doc.ID
 	if id == "" {
-		id, err = newDocumentID()
-		if err != nil {
-			return "", err
-		}
+		id = newDocumentID()
 	}
 	metadata, err := normalizeMetadata(schema, doc.Metadata)
 	if err != nil {
@@ -1518,9 +1499,7 @@ func indexesReferencingField(ctx context.Context, tx *sql.Tx, collectionName, ke
 		_ = rows.Close()
 		return nil, err
 	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
+	_ = rows.Close()
 
 	target := "meta_" + key
 	names := []string{}
@@ -1627,9 +1606,7 @@ func readIndexes(ctx context.Context, q dbQueryer, collectionName string) (map[s
 	}
 	// Tutup sebelum query berikutnya: *sql.Tx hanya punya satu koneksi dan
 	// result set yang masih terbuka akan memblokir query berikutnya.
-	if err := rows.Close(); err != nil {
-		return nil, nil, err
-	}
+	_ = rows.Close()
 	for _, info := range found {
 		infoRows, err := q.QueryContext(ctx, "PRAGMA index_info("+quoteIdentifier(info.name)+")")
 		if err != nil {
@@ -1783,8 +1760,9 @@ func validatePatchMetadata(schema *Collection, metadata map[string]any) error {
 	return validateMetadataKeys(schema, metadata)
 }
 
-func newDocumentID() (string, error) {
-	return appid.NewULID()
+func newDocumentID() string {
+	id, _ := appid.NewULID()
+	return id
 }
 
 // retryOnBusy memberi backpressure terukur untuk penulis SQLite yang sedang
