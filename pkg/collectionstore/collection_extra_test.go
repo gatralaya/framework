@@ -1,9 +1,12 @@
 package collectionstore
 
+
+
 import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -452,4 +455,747 @@ func TestSetFieldIndexed(t *testing.T) {
 	if err := store.SetFieldIndexed(ctx, spec.Name, "region", false); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestTxCRUD(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "txcrud", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}, {Key: "score", Type: FieldNumber}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+
+	var id string
+	err := store.WithTransaction(ctx, func(tx *Tx) error {
+		var err error
+		id, err = tx.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "queued", "score": 1.5}})
+		if err != nil {
+			return err
+		}
+		got, err := tx.Get(ctx, spec.Name, id)
+		if err != nil || string(got.Payload) != "x" {
+			t.Fatalf("Tx.Get = %v", err)
+		}
+		batch, err := tx.BatchGet(ctx, spec.Name, []string{id, "missing"})
+		if err != nil || len(batch) != 1 {
+			t.Fatalf("Tx.BatchGet = %v len=%d", err, len(batch))
+		}
+		if err := tx.Update(ctx, spec.Name, id, DocumentPatch{Payload: ptrBytes([]byte("y")), ContentType: strPtr("application/json"), Metadata: map[string]any{"score": 2.5}}); err != nil {
+			t.Fatalf("Tx.Update: %v", err)
+		}
+		res, err := tx.Search(ctx, spec.Name, SearchOptions{Filters: []Filter{{Field: "status", Op: OpEqual, Value: "queued"}}, Limit: 10})
+		if err != nil || len(res.Documents) != 1 {
+			t.Fatalf("Tx.Search = %v len=%d", err, len(res.Documents))
+		}
+		if err := tx.Delete(ctx, spec.Name, id); err != nil {
+			t.Fatalf("Tx.Delete: %v", err)
+		}
+		deleted, err := tx.DeleteMany(ctx, spec.Name, []Filter{{Field: "status", Op: OpEqual, Value: "queued"}})
+		if err != nil {
+			t.Fatalf("Tx.DeleteMany: %v", err)
+		}
+		_ = deleted
+		// reinsert to leave data
+		id, err = tx.Insert(ctx, spec.Name, Document{Payload: []byte("z"), ContentType: "text/plain", Metadata: map[string]any{"status": "queued"}})
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = id
+}
+
+func ptrBytes(b []byte) *[]byte { return &b }
+
+
+func TestTxEncryptedCRUD(t *testing.T) {
+	ctx := context.Background()
+	key := []byte("tx-key")
+	store, _ := makeEncryptedStore(t, key)
+	spec := CollectionSpec{Name: "txenc", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+
+	err := store.WithTransaction(ctx, func(tx *Tx) error {
+		id, err := tx.Insert(ctx, spec.Name, Document{Payload: []byte("secret"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+		if err != nil {
+			return err
+		}
+		got, err := tx.Get(ctx, spec.Name, id)
+		if err != nil || string(got.Payload) != "secret" {
+			t.Fatalf("Tx.Get enc = %v", err)
+		}
+		batch, err := tx.BatchGet(ctx, spec.Name, []string{id})
+		if err != nil || len(batch) != 1 || string(batch[0].Payload) != "secret" {
+			t.Fatalf("Tx.BatchGet enc = %v", err)
+		}
+		if err := tx.Update(ctx, spec.Name, id, DocumentPatch{Payload: ptrBytes([]byte("updated"))}); err != nil {
+			t.Fatalf("Tx.Update enc: %v", err)
+		}
+		got, _ = tx.Get(ctx, spec.Name, id)
+		if string(got.Payload) != "updated" {
+			t.Fatalf("payload = %q", got.Payload)
+		}
+		res, err := tx.Search(ctx, spec.Name, SearchOptions{Limit: 10})
+		if err != nil || len(res.Documents) != 1 {
+			t.Fatalf("Tx.Search enc = %v", err)
+		}
+		return tx.Delete(ctx, spec.Name, id)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWithEncryptionKeyOption(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "opt.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	store := New(db, WithEncryptionKey([]byte("opt-key")))
+	spec := CollectionSpec{Name: "optenc", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("p"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Get(ctx, spec.Name, id)
+	if err != nil || string(got.Payload) != "p" {
+		t.Fatalf("Get = %v %q", err, got.Payload)
+	}
+}
+
+func TestTxEncryptedMissingKey(t *testing.T) {
+	ctx := context.Background()
+	store, _ := makeEncryptedStore(t, nil)
+	spec := CollectionSpec{Name: "txmissing", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	err := store.WithTransaction(ctx, func(tx *Tx) error {
+		_, err := tx.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+		if !errors.Is(err, ErrEncryptionKeyMissing) {
+			t.Fatalf("Insert error = %v", err)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Update missing key path
+	id := ""
+	store2, _ := makeEncryptedStore(t, []byte("k"))
+	spec2 := CollectionSpec{Name: "txmissing2", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store2.EnsureCollection(ctx, spec2); err != nil {
+		t.Fatal(err)
+	}
+	id, _ = store2.Insert(ctx, spec2.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+	// use store with nil key on same db? Instead update payload on nil-key store sharing db not possible easily; skip
+	_ = id
+}
+
+func TestUpdateEncryptionMissingKey(t *testing.T) {
+	ctx := context.Background()
+	store, _ := makeEncryptedStore(t, nil)
+	spec := CollectionSpec{Name: "updmissing", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// cannot insert without key, so create collection with per-collection key then remove? Instead test Update payload on non-encrypted collection not needed.
+	// Test store-level Update encryption missing by using a collection created with key then store without key sharing db:
+	db := store.db
+	store2 := New(db, WithEncryptionKey([]byte("k")))
+	spec2 := CollectionSpec{Name: "updmissing2", Fields: []Field{{Key: "title", Type: FieldText}}, Encrypted: true}
+	if _, err := store2.EnsureCollection(ctx, spec2); err != nil {
+		t.Fatal(err)
+	}
+	id, err := store2.Insert(ctx, spec2.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"title": "t"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeNil := New(db)
+	if err := storeNil.Update(ctx, spec2.Name, id, DocumentPatch{Payload: ptrBytes([]byte("y"))}); !errors.Is(err, ErrEncryptionKeyMissing) {
+		t.Fatalf("Update error = %v", err)
+	}
+}
+
+func TestStoreUpdatePayloadAndEncryptedBatchGet(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "upd", Fields: []Field{{Key: "status", Type: FieldText, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("a"), ContentType: "text/plain", Metadata: map[string]any{"status": "queued"}})
+	if err := store.Update(ctx, spec.Name, id, DocumentPatch{Payload: ptrBytes([]byte("b")), ContentType: strPtr("application/octet-stream"), Metadata: map[string]any{"status": "done"}}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := store.Get(ctx, spec.Name, id)
+	if string(got.Payload) != "b" || got.ContentType != "application/octet-stream" {
+		t.Fatalf("got = %+v", got)
+	}
+	// BatchGet
+	recs, err := store.BatchGet(ctx, spec.Name, []string{id})
+	if err != nil || len(recs) != 1 {
+		t.Fatalf("BatchGet = %v", err)
+	}
+
+	// encrypted
+	estore, _ := makeEncryptedStore(t, []byte("k"))
+	espec := CollectionSpec{Name: "encupd", Fields: []Field{{Key: "status", Type: FieldText}}, Encrypted: true}
+	if _, err := estore.EnsureCollection(ctx, espec); err != nil {
+		t.Fatal(err)
+	}
+	eid, _ := estore.Insert(ctx, espec.Name, Document{Payload: []byte("secret"), ContentType: "text/plain", Metadata: map[string]any{"status": "queued"}})
+	if err := estore.Update(ctx, espec.Name, eid, DocumentPatch{Payload: ptrBytes([]byte("new"))}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = estore.Get(ctx, espec.Name, eid)
+	if string(got.Payload) != "new" {
+		t.Fatalf("payload = %q", got.Payload)
+	}
+	recs, err = estore.BatchGet(ctx, espec.Name, []string{eid})
+	if err != nil || len(recs) != 1 || string(recs[0].Payload) != "new" {
+		t.Fatalf("enc BatchGet = %v", err)
+	}
+	// Get wrong key decryption error
+	wrong := New(estore.db, WithEncryptionKey([]byte("wrong")))
+	if _, err := wrong.Get(ctx, espec.Name, eid); !errors.Is(err, ErrPayloadDecryption) {
+		t.Fatalf("wrong Get = %v", err)
+	}
+	// BatchGet wrong key
+	if _, err := wrong.BatchGet(ctx, espec.Name, []string{eid}); err == nil {
+		t.Fatal("expected decryption error")
+	}
+}
+
+func TestApplyUpdateOpsErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ops", Fields: []Field{{Key: "score", Type: FieldNumber, Indexed: true}, {Key: "label", Type: FieldText, Required: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"score": 1.0, "label": "a"}})
+
+	// unknown set field
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Set: map[string]any{"missing": 1}}); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	// required unset
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Unset: []string{"label"}}); !errors.Is(err, ErrRequiredField) {
+		t.Fatalf("err = %v", err)
+	}
+	// increment non-number
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Increment: map[string]any{"label": 1}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// unknown increment field
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Increment: map[string]any{"missing": 1}}); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	// empty ops
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	// not found
+	if _, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{Filters: []Filter{{Field: "score", Op: OpEqual, Value: 999.0}}}, UpdateOps{Set: map[string]any{"label": "z"}}); !errors.Is(err, ErrDocumentFound) {
+		t.Fatalf("err = %v", err)
+	}
+	// successful increment and set nil (optional? label required so nil set on required returns ErrRequiredField)
+	_ = id
+}
+
+func TestRenameFieldIndexed(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ren", Fields: []Field{{Key: "region", Type: FieldText, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// ensure index exists
+	if err := store.RenameField(ctx, spec.Name, "region", "territory"); err != nil {
+		t.Fatal(err)
+	}
+	// duplicate new key error
+	spec2 := CollectionSpec{Name: "ren2", Fields: []Field{{Key: "a", Type: FieldText}, {Key: "b", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec2); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.RenameField(ctx, spec2.Name, "a", "b"); err == nil {
+		t.Fatal("expected error")
+	}
+	// unknown old
+	if err := store.RenameField(ctx, spec2.Name, "missing", "c"); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDropFieldIndexedAndComposite(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "dropf", Fields: []Field{{Key: "region", Type: FieldText, Indexed: true}, {Key: "tenant", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DropField(ctx, spec.Name, "region"); err != nil {
+		t.Fatal(err)
+	}
+	// unknown
+	if err := store.DropField(ctx, spec.Name, "missing"); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAddFieldErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "addf", Fields: []Field{{Key: "region", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// duplicate
+	if err := store.AddField(ctx, spec.Name, Field{Key: "region", Type: FieldText}); err == nil {
+		t.Fatal("expected error")
+	}
+	// required new field
+	if err := store.AddField(ctx, spec.Name, Field{Key: "req", Type: FieldText, Required: true}); err == nil {
+		t.Fatal("expected error")
+	}
+	// unknown collection
+	if err := store.AddField(ctx, "missing", Field{Key: "x", Type: FieldText}); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestSetFieldIndexedErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "setidx", Fields: []Field{{Key: "region", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetFieldIndexed(ctx, spec.Name, "region", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetFieldIndexed(ctx, spec.Name, "region", false); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SetFieldIndexed(ctx, spec.Name, "missing", true); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestCollectionSchemaErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	if _, err := store.CollectionSchema(ctx, "missing"); err == nil {
+		t.Fatal("expected error")
+	}
+	spec := CollectionSpec{Name: "cs", Fields: []Field{{Key: "region", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	c, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil || c.Name != spec.Name {
+		t.Fatalf("schema = %v", err)
+	}
+	// invalid name
+	if _, err := store.CollectionSchema(ctx, "Bad-Name"); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestDropCollectionMissing(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	if err := store.DropCollection(ctx, "missing"); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestInsertValidationErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ins", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// missing content type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "", Metadata: map[string]any{"status": "q"}}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	// payload too large
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: make([]byte, MaxPayloadSize+1), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}}); !errors.Is(err, ErrPayloadLarge) {
+		t.Fatalf("err = %v", err)
+	}
+	// unknown metadata
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"unknown": "x"}}); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	// wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": 123}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// missing required
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain"}); !errors.Is(err, ErrRequiredField) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGetMissingAndBatchEmpty(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "getb", Fields: []Field{{Key: "status", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Get(ctx, spec.Name, "missing"); !errors.Is(err, ErrDocumentFound) {
+		t.Fatalf("err = %v", err)
+	}
+	empty, err := store.BatchGet(ctx, spec.Name, nil)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("empty = %v", err)
+	}
+}
+
+func TestDeleteErrors(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "del", Fields: []Field{{Key: "status", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "q"}})
+	if err := store.Delete(ctx, spec.Name, "missing"); !errors.Is(err, ErrDocumentFound) {
+		t.Fatalf("err = %v", err)
+	}
+	deleted, err := store.DeleteMany(ctx, spec.Name, nil)
+	if err != nil || deleted != 1 {
+		t.Fatalf("deleted = %d %v", deleted, err)
+	}
+	_ = id
+}
+
+func TestEnsureCollectionDriftAndExists(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ens", Fields: []Field{{Key: "status", Type: FieldText, Indexed: true}}}
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// idempotent
+	if _, err := store.EnsureCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// drift
+	drift := spec
+	drift.Fields = []Field{{Key: "status", Type: FieldText}}
+	if _, err := store.EnsureCollection(ctx, drift); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	// exists branch via CreateCollection duplicate handled
+}
+
+func TestSearchErrorsExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "srch", Fields: []Field{{Key: "name", Type: FieldText, Indexed: true}, {Key: "score", Type: FieldInteger, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Filters: []Filter{{Field: "name", Op: "bad", Value: "x"}}}); !errors.Is(err, ErrOperator) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Filters: []Filter{{Field: "missing", Op: OpEqual, Value: "x"}}}); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	unindexed := CollectionSpec{Name: "unidx", Fields: []Field{{Key: "name", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, unindexed); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Search(ctx, unindexed.Name, SearchOptions{Filters: []Filter{{Field: "name", Op: OpEqual, Value: "x"}}}); !errors.Is(err, ErrIndexRequired) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{SortBy: "missing"}); !errors.Is(err, ErrFieldUnknown) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Cursor: "bad"}); !errors.Is(err, ErrInvalidCursor) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Filters: []Filter{{Field: "name", Op: OpEqual, Value: "x"}}, Limit: MaxSearchLimit + 1}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	filters := make([]Filter, MaxFilters+1)
+	for i := range filters {
+		filters[i] = Filter{Field: "name", Op: OpEqual, Value: "x"}
+	}
+	if _, err := store.Search(ctx, spec.Name, SearchOptions{Filters: filters}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestFieldValidationErrorsExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "Bad-Name", Fields: []Field{{Key: "title", Type: FieldText}}}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "dupf", Fields: []Field{{Key: "title", Type: FieldText}, {Key: "title", Type: FieldText}}}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "badkey", Fields: []Field{{Key: "Title", Type: FieldText}}}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "badtype", Fields: []Field{{Key: "title", Type: "unknown"}}}); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+	// too many fields
+	ts := CollectionSpec{Name: "toomany"}
+	for i := 0; i <= MaxFields; i++ {
+		ts.Fields = append(ts.Fields, Field{Key: fmt.Sprintf("f%d", i), Type: FieldText})
+	}
+	if _, err := store.CreateCollection(ctx, ts); !errors.Is(err, ErrInvalidSpec) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestNormalizeFieldValueTypesExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "types2", Fields: []Field{
+		{Key: "i", Type: FieldInteger},
+		{Key: "n", Type: FieldNumber},
+		{Key: "b", Type: FieldBoolean},
+		{Key: "d", Type: FieldDatetime, Indexed: true},
+		{Key: "t", Type: FieldText},
+	}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// int variants
+	for _, v := range []any{int8(1), int16(1), int32(1), int64(1), uint(1), uint8(1), uint16(1), uint32(1), uint64(1)} {
+		if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"i": v}}); err != nil {
+			t.Fatalf("int variant %T: %v", v, err)
+		}
+	}
+	// number wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"n": "bad"}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// boolean wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"b": "bad"}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// datetime wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"d": "bad"}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// text wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"t": 123}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+	// integer wrong type
+	if _, err := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"i": 1.5}}); !errors.Is(err, ErrFieldType) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestTxUpdateTxUpdateCoverage(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "txupd", Fields: []Field{{Key: "status", Type: FieldText, Required: true, Indexed: true}, {Key: "score", Type: FieldNumber}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"status": "queued", "score": 1.0}})
+
+	err := store.WithTransaction(ctx, func(tx *Tx) error {
+		if err := tx.Update(ctx, spec.Name, id, DocumentPatch{Payload: ptrBytes([]byte("y")), ContentType: strPtr("application/json"), Metadata: map[string]any{"score": 2.0, "status": "done"}}); err != nil {
+			return err
+		}
+		got, err := tx.Get(ctx, spec.Name, id)
+		if err != nil || string(got.Payload) != "y" {
+			t.Fatalf("got = %v", err)
+		}
+		// unset optional not present? score required? no. test unset on score (optional? field not required) ok
+		if err := tx.Update(ctx, spec.Name, id, DocumentPatch{Metadata: map[string]any{"score": nil}}); err != nil {
+			t.Fatalf("unset score: %v", err)
+		}
+		// empty patch
+		if err := tx.Update(ctx, spec.Name, id, DocumentPatch{}); err == nil {
+			t.Fatal("expected error")
+		}
+		// missing doc
+		if err := tx.Update(ctx, spec.Name, "missing", DocumentPatch{ContentType: strPtr("text/plain")}); err == nil {
+			t.Fatal("expected error")
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCreateCollectionErrorsExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	// invalid spec
+	if _, err := store.CreateCollection(ctx, CollectionSpec{Name: "Bad", Fields: []Field{{Key: "title", Type: FieldText}}}); err == nil {
+		t.Fatal("expected error")
+	}
+	// duplicate
+	spec := CollectionSpec{Name: "dupc", Fields: []Field{{Key: "title", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateCollection(ctx, spec); !errors.Is(err, ErrCollectionExists) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestValidateExistingDriftExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ve", Fields: []Field{{Key: "title", Type: FieldText, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// different field count
+	drift := CollectionSpec{Name: "ve", Fields: []Field{{Key: "title", Type: FieldText}, {Key: "x", Type: FieldText}}}
+	if _, err := store.EnsureCollection(ctx, drift); err == nil {
+		t.Fatal("expected error")
+	}
+	// type mismatch
+	drift2 := CollectionSpec{Name: "ve", Fields: []Field{{Key: "title", Type: FieldInteger, Indexed: true}}}
+	if _, err := store.EnsureCollection(ctx, drift2); err == nil {
+		t.Fatal("expected error")
+	}
+}
+
+func TestIndexesReferencingFieldExtra(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "irf", Fields: []Field{{Key: "region", Type: FieldText, Indexed: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	// DropField covers indexesReferencingField; add a composite index
+	spec2 := CollectionSpec{Name: "irf2", Fields: []Field{{Key: "a", Type: FieldText}, {Key: "b", Type: FieldText}}, Indexes: []IndexSpec{{Fields: []string{"a", "b"}, Unique: false}}}
+	if _, err := store.CreateCollection(ctx, spec2); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DropField(ctx, spec2.Name, "a"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReadIndexesCoverage(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "ri", Fields: []Field{{Key: "region", Type: FieldText, Indexed: true}}, Indexes: []IndexSpec{{Fields: []string{"region"}, Unique: true}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	schema, err := store.CollectionSchema(ctx, spec.Name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = schema
+}
+
+func TestSchemaCacheEntryMemoryPath(t *testing.T) {
+	ctx := context.Background()
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	store := New(db)
+	spec := CollectionSpec{Name: "mem", Fields: []Field{{Key: "title", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CollectionSchema(ctx, spec.Name); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestEvictSchemaCacheNil(t *testing.T) {
+	EvictSchemaCache(nil)
+}
+
+func TestCloneCollectionNil(t *testing.T) {
+	if cloneCollection(nil) != nil {
+		t.Fatal("expected nil")
+	}
+}
+
+func TestNewOptionsVariants(t *testing.T) {
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "new.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close(); EvictSchemaCache(db) })
+	// string option
+	s := New(db, "keystr")
+	if string(s.EncryptionKey) != "keystr" {
+		t.Fatal("string option not applied")
+	}
+	// func option
+	s2 := New(db, func(st *Store) { st.EncryptionKey = []byte("funckey") })
+	if string(s2.EncryptionKey) != "funckey" {
+		t.Fatal("func option not applied")
+	}
+	// bytes option
+	s3 := New(db, []byte("byteskey"))
+	if string(s3.EncryptionKey) != "byteskey" {
+		t.Fatal("bytes option not applied")
+	}
+}
+
+func TestGlobalCollectionSpecsEnsure(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	for _, spec := range GlobalCollectionSpecs() {
+		if _, err := store.EnsureCollection(ctx, spec); err != nil {
+			t.Fatalf("Ensure %s: %v", spec.Name, err)
+		}
+	}
+}
+
+func TestFindOneAndUpdateUnsetAndIncrement(t *testing.T) {
+	ctx := context.Background()
+	store := testStore(t)
+	spec := CollectionSpec{Name: "foau", Fields: []Field{{Key: "score", Type: FieldNumber, Indexed: true}, {Key: "label", Type: FieldText}}}
+	if _, err := store.CreateCollection(ctx, spec); err != nil {
+		t.Fatal(err)
+	}
+	id, _ := store.Insert(ctx, spec.Name, Document{Payload: []byte("x"), ContentType: "text/plain", Metadata: map[string]any{"score": 1.0, "label": "a"}})
+	_ = id
+	updated, err := store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{
+		Set:       map[string]any{"label": "b"},
+		Increment: map[string]any{"score": 2.0},
+		Unset:     []string{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if updated.Metadata["label"] != "b" || updated.Metadata["score"] != 3.0 {
+		t.Fatalf("updated = %+v", updated.Metadata)
+	}
+	// unset optional
+	updated, err = store.FindOneAndUpdate(ctx, spec.Name, SearchOptions{}, UpdateOps{Unset: []string{"label"}})
+	if err != nil || updated.Metadata["label"] != nil {
+		t.Fatalf("unset = %+v %v", updated.Metadata, err)
+	}
+}
+
+func TestMetadataValueErrorPaths(t *testing.T) {
+	// covered indirectly via Insert wrong types; nothing else
 }
