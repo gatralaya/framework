@@ -75,7 +75,7 @@ func reopenUserKey(t *testing.T, controlDB, userID string, master []byte) []byte
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fdb.Close()
+	defer func() { _ = fdb.Close() }()
 	store := collectionstore.New(fdb.DB)
 	rec, err := store.Get(context.Background(), core.UserEncryptionKeysCollection, userID)
 	if err != nil {
@@ -98,7 +98,7 @@ func readPayload(t *testing.T, dbPath string, key []byte, coll, id string) strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 	store := collectionstore.New(db.DB, key)
 	if _, err := store.EnsureCollection(context.Background(), collectionstore.CollectionSpec{
 		Name:      coll,
