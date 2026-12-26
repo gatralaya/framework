@@ -47,7 +47,7 @@ func TestRotateMasterKey(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	fdb.Close()
+	_ = fdb.Close()
 
 	// dry-run should not change
 	if err := run(oldB64, newB64, controlDB, true, ""); err != nil {
@@ -78,7 +78,7 @@ func verifyDB(t *testing.T, path, keyB64 string, expectOK bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fdb.Close()
+	defer func() { _ = fdb.Close() }()
 	master, _ := base64.StdEncoding.DecodeString(keyB64)
 	store := collectionstore.New(fdb.DB)
 	res, err := store.Search(context.Background(), core.UserEncryptionKeysCollection, collectionstore.SearchOptions{Limit: 100})
