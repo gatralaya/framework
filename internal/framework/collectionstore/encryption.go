@@ -72,6 +72,16 @@ func (s *Store) encryptionFor(ctx context.Context, collectionName string) (bool,
 	return true, append([]byte(nil), s.EncryptionKey...), nil
 }
 
+// EncryptPayload mengenkripsi payload dengan key (diekspor untuk utilitas operator).
+func EncryptPayload(key, plaintext []byte) ([]byte, error) {
+	return encryptPayload(key, plaintext)
+}
+
+// DecryptPayload mendekripsi payload dengan key (diekspor untuk utilitas operator).
+func DecryptPayload(key, ciphertext []byte) ([]byte, error) {
+	return decryptPayload(key, ciphertext)
+}
+
 func deriveEncryptionKey(key []byte) []byte {
 	sum := sha256.Sum256(key)
 	return append([]byte(nil), sum[:]...)

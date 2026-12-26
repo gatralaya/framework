@@ -167,6 +167,8 @@ Only the payload is encrypted. Metadata stays plaintext so filters and indexes k
 
 Master-key rotation is supported through the operator command `scripts/rotate-master-key.sh` (binary `cmd/rotate-master-key`). It re-wraps every per-user key in the control database atomically; per-user keys and payloads do not change. See `docs/specs/master-key-rotation/spec.md`.
 
+Per-user key rotation is supported through `scripts/rotate-user-key.sh` (binary `cmd/rotate-user-key`). It generates a new per-user key and re-encrypts every collection payload in that user's database, then updates the wrapped key in the control database. See `docs/specs/user-key-rotation/spec.md`.
+
 Safe steps:
 
 1. Save the old master key in a safe place.

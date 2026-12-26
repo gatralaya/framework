@@ -4,7 +4,7 @@
 **Approved:** 2026-12-26 by pengguna
 **Owner/approver:** pengguna
 **Updated:** 2026-12-26
-**Related:** `docs/specs/per-user-db-payload-encryption/spec.md`, `internal/framework/core/tenant_database.go`, `internal/framework/collectionstore`
+**Related:** `docs/specs/per-user-db-payload-encryption/spec.md`, `docs/specs/user-key-rotation/spec.md`, `internal/framework/core/tenant_database.go`, `internal/framework/collectionstore`
 
 ## 1. Masalah dan konteks
 
@@ -36,7 +36,7 @@ Scope:
 - Dokumentasi operasi.
 
 Non-goal:
-- Rotasi key per user (payload key) — tetap memakai key lama; jika diperlukan, buat spec terpisah.
+- Rotasi key per user (payload key) kini didukung oleh spec terpisah: `docs/specs/user-key-rotation/spec.md` dan perintah `cmd/rotate-user-key`.
 - Rotasi online tanpa downtime.
 - Rotasi otomatis/terjadwal.
 - UI admin untuk rotasi.

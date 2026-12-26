@@ -166,6 +166,8 @@ Hanya payload yang dienkripsi. Metadata tetap plaintext agar filter dan indeks t
 
 Rotasi master key didukung melalui perintah operator `scripts/rotate-master-key.sh` (binary `cmd/rotate-master-key`). Perintah ini re-wrap semua key per user di database kontrol secara atomik; key per user dan payload tidak berubah. Lihat `docs/specs/master-key-rotation/spec.md`.
 
+Rotasi key per user didukung melalui `scripts/rotate-user-key.sh` (binary `cmd/rotate-user-key`). Perintah ini membuat key per user baru dan mengenkripsi ulang semua payload koleksi pada database pengguna itu, lalu memperbarui key terbungkus di database kontrol. Lihat `docs/specs/user-key-rotation/spec.md`.
+
 Langkah aman:
 
 1. Simpan master key lama di tempat aman.

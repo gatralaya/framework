@@ -166,3 +166,4 @@ Pertanyaan terbuka:
 - Backup database kontrol dan master key harus diuji pada staging.
 - Rollout dapat dimulai dari koleksi baru; migrasi data lama dilakukan per modul.
 - Rotasi master key kini didukung melalui spec terpisah: `docs/specs/master-key-rotation/spec.md` dan perintah `cmd/rotate-master-key`.
+- Rotasi key per user kini didukung melalui spec terpisah: `docs/specs/user-key-rotation/spec.md` dan perintah `cmd/rotate-user-key`.
