@@ -478,13 +478,25 @@ if not isinstance(exclude, list) or any(not isinstance(item, str) for item in ex
 seo_image = seo.get("image", "")
 if not isinstance(seo_image, str):
     raise SystemExit("The seo.image value in config.json must be a string.")
+# Banner/info bersifat publik, jadi ikut disalin agar tampil di production.
+banner_keys = ("banner", "announcement", "info", "notice", "topbar", "top_banner", "promo")
+banner_config = {}
+for key in banner_keys:
+    value = config.get(key)
+    if value is None:
+        continue
+    if not isinstance(value, (dict, str)):
+        raise SystemExit(f"The {key} value in config.json must be an object or string.")
+    banner_config[key] = value
 with open(sys.argv[2], "w", encoding="utf-8") as target:
+    payload = {
+        "exclude": exclude,
+        "brand": selected,
+        "seo": {"image": seo_image} if seo_image else {},
+    }
+    payload.update(banner_config)
     json.dump(
-        {
-            "exclude": exclude,
-            "brand": selected,
-            "seo": {"image": seo_image} if seo_image else {},
-        },
+        payload,
         target,
         ensure_ascii=False,
         indent=2,
