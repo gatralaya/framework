@@ -81,7 +81,7 @@ Sistem harus mengirim melalui perangkat WhatsApp milik pengguna yang terautentik
 Sistem harus mendukung pengiriman pesan teks biasa.
 
 ### FR-05 [Must] Validasi
-Sistem harus memvalidasi penerima dan payload pesan sebelum mengirim, serta mengembalikan error validasi yang jelas untuk input invalid.
+Sistem harus memvalidasi penerima dan payload pesan sebelum mengirim. Penerima boleh berupa nomor WhatsApp milik siapapun, selama nomor valid. Sistem harus mengembalikan error validasi yang jelas untuk input invalid.
 
 ### FR-06 [Should] Format tambahan yang didukung Tulir
 Sistem sebaiknya mendukung format pesan tambahan yang didukung oleh pustaka WhatsApp yang dipakai, seperti gambar, video, audio, dokumen, stiker, lokasi, kartu kontak, reaksi, dan polling, bila versi pustaka yang dipilih mendukungnya.
@@ -137,7 +137,7 @@ Pertanyaan terbuka:
 3. Bagaimana media disediakan: server mengambil dari URL, unggah multipart, atau referensi objek yang sudah diunggah?
 4. Apakah pengiriman sinkron atau antrean dengan endpoint status?
 5. Batas apa yang berlaku per pengguna dan per penerima?
-6. Apakah API boleh mengirim ke nomor telepon sembarang atau hanya kontak/penerima yang dikenal?
+6. (Terjawab) API boleh mengirim ke nomor WhatsApp milik siapapun, selama nomor valid.
 7. Apakah status pengiriman dan ID pesan dikembalikan ke pemanggil?
 
 Risiko:
