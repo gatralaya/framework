@@ -308,10 +308,6 @@ func (s *Service) deleteDeviceMeta(id string) error {
 }
 
 
-func (d *deviceRuntime) ensureDefaultFlag() {
-	d.isDefault = d.service.defaultID == d.id
-}
-
 func (s *Service) ensureDefaultLocked() {
 	// called with s.mu held
 	if s.defaultID != "" {
