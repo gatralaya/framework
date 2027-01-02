@@ -95,6 +95,9 @@ Sistem sebaiknya menerapkan batas dan jeda pengiriman per pengguna dan per peran
 ### FR-09 [Must] Penanganan error
 Sistem harus mengembalikan kode status HTTP yang sesuai untuk kegagalan autentikasi, validasi, perangkat, pembatasan laju, dan pengiriman.
 
+### FR-10 [Must] Broadcast serial dan antrean
+Untuk kasus broadcast, pengiriman tidak boleh dilakukan serentak. Pesan harus diproses secara serial dan melalui antrean, serta mengikuti batas dan jeda pengiriman yang berlaku.
+
 ## 6. Data, antarmuka, dan batasan
 
 Bentuk API yang mungkin, masih menunggu approval:
@@ -157,6 +160,7 @@ Risiko:
 - AC-06 (mencakup FR-06): Diberikan format non-teks yang didukung dan payload valid, ketika klien memanggil endpoint, maka sistem berhasil mengirim format tersebut.
 - AC-07 (mencakup FR-07): Diberikan pengiriman sukses atau gagal, maka ada entri audit log dengan pengguna, perangkat, penerima, format, dan hasil.
 - AC-08 (mencakup FR-08, FR-09): Diberikan pembatasan laju atau kegagalan kirim, maka sistem mengembalikan status error yang sesuai dan tidak mengaku sukses.
+- AC-09 (mencakup FR-10): Diberikan permintaan broadcast, maka sistem memproses penerima secara serial melalui antrean dan tidak mengirim serentak.
 
 ## 9. Task backlog
 
