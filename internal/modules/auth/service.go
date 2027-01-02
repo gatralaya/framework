@@ -63,7 +63,7 @@ var (
 		if whatsapp.DefaultService == nil {
 			return errors.New("whatsapp belum tersedia")
 		}
-		return whatsapp.DefaultService.SendOTP(ctx, phone, code)
+		return whatsapp.DefaultService.SendOTP(ctx, phone, code, "")
 	}
 	linkWhatsAppPhone = func(phone, userID string) {
 		if whatsapp.DefaultService != nil {
@@ -1169,7 +1169,7 @@ func handleOTPDelivery(ctx context.Context, payload []byte) error {
 		if whatsapp.DefaultService == nil {
 			return errors.New("whatsapp belum tersedia")
 		}
-		return whatsapp.DefaultService.SendOTP(ctx, p.To, p.Code)
+		return whatsapp.DefaultService.SendOTP(ctx, p.To, p.Code, "")
 	default:
 		return fmt.Errorf("channel tidak dikenal: %s", p.Channel)
 	}

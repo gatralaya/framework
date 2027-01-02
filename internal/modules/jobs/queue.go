@@ -10,6 +10,7 @@ import (
 	"log"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gatralaya/framework/pkg/collectionstore"
@@ -22,6 +23,8 @@ var ErrRetryLater = errors.New("retry later")
 
 // ErrSkipped menandai job yang dilewati worker tanpa pengiriman.
 var ErrSkipped = errors.New("skipped")
+
+var jobsActiveWorkers atomic.Int32
 
 var (
 	enqueueOutcomeCallback func(string, string)
@@ -309,6 +312,8 @@ func (q *Queue) processDue(ctx context.Context, workerID string) bool {
 	}
 
 	handlerCtx = context.WithValue(handlerCtx, jobIDContextKey, job.ID)
+	jobsActiveWorkers.Add(1)
+	defer jobsActiveWorkers.Add(-1)
 	err = invokeHandler(handlerCtx, handler, []byte(job.Payload))
 	updateCtx, updateCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer updateCancel()
@@ -520,4 +525,9 @@ func (q *Queue) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, e
 // MarshalPayload mengembalikan payload sebagai JSON terkompak.
 func MarshalPayload(v any) ([]byte, error) {
 	return json.Marshal(v)
+}
+
+// InWorker reports whether the current goroutine is running inside a job worker.
+func InWorker() bool {
+	return jobsActiveWorkers.Load() > 0
 }

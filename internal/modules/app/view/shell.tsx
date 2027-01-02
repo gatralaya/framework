@@ -270,15 +270,34 @@ export function AppShell({
     isValidElement<SiteNavProps>(nav) && nav.type === SiteNav ? nav : null;
   const accountEmail = siteNav?.props.username;
   const accountUsername = siteNav?.props.accountUsername ?? "";
+  const accountPhone = siteNav?.props.accountPhone ?? "";
   // Nama tampilan sudah dibawa oleh SiteNav dari sesi yang terverifikasi;
   // jangan memeriksa sesi untuk kedua kalinya di sini.
   const navDisplayName = siteNav?.props.displayName ?? "";
   const [accountDisplayName, setAccountDisplayName] = useState(navDisplayName);
   const [displayNameDraft, setDisplayNameDraft] = useState(navDisplayName);
   const [phoneDraft, setPhoneDraft] = useState("");
+  const [waDevices, setWaDevices] = useState<any[]>([]);
+  const [waLoading, setWaLoading] = useState(false);
+  const [waCreating, setWaCreating] = useState(false);
+  const [waError, setWaError] = useState("");
+  const [qrTick, setQrTick] = useState(0);
   const [emailDraft, setEmailDraft] = useState(accountEmail && accountEmail.includes("@") ? accountEmail : "");
   const [usernameDraft, setUsernameDraft] = useState("");
   const [accountError, setAccountError] = useState("");
+  const [settingsTab, setSettingsTab] = useState<"account" | "preferences" | "whatsapp">("account");
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab;
+      if (tab === "account" || tab === "preferences" || tab === "whatsapp") {
+        setSettingsTab(tab);
+      }
+      setAccountPanelOpen(true);
+    };
+    window.addEventListener("gatra:open-settings", handler);
+    return () => window.removeEventListener("gatra:open-settings", handler);
+  }, []);
 
   useEffect(() => {
     if (accountUsername && !accountUsername.includes("@")) {
@@ -289,7 +308,38 @@ export function AppShell({
     setAccountDisplayName(navDisplayName);
     setDisplayNameDraft(navDisplayName);
     setEmailDraft(accountEmail && accountEmail.includes("@") ? accountEmail : "");
-  }, [accountEmail, navDisplayName]);
+    setPhoneDraft(accountPhone);
+  }, [accountEmail, navDisplayName, accountPhone]);
+
+  const loadWaDevices = async () => {
+    setWaLoading(true);
+    setWaError("");
+    try {
+      const res = await fetch("/api/whatsapp/devices", { credentials: "include" });
+      if (!res.ok) throw new Error("gagal memuat perangkat");
+      const data = await res.json();
+      setWaDevices(Array.isArray(data.devices) ? data.devices : []);
+    } catch (err) {
+      setWaError(err instanceof Error ? err.message : "error");
+    } finally {
+      setWaLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
+    void loadWaDevices();
+    const timer = window.setInterval(() => void loadWaDevices(), 5000);
+    return () => window.clearInterval(timer);
+  }, [accountPanelOpen, settingsTab]);
+
+  useEffect(() => {
+    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
+    const timer = window.setInterval(() => setQrTick((n) => n + 1), 10000);
+    return () => window.clearInterval(timer);
+  }, [accountPanelOpen, settingsTab]);
+
+
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
         iconOnly: sidebarCollapsed,
@@ -460,6 +510,27 @@ export function AppShell({
         onClose={() => setAccountPanelOpen(false)}
       >
         <div className="space-y-6 p-4 sm:p-6">
+          <div className="flex gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+            {(["account", "preferences", "whatsapp"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setSettingsTab(tab)}
+                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
+                  settingsTab === tab
+                    ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
+                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
+                }`}
+              >
+                {tab === "account"
+                  ? t("app.settings.account")
+                  : tab === "preferences"
+                    ? t("app.settings.preferences")
+                    : t("app.settings.whatsapp")}
+              </button>
+            ))}
+          </div>
+          {settingsTab === "account" && (
           <section className="space-y-3">
             <h3 className="text-sm font-semibold">
               {t("app.settings.account")}
@@ -563,7 +634,9 @@ export function AppShell({
               </>
             )}
           </section>
+          )}
 
+          {settingsTab === "preferences" && (
           <section className="space-y-3">
             <h3 className="text-sm font-semibold">
               {t("app.settings.preferences")}
@@ -593,6 +666,114 @@ export function AppShell({
               </div>
             </Card>
           </section>
+          )}
+
+          {settingsTab === "whatsapp" && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">
+                  {t("app.settings.whatsapp")}
+                </h3>
+                {waDevices.length === 0 && (
+                  <Button
+                    variant="secondary"
+                    className="border-slate-200 dark:border-slate-800"
+                    disabled={waCreating}
+                    onClick={async () => {
+                      setWaCreating(true);
+                      setWaError("");
+                      try {
+                        const res = await fetch("/api/whatsapp/devices", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ label: "Perangkat saya" }),
+                          credentials: "include",
+                        });
+                        if (!res.ok) throw new Error("gagal membuat perangkat");
+                        await loadWaDevices();
+                      } catch (err) {
+                        setWaError(err instanceof Error ? err.message : "error");
+                      } finally {
+                        setWaCreating(false);
+                      }
+                    }}
+                  >
+                    {waCreating ? t("auth.form.loading") : "Hubungkan WhatsApp"}
+                  </Button>
+                )}
+              </div>
+              {waError && (
+                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                  {waError}
+                </p>
+              )}
+              {waLoading && waDevices.length === 0 ? (
+                <p className="text-xs text-slate-500">{t("auth.form.loading")}</p>
+              ) : waDevices.length === 0 ? (
+                <Card className="p-4 text-sm text-slate-600 dark:text-slate-300">
+                  Belum ada perangkat. Tambah perangkat lalu pindai QR.
+                </Card>
+              ) : (
+                <div className="space-y-3">
+                  {waDevices.map((d: any) => (
+                    <Card key={d.id} className="p-3 text-sm text-slate-600 dark:text-slate-300 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium">{d.label || d.id}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span
+                            className={`inline-block h-2.5 w-2.5 rounded-full ${
+                              d.connected ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span className={d.connected ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}>
+                            {d.connected ? "terhubung" : d.paired ? "terpairing" : "belum terpairing"}
+                          </span>
+                        </div>
+                        <Button
+                          variant="secondary"
+                          className="border-slate-200 dark:border-slate-800"
+                          onClick={async () => {
+                            try {
+                              const res = await fetch(`/api/whatsapp/devices/${d.id}`, {
+                                method: "DELETE",
+                                credentials: "include",
+                              });
+                              if (!res.ok) throw new Error("gagal menghapus");
+                              await loadWaDevices();
+                            } catch (err) {
+                              setWaError(err instanceof Error ? err.message : "error");
+                            }
+                          }}
+                        >
+                          Hapus
+                        </Button>
+                      </div>
+                      {!d.paired && (
+                        <div className="flex flex-col items-center gap-2">
+                          {d.qr_ready ? (
+                            <img
+                              src={`/api/whatsapp/devices/${d.id}/qr?t=${qrTick}`}
+                              alt="QR WhatsApp"
+                              className="h-32 w-32 border border-slate-200 bg-white p-1 dark:border-slate-700"
+                            />
+                          ) : (
+                            <div className="h-32 w-32 animate-pulse rounded border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800" />
+                          )}
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Pindai dengan WhatsApp di ponsel Anda.
+                          </p>
+                        </div>
+                      )}
+
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="border-t border-slate-200 pt-4 dark:border-slate-800">
             <Button

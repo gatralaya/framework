@@ -215,6 +215,7 @@
   "app.settings.description": "Kelola akun dan preferensi aplikasi.",
   "app.settings.account": "Akun",
   "app.settings.preferences": "Preferensi",
+  "app.settings.whatsapp": "WhatsApp",
   "app.settings.language": "Bahasa",
   "app.settings.language_description": "Pilih bahasa antarmuka.",
   "app.settings.theme": "Tema",

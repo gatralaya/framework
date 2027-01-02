@@ -215,6 +215,7 @@
   "app.settings.description": "Manage your account and app preferences.",
   "app.settings.account": "Account",
   "app.settings.preferences": "Preferences",
+  "app.settings.whatsapp": "WhatsApp",
   "app.settings.language": "Language",
   "app.settings.language_description": "Choose the interface language.",
   "app.settings.theme": "Theme",

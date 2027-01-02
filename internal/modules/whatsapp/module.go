@@ -33,6 +33,11 @@ func Register(a *framework.App) {
 		panic("whatsapp service: " + err.Error())
 	}
 	DefaultService = service
+	framework.RegisterCapacityProvider("whatsapp", func() any {
+		return map[string]any{
+			"active_clients": service.ActiveClientCount(),
+		}
+	})
 	handler := NewHandler(service).WithControlDB(a.DB().DB)
 
 	go service.RunCleanup()

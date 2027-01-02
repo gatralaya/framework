@@ -18,6 +18,7 @@ import (
 	"github.com/skip2/go-qrcode"
 	"go.mau.fi/whatsmeow"
 	waE2E "go.mau.fi/whatsmeow/proto/waE2E"
+	"go.mau.fi/whatsmeow/store"
 	"go.mau.fi/whatsmeow/store/sqlstore"
 	"go.mau.fi/whatsmeow/types"
 	"go.mau.fi/whatsmeow/types/events"
@@ -39,21 +40,38 @@ type Service struct {
 	dbPath    string
 	db        *sql.DB
 	container *sqlstore.Container
-	client    *whatsmeow.Client
 
-	mu        sync.Mutex
-	qrCode    string
-	qrPNG     string
-	qrReady   bool
-	paired    bool
-	connected bool
-	lastSeen  time.Time
+	mu       sync.RWMutex
+	devices  map[string]*deviceRuntime
+	defaultID string
 
-	sendMu sync.Mutex
-
-	rateMu      sync.Mutex
 	phoneRates  map[string]rateBucket
 	sourceRates map[string]rateBucket
+	rateMu      sync.Mutex
+}
+
+type deviceRuntime struct {
+	service *Service
+
+	id          string
+	storeDevice *store.Device
+	client      *whatsmeow.Client
+
+	mu            sync.Mutex
+	qrCode        string
+	qrPNG         string
+	qrReady       bool
+	qrLoopRunning bool
+	paired        bool
+	connected     bool
+	lastSeen      time.Time
+
+	label     string
+	isDefault bool
+	pairedAt  time.Time
+	userID    string
+
+	sendMu sync.Mutex
 }
 
 type rateBucket struct {
@@ -65,20 +83,24 @@ func NewService(dbPath string) (*Service, error) {
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o750); err != nil {
 		return nil, err
 	}
-	dsn := "file:" + dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)"
-	container, err := sqlstore.New(context.Background(), "sqlite", dsn, nil)
-	if err != nil {
-		return nil, fmt.Errorf("open whatsmeow store: %w", err)
-	}
+	dsn := "file:" + dbPath + "?_pragma=foreign_keys(1)&_pragma=busy_timeout(10000)&_pragma=journal_mode(WAL)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
-		_ = container.Close()
 		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	// Serialize DB access to one connection to reduce SQLite lock contention.
+	db.SetMaxOpenConns(1)
+	db.SetMaxIdleConns(1)
+	container := sqlstore.NewWithDB(db, "sqlite", nil)
+	if err := container.Upgrade(context.Background()); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("upgrade whatsmeow store: %w", err)
 	}
 	s := &Service{
 		dbPath:      dbPath,
 		db:          db,
 		container:   container,
+		devices:     make(map[string]*deviceRuntime),
 		phoneRates:  make(map[string]rateBucket),
 		sourceRates: make(map[string]rateBucket),
 	}
@@ -87,23 +109,32 @@ func NewService(dbPath string) (*Service, error) {
 		_ = container.Close()
 		return nil, err
 	}
-
-	device, err := container.GetFirstDevice(context.Background())
-	if err != nil {
+	if err := s.loadDevices(context.Background()); err != nil {
 		_ = db.Close()
 		_ = container.Close()
-		return nil, fmt.Errorf("get device: %w", err)
+		return nil, err
 	}
-	client := whatsmeow.NewClient(device, waLog.Noop)
-	client.AddEventHandler(s.eventHandler)
-	s.client = client
-
-	if device.ID == nil {
-		s.startQRLoop()
-	} else {
-		s.paired = true
-		go s.connect()
+	if len(s.devices) == 0 {
+		id := newID()
+		sd := container.NewDevice()
+		rt := &deviceRuntime{
+			service:     s,
+			id:          id,
+			storeDevice: sd,
+			label:       "Device 1",
+			isDefault:   true,
+			pairedAt:    time.Now().UTC(),
+		}
+		client := whatsmeow.NewClient(sd, waLog.Noop)
+		client.AddEventHandler(func(evt any) { s.deviceEventHandler(rt, evt) })
+		rt.client = client
+		s.mu.Lock()
+		s.devices[id] = rt
+		s.defaultID = id
+		s.mu.Unlock()
+		go rt.startQRLoop()
 	}
+	s.ensureDefault()
 	return s, nil
 }
 
@@ -124,12 +155,22 @@ func (s *Service) migrate() error {
 			direction TEXT NOT NULL,
 			phone TEXT NOT NULL,
 			body TEXT NOT NULL,
-			created_at TEXT NOT NULL
+			created_at TEXT NOT NULL,
+			device_id TEXT
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_message_log_created ON message_log(created_at);`,
 		`CREATE TABLE IF NOT EXISTS phone_users (
 			phone TEXT PRIMARY KEY,
 			user_id TEXT NOT NULL
+		);`,
+		`CREATE TABLE IF NOT EXISTS whatsapp_devices (
+			id TEXT PRIMARY KEY,
+			device_jid TEXT NOT NULL UNIQUE,
+			label TEXT,
+			is_default INTEGER NOT NULL DEFAULT 0,
+			paired_at TEXT NOT NULL,
+			last_seen TEXT,
+			user_id TEXT
 		);`,
 	}
 	for _, stmt := range stmts {
@@ -137,77 +178,288 @@ func (s *Service) migrate() error {
 			return fmt.Errorf("migrate whatsapp: %w", err)
 		}
 	}
+	// Backward compat: add device_id column if table existed without it.
+	_, _ = s.db.Exec(`ALTER TABLE message_log ADD COLUMN device_id TEXT`)
 	return nil
 }
 
-func (s *Service) startQRLoop() {
-	if s.client != nil && s.client.IsConnected() {
-		s.client.Disconnect()
+func (s *Service) loadDevices(ctx context.Context) error {
+	storeDevices, err := s.container.GetAllDevices(ctx)
+	if err != nil {
+		return err
+	}
+	for _, sd := range storeDevices {
+		if sd == nil || sd.ID == nil {
+			continue
+		}
+		meta, _ := s.deviceMetaByJID(sd.ID.String())
+		id := ""
+		label := ""
+		isDefault := false
+		pairedAt := time.Now().UTC()
+		userID := ""
+		if meta != nil {
+			id = meta.id
+			label = meta.label
+			isDefault = meta.isDefault
+			if !meta.pairedAt.IsZero() {
+				pairedAt = meta.pairedAt
+			}
+			userID = meta.userID
+		} else {
+			id = newID()
+		}
+		if label == "" {
+			label = "Device"
+		}
+		rt := &deviceRuntime{
+			service:     s,
+			id:          id,
+			storeDevice: sd,
+			label:       label,
+			isDefault:   isDefault,
+			pairedAt:    pairedAt,
+			userID:      userID,
+			paired:      true,
+		}
+		client := whatsmeow.NewClient(sd, waLog.Noop)
+		client.AddEventHandler(func(evt any) { s.deviceEventHandler(rt, evt) })
+		rt.client = client
+		s.mu.Lock()
+		s.devices[id] = rt
+		s.mu.Unlock()
+		if meta == nil {
+			_ = s.insertDeviceMeta(rt, sd.ID.String())
+		}
+		go rt.connect()
+	}
+	s.ensureDefault()
+	return nil
+}
+
+type deviceMeta struct {
+	id        string
+	deviceJID string
+	label     string
+	isDefault bool
+	pairedAt  time.Time
+	lastSeen  sql.NullString
+	userID    string
+}
+
+func (s *Service) deviceMetaByJID(jid string) (*deviceMeta, error) {
+	row := s.db.QueryRow(`SELECT id, device_jid, label, is_default, paired_at, last_seen, user_id FROM whatsapp_devices WHERE device_jid = ?`, jid)
+	var m deviceMeta
+	var isDefault int
+	var pairedAt string
+	var lastSeen sql.NullString
+	var label, userID sql.NullString
+	err := row.Scan(&m.id, &m.deviceJID, &label, &isDefault, &pairedAt, &lastSeen, &userID)
+	if err != nil {
+		return nil, err
+	}
+	m.deviceJID = jid
+	if label.Valid {
+		m.label = label.String
+	}
+	m.isDefault = isDefault == 1
+	if t, err := time.Parse(time.RFC3339, pairedAt); err == nil {
+		m.pairedAt = t
+	}
+	m.lastSeen = lastSeen
+	if userID.Valid {
+		m.userID = userID.String
+	}
+	return &m, nil
+}
+
+func (s *Service) insertDeviceMeta(rt *deviceRuntime, jid string) error {
+	if jid == "" && rt.client != nil && rt.client.Store != nil && rt.client.Store.ID != nil {
+		jid = rt.client.Store.ID.String()
+	}
+	if jid == "" {
+		return fmt.Errorf("device jid missing")
+	}
+	_, err := s.db.Exec(
+		`INSERT INTO whatsapp_devices (id, device_jid, label, is_default, paired_at, last_seen, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		rt.id, jid, rt.label, boolToInt(rt.isDefault), rt.pairedAt.Format(time.RFC3339), nil, rt.userID,
+	)
+	return err
+}
+
+func (s *Service) upsertDeviceMeta(rt *deviceRuntime) {
+	if rt.client == nil || rt.client.Store == nil || rt.client.Store.ID == nil {
+		return
+	}
+	jid := rt.client.Store.ID.String()
+	row := s.db.QueryRow(`SELECT id FROM whatsapp_devices WHERE id = ?`, rt.id)
+	var existing string
+	if err := row.Scan(&existing); err == nil {
+		_, _ = s.db.Exec(`UPDATE whatsapp_devices SET device_jid = ?, label = ?, is_default = ?, last_seen = ?, user_id = ? WHERE id = ?`,
+			jid, rt.label, boolToInt(rt.isDefault), time.Now().UTC().Format(time.RFC3339), rt.userID, rt.id)
+		return
+	}
+	_ = s.insertDeviceMeta(rt, jid)
+}
+
+func (s *Service) deleteDeviceMeta(id string) error {
+	_, err := s.db.Exec(`DELETE FROM whatsapp_devices WHERE id = ?`, id)
+	return err
+}
+
+
+func (d *deviceRuntime) ensureDefaultFlag() {
+	d.isDefault = d.service.defaultID == d.id
+}
+
+func (s *Service) ensureDefaultLocked() {
+	// called with s.mu held
+	if s.defaultID != "" {
+		if _, ok := s.devices[s.defaultID]; ok {
+			return
+		}
+	}
+	for id, d := range s.devices {
+		d.mu.Lock()
+		paired := d.paired
+		d.mu.Unlock()
+		if paired {
+			s.defaultID = id
+			d.isDefault = true
+			return
+		}
+	}
+	for id := range s.devices {
+		s.defaultID = id
+		return
+	}
+}
+
+func (s *Service) ensureDefault() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ensureDefaultLocked()
+}
+
+func (d *deviceRuntime) connect() {
+	d.mu.Lock()
+	d.lastSeen = time.Now().UTC()
+	d.mu.Unlock()
+	if err := d.client.Connect(); err != nil {
+		log.Printf("whatsapp connect: %v", err)
+	}
+}
+
+func (d *deviceRuntime) startQRLoop() {
+	d.mu.Lock()
+	if d.paired || d.qrLoopRunning {
+		d.mu.Unlock()
+		return
+	}
+	d.qrLoopRunning = true
+	d.mu.Unlock()
+
+	if d.client != nil && d.client.IsConnected() {
+		d.client.Disconnect()
 		time.Sleep(500 * time.Millisecond)
 	}
-	qrChan, err := s.client.GetQRChannel(context.Background())
+	qrChan, err := d.client.GetQRChannel(context.Background())
 	if err != nil {
 		log.Printf("whatsapp qr channel: %v", err)
+		d.mu.Lock()
+		d.qrLoopRunning = false
+		paired := d.paired
+		d.mu.Unlock()
+		if !paired {
+			go func() {
+				time.Sleep(2 * time.Second)
+				d.startQRLoop()
+			}()
+		}
 		return
 	}
 	go func() {
 		for item := range qrChan {
 			if item.Event == whatsmeow.QRChannelEventCode {
-				s.mu.Lock()
-				s.qrCode = item.Code
+				d.mu.Lock()
+				d.qrCode = item.Code
 				png, err := qrcode.Encode(item.Code, qrcode.Medium, 256)
 				if err == nil {
-					s.qrPNG = base64.StdEncoding.EncodeToString(png)
-					s.qrReady = true
+					d.qrPNG = base64.StdEncoding.EncodeToString(png)
+					d.qrReady = true
 				}
-				s.mu.Unlock()
+				d.mu.Unlock()
 			} else if item == whatsmeow.QRChannelSuccess {
-				s.mu.Lock()
-				s.paired = true
-				s.qrReady = false
-				s.qrCode = ""
-				s.qrPNG = ""
-				s.mu.Unlock()
+				d.mu.Lock()
+				d.paired = true
+				d.qrReady = false
+				d.qrCode = ""
+				d.qrPNG = ""
+				d.qrLoopRunning = false
+				d.mu.Unlock()
+				if d.service != nil {
+					d.service.upsertDeviceMeta(d)
+					d.service.ensureDefault()
+				}
+			} else if item == whatsmeow.QRChannelTimeout || item.Event == whatsmeow.QRChannelEventError {
+				d.mu.Lock()
+				d.qrReady = false
+				d.qrCode = ""
+				d.qrPNG = ""
+				d.qrLoopRunning = false
+				paired := d.paired
+				d.mu.Unlock()
+				if !paired {
+					go func() {
+						time.Sleep(1500 * time.Millisecond)
+						d.startQRLoop()
+					}()
+				}
+				return
 			}
 		}
+		d.mu.Lock()
+		d.qrLoopRunning = false
+		paired := d.paired
+		d.mu.Unlock()
+		if !paired {
+			go func() {
+				time.Sleep(1500 * time.Millisecond)
+				d.startQRLoop()
+			}()
+		}
 	}()
-	go s.connect()
+	go d.connect()
 }
 
-func (s *Service) connect() {
-	s.mu.Lock()
-	s.lastSeen = time.Now().UTC()
-	s.mu.Unlock()
-	if err := s.client.Connect(); err != nil {
-		log.Printf("whatsapp connect: %v", err)
-	}
-}
-
-func (s *Service) eventHandler(evt any) {
+func (s *Service) deviceEventHandler(d *deviceRuntime, evt any) {
 	switch v := evt.(type) {
 	case *events.Connected:
-		s.mu.Lock()
-		s.connected = true
-		s.lastSeen = time.Now().UTC()
-		s.mu.Unlock()
+		d.mu.Lock()
+		d.connected = true
+		d.lastSeen = time.Now().UTC()
+		d.mu.Unlock()
+		s.updateDeviceLastSeen(d)
 	case *events.Disconnected:
-		s.mu.Lock()
-		s.connected = false
-		s.lastSeen = time.Now().UTC()
-		s.mu.Unlock()
+		d.mu.Lock()
+		d.connected = false
+		d.lastSeen = time.Now().UTC()
+		d.mu.Unlock()
+		s.updateDeviceLastSeen(d)
 	case *events.LoggedOut:
-		s.mu.Lock()
-		s.connected = false
-		s.paired = false
-		s.qrReady = false
-		s.qrCode = ""
-		s.qrPNG = ""
-		s.lastSeen = time.Now().UTC()
-		s.mu.Unlock()
-		if s.client != nil {
-			s.client.Disconnect()
+		d.mu.Lock()
+		d.connected = false
+		d.paired = false
+		d.qrReady = false
+		d.qrCode = ""
+		d.qrPNG = ""
+		d.lastSeen = time.Now().UTC()
+		d.mu.Unlock()
+		s.updateDeviceLastSeen(d)
+		if d.client != nil {
+			d.client.Disconnect()
 		}
-		go s.startQRLoop()
+		go d.startQRLoop()
 	case *events.Message:
 		if v.Info.IsFromMe {
 			return
@@ -220,23 +472,23 @@ func (s *Service) eventHandler(evt any) {
 			}
 		}
 		phone := v.Info.Sender.User
-		s.logMessage("in", phone, text)
-		reply := s.handleCommand(phone, text)
+		s.logMessage("in", phone, text, d.id)
+		reply := handleCommandText(d, text)
 		if reply != "" {
-			s.sendText(phone, reply)
+			d.sendText(phone, reply)
 		}
 	}
 }
 
-func (s *Service) handleCommand(phone, text string) string {
+func handleCommandText(d *deviceRuntime, text string) string {
 	text = strings.TrimSpace(strings.ToLower(text))
 	switch text {
 	case "help":
 		return "Perintah: help, status, ping"
 	case "status":
-		s.mu.Lock()
-		connected := s.connected
-		s.mu.Unlock()
+		d.mu.Lock()
+		connected := d.connected
+		d.mu.Unlock()
 		if connected {
 			return "Status: terhubung"
 		}
@@ -248,36 +500,345 @@ func (s *Service) handleCommand(phone, text string) string {
 	}
 }
 
-func (s *Service) sendText(phone, text string) {
+func (d *deviceRuntime) sendText(phone, text string) {
 	jid := types.NewJID(phone, types.DefaultUserServer)
 	msg := &waE2E.Message{Conversation: proto.String(text)}
-	s.sendMu.Lock()
-	defer s.sendMu.Unlock()
-	if _, err := s.client.SendMessage(context.Background(), jid, msg); err != nil {
+	d.sendMu.Lock()
+	defer d.sendMu.Unlock()
+	if _, err := d.client.SendMessage(context.Background(), jid, msg); err != nil {
 		log.Printf("whatsapp send: %v", err)
 		return
 	}
-	s.logMessage("out", phone, text)
+	d.service.logMessage("out", phone, text, d.id)
 }
 
-func (s *Service) SendOTP(ctx context.Context, phone, code string) error {
+func (s *Service) updateDeviceLastSeen(d *deviceRuntime) {
+	d.mu.Lock()
+	last := d.lastSeen
+	d.mu.Unlock()
+	_, _ = s.db.Exec(`UPDATE whatsapp_devices SET last_seen = ? WHERE id = ?`, last.Format(time.RFC3339), d.id)
+}
+
+func (s *Service) Status() map[string]any {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	devices := make([]map[string]any, 0, len(s.devices))
+	connectedCount := 0
+	pairedCount := 0
+	qrReadyAny := false
+	var lastSeen time.Time
+	for _, d := range s.devices {
+		d.mu.Lock()
+		st := map[string]any{
+			"id":        d.id,
+			"label":     d.label,
+			"connected": d.connected,
+			"paired":    d.paired,
+			"qr_ready":  d.qrReady,
+			"last_seen": d.lastSeen.Format(time.RFC3339),
+			"is_default": d.isDefault,
+		}
+		if d.client != nil && d.client.Store != nil && d.client.Store.ID != nil {
+			st["device_jid"] = d.client.Store.ID.String()
+		}
+		d.mu.Unlock()
+		if b, _ := st["connected"].(bool); b {
+			connectedCount++
+		}
+		if b, _ := st["paired"].(bool); b {
+			pairedCount++
+		}
+		if b, _ := st["qr_ready"].(bool); b {
+			qrReadyAny = true
+		}
+		if d.lastSeen.After(lastSeen) {
+			lastSeen = d.lastSeen
+		}
+		devices = append(devices, st)
+	}
+	if lastSeen.IsZero() {
+		lastSeen = time.Now().UTC()
+	}
+	return map[string]any{
+		"connected":    connectedCount > 0,
+		"paired":       pairedCount > 0,
+		"qr_ready":     qrReadyAny,
+		"last_seen":    lastSeen.Format(time.RFC3339),
+		"devices":      devices,
+		"device_count": len(s.devices),
+	}
+}
+
+func (s *Service) ActiveClientCount() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	count := 0
+	for _, d := range s.devices {
+		d.mu.Lock()
+		connected := d.connected
+		paired := d.paired
+		d.mu.Unlock()
+		if connected && paired && d.client != nil && d.client.IsConnected() && d.client.IsLoggedIn() {
+			count++
+		}
+	}
+	if count == 0 {
+		// fallback to client state
+		for _, d := range s.devices {
+			if d.client != nil && d.client.IsConnected() && d.client.IsLoggedIn() {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+func (s *Service) QRCodePNG() (string, bool) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, d := range s.devices {
+		d.mu.Lock()
+		if d.qrReady {
+			png := d.qrPNG
+			d.mu.Unlock()
+			return png, true
+		}
+		d.mu.Unlock()
+	}
+	return "", false
+}
+
+func (s *Service) DeviceQRCodePNG(id, userID string) (string, bool) {
+	s.mu.RLock()
+	d, ok := s.devices[id]
+	s.mu.RUnlock()
+	if !ok {
+		return "", false
+	}
+	d.mu.Lock()
+	if d.userID != "" && d.userID != userID {
+		d.mu.Unlock()
+		return "", false
+	}
+	d.mu.Unlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.qrReady {
+		return "", false
+	}
+	return d.qrPNG, true
+}
+
+func (s *Service) ListDevices(userID string) []map[string]any {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := []map[string]any{}
+	for _, d := range s.devices {
+		d.mu.Lock()
+		if d.userID != "" && d.userID != userID {
+			d.mu.Unlock()
+			continue
+		}
+		st := map[string]any{
+			"id":         d.id,
+			"label":      d.label,
+			"connected":  d.connected,
+			"paired":     d.paired,
+			"qr_ready":   d.qrReady,
+			"last_seen":  d.lastSeen.Format(time.RFC3339),
+			"is_default": d.isDefault,
+		}
+		if d.client != nil && d.client.Store != nil && d.client.Store.ID != nil {
+			st["device_jid"] = d.client.Store.ID.String()
+		}
+		d.mu.Unlock()
+		out = append(out, st)
+	}
+	return out
+}
+
+func (s *Service) DeviceStatus(id, userID string) (map[string]any, bool) {
+	s.mu.RLock()
+	d, ok := s.devices[id]
+	s.mu.RUnlock()
+	if !ok {
+		return nil, false
+	}
+	d.mu.Lock()
+	if d.userID != "" && d.userID != userID {
+		d.mu.Unlock()
+		return nil, false
+	}
+	d.mu.Unlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	st := map[string]any{
+		"id":         d.id,
+		"label":      d.label,
+		"connected":  d.connected,
+		"paired":     d.paired,
+		"qr_ready":   d.qrReady,
+		"last_seen":  d.lastSeen.Format(time.RFC3339),
+		"is_default": d.isDefault,
+	}
+	if d.client != nil && d.client.Store != nil && d.client.Store.ID != nil {
+		st["device_jid"] = d.client.Store.ID.String()
+	}
+	return st, true
+}
+
+func (s *Service) CreateDevice(label, userID string) (string, error) {
+	maxDevices := getMaxDevices()
+	s.mu.Lock()
+	if maxDevices > 0 && len(s.devices) >= maxDevices {
+		s.mu.Unlock()
+		return "", fmt.Errorf("device limit reached")
+	}
+	if userID != "" {
+		for _, d := range s.devices {
+			d.mu.Lock()
+			owned := d.userID == userID
+			d.mu.Unlock()
+			if owned {
+				s.mu.Unlock()
+				return "", fmt.Errorf("device already exists")
+			}
+		}
+	}
+	id := newID()
+	if strings.TrimSpace(label) == "" {
+		label = fmt.Sprintf("Device %d", len(s.devices)+1)
+	}
+	sd := s.container.NewDevice()
+	rt := &deviceRuntime{
+		service:     s,
+		id:          id,
+		storeDevice: sd,
+		label:       label,
+		isDefault:   len(s.devices) == 0,
+		pairedAt:    time.Now().UTC(),
+		userID:      userID,
+	}
+	client := whatsmeow.NewClient(sd, waLog.Noop)
+	client.AddEventHandler(func(evt any) { s.deviceEventHandler(rt, evt) })
+	rt.client = client
+	s.devices[id] = rt
+	if rt.isDefault {
+		s.defaultID = id
+	}
+	s.mu.Unlock()
+	go rt.startQRLoop()
+	return id, nil
+}
+
+func (s *Service) DeleteDevice(ctx context.Context, id, userID string) error {
+	s.mu.Lock()
+	rt, ok := s.devices[id]
+	if !ok {
+		s.mu.Unlock()
+		return fmt.Errorf("device not found")
+	}
+	if rt.userID != "" && rt.userID != userID {
+		s.mu.Unlock()
+		return fmt.Errorf("device not found")
+	}
+	delete(s.devices, id)
+	if s.defaultID == id {
+		s.defaultID = ""
+	}
+	s.mu.Unlock()
+
+	if rt.client != nil {
+		_ = rt.client.Logout(ctx)
+		rt.client.Disconnect()
+	}
+	if rt.storeDevice != nil && rt.storeDevice.ID != nil {
+		_ = s.container.DeleteDevice(ctx, rt.storeDevice)
+	}
+	_ = s.deleteDeviceMeta(id)
+	s.ensureDefault()
+	return nil
+}
+
+func (s *Service) Logout() {
+	d, _ := s.selectDevice("")
+	if d == nil {
+		return
+	}
+	if d.client != nil {
+		_ = d.client.Logout(context.Background())
+		d.client.Disconnect()
+	}
+	d.mu.Lock()
+	d.connected = false
+	d.paired = false
+	d.qrReady = false
+	d.qrCode = ""
+	d.qrPNG = ""
+	d.lastSeen = time.Now().UTC()
+	d.mu.Unlock()
+	go d.startQRLoop()
+}
+
+func (s *Service) selectDevice(deviceID string) (*deviceRuntime, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if deviceID != "" {
+		if d, ok := s.devices[deviceID]; ok {
+			return d, nil
+		}
+		return nil, fmt.Errorf("device not found")
+	}
+	if s.defaultID != "" {
+		if d, ok := s.devices[s.defaultID]; ok {
+			return d, nil
+		}
+	}
+	for _, d := range s.devices {
+		d.mu.Lock()
+		connected := d.connected
+		d.mu.Unlock()
+		if connected && d.client != nil && d.client.IsConnected() && d.client.IsLoggedIn() {
+			return d, nil
+		}
+	}
+	for _, d := range s.devices {
+		d.mu.Lock()
+		paired := d.paired
+		d.mu.Unlock()
+		if paired {
+			return d, nil
+		}
+	}
+	for _, d := range s.devices {
+		return d, nil
+	}
+	return nil, fmt.Errorf("no whatsapp device")
+}
+
+func (s *Service) SendOTP(ctx context.Context, phone, code, deviceID string) error {
 	phone = normalizePhone(phone)
 	if phone == "" {
 		return fmt.Errorf("invalid phone")
 	}
-	if s.client == nil {
-		return fmt.Errorf("whatsapp belum terhubung")
-	}
-	msg := "Kode OTP Anda: " + code + ". Berlaku 5 menit."
-	s.sendMu.Lock()
-	jid := types.NewJID(phone, types.DefaultUserServer)
-	wmsg := &waE2E.Message{Conversation: proto.String(msg)}
-	_, err := s.client.SendMessage(ctx, jid, wmsg)
-	s.sendMu.Unlock()
+	d, err := s.selectDevice(deviceID)
 	if err != nil {
 		return err
 	}
-	s.logMessage("out", phone, "OTP sent")
+	if d.client == nil {
+		return fmt.Errorf("whatsapp belum terhubung")
+	}
+	msg := "Kode OTP Anda: " + code + ". Berlaku 5 menit."
+	d.sendMu.Lock()
+	jid := types.NewJID(phone, types.DefaultUserServer)
+	wmsg := &waE2E.Message{Conversation: proto.String(msg)}
+	_, err = d.client.SendMessage(ctx, jid, wmsg)
+	d.sendMu.Unlock()
+	if err != nil {
+		return err
+	}
+	s.logMessage("out", phone, "OTP sent", d.id)
 	return nil
 }
 
@@ -333,51 +894,6 @@ func (s *Service) VerifyOTP(phone, code string) bool {
 	return true
 }
 
-func (s *Service) Logout() {
-	if s.client != nil {
-		_ = s.client.Logout(context.Background())
-		s.client.Disconnect()
-	}
-	s.mu.Lock()
-	s.connected = false
-	s.paired = false
-	s.qrReady = false
-	s.qrCode = ""
-	s.qrPNG = ""
-	s.lastSeen = time.Now().UTC()
-	s.mu.Unlock()
-	go s.startQRLoop()
-}
-
-func (s *Service) Status() map[string]any {
-	s.mu.Lock()
-	connected := s.connected
-	paired := s.paired
-	qrReady := s.qrReady
-	lastSeen := s.lastSeen
-	s.mu.Unlock()
-
-	if s.client != nil {
-		connected = s.client.IsConnected() && s.client.IsLoggedIn()
-		paired = s.client.Store != nil && s.client.Store.ID != nil && s.client.IsLoggedIn()
-	}
-	return map[string]any{
-		"connected": connected,
-		"paired":    paired,
-		"qr_ready":  qrReady,
-		"last_seen": lastSeen.Format(time.RFC3339),
-	}
-}
-
-func (s *Service) QRCodePNG() (string, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !s.qrReady {
-		return "", false
-	}
-	return s.qrPNG, true
-}
-
 func (s *Service) LinkPhone(phone, userID string) {
 	phone = normalizePhone(phone)
 	if phone == "" {
@@ -396,12 +912,19 @@ func (s *Service) UserForPhone(phone string) (string, bool) {
 	return userID, true
 }
 
-func (s *Service) logMessage(direction, phone, body string) {
+func (s *Service) logMessage(direction, phone, body, deviceID string) {
 	id := newID()
 	_, _ = s.db.Exec(
-		`INSERT INTO message_log (id, direction, phone, body, created_at) VALUES (?, ?, ?, ?, ?)`,
-		id, direction, normalizePhone(phone), body, time.Now().UTC().Format(time.RFC3339),
+		`INSERT INTO message_log (id, direction, phone, body, created_at, device_id) VALUES (?, ?, ?, ?, ?, ?)`,
+		id, direction, normalizePhone(phone), body, time.Now().UTC().Format(time.RFC3339), nullString(deviceID),
 	)
+}
+
+func nullString(v string) any {
+	if strings.TrimSpace(v) == "" {
+		return nil
+	}
+	return v
 }
 
 func (s *Service) RunCleanup() {
@@ -411,6 +934,7 @@ func (s *Service) RunCleanup() {
 		cutoff := time.Now().UTC().Add(-retentionPeriod).Format(time.RFC3339)
 		_, _ = s.db.Exec(`DELETE FROM message_log WHERE created_at < ?`, cutoff)
 		_, _ = s.db.Exec(`DELETE FROM otp_requests WHERE expires_at < ?`, cutoff)
+		_, _ = s.db.Exec(`DELETE FROM whatsapp_devices WHERE paired_at < ? AND device_jid NOT IN (SELECT device_jid FROM whatsapp_devices)`, cutoff)
 	}
 }
 
@@ -443,6 +967,40 @@ func (s *Service) AllowRateLimit(phone, source string) bool {
 		s.sourceRates[source] = b
 	}
 	return true
+}
+
+func (s *Service) Close() {
+	if s.db != nil {
+		_ = s.db.Close()
+	}
+	if s.container != nil {
+		_ = s.container.Close()
+	}
+}
+
+func getMaxDevices() int {
+	raw := os.Getenv("WHATSAPP_MAX_DEVICES")
+	if strings.TrimSpace(raw) == "" {
+		return 10
+	}
+	n := 0
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return 10
+		}
+		n = n*10 + int(c-'0')
+	}
+	if n < 1 {
+		return 10
+	}
+	return n
+}
+
+func boolToInt(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
 }
 
 func NormalizePhone(phone string) string {

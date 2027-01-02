@@ -145,6 +145,23 @@ type capacityResponse struct {
 	Process         processCapacity      `json:"process"`
 	DatabasePool    databasePoolCapacity `json:"database_pool"`
 	TenantDBHandles tenantHandleCapacity `json:"tenant_database_handles"`
+	Modules         map[string]any       `json:"modules,omitempty"`
+}
+
+// CapacityProvider lets a module expose its own runtime counters in
+// GET /health/capacity without the core package importing the module.
+type CapacityProvider func() any
+
+var (
+	capacityProviders   = map[string]CapacityProvider{}
+	capacityProvidersMu sync.RWMutex
+)
+
+// RegisterCapacityProvider adds a module-level capacity snapshot provider.
+func RegisterCapacityProvider(name string, provider CapacityProvider) {
+	capacityProvidersMu.Lock()
+	defer capacityProvidersMu.Unlock()
+	capacityProviders[name] = provider
 }
 
 func (a *App) health(w http.ResponseWriter, r *http.Request) {
@@ -226,6 +243,18 @@ func (a *App) capacity(w http.ResponseWriter, _ *http.Request) {
 			AvailableHandles: max(0, tenantStats.maxHandles-tenantStats.openHandles-tenantStats.openingHandles),
 		},
 	}
+
+	capacityProvidersMu.RLock()
+	providers := make(map[string]CapacityProvider, len(capacityProviders))
+	for name, provider := range capacityProviders {
+		providers[name] = provider
+	}
+	capacityProvidersMu.RUnlock()
+	modules := make(map[string]any, len(providers))
+	for name, provider := range providers {
+		modules[name] = provider()
+	}
+	response.Modules = modules
 
 	w.Header().Set("Cache-Control", "no-store")
 	JSON(w, http.StatusOK, response)

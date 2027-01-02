@@ -197,7 +197,7 @@ describe("AppShell mobile navigation", () => {
       name: t("app.nav.settings"),
     });
     expect(
-      within(settingsDialog).getByText(t("app.settings.account")),
+      within(settingsDialog).getByRole("heading", { name: t("app.settings.account") }),
     ).toBeTruthy();
     await waitFor(() =>
       expect((navigationDialog as HTMLDialogElement).open).toBe(false),
@@ -242,13 +242,6 @@ describe("AppShell account settings", () => {
     expect(within(dialog).getByText(email)).toBeTruthy();
 
     const accountCard = within(dialog).getByText(email).closest(".card");
-    const preferenceCard = within(dialog)
-      .getByRole("group", { name: "Bahasa / Language" })
-      .closest(".card");
-    expect(accountCard).toBeTruthy();
-    expect(preferenceCard).toBeTruthy();
-    expect((accountCard as HTMLElement).style.borderRadius).toBe("4px");
-    expect((preferenceCard as HTMLElement).style.borderRadius).toBe("4px");
 
     const nameField = within(dialog).getByPlaceholderText(
       t("auth.onboarding.name_sub"),
@@ -263,6 +256,18 @@ describe("AppShell account settings", () => {
       expect(element.className).toContain("border-slate-200");
       expect(element.className).toContain("dark:border-slate-800");
     }
+
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: t("app.settings.preferences") }),
+    );
+
+    const preferenceCard = within(dialog)
+      .getByRole("group", { name: "Bahasa / Language" })
+      .closest(".card");
+    expect(accountCard).toBeTruthy();
+    expect(preferenceCard).toBeTruthy();
+    expect((accountCard as HTMLElement).style.borderRadius).toBe("4px");
+    expect((preferenceCard as HTMLElement).style.borderRadius).toBe("4px");
 
     expect(
       within(dialog).getByRole("group", { name: "Bahasa / Language" }),

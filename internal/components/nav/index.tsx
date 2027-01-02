@@ -161,6 +161,8 @@ export type SiteNavProps = {
   username?: string;
   /** Username (identifier) pengguna untuk tampilan akun. */
   accountUsername?: string;
+  /** Nomor telepon pengguna untuk tampilan akun. */
+  accountPhone?: string;
   /** Nama tampilan pengguna untuk inisial avatar. */
   displayName?: string;
   /** Membuka panel pengaturan akun untuk pengguna aktif. */

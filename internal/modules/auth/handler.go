@@ -292,7 +292,7 @@ func (h *Handler) me(w http.ResponseWriter, r *http.Request) {
 	if ids, err := h.service.UserIdentifiers(user.ID); err == nil && ids != nil {
 		contactEmail = ids["email"]
 	}
-	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "username": user.Username, "contact_email": contactEmail, "display_name": user.DisplayName}})
+	framework.JSON(w, http.StatusOK, map[string]any{"user": map[string]string{"id": user.ID, "email": user.Email, "username": user.Username, "phone": user.Phone, "contact_email": contactEmail, "display_name": user.DisplayName}})
 }
 
 func (h *Handler) updateDisplayName(w http.ResponseWriter, r *http.Request) {
