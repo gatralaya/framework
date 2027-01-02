@@ -8,7 +8,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
-import { IconBrandWhatsapp, IconCoin } from "@tabler/icons-react";
+import { IconCoin } from "@tabler/icons-react";
 import { getLang, t } from "../i18n";
 import { AppShell, PageTitle } from "../shell";
 import { Card } from "../../../../components/card";
@@ -612,6 +612,15 @@ export function App({ initial }: { initial: Initial }) {
   const [user, , loading] = useCurrentUser(initial?.user ?? null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("settings") === "whatsapp") {
+      window.dispatchEvent(
+        new CustomEvent("gatra:open-settings", { detail: { tab: "whatsapp" } }),
+      );
+    }
+  }, []);
+
+  useEffect(() => {
     if (!user) return;
     if (window.location.pathname === "/app") {
       window.history.replaceState(
@@ -687,33 +696,6 @@ export function App({ initial }: { initial: Initial }) {
     }
   }
 
-  const whatsappCard = (
-    <button
-      key="whatsapp-connect"
-      type="button"
-      onClick={() =>
-        window.dispatchEvent(
-          new CustomEvent("gatra:open-settings", {
-            detail: { tab: "whatsapp" },
-          }),
-        )
-      }
-      className="card group flex min-h-36 flex-col justify-between rounded p-3 text-left text-sm transition hover:border-sky-300 hover:shadow-md sm:min-h-40 sm:p-6 sm:text-base dark:hover:border-sky-800 md:p-8"
-    >
-      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-4">
-        <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center border border-slate-200 bg-slate-50 text-slate-500 transition-colors sm:h-9 sm:w-9 group-hover:border-sky-200 group-hover:bg-sky-50 group-hover:text-sky-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:group-hover:border-sky-800 dark:group-hover:bg-sky-950 dark:group-hover:text-sky-400">
-          <IconBrandWhatsapp className="h-5 w-5" />
-        </span>
-        <span className="min-w-0 break-words font-semibold tracking-tight">
-          Koneksi WhatsApp
-        </span>
-      </div>
-      <span className="mt-4 flex items-end justify-between gap-4 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-        <span>Kelola perangkat WhatsApp Anda.</span>
-      </span>
-    </button>
-  );
-
   return (
     <AppShell
       title={
@@ -776,12 +758,7 @@ export function App({ initial }: { initial: Initial }) {
             <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
               {(() => {
                 const nodes = [];
-                let inserted = false;
                 for (const item of shortcutFeatures) {
-                  if (!inserted && item.key === "feed") {
-                    nodes.push(whatsappCard);
-                    inserted = true;
-                  }
                   nodes.push(
                     <a
                       key={item.key}
@@ -804,14 +781,12 @@ export function App({ initial }: { initial: Initial }) {
                     </a>,
                   );
                 }
-                if (!inserted) nodes.push(whatsappCard);
                 return nodes;
               })()}
             </div>
           )}
           {shortcutFeatures.length === 0 && (
             <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-2 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {whatsappCard}
             </div>
           )}
         </div>

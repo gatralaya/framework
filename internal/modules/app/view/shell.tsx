@@ -10,7 +10,6 @@ import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
 import { Modal } from "../../../components/modal";
 import { Card } from "../../../components/card";
-import { Dropdown } from "../../../components/dropdown";
 import { Avatar } from "../../../components/avatar";
 import { logoutAndRedirect } from "../../../components/user-menu";
 import { updateSettings } from "../../auth/view/api";
@@ -278,36 +277,10 @@ export function AppShell({
   const [accountDisplayName, setAccountDisplayName] = useState(navDisplayName);
   const [displayNameDraft, setDisplayNameDraft] = useState(navDisplayName);
   const [phoneDraft, setPhoneDraft] = useState("");
-  const [waDevices, setWaDevices] = useState<any[]>([]);
-  const [waLoading, setWaLoading] = useState(false);
-  const [waCreating, setWaCreating] = useState(false);
-  const [waError, setWaError] = useState("");
-  const [waToken, setWaToken] = useState("");
-  const [waTokenError, setWaTokenError] = useState("");
-  const [waTo, setWaTo] = useState("");
-  const [waType, setWaType] = useState("text");
-  const [waText, setWaText] = useState("");
-  const [waMediaUrl, setWaMediaUrl] = useState("");
-  const [waSending, setWaSending] = useState(false);
-  const [waSendError, setWaSendError] = useState("");
-  const [waSendResult, setWaSendResult] = useState("");
-  const [qrTick, setQrTick] = useState(0);
   const [emailDraft, setEmailDraft] = useState(accountEmail && accountEmail.includes("@") ? accountEmail : "");
   const [usernameDraft, setUsernameDraft] = useState("");
   const [accountError, setAccountError] = useState("");
-  const [settingsTab, setSettingsTab] = useState<"account" | "preferences" | "whatsapp">("account");
-
-  useEffect(() => {
-    const handler = (event: Event) => {
-      const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab;
-      if (tab === "account" || tab === "preferences" || tab === "whatsapp") {
-        setSettingsTab(tab);
-      }
-      setAccountPanelOpen(true);
-    };
-    window.addEventListener("gatra:open-settings", handler);
-    return () => window.removeEventListener("gatra:open-settings", handler);
-  }, []);
+  const [settingsTab, setSettingsTab] = useState<"account" | "preferences">("account");
 
   useEffect(() => {
     if (accountUsername && !accountUsername.includes("@")) {
@@ -320,150 +293,6 @@ export function AppShell({
     setEmailDraft(accountEmail && accountEmail.includes("@") ? accountEmail : "");
     setPhoneDraft(accountPhone);
   }, [accountEmail, navDisplayName, accountPhone]);
-
-  const loadWaDevices = async () => {
-    setWaLoading(true);
-    setWaError("");
-    try {
-      const res = await fetch("/api/whatsapp/devices", { credentials: "include" });
-      if (!res.ok) {
-        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
-        throw new Error("gagal memuat perangkat (" + res.status + ")");
-      }
-      const data = await res.json();
-      setWaDevices(Array.isArray(data.devices) ? data.devices : []);
-    } catch (err) {
-      setWaError(err instanceof Error ? err.message : "error");
-    } finally {
-      setWaLoading(false);
-    }
-  };
-
-  const loadWaToken = async () => {
-    setWaTokenError("");
-    try {
-      const res = await fetch("/api/whatsapp/token", { credentials: "include" });
-      if (!res.ok) {
-        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
-        throw new Error("gagal mengambil token (" + res.status + ")");
-      }
-      const data = await res.json();
-      setWaToken(typeof data.token === "string" ? data.token : "");
-    } catch (err) {
-      setWaTokenError(err instanceof Error ? err.message : "error");
-    }
-  };
-
-  const regenerateWaToken = async () => {
-    setWaTokenError("");
-    try {
-      const res = await fetch("/api/auth/token/regenerate", {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!res.ok) {
-        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
-        throw new Error("gagal regenerate token (" + res.status + ")");
-      }
-      const data = await res.json();
-      setWaToken(typeof data.token === "string" ? data.token : "");
-    } catch (err) {
-      setWaTokenError(err instanceof Error ? err.message : "error");
-    }
-  };
-
-  const sendWaMessage = async () => {
-    setWaSendError("");
-    setWaSendResult("");
-    const recipients = waTo
-      .split(",")
-      .map((v) => v.trim())
-      .filter((v) => v !== "");
-    if (recipients.length === 0) {
-      setWaSendError("nomor tujuan wajib diisi");
-      return;
-    }
-    if (waType !== "text" && !waMediaUrl.trim()) {
-      setWaSendError("media URL wajib diisi");
-      return;
-    }
-    for (const r of recipients) {
-      if (!/^\+?[0-9]{9,15}$/.test(r.replace(/[\s-]/g, ""))) {
-        setWaSendError("nomor tidak valid: " + r);
-        return;
-      }
-    }
-    setWaSending(true);
-    try {
-      const sent: string[] = [];
-      setWaSendResult("0/" + recipients.length + " pending");
-      for (const recipient of recipients) {
-        const res = await fetch("/api/whatsapp/send", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-          to: recipient,
-          type: waType,
-          text: waText,
-          media_url: waMediaUrl,
-        }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error(data?.error || "gagal mengirim pesan (" + res.status + ")");
-        }
-        sent.push(data?.to || recipient);
-        setWaSendResult(sent.length + "/" + recipients.length + " terkirim");
-      }
-      setWaSendResult(recipients.length + "/" + recipients.length + " sent");
-      setWaText("");
-      setWaMediaUrl("");
-      window.setTimeout(() => setWaSendResult(""), 4000);
-    } catch (err) {
-      setWaSendError(err instanceof Error ? err.message : "error");
-    } finally {
-      setWaSending(false);
-    }
-  };
-
-  const copyWaToken = async () => {
-    setWaTokenError("");
-    try {
-      const res = await fetch("/api/whatsapp/token", { credentials: "include" });
-      if (!res.ok) {
-        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
-        throw new Error("gagal mengambil token (" + res.status + ")");
-      }
-      const data = await res.json();
-      const token = typeof data.token === "string" ? data.token : "";
-      setWaToken(token);
-      if (token && navigator.clipboard) {
-        await navigator.clipboard.writeText(token);
-      }
-    } catch (err) {
-      setWaTokenError(err instanceof Error ? err.message : "error");
-    }
-  };
-
-  useEffect(() => {
-    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
-    void loadWaDevices();
-    const timer = window.setInterval(() => void loadWaDevices(), 5000);
-    return () => window.clearInterval(timer);
-  }, [accountPanelOpen, settingsTab]);
-
-  useEffect(() => {
-    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
-    void loadWaToken();
-  }, [accountPanelOpen, settingsTab]);
-
-  useEffect(() => {
-    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
-    const timer = window.setInterval(() => setQrTick((n) => n + 1), 10000);
-    return () => window.clearInterval(timer);
-  }, [accountPanelOpen, settingsTab]);
-
 
   const desktopNav = siteNav
     ? cloneElement(siteNav, {
@@ -636,7 +465,7 @@ export function AppShell({
       >
         <div className="space-y-6 p-4 sm:p-6">
           <div className="flex gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
-            {(["account", "preferences", "whatsapp"] as const).map((tab) => (
+            {(["account", "preferences"] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
@@ -649,9 +478,7 @@ export function AppShell({
               >
                 {tab === "account"
                   ? t("app.settings.account")
-                  : tab === "preferences"
-                    ? t("app.settings.preferences")
-                    : t("app.settings.whatsapp")}
+                  : t("app.settings.preferences")}
               </button>
             ))}
           </div>
@@ -791,233 +618,6 @@ export function AppShell({
               </div>
             </Card>
           </section>
-          )}
-
-          {settingsTab === "whatsapp" && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">
-                  {t("app.settings.whatsapp")}
-                </h3>
-                {waDevices.length === 0 && (
-                  <Button
-                    variant="secondary"
-                    className="border-slate-200 dark:border-slate-800"
-                    disabled={waCreating}
-                    onClick={async () => {
-                      setWaCreating(true);
-                      setWaError("");
-                      try {
-                        const res = await fetch("/api/whatsapp/devices", {
-                          method: "POST",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ label: "Perangkat saya" }),
-                          credentials: "include",
-                        });
-                        if (!res.ok) throw new Error("gagal membuat perangkat");
-                        await loadWaDevices();
-                      } catch (err) {
-                        setWaError(err instanceof Error ? err.message : "error");
-                      } finally {
-                        setWaCreating(false);
-                      }
-                    }}
-                  >
-                    {waCreating ? t("auth.form.loading") : "Hubungkan WhatsApp"}
-                  </Button>
-                )}
-              </div>
-              {waError && (
-                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                  {waError}
-                </p>
-              )}
-              <Card className="space-y-2 p-3">
-                <h4 className="text-sm font-medium">Kirim pesan</h4>
-                <input
-                  className="input w-full border-slate-200 dark:border-slate-800"
-                  placeholder="Nomor tujuan (pisahkan dengan koma)"
-                  value={waTo}
-                  onChange={(e) => setWaTo(e.target.value)}
-                />
-                <div className="w-full">
-                <Dropdown
-                  id="wa-type"
-                  ariaLabel="Tipe pesan"
-                  value={waType}
-                  options={[
-                    { value: "text", label: "Teks" },
-                    { value: "image", label: "Gambar" },
-                    { value: "video", label: "Video" },
-                    { value: "document", label: "Dokumen" },
-                  ]}
-                  onChange={(v) => setWaType(v)}
-                  triggerClassName="w-full !px-3 !py-2 !text-sm justify-between"
-                />
-                </div>
-                {waType !== "text" && (
-                  <>
-                    <input
-                      type="file"
-                      className="input w-full border-slate-200 dark:border-slate-800"
-                      accept={
-                        waType === "image"
-                          ? "image/*"
-                          : waType === "video"
-                            ? "video/*"
-                            : "*/*"
-                      }
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          if (typeof reader.result === "string") {
-                            setWaMediaUrl(reader.result);
-                          }
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                    <input
-                      className="input w-full border-slate-200 dark:border-slate-800"
-                      placeholder="atau URL media"
-                      value={waMediaUrl}
-                      onChange={(e) => setWaMediaUrl(e.target.value)}
-                    />
-                    {waType === "image" && waMediaUrl && (
-                      <img
-                        src={waMediaUrl}
-                        alt="Preview"
-                        className="h-32 w-32 rounded border border-slate-200 object-cover dark:border-slate-800"
-                      />
-                    )}
-                  </>
-                )}
-                <textarea
-                  className="input w-full border-slate-200 dark:border-slate-800"
-                  placeholder="Pesan / caption"
-                  value={waText}
-                  onChange={(e) => setWaText(e.target.value)}
-                  rows={3}
-                />
-                <Button
-                  variant="secondary"
-                  className="w-full border-slate-200 dark:border-slate-800 sm:w-auto"
-                  disabled={waSending || !waTo.trim() || (waType === "text" && !waText.trim())}
-                  onClick={() => void sendWaMessage()}
-                >
-                  {waSending ? "Mengirim..." : "Kirim"}
-                </Button>
-                {waSendResult && (
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400">{waSendResult}</p>
-                )}
-                {waSendError && (
-                  <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                    {waSendError}
-                  </p>
-                )}
-              </Card>
-              {waLoading && waDevices.length === 0 ? (
-                <p className="text-xs text-slate-500">{t("auth.form.loading")}</p>
-              ) : waDevices.length === 0 ? (
-                <Card className="p-4 text-sm text-slate-600 dark:text-slate-300">
-                  Belum ada perangkat. Tambah perangkat lalu pindai QR.
-                </Card>
-              ) : (
-                <div className="space-y-3">
-                  {waDevices.map((d: any) => (
-                    <Card key={d.id} className="p-3 text-sm text-slate-600 dark:text-slate-300 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium">{d.label || d.id}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span
-                            className={`inline-block h-2.5 w-2.5 rounded-full ${
-                              d.connected ? "bg-emerald-500" : "bg-slate-400"
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className={d.connected ? "font-medium text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}>
-                            {d.connected ? "terhubung" : d.paired ? "terpairing" : "belum terpairing"}
-                          </span>
-                        </div>
-                        <Button
-                          variant="secondary"
-                          className="border-slate-200 dark:border-slate-800"
-                          onClick={async () => {
-                            try {
-                              const res = await fetch(`/api/whatsapp/devices/${d.id}`, {
-                                method: "DELETE",
-                                credentials: "include",
-                              });
-                              if (!res.ok) throw new Error("gagal menghapus");
-                              await loadWaDevices();
-                            } catch (err) {
-                              setWaError(err instanceof Error ? err.message : "error");
-                            }
-                          }}
-                        >
-                          Hapus
-                        </Button>
-                      </div>
-                      {!d.paired && (
-                        <div className="flex flex-col items-center gap-2">
-                          {d.qr_ready ? (
-                            <img
-                              src={`/api/whatsapp/devices/${d.id}/qr?t=${qrTick}`}
-                              alt="QR WhatsApp"
-                              className="h-32 w-32 border border-slate-200 bg-white p-1 dark:border-slate-700"
-                            />
-                          ) : (
-                            <div className="h-32 w-32 animate-pulse rounded border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800" />
-                          )}
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Pindai dengan WhatsApp di ponsel Anda.
-                          </p>
-                        </div>
-                      )}
-
-                    </Card>
-                  ))}
-                </div>
-              )}
-              <Card className="space-y-2 p-3">
-                <h4 className="text-sm font-medium">Token API</h4>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Gunakan token ini pada header Authorization: Bearer untuk API WhatsApp.
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="secondary"
-                    className="border-slate-200 dark:border-slate-800"
-                    onClick={() => void copyWaToken()}
-                  >
-                    Salin token
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    className="border-slate-200 dark:border-slate-800"
-                    onClick={() => void regenerateWaToken()}
-                  >
-                    Regenerate token
-                  </Button>
-                </div>
-                {waToken && (
-                  <input
-                    readOnly
-                    value={waToken}
-                    className="input w-full border-slate-200 text-xs dark:border-slate-800"
-                  />
-                )}
-                {waTokenError && (
-                  <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
-                    {waTokenError}
-                  </p>
-                )}
-              </Card>
-            </section>
           )}
 
           <div className="border-t border-slate-200 pt-4 dark:border-slate-800">

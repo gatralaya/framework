@@ -10,6 +10,8 @@ func Routes(h *Handler) []framework.Route {
 		{Method: "POST", Path: "/api/whatsapp/otp/send", Handler: h.sendOTP, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/whatsapp/send", Handler: h.send, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/whatsapp/token", Handler: h.token, Access: framework.AccessPrivate},
+		{Method: "GET", Path: "/api/whatsapp/greeting", Handler: h.getGreeting, Access: framework.AccessPrivate},
+		{Method: "PUT", Path: "/api/whatsapp/greeting", Handler: h.setGreeting, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/whatsapp/otp/verify", Handler: h.verifyOTP, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/whatsapp/logout", Handler: h.logout, Access: framework.AccessPrivate},
 

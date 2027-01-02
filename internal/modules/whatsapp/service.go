@@ -40,6 +40,9 @@ const (
 	maxOTPSendsIP    = 20
 )
 
+// BotMessageHandler is set by the whatsapp-bot module to process incoming messages.
+var BotMessageHandler func(deviceUserID, phone, text, messageID string)
+
 var (
 	ErrInvalidRecipient = errors.New("invalid recipient")
 	ErrEmptyText        = errors.New("text is required")
@@ -202,6 +205,10 @@ func (s *Service) migrate() error {
 	_, _ = s.db.Exec(`ALTER TABLE message_log ADD COLUMN user_id TEXT`)
 	_, _ = s.db.Exec(`ALTER TABLE message_log ADD COLUMN message_type TEXT`)
 	_, _ = s.db.Exec(`ALTER TABLE message_log ADD COLUMN status TEXT`)
+	_, _ = s.db.Exec(`CREATE TABLE IF NOT EXISTS whatsapp_greetings (
+		user_id TEXT PRIMARY KEY,
+		text TEXT NOT NULL DEFAULT ''
+	)`)
 	return nil
 }
 
@@ -489,10 +496,18 @@ func (s *Service) deviceEventHandler(d *deviceRuntime, evt any) {
 			}
 		}
 		phone := v.Info.Sender.User
+		log.Printf("whatsapp incoming from=%s text=%q", phone, text)
 		s.logMessage("in", phone, text, d.id)
 		reply := handleCommandText(d, text)
 		if reply != "" {
 			d.sendText(phone, reply)
+			return
+		}
+		log.Printf("whatsapp routing to bot handler phone=%s", phone)
+		if BotMessageHandler != nil {
+			go BotMessageHandler(d.userID, v.Info.Sender.String(), text, v.Info.ID)
+		} else {
+			log.Printf("whatsapp bot handler nil")
 		}
 	}
 }
@@ -513,7 +528,7 @@ func handleCommandText(d *deviceRuntime, text string) string {
 	case "ping":
 		return "pong"
 	default:
-		return "Perintah tidak dikenal. Ketik help."
+		return ""
 	}
 }
 
@@ -944,6 +959,26 @@ func (s *Service) logMessage(direction, phone, body, deviceID string) {
 	)
 }
 
+func (s *Service) GetGreeting(userID string) string {
+	if strings.TrimSpace(userID) == "" {
+		return ""
+	}
+	var text string
+	err := s.db.QueryRow(`SELECT text FROM whatsapp_greetings WHERE user_id = ?`, userID).Scan(&text)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(text)
+}
+
+func (s *Service) SetGreeting(userID, text string) error {
+	if strings.TrimSpace(userID) == "" {
+		return fmt.Errorf("user required")
+	}
+	_, err := s.db.Exec(`INSERT INTO whatsapp_greetings (user_id, text) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET text=excluded.text`, userID, text)
+	return err
+}
+
 func (s *Service) logMessageAudit(userID, direction, phone, body, deviceID, msgType, status string) {
 	id := newID()
 	_, _ = s.db.Exec(
@@ -1005,6 +1040,16 @@ func (s *Service) deviceForUser(userID, deviceID string) (*deviceRuntime, error)
 
 func (s *Service) Send(ctx context.Context, userID string, req SendMessageRequest) (string, error) {
 	phone := normalizePhone(req.To)
+	server := types.DefaultUserServer
+	if strings.Contains(strings.TrimSpace(req.To), "@") {
+		parts := strings.SplitN(strings.TrimSpace(req.To), "@", 2)
+		if u := normalizePhone(parts[0]); u != "" {
+			phone = u
+		}
+		if len(parts) == 2 && strings.TrimSpace(parts[1]) != "" {
+			server = strings.TrimSpace(parts[1])
+		}
+	}
 	if phone == "" || !digitsOnly(phone) {
 		return "", ErrInvalidRecipient
 	}
@@ -1113,7 +1158,7 @@ func (s *Service) Send(ctx context.Context, userID string, req SendMessageReques
 		body = req.Text
 	}
 
-	jid := types.NewJID(phone, types.DefaultUserServer)
+	jid := types.NewJID(phone, server)
 	d.sendMu.Lock()
 	resp, err := d.client.SendMessage(ctx, jid, msg)
 	d.sendMu.Unlock()

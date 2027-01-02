@@ -307,6 +307,32 @@ func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
 	framework.JSON(w, http.StatusOK, map[string]string{"token": tok, "user_id": userID})
 }
 
+func (h *Handler) getGreeting(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]string{"text": h.service.GetGreeting(userID)})
+}
+
+func (h *Handler) setGreeting(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	var req struct {
+		Text string `json:"text"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := h.service.SetGreeting(userID, req.Text); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
 func requestToken(r *http.Request) string {
 	if c, err := r.Cookie("gatra_session"); err == nil && c.Value != "" {
 		return c.Value

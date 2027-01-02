@@ -86,8 +86,8 @@
   "landing.features.eyebrow": "Features",
   "landing.features.title": "Start with tasks, grow into operations",
   "landing.features.subtitle": "Proven working patterns can extend to business processes, teams, schedules, and data.",
-  "landing.features.f1_title": "Simple, clean interface",
-  "landing.features.f1_desc": "Every page after sign-in stays focused and consistent, so important information is easy to find without visual clutter.",
+  "landing.features.f1_title": "WhatsApp Integration",
+  "landing.features.f1_desc": "Incoming WhatsApp bot, 60s auto-close sessions, time greeting, commands, task management, workspaces, invites, and token balance. <a href=\"http://localhost:3000/\">Open app</a>",
   "landing.features.f2_title": "Task management",
   "landing.features.f2_desc": "Manage tasks in Board, List, Backlog, and Archive views. Update status, search work, and keep every task easy to track.",
   "landing.features.f3_title": "Subtasks and collaboration",
@@ -1041,5 +1041,7 @@
   "err.sprint_id_required": "sprint_id is required",
   "err.sprint_chart_period_invalid": "sprint chart date range is invalid",
   "err.sprint_chart_period_too_long": "sprint chart date range cannot exceed 366 inclusive days",
-  "err.sprint_chart_failed": "failed to load sprint chart"
+  "err.sprint_chart_failed": "failed to load sprint chart",
+  "app.menu.whatsapp": "WhatsApp",
+  "app.dashboard.whatsapp_desc": "Manage WhatsApp devices and messages."
 }

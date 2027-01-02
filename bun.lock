@@ -61,6 +61,9 @@
     "internal/private/usage": {
       "name": "@gatra/usage",
     },
+    "internal/private/whatsapp-bot": {
+      "name": "@gatra/whatsapp-bot",
+    },
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.5.0", "", {}, "sha512-6OzddxPio9UiWTCemp4N8cYLV2ZN1ncRnV1cVGtve7dhPOtRkleRyx32GQCYSwDYgaHU3USMm84tNsvKzRCa1Q=="],
@@ -198,6 +201,8 @@
     "@gatra/tasks": ["@gatra/tasks@workspace:internal/modules/tasks"],
 
     "@gatra/usage": ["@gatra/usage@workspace:internal/private/usage"],
+
+    "@gatra/whatsapp-bot": ["@gatra/whatsapp-bot@workspace:internal/private/whatsapp-bot"],
 
     "@gatra/workspaces": ["@gatra/workspaces@workspace:internal/modules/workspaces"],
 

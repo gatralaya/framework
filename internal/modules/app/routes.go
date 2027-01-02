@@ -15,5 +15,6 @@ func rootRoutes(h *Handler) []framework.Route {
 func userRoutes(h *Handler) []framework.Route {
 	return []framework.Route{
 		{Method: "GET", Path: "/{username}/app", Handler: h.App, Access: framework.AccessPublic},
+		{Method: "GET", Path: "/{username}/whatsapp", Handler: h.App, Access: framework.AccessPublic},
 	}
 }

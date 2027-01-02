@@ -86,8 +86,8 @@
   "landing.features.eyebrow": "Fitur",
   "landing.features.title": "Mulai dari tugas, lanjutkan ke operasional",
   "landing.features.subtitle": "Pola kerja yang sudah teruji bisa dipakai untuk proses, tim, jadwal, dan data bisnis lainnya.",
-  "landing.features.f1_title": "Antarmuka sederhana dan bersih",
-  "landing.features.f1_desc": "Setiap halaman setelah login dirancang fokus dan konsisten, sehingga informasi penting mudah ditemukan tanpa gangguan visual.",
+  "landing.features.f1_title": "Integrasi Whatsapp",
+  "landing.features.f1_desc": "Bot WhatsApp masuk, sesi otomatis 60 detik, salam waktu, perintah, manajemen task, workspace, undangan, dan cek token. <a href=\"http://localhost:3000/\">Buka aplikasi</a>",
   "landing.features.f2_title": "Manajemen tugas",
   "landing.features.f2_desc": "Kelola tugas melalui tampilan Papan, Daftar tugas, Backlog, dan Arsip. Ubah status, cari tugas, serta pantau pekerjaan dengan mudah.",
   "landing.features.f3_title": "Subtask dan kolaborasi",
@@ -1041,5 +1041,7 @@
   "err.sprint_id_required": "sprint_id wajib diisi",
   "err.sprint_chart_period_invalid": "rentang periode chart sprint tidak valid",
   "err.sprint_chart_period_too_long": "rentang periode chart sprint maksimal 366 hari inklusif",
-  "err.sprint_chart_failed": "gagal memuat chart sprint"
+  "err.sprint_chart_failed": "gagal memuat chart sprint",
+  "app.menu.whatsapp": "WhatsApp",
+  "app.dashboard.whatsapp_desc": "Kelola perangkat dan pesan WhatsApp."
 }
