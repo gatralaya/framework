@@ -28,6 +28,7 @@ const targetPaths = {
   "messages-sent": "/messages",
   "messages-received": "/messages",
   usage: "/usage",
+  whatsapp: "/whatsapp",
 };
 const viewportArgs = process.argv.filter((arg) => arg.startsWith("--viewport="));
 const targetArgs = process.argv.filter((arg) => arg.startsWith("--target="));
@@ -59,6 +60,17 @@ mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ headless: true });
 
+async function pollJob(context, jobId) {
+  for (let i = 0; i < 60; i++) {
+    const res = await context.request.get(`${base}/api/jobs/${jobId}`);
+    const json = await res.json();
+    if (json.status === "done") return json.result || {};
+    if (json.status === "failed") throw new Error(`job failed: ${json.last_error}`);
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`job timeout: ${jobId}`);
+}
+
 async function authenticate(context) {
   const username = email.split("@")[0].toLowerCase().replace(/[^a-z0-9._-]/g, "") || "capture";
   const digest = [...email].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) >>> 0, 7);
@@ -68,12 +80,18 @@ async function authenticate(context) {
   });
   let createdJson = await created.json();
   const viaSetup = created.ok();
+  if (createdJson.job_id) {
+    createdJson = await pollJob(context, createdJson.job_id);
+  }
   if (!viaSetup) {
     // Akun sudah terdaftar: minta kode masuk untuk login.
     created = await context.request.post(`${base}/api/auth/otp/request`, {
       data: { email },
     });
     createdJson = await created.json();
+    if (createdJson.job_id) {
+      createdJson = await pollJob(context, createdJson.job_id);
+    }
   }
   if (!created.ok() || !createdJson.dev_code) {
     throw new Error(`OTP unavailable: ${JSON.stringify(createdJson)}`);

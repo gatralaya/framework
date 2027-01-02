@@ -138,8 +138,8 @@ func TestAppRoutesStayInTheirMountScopes(t *testing.T) {
 	if rootRoutes(handler)[0].Access != framework.AccessPublic {
 		t.Fatal("dashboard route must let the handler redirect guests to /login")
 	}
-	if got := userRoutes(handler); len(got) != 1 || got[0].Path != "/{username}/app" {
-		t.Fatalf("user routes = %#v, want only /{username}/app", got)
+	if got := userRoutes(handler); len(got) != 2 || got[0].Path != "/{username}/app" || got[1].Path != "/{username}/whatsapp" {
+		t.Fatalf("user routes = %#v, want /{username}/app and /{username}/whatsapp", got)
 	}
 	if userRoutes(handler)[0].Access != framework.AccessPublic {
 		t.Fatal("user dashboard route must let the handler redirect guests to /login")
