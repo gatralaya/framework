@@ -72,6 +72,10 @@ type deviceRuntime struct {
 	userID    string
 
 	sendMu sync.Mutex
+
+	sendCount       int
+	sendWindowStart time.Time
+	lastSendAt      time.Time
 }
 
 type rateBucket struct {
@@ -497,6 +501,10 @@ func handleCommandText(d *deviceRuntime, text string) string {
 }
 
 func (d *deviceRuntime) sendText(phone, text string) {
+	if !d.waitSendSlot() {
+		log.Printf("whatsapp send: rate limit exceeded")
+		return
+	}
 	jid := types.NewJID(phone, types.DefaultUserServer)
 	msg := &waE2E.Message{Conversation: proto.String(text)}
 	d.sendMu.Lock()
@@ -825,6 +833,9 @@ func (s *Service) SendOTP(ctx context.Context, phone, code, deviceID string) err
 	if d.client == nil {
 		return fmt.Errorf("whatsapp belum terhubung")
 	}
+	if !d.waitSendSlot() {
+		return fmt.Errorf("whatsapp send rate limit exceeded")
+	}
 	msg := "Kode OTP Anda: " + code + ". Berlaku 5 menit."
 	d.sendMu.Lock()
 	jid := types.NewJID(phone, types.DefaultUserServer)
@@ -972,6 +983,66 @@ func (s *Service) Close() {
 	if s.container != nil {
 		_ = s.container.Close()
 	}
+}
+
+func (d *deviceRuntime) waitSendSlot() bool {
+	d.sendMu.Lock()
+	defer d.sendMu.Unlock()
+
+	now := time.Now().UTC()
+	if d.sendWindowStart.IsZero() || now.Sub(d.sendWindowStart) >= time.Hour {
+		d.sendWindowStart = now
+		d.sendCount = 0
+	}
+	if d.sendCount >= getSendMaxPerHour() {
+		return false
+	}
+	if !d.lastSendAt.IsZero() {
+		delay := getSendMinDelay()
+		if elapsed := now.Sub(d.lastSendAt); elapsed < delay {
+			time.Sleep(delay - elapsed)
+			now = time.Now().UTC()
+		}
+	}
+	d.sendCount++
+	d.lastSendAt = now
+	return true
+}
+
+func getSendMinDelay() time.Duration {
+	raw := os.Getenv("WHATSAPP_SEND_MIN_DELAY_MS")
+	if strings.TrimSpace(raw) == "" {
+		return 1500 * time.Millisecond
+	}
+	n := 0
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return 1500 * time.Millisecond
+		}
+		n = n*10 + int(c-'0')
+	}
+	if n < 0 {
+		return 1500 * time.Millisecond
+	}
+	return time.Duration(n) * time.Millisecond
+}
+
+func getSendMaxPerHour() int {
+	raw := os.Getenv("WHATSAPP_SEND_MAX_PER_HOUR")
+	if strings.TrimSpace(raw) == "" {
+		return 30
+	}
+	n := 0
+	for _, c := range raw {
+		if c < '0' || c > '9' {
+			return 30
+		}
+		n = n*10 + int(c-'0')
+	}
+	if n < 1 {
+		return 30
+	}
+	return n
 }
 
 func getMaxDevices() int {
