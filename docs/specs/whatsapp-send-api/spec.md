@@ -9,7 +9,7 @@
 
 Saat ini modul WhatsApp dapat memasangkan perangkat dan mengirim OTP atau balasan bot sederhana. Pengguna tidak dapat mengirim pesan WhatsApp sembarang melalui API. Operator juga tidak memiliki cara yang aman per pengguna untuk membiarkan aplikasi atau otomasi mengirim pesan dalam format yang didukung oleh pustaka WhatsApp yang dipakai.
 
-Fitur yang diminta memungkinkan pengguna yang sudah terdaftar dan sudah menyiapkan JWT key mengirim pesan WhatsApp dalam beberapa format yang didukung melalui API. Selama JWT masih valid, nomor masih valid, dan nomor WhatsApp tersebut sudah terkoneksi, pengguna dapat mengirim pesan melalui API WhatsApp.
+Fitur yang diminta memungkinkan pengguna yang sudah terdaftar dan sudah menyiapkan JWT key mengirim pesan WhatsApp dalam beberapa format yang didukung melalui API. Untuk bisa mengirim, pengguna harus sudah memasangkan perangkat dengan nomor WhatsApp-nya. Selama JWT masih valid, nomor masih valid, perangkat sudah paired, dan nomor WhatsApp tersebut sudah terkoneksi, pengguna dapat mengirim pesan melalui API WhatsApp.
 
 ## 2. Tujuan dan ukuran keberhasilan
 
@@ -75,7 +75,7 @@ Sistem harus menyediakan endpoint HTTP yang menerima permintaan kirim WhatsApp h
 Sistem harus mengidentifikasi pengguna dari JWT dan tidak boleh membiarkan token satu pengguna mengirim sebagai pengguna lain.
 
 ### FR-03 [Must] Scoping perangkat pengguna
-Sistem harus mengirim melalui perangkat WhatsApp milik pengguna yang terautentikasi. Jika pengguna tidak memiliki perangkat terpasang, permintaan harus gagal.
+Sistem harus mengirim melalui perangkat WhatsApp milik pengguna yang terautentikasi dan sudah paired. Jika pengguna tidak memiliki perangkat terpasang atau perangkat belum paired/terkoneksi, permintaan harus gagal.
 
 ### FR-04 [Must] Format teks
 Sistem harus mendukung pengiriman pesan teks biasa.
@@ -152,7 +152,7 @@ Risiko:
 - AC-01 (mencakup FR-01, FR-02): Diberikan JWT pengguna yang valid, ketika klien memanggil endpoint kirim dengan teks valid, maka sistem mengirim pesan dan mengembalikan sukses.
 - AC-02 (mencakup FR-02): Diberikan JWT untuk pengguna A, ketika permintaan mencoba mengirim sebagai pengguna B atau memakai perangkat pengguna B, maka sistem menolaknya.
 - AC-03 (mencakup FR-01): Diberikan tidak ada JWT atau JWT invalid, ketika klien memanggil endpoint, maka sistem mengembalikan error autentikasi.
-- AC-04 (mencakup FR-03): Diberikan pengguna tanpa perangkat terpasang, ketika klien memanggil endpoint, maka sistem mengembalikan error not-ready.
+- AC-04 (mencakup FR-03): Diberikan pengguna tanpa perangkat terpasang atau perangkat belum paired/terkoneksi, ketika klien memanggil endpoint, maka sistem mengembalikan error not-ready.
 - AC-05 (mencakup FR-04, FR-05): Diberikan penerima invalid atau teks kosong, ketika klien memanggil endpoint, maka sistem mengembalikan error validasi dan tidak mengirim.
 - AC-06 (mencakup FR-06): Diberikan format non-teks yang didukung dan payload valid, ketika klien memanggil endpoint, maka sistem berhasil mengirim format tersebut.
 - AC-07 (mencakup FR-07): Diberikan pengiriman sukses atau gagal, maka ada entri audit log dengan pengguna, perangkat, penerima, format, dan hasil.
