@@ -259,6 +259,36 @@ func (h *Handler) finalizeProvision(w http.ResponseWriter, r *http.Request) {
 	framework.JSON(w, http.StatusOK, map[string]any{"ok": true, "user": user})
 }
 
+func (h *Handler) regenerateToken(w http.ResponseWriter, r *http.Request) {
+	lang := framework.Resolve(r)
+	userID, ok, err := framework.ResolveCurrentUser(r)
+	if err != nil {
+		log.Printf("regenerate token session validation: %v", err)
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, framework.T(lang, "err.unauthorized"))
+		return
+	}
+	user, err := h.service.getUserByID(userID)
+	if err != nil || user == nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	if _, err := h.service.IncrementTokenVersion(userID); err != nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	resp, err := h.service.createSession(user)
+	if err != nil {
+		framework.ErrorJSON(w, http.StatusInternalServerError, framework.T(lang, "err.user_failed"))
+		return
+	}
+	setSessionCookie(w, resp.Token)
+	framework.JSON(w, http.StatusOK, map[string]string{"token": resp.Token})
+}
+
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	// JWT stateless: logout cukup menghapus cookie di klien. Tidak ada sesi
 	// di database yang perlu dihapus.

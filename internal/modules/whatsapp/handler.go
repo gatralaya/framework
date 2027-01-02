@@ -1,9 +1,11 @@
 package whatsapp
 
 import (
+	"context"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -16,8 +18,9 @@ import (
 )
 
 type Handler struct {
-	service   *Service
-	controlDB *sql.DB
+	service    *Service
+	controlDB  *sql.DB
+	lookupUser func(email string) (string, bool)
 }
 
 func NewHandler(service *Service) *Handler {
@@ -218,6 +221,102 @@ func (h *Handler) deleteDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
+}
+
+// resolveUserID mengembalikan ID pengguna dari path {username} atau sesi.
+func (h *Handler) resolveUserID(r *http.Request) (string, bool) {
+	sessionUserID, ok := framework.CurrentUser(r)
+	if !ok {
+		return "", false
+	}
+	username := r.PathValue("username")
+	if username == "" {
+		return sessionUserID, true
+	}
+	email := strings.TrimPrefix(username, "@")
+	if h.lookupUser != nil {
+		if id, found := h.lookupUser(email); found && id == sessionUserID {
+			return sessionUserID, true
+		}
+	}
+	if email == sessionUserID {
+		return sessionUserID, true
+	}
+	if h.controlDB != nil {
+		store := collectionstore.New(h.controlDB)
+		if record, err := store.Get(context.Background(), collectionstore.UsersCollection, sessionUserID); err == nil {
+			userEmail, _ := record.Metadata["email"].(string)
+			if strings.EqualFold(strings.TrimSpace(userEmail), strings.TrimSpace(email)) {
+				return sessionUserID, true
+			}
+		}
+	}
+	return "", false
+}
+
+func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
+	if h.service == nil {
+		framework.ErrorJSON(w, http.StatusServiceUnavailable, "whatsapp unavailable")
+		return
+	}
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	lang := framework.Resolve(r)
+	var req SendMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		framework.ErrorJSON(w, http.StatusBadRequest, framework.T(lang, "err.invalid_body"))
+		return
+	}
+	messageID, err := h.service.Send(r.Context(), userID, req)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrInvalidRecipient), errors.Is(err, ErrEmptyText), errors.Is(err, ErrUnsupportedType):
+			framework.ErrorJSON(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, ErrDeviceNotReady):
+			framework.ErrorJSON(w, http.StatusServiceUnavailable, err.Error())
+		case errors.Is(err, ErrSendRateLimited):
+			framework.ErrorJSON(w, http.StatusTooManyRequests, err.Error())
+		default:
+			log.Printf("whatsapp send: %v", err)
+			framework.ErrorJSON(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+	framework.JSON(w, http.StatusOK, SendResult{
+		MessageID: messageID,
+		Status:    "sent",
+		To:        NormalizePhone(req.To),
+		Type:      req.Type,
+	})
+}
+
+func (h *Handler) token(w http.ResponseWriter, r *http.Request) {
+	userID, ok := h.resolveUserID(r)
+	if !ok {
+		framework.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	tok := requestToken(r)
+	if tok == "" {
+		framework.ErrorJSON(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	framework.JSON(w, http.StatusOK, map[string]string{"token": tok, "user_id": userID})
+}
+
+func requestToken(r *http.Request) string {
+	if c, err := r.Cookie("gatra_session"); err == nil && c.Value != "" {
+		return c.Value
+	}
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	fields := strings.Fields(auth)
+	if len(fields) == 2 && strings.EqualFold(fields[0], "Bearer") {
+		return strings.TrimSpace(fields[1])
+	}
+	return ""
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

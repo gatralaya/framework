@@ -915,8 +915,10 @@ func (s *Service) provisionUser(email, lang string) (*User, error) {
 // createSession membuat JWT stateless berisi ID pengguna dan masa berlaku.
 func (s *Service) createSession(user *User) (*AuthResponse, error) {
 	now := time.Now().UTC()
+	version, _ := s.repo.GetTokenVersion(user.ID)
 	claims := jwt.MapClaims{
 		"sub": user.ID,
+		"ver": version,
 		"iat": now.Unix(),
 		"exp": now.Add(s.tokenTTL).Unix(),
 	}
@@ -928,13 +930,54 @@ func (s *Service) createSession(user *User) (*AuthResponse, error) {
 	return &AuthResponse{User: *user, Token: signed}, nil
 }
 
+// IncrementTokenVersion menaikkan versi token user (membatalkan token lama).
+func (s *Service) IncrementTokenVersion(userID string) (int, error) {
+	return s.repo.IncrementTokenVersion(userID)
+}
+
 // CurrentUserByToken memverifikasi JWT dan mengembalikan pengguna lengkap.
 func (s *Service) CurrentUserByToken(token string) (*User, error) {
 	id, err := s.UserIDFromToken(token)
 	if err != nil || id == "" {
 		return nil, nil
 	}
-	return s.getUserByID(id)
+	user, err := s.getUserByID(id)
+	if err != nil || user == nil {
+		return nil, err
+	}
+
+	// Validasi versi token agar token lama tidak lagi diterima setelah
+	// regenerate.
+	parsed, perr := jwt.Parse(token, func(t *jwt.Token) (any, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, errors.New("metode tanda tangan JWT tidak didukung")
+		}
+		return s.signingKey, nil
+	})
+	if perr != nil || !parsed.Valid {
+		return nil, nil
+	}
+	claims, ok := parsed.Claims.(jwt.MapClaims)
+	if !ok {
+		return nil, nil
+	}
+	tokenVersion := 0
+	switch v := claims["ver"].(type) {
+	case float64:
+		tokenVersion = int(v)
+	case int:
+		tokenVersion = v
+	case int64:
+		tokenVersion = int(v)
+	}
+	currentVersion, verr := s.repo.GetTokenVersion(id)
+	if verr != nil {
+		return nil, verr
+	}
+	if currentVersion != tokenVersion {
+		return nil, nil
+	}
+	return user, nil
 }
 
 // UserIDFromToken memverifikasi JWT dan mengembalikan ID pengguna tanpa query DB.

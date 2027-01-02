@@ -10,6 +10,7 @@ import { Button } from "../../../components/button";
 import { BrandIcon, LogoIcon, MoonIcon, SunIcon } from "../../../components/icons";
 import { Modal } from "../../../components/modal";
 import { Card } from "../../../components/card";
+import { Dropdown } from "../../../components/dropdown";
 import { Avatar } from "../../../components/avatar";
 import { logoutAndRedirect } from "../../../components/user-menu";
 import { updateSettings } from "../../auth/view/api";
@@ -281,6 +282,15 @@ export function AppShell({
   const [waLoading, setWaLoading] = useState(false);
   const [waCreating, setWaCreating] = useState(false);
   const [waError, setWaError] = useState("");
+  const [waToken, setWaToken] = useState("");
+  const [waTokenError, setWaTokenError] = useState("");
+  const [waTo, setWaTo] = useState("");
+  const [waType, setWaType] = useState("text");
+  const [waText, setWaText] = useState("");
+  const [waMediaUrl, setWaMediaUrl] = useState("");
+  const [waSending, setWaSending] = useState(false);
+  const [waSendError, setWaSendError] = useState("");
+  const [waSendResult, setWaSendResult] = useState("");
   const [qrTick, setQrTick] = useState(0);
   const [emailDraft, setEmailDraft] = useState(accountEmail && accountEmail.includes("@") ? accountEmail : "");
   const [usernameDraft, setUsernameDraft] = useState("");
@@ -316,7 +326,10 @@ export function AppShell({
     setWaError("");
     try {
       const res = await fetch("/api/whatsapp/devices", { credentials: "include" });
-      if (!res.ok) throw new Error("gagal memuat perangkat");
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
+        throw new Error("gagal memuat perangkat (" + res.status + ")");
+      }
       const data = await res.json();
       setWaDevices(Array.isArray(data.devices) ? data.devices : []);
     } catch (err) {
@@ -326,11 +339,123 @@ export function AppShell({
     }
   };
 
+  const loadWaToken = async () => {
+    setWaTokenError("");
+    try {
+      const res = await fetch("/api/whatsapp/token", { credentials: "include" });
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
+        throw new Error("gagal mengambil token (" + res.status + ")");
+      }
+      const data = await res.json();
+      setWaToken(typeof data.token === "string" ? data.token : "");
+    } catch (err) {
+      setWaTokenError(err instanceof Error ? err.message : "error");
+    }
+  };
+
+  const regenerateWaToken = async () => {
+    setWaTokenError("");
+    try {
+      const res = await fetch("/api/auth/token/regenerate", {
+        method: "POST",
+        credentials: "include",
+      });
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
+        throw new Error("gagal regenerate token (" + res.status + ")");
+      }
+      const data = await res.json();
+      setWaToken(typeof data.token === "string" ? data.token : "");
+    } catch (err) {
+      setWaTokenError(err instanceof Error ? err.message : "error");
+    }
+  };
+
+  const sendWaMessage = async () => {
+    setWaSendError("");
+    setWaSendResult("");
+    const recipients = waTo
+      .split(",")
+      .map((v) => v.trim())
+      .filter((v) => v !== "");
+    if (recipients.length === 0) {
+      setWaSendError("nomor tujuan wajib diisi");
+      return;
+    }
+    if (waType !== "text" && !waMediaUrl.trim()) {
+      setWaSendError("media URL wajib diisi");
+      return;
+    }
+    for (const r of recipients) {
+      if (!/^\+?[0-9]{9,15}$/.test(r.replace(/[\s-]/g, ""))) {
+        setWaSendError("nomor tidak valid: " + r);
+        return;
+      }
+    }
+    setWaSending(true);
+    try {
+      const sent: string[] = [];
+      setWaSendResult("0/" + recipients.length + " pending");
+      for (const recipient of recipients) {
+        const res = await fetch("/api/whatsapp/send", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+          to: recipient,
+          type: waType,
+          text: waText,
+          media_url: waMediaUrl,
+        }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error || "gagal mengirim pesan (" + res.status + ")");
+        }
+        sent.push(data?.to || recipient);
+        setWaSendResult(sent.length + "/" + recipients.length + " terkirim");
+      }
+      setWaSendResult(recipients.length + "/" + recipients.length + " sent");
+      setWaText("");
+      setWaMediaUrl("");
+      window.setTimeout(() => setWaSendResult(""), 4000);
+    } catch (err) {
+      setWaSendError(err instanceof Error ? err.message : "error");
+    } finally {
+      setWaSending(false);
+    }
+  };
+
+  const copyWaToken = async () => {
+    setWaTokenError("");
+    try {
+      const res = await fetch("/api/whatsapp/token", { credentials: "include" });
+      if (!res.ok) {
+        if (res.status === 401) throw new Error("sesi tidak valid, silakan login ulang");
+        throw new Error("gagal mengambil token (" + res.status + ")");
+      }
+      const data = await res.json();
+      const token = typeof data.token === "string" ? data.token : "";
+      setWaToken(token);
+      if (token && navigator.clipboard) {
+        await navigator.clipboard.writeText(token);
+      }
+    } catch (err) {
+      setWaTokenError(err instanceof Error ? err.message : "error");
+    }
+  };
+
   useEffect(() => {
     if (!accountPanelOpen || settingsTab !== "whatsapp") return;
     void loadWaDevices();
     const timer = window.setInterval(() => void loadWaDevices(), 5000);
     return () => window.clearInterval(timer);
+  }, [accountPanelOpen, settingsTab]);
+
+  useEffect(() => {
+    if (!accountPanelOpen || settingsTab !== "whatsapp") return;
+    void loadWaToken();
   }, [accountPanelOpen, settingsTab]);
 
   useEffect(() => {
@@ -707,6 +832,92 @@ export function AppShell({
                   {waError}
                 </p>
               )}
+              <Card className="space-y-2 p-3">
+                <h4 className="text-sm font-medium">Kirim pesan</h4>
+                <input
+                  className="input w-full border-slate-200 dark:border-slate-800"
+                  placeholder="Nomor tujuan (pisahkan dengan koma)"
+                  value={waTo}
+                  onChange={(e) => setWaTo(e.target.value)}
+                />
+                <div className="w-full">
+                <Dropdown
+                  id="wa-type"
+                  ariaLabel="Tipe pesan"
+                  value={waType}
+                  options={[
+                    { value: "text", label: "Teks" },
+                    { value: "image", label: "Gambar" },
+                    { value: "video", label: "Video" },
+                    { value: "document", label: "Dokumen" },
+                  ]}
+                  onChange={(v) => setWaType(v)}
+                  triggerClassName="w-full !px-3 !py-2 !text-sm justify-between"
+                />
+                </div>
+                {waType !== "text" && (
+                  <>
+                    <input
+                      type="file"
+                      className="input w-full border-slate-200 dark:border-slate-800"
+                      accept={
+                        waType === "image"
+                          ? "image/*"
+                          : waType === "video"
+                            ? "video/*"
+                            : "*/*"
+                      }
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setWaMediaUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                    <input
+                      className="input w-full border-slate-200 dark:border-slate-800"
+                      placeholder="atau URL media"
+                      value={waMediaUrl}
+                      onChange={(e) => setWaMediaUrl(e.target.value)}
+                    />
+                    {waType === "image" && waMediaUrl && (
+                      <img
+                        src={waMediaUrl}
+                        alt="Preview"
+                        className="h-32 w-32 rounded border border-slate-200 object-cover dark:border-slate-800"
+                      />
+                    )}
+                  </>
+                )}
+                <textarea
+                  className="input w-full border-slate-200 dark:border-slate-800"
+                  placeholder="Pesan / caption"
+                  value={waText}
+                  onChange={(e) => setWaText(e.target.value)}
+                  rows={3}
+                />
+                <Button
+                  variant="secondary"
+                  className="w-full border-slate-200 dark:border-slate-800 sm:w-auto"
+                  disabled={waSending || !waTo.trim() || (waType === "text" && !waText.trim())}
+                  onClick={() => void sendWaMessage()}
+                >
+                  {waSending ? "Mengirim..." : "Kirim"}
+                </Button>
+                {waSendResult && (
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400">{waSendResult}</p>
+                )}
+                {waSendError && (
+                  <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                    {waSendError}
+                  </p>
+                )}
+              </Card>
               {waLoading && waDevices.length === 0 ? (
                 <p className="text-xs text-slate-500">{t("auth.form.loading")}</p>
               ) : waDevices.length === 0 ? (
@@ -772,6 +983,40 @@ export function AppShell({
                   ))}
                 </div>
               )}
+              <Card className="space-y-2 p-3">
+                <h4 className="text-sm font-medium">Token API</h4>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Gunakan token ini pada header Authorization: Bearer untuk API WhatsApp.
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="secondary"
+                    className="border-slate-200 dark:border-slate-800"
+                    onClick={() => void copyWaToken()}
+                  >
+                    Salin token
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className="border-slate-200 dark:border-slate-800"
+                    onClick={() => void regenerateWaToken()}
+                  >
+                    Regenerate token
+                  </Button>
+                </div>
+                {waToken && (
+                  <input
+                    readOnly
+                    value={waToken}
+                    className="input w-full border-slate-200 text-xs dark:border-slate-800"
+                  />
+                )}
+                {waTokenError && (
+                  <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600 dark:bg-red-950/40 dark:text-red-400">
+                    {waTokenError}
+                  </p>
+                )}
+              </Card>
             </section>
           )}
 

@@ -44,7 +44,7 @@ func TestAgenticDevelopmentPageIsCatalogued(t *testing.T) {
 }
 
 func TestFeatureAndIntegrationPagesAreCatalogued(t *testing.T) {
-	want := []string{"tasks-module", "workspaces-module", "job", "scheduler", "mailer", "module-usage"}
+	want := []string{"tasks-module", "workspaces-module", "job", "whatsapp-module", "scheduler", "mailer", "module-usage"}
 	for _, tc := range []struct {
 		language string
 		section  string

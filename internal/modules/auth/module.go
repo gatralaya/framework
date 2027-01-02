@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/gatralaya/framework/internal/framework/core"
@@ -298,7 +299,7 @@ func Register(a *framework.App) {
 	// Hubungkan resolver sesi ke verifikasi JWT plus keberadaan akun.
 	// Cookie valid tetapi akun sudah dihapus tetap dianggap sesi tidak valid.
 	framework.ResolveCurrentUser = func(r *http.Request) (string, bool, error) {
-		user, err := service.CurrentUserByToken(cookieToken(r))
+		user, err := service.CurrentUserByToken(requestToken(r))
 		if err != nil {
 			return "", false, err
 		}
@@ -312,14 +313,14 @@ func Register(a *framework.App) {
 		return userID, ok && err == nil
 	}
 	framework.CurrentUserDisplayName = func(r *http.Request) string {
-		user, err := service.CurrentUserByToken(cookieToken(r))
+		user, err := service.CurrentUserByToken(requestToken(r))
 		if err != nil || user == nil {
 			return ""
 		}
 		return user.DisplayName
 	}
 	framework.CurrentUserUsername = func(r *http.Request) string {
-		user, err := service.CurrentUserByToken(cookieToken(r))
+		user, err := service.CurrentUserByToken(requestToken(r))
 		if err != nil || user == nil {
 			return ""
 		}
@@ -356,4 +357,23 @@ func cookieToken(r *http.Request) string {
 		return ""
 	}
 	return c.Value
+}
+
+func bearerToken(r *http.Request) string {
+	auth := strings.TrimSpace(r.Header.Get("Authorization"))
+	if auth == "" {
+		return ""
+	}
+	fields := strings.Fields(auth)
+	if len(fields) != 2 || !strings.EqualFold(fields[0], "Bearer") {
+		return ""
+	}
+	return strings.TrimSpace(fields[1])
+}
+
+func requestToken(r *http.Request) string {
+	if token := cookieToken(r); token != "" {
+		return token
+	}
+	return bearerToken(r)
 }

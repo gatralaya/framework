@@ -83,6 +83,13 @@ func (r *Repository) RunMigrations() error {
 	)`); err != nil {
 		return err
 	}
+	if _, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS user_token_versions (
+		user_id TEXT PRIMARY KEY,
+		version INTEGER NOT NULL DEFAULT 0,
+		updated_at TEXT NOT NULL
+	)`); err != nil {
+		return err
+	}
 	if _, err := r.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS auth_setup_otps (
 		identifier TEXT PRIMARY KEY,
 		code_hash TEXT NOT NULL,
@@ -428,6 +435,29 @@ func (r *Repository) GetDisplayName(userID string) (string, error) {
 		return "", nil
 	}
 	return name, err
+}
+
+// GetTokenVersion mengambil versi token user, 0 bila belum ada.
+func (r *Repository) GetTokenVersion(userID string) (int, error) {
+	var version int
+	err := r.db.QueryRowContext(context.Background(), `SELECT version FROM user_token_versions WHERE user_id = ?`, userID).Scan(&version)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return version, err
+}
+
+// IncrementTokenVersion menambah versi token user dan mengembalikan versi baru.
+func (r *Repository) IncrementTokenVersion(userID string) (int, error) {
+	current, err := r.GetTokenVersion(userID)
+	if err != nil {
+		return 0, err
+	}
+	next := current + 1
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err = r.db.ExecContext(context.Background(), `INSERT INTO user_token_versions (user_id, version, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT(user_id) DO UPDATE SET version = excluded.version, updated_at = excluded.updated_at`, userID, next, now)
+	return next, err
 }
 
 // SetDisplayName menyimpan atau memperbarui display name user.

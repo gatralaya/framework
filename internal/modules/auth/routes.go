@@ -13,6 +13,7 @@ func routes(h *Handler) []framework.Route {
 		{Method: "POST", Path: "/api/auth/provision/finalize", Handler: h.finalizeProvision, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/setup", Handler: h.setup, Access: framework.AccessPublic},
 		{Method: "POST", Path: "/api/auth/logout", Handler: h.logout, Access: framework.AccessPrivate},
+		{Method: "POST", Path: "/api/auth/token/regenerate", Handler: h.regenerateToken, Access: framework.AccessPrivate},
 		{Method: "GET", Path: "/api/auth/me", Handler: h.me, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/auth/display-name", Handler: h.updateDisplayName, Access: framework.AccessPrivate},
 		{Method: "POST", Path: "/api/auth/settings", Handler: h.updateSettings, Access: framework.AccessPrivate},
